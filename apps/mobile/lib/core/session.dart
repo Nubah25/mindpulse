@@ -1,0 +1,185 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import 'package:mindpulse_api/api.dart';
+
+import 'config.dart';
+
+/// Where the rotating refresh token is kept (Keychain / Android Keystore).
+abstract class TokenStore {
+  Future<String?> read();
+  Future<void> write(String token);
+  Future<void> clear();
+}
+
+class SecureTokenStore implements TokenStore {
+  static const _key = 'mp.refreshToken';
+  final _storage = const FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+  @override
+  Future<String?> read() => _storage.read(key: _key);
+  @override
+  Future<void> write(String token) => _storage.write(key: _key, value: token);
+  @override
+  Future<void> clear() => _storage.delete(key: _key);
+}
+
+/// Typed API surface (generated from the OpenAPI contract) plus token handling.
+class Api {
+  Api({String basePath = apiBaseUrl, TokenStore? store, http.Client? inner})
+      : _store = store ?? SecureTokenStore(),
+        _bearer = HttpBearerAuth() {
+    _bearer.accessToken = () => _accessToken ?? '';
+    client = ApiClient(basePath: basePath, authentication: _bearer);
+    client.client = _RefreshingClient(inner ?? http.Client(), this);
+    auth = AuthApi(client);
+    profile = ProfileApi(client);
+    checkins = CheckinsApi(client);
+    games = GamesApi(client);
+    support = SupportApi(client);
+  }
+
+  final TokenStore _store;
+  final HttpBearerAuth _bearer;
+  late final ApiClient client;
+  late final AuthApi auth;
+  late final ProfileApi profile;
+  late final CheckinsApi checkins;
+  late final GamesApi games;
+  late final SupportApi support;
+
+  String? _accessToken;
+  Future<bool>? _refreshing;
+  void Function()? onSignedOut;
+
+  Future<void> setTokens(String access, String refresh) async {
+    _accessToken = access;
+    await _store.write(refresh);
+  }
+
+  Future<void> clearTokens() async {
+    _accessToken = null;
+    await _store.clear();
+  }
+
+  Future<bool> hasSession() async => (await _store.read()) != null;
+
+  Future<String?> refreshToken() => _store.read();
+
+  /// Partial profile update that sends ONLY the given fields.
+  /// (The generated ProfileUpdate.toJson sends every field — unset ones as null and
+  /// lists as [] — which would wipe help goals on every settings toggle.)
+  Future<Me> updateProfileFields(Map<String, Object> fields) async {
+    final res = await client.invokeAPI('/me/profile', 'PUT', const [], fields, {}, {}, 'application/json');
+    if (res.statusCode >= 400) throw ApiException(res.statusCode, res.body);
+    return Me.fromJson(jsonDecode(res.body))!;
+  }
+
+  /// Single-flight refresh: concurrent 401s share one rotation.
+  Future<bool> refresh() {
+    return _refreshing ??= () async {
+      try {
+        final rt = await _store.read();
+        if (rt == null) return false;
+        final res = await auth.refresh(RefreshRequest(refreshToken: rt));
+        if (res == null) return false;
+        await setTokens(res.accessToken, res.refreshToken);
+        return true;
+      } on ApiException catch (e) {
+        if (e.code == 401) {
+          await clearTokens();
+          onSignedOut?.call();
+        }
+        return false;
+      } finally {
+        _refreshing = null;
+      }
+    }();
+  }
+}
+
+/// Retries a request once with a fresh access token after a 401.
+class _RefreshingClient extends http.BaseClient {
+  _RefreshingClient(this._inner, this._api);
+  final http.Client _inner;
+  final Api _api;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final isAuthCall = request.url.path.contains('/auth/');
+    final copy = request is http.Request ? _copy(request) : null;
+    final res = await _inner.send(request);
+    if (res.statusCode != 401 || isAuthCall || copy == null) return res;
+    if (!await _api.refresh()) return res;
+    copy.headers['Authorization'] = 'Bearer ${_api._accessToken}';
+    return _inner.send(copy);
+  }
+
+  http.Request _copy(http.Request r) => http.Request(r.method, r.url)
+    ..headers.addAll(r.headers)
+    ..bodyBytes = r.bodyBytes
+    ..followRedirects = r.followRedirects;
+}
+
+/// Turn an ApiException into the friendly message the API sent.
+String friendlyError(Object e, String fallback) {
+  if (e is ApiException) {
+    try {
+      final body = jsonDecode(e.message ?? '') as Map<String, dynamic>;
+      final msg = (body['error'] as Map<String, dynamic>?)?['message'];
+      if (msg is String) return msg;
+    } catch (_) {}
+    if (e.code == 0) return 'Can’t reach MindPulse. Check your connection.';
+  }
+  return fallback;
+}
+
+final apiProvider = Provider<Api>((_) => Api());
+
+/// The signed-in user (null when signed out).
+class SessionNotifier extends AsyncNotifier<Me?> {
+  Api get _api => ref.read(apiProvider);
+
+  @override
+  Future<Me?> build() async {
+    _api.onSignedOut = () => state = const AsyncData(null);
+    if (!await _api.hasSession()) return null;
+    if (!await _api.refresh()) return null;
+    return _api.profile.getProfile();
+  }
+
+  Future<Me> signIn(String email, String password) async {
+    final res = await _api.auth.login(LoginRequest(email: email, password: password));
+    return _afterAuth(res!.accessToken, res.refreshToken);
+  }
+
+  Future<Me> signUp(String email, String password, String? displayName) async {
+    final res = await _api.auth.register(RegisterRequest(email: email, password: password, displayName: displayName));
+    return _afterAuth(res!.accessToken, res.refreshToken);
+  }
+
+  Future<Me> _afterAuth(String access, String refresh) async {
+    await _api.setTokens(access, refresh);
+    final me = (await _api.profile.getProfile())!;
+    state = AsyncData(me);
+    return me;
+  }
+
+  /// Replace the cached user immediately (e.g. with the onboarding response).
+  void setMe(Me me) => state = AsyncData(me);
+
+  Future<void> reload() async => state = AsyncData(await _api.profile.getProfile());
+
+  Future<void> signOut() async {
+    final rt = await _api.refreshToken();
+    if (rt != null) {
+      unawaited(_api.auth.logout(RefreshRequest(refreshToken: rt)).catchError((_) {}));
+    }
+    await _api.clearTokens();
+    state = const AsyncData(null);
+  }
+}
+
+final sessionProvider = AsyncNotifierProvider<SessionNotifier, Me?>(SessionNotifier.new);

@@ -1,0 +1,117 @@
+import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+const variants: Record<Variant, string> = {
+  primary: 'bg-sage-600 text-white hover:bg-sage-700 focus-visible:ring-sage-400',
+  secondary: 'bg-sage-100 text-sage-900 hover:bg-sage-200 dark:bg-sage-900 dark:text-sage-100 dark:hover:bg-sage-800',
+  ghost: 'text-sage-700 hover:bg-sage-50 dark:text-sage-200 dark:hover:bg-ink-900',
+  danger: 'bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-500',
+};
+
+export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; block?: boolean }>(
+  ({ variant = 'primary', block, className, ...p }, ref) => (
+    <button
+      ref={ref}
+      {...p}
+      className={cx(
+        'inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 text-base font-medium transition',
+        'focus:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-50',
+        variants[variant],
+        block && 'w-full',
+        className,
+      )}
+    />
+  ),
+);
+
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(({ className, ...p }, ref) => (
+  <input
+    ref={ref}
+    {...p}
+    className={cx(
+      'min-h-12 w-full rounded-xl border border-sand-300 bg-white px-4 text-base',
+      'focus:border-sage-500 focus:outline-none focus:ring-4 focus:ring-sage-100',
+      'dark:border-ink-700 dark:bg-ink-900 dark:focus:ring-sage-900',
+      className,
+    )}
+  />
+));
+
+export function Field({ label, hint, error, children, htmlFor }: { label: ReactNode; hint?: ReactNode; error?: string; children: ReactNode; htmlFor?: string }) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={htmlFor} className="block text-sm font-medium text-ink-700 dark:text-sand-200">
+        {label}
+      </label>
+      {children}
+      {hint && !error && <p className="text-sm text-ink-500">{hint}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-rose-600">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <section className={cx('rounded-3xl bg-white p-6 shadow-sm ring-1 ring-sand-200 dark:bg-ink-900 dark:ring-ink-700', className)}>
+      {children}
+    </section>
+  );
+}
+
+/** Large, toggleable pill — used for single and multi choice answers. */
+export function Choice({ selected, onClick, children, name }: { selected: boolean; onClick(): void; children: ReactNode; name?: string }) {
+  return (
+    <button
+      type="button"
+      role={name ? 'radio' : 'checkbox'}
+      aria-checked={selected}
+      onClick={onClick}
+      className={cx(
+        'min-h-12 rounded-2xl border-2 px-4 py-2 text-left text-base transition focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200',
+        selected
+          ? 'border-sage-600 bg-sage-50 text-sage-900 dark:bg-sage-900 dark:text-sage-50'
+          : 'border-sand-200 bg-white hover:border-sage-300 dark:border-ink-700 dark:bg-ink-900',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function Disclaimer({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <p className={cx('rounded-2xl bg-sand-100 px-4 py-3 text-sm text-ink-700 dark:bg-ink-900 dark:text-sand-200', className)}>
+      <span aria-hidden>ⓘ </span>
+      {t('disclaimer')}
+    </p>
+  );
+}
+
+export function ErrorText({ error }: { error: unknown }) {
+  const { t } = useTranslation();
+  if (!error) return null;
+  return (
+    <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:bg-rose-700/20 dark:text-rose-100">
+      {error instanceof Error ? error.message : t('common.error')}
+    </p>
+  );
+}
+
+export function Spinner() {
+  const { t } = useTranslation();
+  return (
+    <div role="status" className="flex min-h-[40vh] items-center justify-center text-ink-500">
+      {t('common.loading')}
+    </div>
+  );
+}
+
+export { cx };

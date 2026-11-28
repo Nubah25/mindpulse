@@ -9,6 +9,9 @@ import { env } from './lib/env';
 import { errorHandler, HttpError } from './lib/errors';
 import { authRouter } from './routes/auth';
 import { meRouter } from './routes/me';
+import { onboardingRouter } from './routes/onboarding';
+import { supportRouter } from './routes/support';
+import { gamesRouter } from './routes/games';
 
 export function createApp() {
   const app = express();
@@ -29,6 +32,9 @@ export function createApp() {
   const v1 = express.Router();
   v1.use(authRouter);
   v1.use(meRouter);
+  v1.use(onboardingRouter);
+  v1.use(supportRouter);
+  v1.use(gamesRouter);
   app.use('/api/v1', v1);
 
   app.use((_req, _res, next) => next(new HttpError(404, 'Not found', 'not_found')));

@@ -1,0 +1,83 @@
+import { NavLink, Outlet, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '../auth/AuthContext';
+import { cx } from './ui';
+
+const navItem = ({ isActive }: { isActive: boolean }) =>
+  cx(
+    'flex min-h-11 items-center rounded-xl px-3 text-base transition',
+    isActive ? 'bg-sage-100 font-medium text-sage-900 dark:bg-sage-900 dark:text-sage-50' : 'text-ink-700 hover:bg-sand-100 dark:text-sand-200 dark:hover:bg-ink-900',
+  );
+
+function Brand({ to }: { to: string }) {
+  const { t } = useTranslation();
+  return (
+    <Link to={to} className="flex items-center gap-2 text-xl font-semibold text-sage-700 dark:text-sage-200">
+      <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-sage-600 text-white">◍</span>
+      {t('app.name')}
+    </Link>
+  );
+}
+
+export function PatientLayout() {
+  const { t } = useTranslation();
+  const { signOut } = useAuth();
+  const items = [
+    ['/app', 'today'], ['/app/checkin', 'checkin'], ['/app/journal', 'journal'], ['/app/chat', 'chat'],
+    ['/app/games', 'games'], ['/app/medicine', 'medicine'], ['/app/reports', 'reports'], ['/app/settings', 'settings'],
+  ] as const;
+  return (
+    <div className="mx-auto flex min-h-screen max-w-6xl flex-col md:flex-row">
+      <aside className="border-b border-sand-200 p-4 dark:border-ink-700 md:w-60 md:border-b-0 md:border-r">
+        <Brand to="/app" />
+        <nav aria-label="Main" className="mt-6 flex gap-1 overflow-x-auto md:flex-col">
+          {items.map(([to, key]) => (
+            <NavLink key={to} to={to} end={to === '/app'} className={navItem}>
+              {t(`nav.${key}`)}
+            </NavLink>
+          ))}
+        </nav>
+        <Link
+          to="/app/support"
+          className="mt-6 flex min-h-12 items-center justify-center rounded-2xl bg-rose-50 px-4 font-medium text-rose-700 ring-1 ring-rose-100 hover:bg-rose-100 dark:bg-rose-700/20 dark:text-rose-100 dark:ring-rose-700/40"
+        >
+          {t('nav.support')}
+        </Link>
+        <button onClick={() => void signOut()} className="mt-2 min-h-11 w-full rounded-xl text-sm text-ink-500 hover:bg-sand-100 dark:hover:bg-ink-900">
+          {t('common.signOut')}
+        </button>
+      </aside>
+      <main id="main" className="flex-1 p-4 md:p-8">
+        <Outlet />
+      </main>
+    </div>
+  );
+}
+
+export function AdminLayout() {
+  const { t } = useTranslation();
+  const { signOut, me } = useAuth();
+  const items = ['questions', 'games', 'medicine', 'crisis', 'analytics', 'moderation', 'models', 'audit'] as const;
+  return (
+    <div className="flex min-h-screen">
+      <aside className="w-64 border-r border-sand-200 bg-white p-4 dark:border-ink-700 dark:bg-ink-950">
+        <Brand to="/admin" />
+        <p className="mt-1 text-sm text-ink-500">{t('admin.title')} · {me?.role === 'pharmacist_reviewer' ? 'Reviewer' : 'Admin'}</p>
+        <nav aria-label="Admin" className="mt-6 flex flex-col gap-1">
+          <NavLink to="/admin" end className={navItem}>Overview</NavLink>
+          {items.map((k) => (
+            <NavLink key={k} to={`/admin/${k}`} className={navItem}>
+              {t(`admin.sections.${k}`)}
+            </NavLink>
+          ))}
+        </nav>
+        <button onClick={() => void signOut()} className="mt-6 min-h-11 w-full rounded-xl text-sm text-ink-500 hover:bg-sand-100 dark:hover:bg-ink-900">
+          {t('common.signOut')}
+        </button>
+      </aside>
+      <main className="flex-1 p-8">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

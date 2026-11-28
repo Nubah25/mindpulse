@@ -1,0 +1,155 @@
+# mindpulse_api.api.ProfileApi
+
+## Load the API package
+```dart
+import 'package:mindpulse_api/api.dart';
+```
+
+All URIs are relative to *http://localhost:4000/api/v1*
+
+Method | HTTP request | Description
+------------- | ------------- | -------------
+[**getProfile**](ProfileApi.md#getprofile) | **GET** /me/profile | 
+[**submitOnboarding**](ProfileApi.md#submitonboarding) | **POST** /me/onboarding | 
+[**updateProfile**](ProfileApi.md#updateprofile) | **PUT** /me/profile | 
+
+
+# **getProfile**
+> Me getProfile()
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = ProfileApi();
+
+try {
+    final result = api_instance.getProfile();
+    print(result);
+} catch (e) {
+    print('Exception when calling ProfileApi->getProfile: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**Me**](Me.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **submitOnboarding**
+> SubmitOnboarding201Response submitOnboarding(onboardingRequest)
+
+
+
+All three sign-up sections in one transaction; creates the baseline assessment. PHQ-9 ≥ 20 or item 9 > 0 returns an emergency supportEvent — the client must open Emergency Support before the home screen. Raw scores are never returned.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = ProfileApi();
+final onboardingRequest = OnboardingRequest(); // OnboardingRequest | 
+
+try {
+    final result = api_instance.submitOnboarding(onboardingRequest);
+    print(result);
+} catch (e) {
+    print('Exception when calling ProfileApi->submitOnboarding: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **onboardingRequest** | [**OnboardingRequest**](OnboardingRequest.md)|  | 
+
+### Return type
+
+[**SubmitOnboarding201Response**](SubmitOnboarding201Response.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **updateProfile**
+> Me updateProfile(profileUpdate)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = ProfileApi();
+final profileUpdate = ProfileUpdate(); // ProfileUpdate | 
+
+try {
+    final result = api_instance.updateProfile(profileUpdate);
+    print(result);
+} catch (e) {
+    print('Exception when calling ProfileApi->updateProfile: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **profileUpdate** | [**ProfileUpdate**](ProfileUpdate.md)|  | 
+
+### Return type
+
+[**Me**](Me.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+

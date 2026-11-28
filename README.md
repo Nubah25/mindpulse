@@ -40,8 +40,8 @@ Both clients go through the same REST API (`/api/v1`). Firebase is used only for
 | Phase | Scope | State |
 | --- | --- | --- |
 | 1 (wk 1–2) | Monorepo, Docker, Prisma schema + migration, seed, auth, OpenAPI skeleton | **done** |
-| 2 (wk 3–4) | Flutter + React shells, onboarding end to end | next |
-| 3 (wk 5–6) | Gemini chat + crisis pipeline, rule-based risk index, games package | planned |
+| 2 (wk 3–4) | React patient + admin shells, Flutter app shell, onboarding end to end on both, Emergency Support | **done** (mobile written, not yet run on a device) |
+| 3 (wk 5–6) | Gemini chat + crisis pipeline, rule-based risk index, games package | next |
 | 4 (wk 7–8) | Voice journal, Safe Box, check-ins with escalation | planned |
 | 5 (wk 9–10) | Medicine workflow, reminders, monthly assessments, reports/PDF | planned |
 | 6 (wk 11–12) | ML risk v2, analytics, realtime, full test suite, security pass | planned |
@@ -70,6 +70,17 @@ npm run seed
 npm run dev                          # API on http://localhost:4000, docs at /api/docs
 ```
 
+Web portal (second terminal): `npm run dev -w apps/web` → http://localhost:5173
+(patients at `/app`, staff at `/admin`; `/api` is proxied to the API).
+
+Mobile: see [apps/mobile/README.md](apps/mobile/README.md).
+
+### Regenerating clients
+
+`npm run gen:api` regenerates the TypeScript types (web) and the Dart client
+(`packages/api-contract/dart`, used by mobile) from `packages/api-contract/openapi.yaml`.
+Shared strings: edit `apps/web/src/i18n/*.json`, then `npm run sync:i18n`.
+
 Generate an encryption key with:
 `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
 
@@ -91,10 +102,20 @@ All use the password **`MindPulse!2026`** (dev seed only).
 cd apps/api
 npm run test:unit   # scoring rules, encryption, crisis matching (no DB)
 npm test            # + Supertest integration tests against mindpulse_test
+
+cd apps/web
+npx playwright install chromium   # once
+npm run test:e2e    # browser tests; needs the API running on :4000 with the seed loaded
+
+cd apps/mobile && flutter test     # widget tests
 ```
 
 ## Safety design
 
+- **Emergency Support can't be skipped.** The onboarding response carries the support event and the
+  client opens Emergency Support before home. As a second safety net, Today opens it automatically for
+  any emergency event that was never shown (e.g. triggered on the other device), then keeps a banner
+  until the user acknowledges it. Opening and acknowledging are both logged.
 - **Server-side crisis rules.** Crisis words (English + Bangla, normalised), PHQ-9 item 9 > 0,
   weekly Q5 > 0 and a severe baseline are evaluated in the API inside the write, never only in a client.
   Each write response carries any `supportEvent` it triggered.

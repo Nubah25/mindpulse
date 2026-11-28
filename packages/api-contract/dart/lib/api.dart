@@ -1,0 +1,90 @@
+//
+// AUTO-GENERATED FILE, DO NOT MODIFY!
+//
+// @dart=2.18
+
+// ignore_for_file: unused_element, unused_import
+// ignore_for_file: always_put_required_named_parameters_first
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: lines_longer_than_80_chars
+
+library openapi.api;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:collection/collection.dart';
+import 'package:http/http.dart';
+import 'package:intl/intl.dart';
+import 'package:meta/meta.dart';
+
+part 'api_client.dart';
+part 'api_helper.dart';
+part 'api_exception.dart';
+part 'auth/authentication.dart';
+part 'auth/api_key_auth.dart';
+part 'auth/oauth.dart';
+part 'auth/http_basic_auth.dart';
+part 'auth/http_bearer_auth.dart';
+
+part 'api/admin_api.dart';
+part 'api/assessments_api.dart';
+part 'api/auth_api.dart';
+part 'api/chat_api.dart';
+part 'api/checkins_api.dart';
+part 'api/games_api.dart';
+part 'api/journal_api.dart';
+part 'api/medicine_api.dart';
+part 'api/profile_api.dart';
+part 'api/risk_api.dart';
+part 'api/safebox_api.dart';
+part 'api/support_api.dart';
+
+part 'model/auth_response.dart';
+part 'model/auth_response_user.dart';
+part 'model/emergency_support.dart';
+part 'model/emergency_support_emergency_contacts_inner.dart';
+part 'model/emergency_support_helplines_inner.dart';
+part 'model/game.dart';
+part 'model/inline_object.dart';
+part 'model/inline_object_error.dart';
+part 'model/login_request.dart';
+part 'model/me.dart';
+part 'model/me_allergies_inner.dart';
+part 'model/me_current_medicines_inner.dart';
+part 'model/me_emergency_contacts_inner.dart';
+part 'model/onboarding_request.dart';
+part 'model/onboarding_request_about.dart';
+part 'model/onboarding_request_about_current_medicines_inner.dart';
+part 'model/onboarding_request_baseline.dart';
+part 'model/onboarding_request_baseline_answers_inner.dart';
+part 'model/onboarding_request_consent.dart';
+part 'model/onboarding_request_personalize.dart';
+part 'model/onboarding_request_personalize_emergency_contact.dart';
+part 'model/patient_profile.dart';
+part 'model/profile_update.dart';
+part 'model/question.dart';
+part 'model/question_set.dart';
+part 'model/refresh200_response.dart';
+part 'model/refresh_request.dart';
+part 'model/register_device_request.dart';
+part 'model/register_request.dart';
+part 'model/submit_onboarding201_response.dart';
+part 'model/submit_onboarding201_response_assessment.dart';
+part 'model/support_event.dart';
+
+
+/// An [ApiClient] instance that uses the default values obtained from
+/// the OpenAPI specification file.
+var defaultApiClient = ApiClient();
+
+const _delimiters = {'csv': ',', 'ssv': ' ', 'tsv': '\t', 'pipes': '|'};
+const _dateEpochMarker = 'epoch';
+const _deepEquality = DeepCollectionEquality();
+final _dateFormatter = DateFormat('yyyy-MM-dd');
+final _regList = RegExp(r'^List<(.*)>$');
+final _regSet = RegExp(r'^Set<(.*)>$');
+final _regMap = RegExp(r'^Map<String,(.*)>$');
+
+bool _isEpochMarker(String? pattern) => pattern == _dateEpochMarker || pattern == '/$_dateEpochMarker/';

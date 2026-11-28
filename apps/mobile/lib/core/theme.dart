@@ -1,0 +1,61 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'i18n.dart';
+
+/// Calm palette shared with the web portal: sage primary, warm sand, soft rose for support.
+class MpColors {
+  static const sage = Color(0xFF2F6F6A);
+  static const sageLight = Color(0xFFDCEBE6);
+  static const sand = Color(0xFFFBF9F5);
+  static const rose = Color(0xFFA8443A);
+  static const roseLight = Color(0xFFFDF3F2);
+}
+
+ThemeData buildTheme(Brightness brightness) {
+  final scheme = ColorScheme.fromSeed(
+    seedColor: MpColors.sage,
+    brightness: brightness,
+    surface: brightness == Brightness.light ? MpColors.sand : const Color(0xFF12161A),
+  );
+  final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(18));
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: scheme.surface,
+    visualDensity: VisualDensity.standard,
+    // Large touch targets everywhere (≥ 48dp, primary actions 56dp).
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(minimumSize: const Size(64, 56), shape: rounded, textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(minimumSize: const Size(64, 56), shape: rounded, textStyle: const TextStyle(fontSize: 17)),
+    ),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(minimumSize: const Size(48, 48))),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: brightness == Brightness.light ? Colors.white : const Color(0xFF1D2329),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    ),
+    chipTheme: ChipThemeData(shape: rounded, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10), labelStyle: const TextStyle(fontSize: 16)),
+    textTheme: const TextTheme(bodyLarge: TextStyle(fontSize: 17, height: 1.5), bodyMedium: TextStyle(fontSize: 16, height: 1.5)),
+  );
+}
+
+class ThemeModeNotifier extends Notifier<ThemeMode> {
+  @override
+  ThemeMode build() => switch (ref.read(prefsProvider).getString('mp.theme')) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
+
+  void set(ThemeMode mode) {
+    state = mode;
+    ref.read(prefsProvider).setString('mp.theme', mode.name);
+  }
+}
+
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);

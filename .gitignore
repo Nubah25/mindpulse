@@ -9,3 +9,6 @@ __pycache__/
 .venv/
 build/
 .dart_tool/
+test-results/
+playwright-report/
+.api-smoke.log

@@ -1,0 +1,59 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mindpulse_api/api.dart';
+
+import '../features/auth/auth_screen.dart';
+import '../features/home/home_shell.dart';
+import '../features/home/today_screen.dart';
+import '../features/onboarding/onboarding_screen.dart';
+import '../features/settings/settings_screen.dart';
+import '../features/support/emergency_screen.dart';
+import 'session.dart';
+
+/// Bridges Riverpod session changes into go_router's refreshListenable.
+class _SessionListenable extends ChangeNotifier {
+  _SessionListenable(Ref ref) {
+    ref.listen(sessionProvider, (_, __) => notifyListeners());
+  }
+}
+
+String? redirectFor(AsyncValue<Me?> session, String location) {
+  if (session.isLoading && !session.hasValue) return location == '/splash' ? null : '/splash';
+  final me = session.valueOrNull;
+  final public = location == '/login' || location == '/register';
+  if (me == null) return public ? null : '/login';
+  if (me.role != 'patient') return location == '/staff' ? null : '/staff';
+  if (!me.onboarded) return location == '/onboarding' ? null : '/onboarding';
+  if (public || location == '/splash' || location == '/onboarding' || location == '/staff') return '/today';
+  return null;
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  return GoRouter(
+    initialLocation: '/splash',
+    refreshListenable: _SessionListenable(ref),
+    redirect: (context, state) => redirectFor(ref.read(sessionProvider), state.matchedLocation),
+    routes: [
+      GoRoute(path: '/splash', builder: (_, __) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
+      GoRoute(path: '/login', builder: (_, __) => const AuthScreen(register: false)),
+      GoRoute(path: '/register', builder: (_, __) => const AuthScreen(register: true)),
+      GoRoute(path: '/onboarding', builder: (_, __) => const OnboardingScreen()),
+      GoRoute(path: '/staff', builder: (_, __) => const StaffNotice()),
+      GoRoute(
+        path: '/support',
+        pageBuilder: (_, state) => MaterialPage(fullscreenDialog: true, child: EmergencyScreen(eventId: state.uri.queryParameters['event'])),
+      ),
+      ShellRoute(
+        builder: (_, state, child) => HomeShell(location: state.matchedLocation, child: child),
+        routes: [
+          GoRoute(path: '/today', builder: (_, __) => const TodayScreen()),
+          GoRoute(path: '/checkin', builder: (_, __) => const ComingSoon(titleKey: 'nav.checkin', phase: 4)),
+          GoRoute(path: '/journal', builder: (_, __) => const ComingSoon(titleKey: 'nav.journal', phase: 4)),
+          GoRoute(path: '/chat', builder: (_, __) => const ComingSoon(titleKey: 'nav.chat', phase: 3)),
+          GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
+        ],
+      ),
+    ],
+  );
+});
