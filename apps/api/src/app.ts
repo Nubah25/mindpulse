@@ -1,0 +1,37 @@
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import fs from 'fs';
+import path from 'path';
+import YAML from 'yaml';
+import swaggerUi from 'swagger-ui-express';
+import { env } from './lib/env';
+import { errorHandler, HttpError } from './lib/errors';
+import { authRouter } from './routes/auth';
+import { meRouter } from './routes/me';
+
+export function createApp() {
+  const app = express();
+  app.set('trust proxy', 1);
+  app.use(helmet());
+  app.use(cors({ origin: env.WEB_ORIGIN.split(','), credentials: true }));
+  app.use(express.json({ limit: '1mb' }));
+
+  app.get('/health', (_req, res) => res.json({ ok: true }));
+
+  const specPath = path.resolve(__dirname, '../../../packages/api-contract/openapi.yaml');
+  if (fs.existsSync(specPath)) {
+    const spec = YAML.parse(fs.readFileSync(specPath, 'utf8'));
+    app.get('/api/v1/openapi.json', (_req, res) => res.json(spec));
+    app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(spec));
+  }
+
+  const v1 = express.Router();
+  v1.use(authRouter);
+  v1.use(meRouter);
+  app.use('/api/v1', v1);
+
+  app.use((_req, _res, next) => next(new HttpError(404, 'Not found', 'not_found')));
+  app.use(errorHandler);
+  return app;
+}

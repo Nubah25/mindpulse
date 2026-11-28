@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+*.log
+.pgdata/
+.pgdata-test/
+uploads/
+__pycache__/
+.venv/
+build/
+.dart_tool/

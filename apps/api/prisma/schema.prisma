@@ -1,0 +1,696 @@
+// MindPulse — single source of truth for mobile + web.
+// Sensitive text columns (journal text/transcript, chat content, game free text, notes)
+// hold AES-256-GCM ciphertext produced by src/lib/crypto.ts — never plaintext.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum Role {
+  patient
+  admin
+  pharmacist_reviewer
+}
+
+enum UserStatus {
+  active
+  suspended
+  deleted
+}
+
+enum Occupation {
+  student
+  work
+  other
+}
+
+enum PriorDiagnosis {
+  yes
+  no
+  prefer_not
+}
+
+enum Platform {
+  android
+  ios
+  web
+}
+
+enum QuestionSetType {
+  daily
+  weekly
+  baseline
+  monthly_phq9
+  monthly_gad7
+  monthly_extra
+}
+
+enum AnswerType {
+  slider
+  faces
+  choice
+  likert_0_3
+  yes_no
+}
+
+enum CheckinKind {
+  daily
+  weekly
+}
+
+enum Source {
+  mobile
+  web
+}
+
+enum AssessmentKind {
+  baseline
+  monthly
+}
+
+enum Verdict {
+  improving
+  stable
+  worsening
+}
+
+enum JournalType {
+  text
+  voice
+}
+
+enum ChatRole {
+  user
+  assistant
+  system
+}
+
+enum RiskBand {
+  low
+  moderate
+  high
+}
+
+enum SupportTrigger {
+  high_daily_risk
+  weekly_worse
+  weekly_q5
+  phq9_item9
+  severe_baseline
+  crisis_words
+  late_night_distress
+}
+
+enum SupportLevel {
+  comfort
+  extra_support
+  emergency
+}
+
+enum SafeBoxKind {
+  photo
+  voice
+  playlist
+  note
+}
+
+enum MedicineStatus {
+  draft
+  in_review
+  approved
+  retired
+}
+
+enum ReminderStatus {
+  pending
+  taken
+  skipped
+  missed
+}
+
+enum Language {
+  en
+  bn
+}
+
+enum ModerationStatus {
+  open
+  reviewed
+  dismissed
+}
+
+// ───────────────────────── Identity & profile ─────────────────────────
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  role         Role       @default(patient)
+  status       UserStatus @default(active)
+  lastLoginAt  DateTime?  @map("last_login_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  deletedAt    DateTime?  @map("deleted_at")
+
+  profile           PatientProfile?
+  allergies         Allergy[]
+  currentMedicines  CurrentMedicine[]
+  emergencyContacts EmergencyContact[]
+  devices           Device[]
+  refreshTokens     RefreshToken[]
+  checkins          Checkin[]
+  assessments       Assessment[]
+  journalEntries    JournalEntry[]
+  gameSessions      GameSession[]
+  chatConversations ChatConversation[]
+  dailyRisk         DailyRiskIndex[]
+  supportEvents     SupportEvent[]
+  safeboxItems      SafeboxItemMeta[]
+  medSuggestions    MedicineSuggestion[]
+  prescriptions     UserPrescription[]
+  reviewedMedicines MedicineLibrary[]  @relation("ReviewedBy")
+  auditLogs         AuditLog[]         @relation("AuditActor")
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash")
+  familyId   String    @map("family_id") @db.Uuid
+  expiresAt  DateTime  @map("expires_at")
+  revokedAt  DateTime? @map("revoked_at")
+  replacedBy String?   @map("replaced_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model PatientProfile {
+  userId              String          @id @map("user_id") @db.Uuid
+  displayName         String          @map("display_name")
+  age                 Int?
+  occupation          Occupation?
+  usualSleepHours     Float?          @map("usual_sleep_hours")
+  supportPersonNote   String?         @map("support_person_note")
+  priorDiagnosis      PriorDiagnosis? @map("prior_diagnosis")
+  helpGoals           String[]        @map("help_goals")
+  preferredGames      String[]        @map("preferred_games")
+  reminderTime        String?         @map("reminder_time") // "HH:mm" local
+  timezone            String          @default("Asia/Dhaka")
+  country             String          @default("BD")
+  language            Language        @default(en)
+  consentStoreVoice   Boolean         @default(false) @map("consent_store_voice_audio")
+  consentShareCounsel Boolean         @default(false) @map("consent_share_with_counselor")
+  consentAnalytics    Boolean         @default(false) @map("consent_analytics_opt_in")
+  onboardedAt         DateTime?       @map("onboarded_at")
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("patient_profiles")
+}
+
+model Allergy {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("allergies")
+}
+
+model CurrentMedicine {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("current_medicines")
+}
+
+model EmergencyContact {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String
+  phone     String
+  relation  String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("emergency_contacts")
+}
+
+model Device {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  platform   Platform
+  fcmToken   String   @unique @map("fcm_token")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("devices")
+}
+
+// ───────────────────────── Assessments & check-ins ─────────────────────────
+
+model QuestionSet {
+  id        String          @id @default(uuid()) @db.Uuid
+  type      QuestionSetType
+  version   Int
+  isActive  Boolean         @default(false) @map("is_active")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+
+  questions Question[]
+  checkins  Checkin[]
+
+  @@unique([type, version])
+  @@map("question_sets")
+}
+
+model Question {
+  id           String     @id @default(uuid()) @db.Uuid
+  setId        String     @map("set_id") @db.Uuid
+  order        Int
+  key          String // stable semantic key, e.g. "sleep_hours", "phq9_9", "weekly_q5"
+  text         String
+  textBn       String?    @map("text_bn")
+  answerType   AnswerType @map("answer_type")
+  options      Json?
+  isSafetyItem Boolean    @default(false) @map("is_safety_item")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  set               QuestionSet        @relation(fields: [setId], references: [id], onDelete: Restrict)
+  checkinAnswers    CheckinAnswer[]
+  assessmentAnswers AssessmentAnswer[]
+
+  @@unique([setId, order])
+  @@map("questions")
+}
+
+model Checkin {
+  id          String      @id @default(uuid()) @db.Uuid
+  userId      String      @map("user_id") @db.Uuid
+  setId       String      @map("set_id") @db.Uuid
+  kind        CheckinKind
+  submittedAt DateTime    @default(now()) @map("submitted_at")
+  source      Source
+  totalScore  Float       @map("total_score")
+  band        String?
+  trend       Verdict?
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  set     QuestionSet     @relation(fields: [setId], references: [id])
+  answers CheckinAnswer[]
+
+  @@index([userId, createdAt])
+  @@index([userId, kind, submittedAt])
+  @@map("checkins")
+}
+
+model CheckinAnswer {
+  id         String   @id @default(uuid()) @db.Uuid
+  checkinId  String   @map("checkin_id") @db.Uuid
+  questionId String   @map("question_id") @db.Uuid
+  value      Json
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  checkin  Checkin  @relation(fields: [checkinId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id])
+
+  @@map("checkin_answers")
+}
+
+model Assessment {
+  id           String         @id @default(uuid()) @db.Uuid
+  userId       String         @map("user_id") @db.Uuid
+  kind         AssessmentKind
+  phq9Score    Int            @map("phq9_score")
+  gad7Score    Int            @map("gad7_score")
+  phq9Item9    Int            @map("phq9_item9")
+  severityBand String         @map("severity_band")
+  verdict      Verdict?
+  source       Source         @default(mobile)
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  user    User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers AssessmentAnswer[]
+
+  @@index([userId, createdAt])
+  @@map("assessments")
+}
+
+model AssessmentAnswer {
+  id           String   @id @default(uuid()) @db.Uuid
+  assessmentId String   @map("assessment_id") @db.Uuid
+  questionId   String   @map("question_id") @db.Uuid
+  value        Json
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  question   Question   @relation(fields: [questionId], references: [id])
+
+  @@map("assessment_answers")
+}
+
+// ───────────────────────── Journaling, games, chat ─────────────────────────
+
+model JournalEntry {
+  id               String      @id @default(uuid()) @db.Uuid
+  userId           String      @map("user_id") @db.Uuid
+  type             JournalType
+  text             String? // encrypted
+  transcript       String? // encrypted
+  audioUrl         String?     @map("audio_url") // private storage key, only if consented
+  summary          String? // encrypted, gentle Gemini summary
+  sentimentScore   Float?      @map("sentiment_score")
+  absolutistCount  Int?        @map("absolutist_count")
+  firstPersonRatio Float?      @map("first_person_ratio")
+  pitchVariability Float?      @map("pitch_variability")
+  speechRate       Float?      @map("speech_rate")
+  pauseRatio       Float?      @map("pause_ratio")
+  crisisFlag       Boolean     @default(false) @map("crisis_flag")
+  source           Source      @default(mobile)
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+  deletedAt        DateTime?   @map("deleted_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("journal_entries")
+}
+
+model Game {
+  id        String   @id // breathsync, thought_cloud_sorter, ...
+  title     String
+  titleBn   String?  @map("title_bn")
+  config    Json
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  sessions GameSession[]
+
+  @@map("games")
+}
+
+model GameSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  gameId     String    @map("game_id")
+  startedAt  DateTime  @map("started_at")
+  endedAt    DateTime? @map("ended_at")
+  completed  Boolean   @default(false)
+  localHour  Int       @map("local_hour")
+  metrics    Json
+  freeText   String?   @map("free_text") // encrypted; runs through crisis check
+  crisisFlag Boolean   @default(false) @map("crisis_flag")
+  source     Source    @default(mobile)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game Game @relation(fields: [gameId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([userId, gameId, startedAt])
+  @@map("game_sessions")
+}
+
+model ChatConversation {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  startedAt DateTime @default(now()) @map("started_at")
+  source    Source
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+
+  @@index([userId, createdAt])
+  @@map("chat_conversations")
+}
+
+model ChatMessage {
+  id               String       @id @default(uuid()) @db.Uuid
+  conversationId   String       @map("conversation_id") @db.Uuid
+  role             ChatRole
+  content          String // encrypted
+  riskLevel        String?      @map("risk_level") // none | concern | crisis
+  crisisFlag       Boolean      @default(false) @map("crisis_flag")
+  safeboxItemShown SafeBoxKind? @map("safebox_item_shown")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("chat_messages")
+}
+
+// ───────────────────────── Risk & progress ─────────────────────────
+
+model DailyRiskIndex {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  date          DateTime @db.Date
+  score         Float
+  band          RiskBand
+  components    Json
+  baselineDelta Float?   @map("baseline_delta")
+  modelVersion  String   @default("rules-v1") @map("model_version")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, createdAt])
+  @@map("daily_risk_index")
+}
+
+model SupportEvent {
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  trigger        SupportTrigger
+  level          SupportLevel
+  context        Json?
+  shownAt        DateTime?      @map("shown_at")
+  acknowledgedAt DateTime?      @map("acknowledged_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("support_events")
+}
+
+// ───────────────────────── Safe Box (metadata only) ─────────────────────────
+
+model SafeboxItemMeta {
+  id          String      @id @default(uuid()) @db.Uuid
+  userId      String      @map("user_id") @db.Uuid
+  localItemId String      @map("local_item_id")
+  kind        SafeBoxKind
+  title       String
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, localItemId])
+  @@index([userId, createdAt])
+  @@map("safebox_items_meta")
+}
+
+// ───────────────────────── Medicine ─────────────────────────
+
+model MedicineLibrary {
+  id                       String         @id @default(uuid()) @db.Uuid
+  name                     String
+  category                 String
+  description              String
+  contraindicatedAllergies String[]       @map("contraindicated_allergies")
+  minAge                   Int            @default(18) @map("min_age")
+  interactsWith            String[]       @map("interacts_with")
+  isPrescriptionOnly       Boolean        @default(false) @map("is_prescription_only")
+  status                   MedicineStatus @default(draft)
+  reviewedById             String?        @map("reviewed_by") @db.Uuid
+  reviewedAt               DateTime?      @map("reviewed_at")
+  disclaimer               String         @default("Check with a pharmacist or doctor first.")
+  createdAt                DateTime       @default(now()) @map("created_at")
+  updatedAt                DateTime       @updatedAt @map("updated_at")
+  deletedAt                DateTime?      @map("deleted_at")
+
+  reviewedBy  User?                @relation("ReviewedBy", fields: [reviewedById], references: [id])
+  suggestions MedicineSuggestion[]
+
+  @@map("medicine_library")
+}
+
+model MedicineSuggestion {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  medicineId String   @map("medicine_id") @db.Uuid
+  reason     String
+  shownAt    DateTime @default(now()) @map("shown_at")
+  dismissed  Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  medicine MedicineLibrary @relation(fields: [medicineId], references: [id])
+
+  @@unique([userId, medicineId])
+  @@index([userId, createdAt])
+  @@map("medicine_suggestions")
+}
+
+model UserPrescription {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  name             String
+  doseText         String   @map("dose_text") // free text from the user, never computed
+  schedule         Json // { times: ["08:00","20:00"], days?: [0..6] }
+  prescribedByNote String?  @map("prescribed_by_note")
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reminders MedicineReminder[]
+
+  @@index([userId, createdAt])
+  @@map("user_prescriptions")
+}
+
+model MedicineReminder {
+  id             String         @id @default(uuid()) @db.Uuid
+  prescriptionId String         @map("prescription_id") @db.Uuid
+  scheduledFor   DateTime       @map("scheduled_for")
+  status         ReminderStatus @default(pending)
+  pushedAt       DateTime?      @map("pushed_at")
+  respondedAt    DateTime?      @map("responded_at")
+  source         Source?
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  prescription UserPrescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([prescriptionId, scheduledFor])
+  @@index([status, scheduledFor])
+  @@map("medicine_reminders")
+}
+
+// ───────────────────────── Admin & safety config ─────────────────────────
+
+model CrisisKeyword {
+  id        String   @id @default(uuid()) @db.Uuid
+  phrase    String
+  language  Language
+  severity  Int      @default(3) // 1 concern … 3 crisis
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([phrase, language])
+  @@map("crisis_keywords")
+}
+
+model Helpline {
+  id        String   @id @default(uuid()) @db.Uuid
+  country   String
+  name      String
+  phone     String
+  hours     String
+  isActive  Boolean  @default(true) @map("is_active")
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("helplines")
+}
+
+model ModerationFlag {
+  id          String           @id @default(uuid()) @db.Uuid
+  userId      String?          @map("user_id") @db.Uuid
+  sourceType  String           @map("source_type") // journal | chat | game
+  sourceId    String           @map("source_id") @db.Uuid
+  reason      String
+  status      ModerationStatus @default(open)
+  reviewedBy  String?          @map("reviewed_by") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("moderation_flags")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  details    Json?
+  ip         String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, createdAt])
+  @@map("audit_logs")
+}
+
+model ModelReport {
+  id        String   @id @default(uuid()) @db.Uuid
+  modelName String   @map("model_name")
+  version   String
+  trainedAt DateTime @map("trained_at")
+  metrics   Json
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("model_reports")
+}

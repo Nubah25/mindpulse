@@ -1,0 +1,241 @@
+/**
+ * Dev/demo seed. Wipes ALL data and recreates it. Refuses to run in production.
+ *   npm run seed
+ */
+import 'dotenv/config';
+import { randomUUID } from 'crypto';
+import bcrypt from 'bcryptjs';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { encrypt } from '../src/lib/crypto';
+import { riskBand, routineScore, scoreWeekly, weeklyTrend, phq9Band, gad7Band, monthlyVerdict, type YesSomeNo } from '../src/scoring';
+import { CRISIS_KEYWORDS, GAMES, HELPLINES, MEDICINES, QUESTION_SETS } from './seed-data';
+
+const prisma = new PrismaClient();
+export const DEMO_PASSWORD = 'MindPulse!2026';
+const DAYS = 42;
+
+// Deterministic PRNG so demo charts look the same on every machine.
+let seed = 299;
+const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const noise = (amp: number) => (rand() * 2 - 1) * amp;
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+const pick = <T>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)];
+const daysAgo = (n: number, hour = 21) => {
+  const d = new Date();
+  d.setUTCHours(hour - 6, Math.floor(rand() * 59), 0, 0); // hour in Asia/Dhaka (UTC+6)
+  d.setUTCDate(d.getUTCDate() - n);
+  return d;
+};
+/** Spread `total` over `n` items of 0–3 (optionally forcing the last item to 0). */
+function distribute(total: number, n: number, lastZero = false) {
+  const items = Array(n).fill(0);
+  const slots = lastZero ? n - 1 : n;
+  let left = clamp(total, 0, slots * 3);
+  while (left > 0) {
+    const i = Math.floor(rand() * slots);
+    if (items[i] < 3) { items[i]++; left--; }
+  }
+  return items;
+}
+
+async function wipe() {
+  const tables = await prisma.$queryRaw<{ tablename: string }[]>`
+    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+  await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} CASCADE`);
+}
+
+async function seedStatic() {
+  const sets: Record<string, { id: string; questions: { id: string; key: string }[] }> = {};
+  for (const s of QUESTION_SETS) {
+    const set = await prisma.questionSet.create({
+      data: {
+        type: s.type, version: 1, isActive: true,
+        questions: {
+          create: s.questions.map((q, i) => ({
+            order: i + 1, key: q.key, text: q.text, textBn: q.textBn ?? null, answerType: q.answerType,
+            options: (q.options ?? Prisma.JsonNull) as Prisma.InputJsonValue, isSafetyItem: q.isSafetyItem ?? false,
+          })),
+        },
+      },
+      include: { questions: { orderBy: { order: 'asc' } } },
+    });
+    sets[s.type] = set;
+  }
+  await prisma.game.createMany({ data: GAMES.map((g) => ({ ...g, config: g.config as Prisma.InputJsonValue })) });
+  await prisma.medicineLibrary.createMany({ data: MEDICINES.map((m) => ({ ...m, status: 'draft' as const })) });
+  await prisma.crisisKeyword.createMany({ data: CRISIS_KEYWORDS });
+  await prisma.helpline.createMany({ data: HELPLINES });
+  return sets;
+}
+
+interface Persona {
+  email: string; name: string; age: number; occupation: 'student' | 'work';
+  sleep: number; goals: string[]; games: string[];
+  wellStart: number; wellEnd: number; // 0 = struggling … 1 = well
+  baseline: [number, number]; monthly: [number, number];
+}
+
+const PERSONAS: Persona[] = [
+  { email: 'ayesha@demo.mindpulse.dev', name: 'Ayesha', age: 21, occupation: 'student', sleep: 7.5, goals: ['stress', 'sleep'], games: ['breathsync', 'lantern_drift'], wellStart: 0.35, wellEnd: 0.75, baseline: [14, 12], monthly: [8, 7] },
+  { email: 'rafi@demo.mindpulse.dev', name: 'Rafi', age: 27, occupation: 'work', sleep: 7, goals: ['worry'], games: ['grounding_54321', 'soundscape_weaver'], wellStart: 0.6, wellEnd: 0.62, baseline: [7, 8], monthly: [8, 7] },
+  { email: 'nadia@demo.mindpulse.dev', name: 'Nadia', age: 23, occupation: 'student', sleep: 8, goals: ['low_mood', 'sleep'], games: ['tiny_steps_garden', 'gratitude_constellation'], wellStart: 0.72, wellEnd: 0.4, baseline: [6, 5], monthly: [12, 10] },
+];
+
+const JOURNAL_GOOD = ['Had a calm walk after class and felt lighter.', 'Talked to my sister today, it helped a lot.', 'Finished my assignment early and rested.'];
+const JOURNAL_MID = ['A normal day. Some stress about deadlines but manageable.', 'Felt tired but did most of what I planned.'];
+const JOURNAL_LOW = ['I feel like nothing I do is ever enough.', 'Stayed in my room all day, I always end up like this.', 'Everything feels heavy and I could not focus at all.'];
+
+function gameMetrics(gameId: string, w: number) {
+  const s = 1 - w; // strain
+  switch (gameId) {
+    case 'breathsync': return { completed: rand() > s * 0.5, dropOffSecond: Math.round(60 + w * 120), holdErrorStd: +(0.2 + s * 0.6 + noise(0.05)).toFixed(3) };
+    case 'thought_cloud_sorter': return { accuracyNegative: +(0.6 + w * 0.35).toFixed(2), accuracyBalanced: +(0.55 + w * 0.4).toFixed(2), rtNegativeMs: Math.round(700 + s * 600), rtBalancedMs: Math.round(800 + s * 700), negativeBiasRatio: +(0.8 + s * 0.6).toFixed(2) };
+    case 'echoes_of_joy': return { mismatches: Math.round(2 + s * 6), pairsPerMinute: +(3 + w * 3).toFixed(1) };
+    case 'lantern_drift': return { lanterns: 1 };
+    case 'tiny_steps_garden': return { questsDone: Math.round(1 + w * 2), minutesToComplete: Math.round(60 + s * 300) };
+    case 'perspective_lens': { const pre = Math.round(50 + s * 40); return { preRating: pre, postRating: Math.round(pre - 10 - w * 25), delta: -Math.round(10 + w * 25) }; }
+    case 'grounding_54321': return { interTapMeanMs: Math.round(1800 + s * 2500), interTapStdMs: Math.round(400 + s * 900) };
+    case 'gratitude_constellation': return { firstTagLatencyMs: Math.round(2500 + s * 7000), tagsChosen: Math.round(1 + w * 2) };
+    case 'echo_dialogue': return { selfBlameShare: +(0.1 + s * 0.6).toFixed(2), decisionTimeMs: Math.round(2500 + s * 3000) };
+    default: return { sessionSeconds: Math.round(120 + w * 300), bright: Math.round(w * 3), dark: Math.round(s * 3), social: Math.round(w * 2), solitary: Math.round(s * 3) };
+  }
+}
+
+async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStatic>>, passwordHash: string) {
+  const userId = randomUUID();
+  const signup = daysAgo(DAYS, 19);
+  await prisma.user.create({
+    data: {
+      id: userId, email: p.email, passwordHash, role: 'patient', createdAt: signup,
+      profile: {
+        create: {
+          displayName: p.name, age: p.age, occupation: p.occupation, usualSleepHours: p.sleep,
+          supportPersonNote: 'My older sibling', priorDiagnosis: 'prefer_not', helpGoals: p.goals,
+          preferredGames: p.games, reminderTime: '21:00', timezone: 'Asia/Dhaka', country: 'BD',
+          consentAnalytics: true, onboardedAt: signup,
+        },
+      },
+      emergencyContacts: { create: { name: 'Trusted person', phone: '+8801700000000', relation: 'sibling' } },
+      allergies: p.name === 'Rafi' ? { create: { name: 'fish' } } : undefined,
+    },
+  });
+
+  // Baseline + one monthly assessment.
+  const assessQs = sets.baseline.questions;
+  const mkAssessment = async (kind: 'baseline' | 'monthly', [phq, gad]: [number, number], at: Date, verdict: string | null) => {
+    const phqItems = distribute(phq, 9, true);
+    const gadItems = distribute(gad, 7);
+    await prisma.assessment.create({
+      data: {
+        userId, kind, phq9Score: phq, gad7Score: gad, phq9Item9: 0, severityBand: `${phq9Band(phq)}/${gad7Band(gad)}`,
+        verdict: verdict as never, createdAt: at,
+        answers: { create: [...phqItems, ...gadItems].map((value, i) => ({ questionId: assessQs[i].id, value })) },
+      },
+    });
+  };
+  await mkAssessment('baseline', p.baseline, signup, null);
+  const mv = monthlyVerdict({ phq9: p.monthly[0], gad7: p.monthly[1] }, { phq9: p.baseline[0], gad7: p.baseline[1] });
+  await mkAssessment('monthly', p.monthly, daysAgo(DAYS - 30), mv.verdict);
+
+  const checkins: Prisma.CheckinCreateManyInput[] = [];
+  const answers: Prisma.CheckinAnswerCreateManyInput[] = [];
+  const risk: Prisma.DailyRiskIndexCreateManyInput[] = [];
+  const journal: Prisma.JournalEntryCreateManyInput[] = [];
+  const sessions: Prisma.GameSessionCreateManyInput[] = [];
+  let prevWeekly: number | null = null;
+
+  for (let d = DAYS - 1; d >= 0; d--) {
+    const t = (DAYS - 1 - d) / (DAYS - 1);
+    const w = clamp(p.wellStart + (p.wellEnd - p.wellStart) * t + noise(0.12), 0, 1);
+    const at = daysAgo(d);
+    const missed = rand() < 0.1;
+    let routine = 50;
+
+    if (!missed) {
+      const ans = {
+        sleepHours: Math.round(clamp(p.sleep + noise(3 * (1 - w)), 2, 12) * 2) / 2,
+        mood: clamp(Math.round(1 + w * 4 + noise(0.7)), 1, 5),
+        meals: (rand() < w ? 'yes' : rand() < 0.6 ? 'some' : 'no') as YesSomeNo,
+        activity: (rand() < w ? 'yes' : rand() < 0.6 ? 'some' : 'no') as YesSomeNo,
+        wentOutOrTalked: rand() < 0.3 + w * 0.6,
+      };
+      routine = routineScore(ans, p.sleep).total;
+      const id = randomUUID();
+      checkins.push({ id, userId, setId: sets.daily.id, kind: 'daily', submittedAt: at, createdAt: at, source: rand() < 0.7 ? 'mobile' : 'web', totalScore: routine });
+      const vals = [ans.sleepHours, ans.mood, ans.meals, ans.activity, ans.wentOutOrTalked];
+      sets.daily.questions.forEach((q, i) => answers.push({ checkinId: id, questionId: q.id, value: vals[i] }));
+    }
+
+    if (d % 7 === 0 && d !== DAYS - 1) {
+      const items = distribute(Math.round(clamp((1 - w) * 13 + noise(1.5), 0, 12)), 5, true);
+      const scored = scoreWeekly(items);
+      const id = randomUUID();
+      checkins.push({ id, userId, setId: sets.weekly.id, kind: 'weekly', submittedAt: at, createdAt: at, source: 'mobile', totalScore: scored.total, band: scored.band, trend: weeklyTrend(scored.total, prevWeekly) });
+      sets.weekly.questions.forEach((q, i) => answers.push({ checkinId: id, questionId: q.id, value: items[i] }));
+      prevWeekly = scored.total;
+    }
+
+    if (rand() < 0.3) {
+      const text = w > 0.65 ? pick(JOURNAL_GOOD) : w > 0.45 ? pick(JOURNAL_MID) : pick(JOURNAL_LOW);
+      journal.push({
+        userId, type: 'text', text: encrypt(text), createdAt: at,
+        sentimentScore: +clamp(w * 2 - 1 + noise(0.2), -1, 1).toFixed(2),
+        absolutistCount: w < 0.45 ? 1 + Math.floor(rand() * 2) : 0,
+        firstPersonRatio: +(0.08 + (1 - w) * 0.1).toFixed(3),
+      });
+    }
+
+    const nGames = rand() < 0.55 ? 1 : 0;
+    for (let g = 0; g < nGames; g++) {
+      const gameId = rand() < 0.6 ? pick(p.games) : pick(GAMES).id;
+      const hour = rand() < 0.08 * (1 - w) ? 2 : 18 + Math.floor(rand() * 4);
+      const start = daysAgo(d, hour);
+      sessions.push({
+        userId, gameId, startedAt: start, endedAt: new Date(start.getTime() + (120 + rand() * 300) * 1000),
+        completed: rand() < 0.75 + w * 0.2, localHour: hour, metrics: gameMetrics(gameId, w), createdAt: start,
+      });
+    }
+
+    // Placeholder index for the demo history; the real rules engine (Phase 3) recomputes it.
+    const score = Math.round(clamp(100 - routine + (missed ? 5 : 0) + noise(6), 0, 100));
+    const date = new Date(at); date.setUTCHours(0, 0, 0, 0);
+    risk.push({ userId, date, score, band: riskBand(score), components: { routine: 100 - routine, mood: Math.round((1 - w) * 100), source: 'seed' }, createdAt: at });
+  }
+
+  await prisma.checkin.createMany({ data: checkins });
+  await prisma.checkinAnswer.createMany({ data: answers });
+  await prisma.dailyRiskIndex.createMany({ data: risk });
+  await prisma.journalEntry.createMany({ data: journal });
+  await prisma.gameSession.createMany({ data: sessions });
+  await prisma.safeboxItemMeta.createMany({
+    data: [
+      { userId, localItemId: 'seed-photo-1', kind: 'photo', title: 'Beach trip with friends' },
+      { userId, localItemId: 'seed-note-1', kind: 'note', title: 'Note from a good day' },
+    ],
+  });
+  return { checkins: checkins.length, journal: journal.length, sessions: sessions.length };
+}
+
+async function main() {
+  if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force')) {
+    throw new Error('Refusing to wipe a production database. Pass --force if you really mean it.');
+  }
+  await wipe();
+  const sets = await seedStatic();
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  await prisma.user.createMany({
+    data: [
+      { email: 'admin@mindpulse.dev', passwordHash, role: 'admin' },
+      { email: 'reviewer@mindpulse.dev', passwordHash, role: 'pharmacist_reviewer' },
+    ],
+  });
+  for (const p of PERSONAS) {
+    const r = await seedPersona(p, sets, passwordHash);
+    console.log(`  ${p.email}: ${r.checkins} check-ins, ${r.journal} journal entries, ${r.sessions} game sessions`);
+  }
+  console.log(`Seed complete. All demo accounts use password: ${DEMO_PASSWORD}`);
+}
+
+main()
+  .catch((e) => { console.error(e); process.exit(1); })
+  .finally(() => prisma.$disconnect());

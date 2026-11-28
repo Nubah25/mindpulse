@@ -1,0 +1,297 @@
+openapi: 3.1.0
+info:
+  title: MindPulse API
+  version: 0.1.0
+  description: |
+    Shared REST API for the MindPulse mobile app and web portal. PostgreSQL is the single
+    source of truth; neither client talks to the database directly.
+
+    **Clinical disclaimer:** MindPulse supports wellbeing. It does not diagnose and does not
+    replace a doctor.
+
+    Operations tagged `x-status: planned` are part of the contract but not implemented yet.
+    Every write response may include `supportEvent` when it triggered support.
+servers:
+  - url: http://localhost:4000/api/v1
+security:
+  - bearerAuth: []
+
+tags:
+  - name: auth
+  - name: profile
+  - name: checkins
+  - name: assessments
+  - name: journal
+  - name: games
+  - name: chat
+  - name: risk
+  - name: support
+  - name: safebox
+  - name: medicine
+  - name: admin
+
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                displayName: { type: string, maxLength: 60 }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refresh
+      security: []
+      description: Rotates the refresh token. Re-using an old token revokes the whole token family.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RefreshRequest' } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, refreshToken]
+                properties:
+                  accessToken: { type: string }
+                  refreshToken: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RefreshRequest' } } }
+      responses:
+        '204': { description: Logged out }
+  /devices:
+    post:
+      tags: [auth]
+      operationId: registerDevice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform, fcmToken]
+              properties:
+                platform: { type: string, enum: [android, ios, web] }
+                fcmToken: { type: string }
+      responses:
+        '201': { description: Registered }
+
+  /me/profile:
+    get:
+      tags: [profile]
+      operationId: getProfile
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+    put:
+      tags: [profile]
+      operationId: updateProfile
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ProfileUpdate' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /me/onboarding:
+    post: { tags: [profile], operationId: submitOnboarding, x-status: planned, description: 'All three sign-up sections in one transaction; creates the baseline assessment. Severe baseline or PHQ-9 item 9 > 0 returns an emergency supportEvent.', responses: { '201': { description: Created } } }
+
+  /checkins/next:
+    get: { tags: [checkins], operationId: getNextCheckin, x-status: planned, parameters: [{ name: kind, in: query, required: true, schema: { type: string, enum: [daily, weekly] } }], responses: { '200': { description: Active questions and whether a check-in is due } } }
+  /checkins:
+    get: { tags: [checkins], operationId: listCheckins, x-status: planned, responses: { '200': { description: OK } } }
+    post: { tags: [checkins], operationId: submitCheckin, x-status: planned, description: 'Weekly Q5 > 0 returns an emergency supportEvent.', responses: { '201': { description: Created } } }
+  /assessments/due:
+    get: { tags: [assessments], operationId: getDueAssessments, x-status: planned, responses: { '200': { description: OK } } }
+  /assessments:
+    get: { tags: [assessments], operationId: listAssessments, x-status: planned, responses: { '200': { description: OK } } }
+    post: { tags: [assessments], operationId: submitAssessment, x-status: planned, responses: { '201': { description: Created } } }
+  /journal/text:
+    post: { tags: [journal], operationId: createTextJournal, x-status: planned, responses: { '201': { description: Created } } }
+  /journal/voice:
+    post: { tags: [journal], operationId: createVoiceJournal, x-status: planned, description: 'Multipart, audio ≤ 60 s. Returns transcript and a gentle summary.', responses: { '201': { description: Created } } }
+  /journal:
+    get: { tags: [journal], operationId: listJournal, x-status: planned, responses: { '200': { description: OK } } }
+  /journal/{id}:
+    delete: { tags: [journal], operationId: deleteJournal, x-status: planned, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: Deleted } } }
+  /journal/{id}/audio:
+    delete: { tags: [journal], operationId: deleteJournalAudio, x-status: planned, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: Deleted } } }
+  /games:
+    get: { tags: [games], operationId: listGames, x-status: planned, responses: { '200': { description: OK } } }
+  /games/{id}/sessions:
+    get: { tags: [games], operationId: listGameSessions, x-status: planned, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK } } }
+    post: { tags: [games], operationId: createGameSession, x-status: planned, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '201': { description: Created } } }
+  /chat/conversations:
+    post: { tags: [chat], operationId: createConversation, x-status: planned, responses: { '201': { description: Created } } }
+  /chat/conversations/{id}:
+    get: { tags: [chat], operationId: getConversation, x-status: planned, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK } } }
+  /chat/conversations/{id}/messages:
+    post: { tags: [chat], operationId: sendChatMessage, x-status: planned, description: 'Crisis pipeline runs before the LLM call. Supports SSE (Accept text/event-stream).', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: Reply } } }
+  /risk/daily:
+    get: { tags: [risk], operationId: getDailyRisk, x-status: planned, responses: { '200': { description: OK } } }
+  /reports/weekly:
+    get: { tags: [risk], operationId: getWeeklyReport, x-status: planned, responses: { '200': { description: OK } } }
+  /reports/monthly:
+    get: { tags: [risk], operationId: getMonthlyReport, x-status: planned, responses: { '200': { description: OK } } }
+  /reports/export.pdf:
+    get: { tags: [risk], operationId: exportReportPdf, x-status: planned, responses: { '200': { description: PDF, content: { application/pdf: {} } } } }
+  /support/emergency:
+    get: { tags: [support], operationId: getEmergencySupport, x-status: planned, responses: { '200': { description: Helplines, emergency contacts, Safe Box flag } } }
+  /support/events/{id}/ack:
+    post: { tags: [support], operationId: ackSupportEvent, x-status: planned, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: Acknowledged } } }
+  /safebox/meta:
+    get: { tags: [safebox], operationId: listSafeboxMeta, x-status: planned, responses: { '200': { description: OK } } }
+    post: { tags: [safebox], operationId: createSafeboxMeta, x-status: planned, responses: { '201': { description: Created } } }
+  /safebox/meta/{id}:
+    delete: { tags: [safebox], operationId: deleteSafeboxMeta, x-status: planned, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: Deleted } } }
+  /medicine/suggestions:
+    get: { tags: [medicine], operationId: listMedicineSuggestions, x-status: planned, responses: { '200': { description: 'Approved, safety-filtered suggestions only' } } }
+  /medicine/suggestions/{id}/dismiss:
+    post: { tags: [medicine], operationId: dismissMedicineSuggestion, x-status: planned, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: Dismissed } } }
+  /medicine/prescriptions:
+    get: { tags: [medicine], operationId: listPrescriptions, x-status: planned, responses: { '200': { description: OK } } }
+    post: { tags: [medicine], operationId: createPrescription, x-status: planned, responses: { '201': { description: Created } } }
+  /medicine/prescriptions/{id}:
+    put: { tags: [medicine], operationId: updatePrescription, x-status: planned, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK } } }
+    delete: { tags: [medicine], operationId: deletePrescription, x-status: planned, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: Deleted } } }
+  /medicine/reminders/{id}:
+    post: { tags: [medicine], operationId: respondReminder, x-status: planned, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK } } }
+  /medicine/adherence:
+    get: { tags: [medicine], operationId: getAdherence, x-status: planned, responses: { '200': { description: OK } } }
+  /admin/question-sets:
+    get: { tags: [admin], operationId: adminListQuestionSets, x-status: planned, responses: { '200': { description: OK } } }
+    post: { tags: [admin], operationId: adminCreateQuestionSetVersion, x-status: planned, responses: { '201': { description: Created } } }
+  /admin/games/{id}/config:
+    put: { tags: [admin], operationId: adminUpdateGameConfig, x-status: planned, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK } } }
+  /admin/medicine-library:
+    get: { tags: [admin], operationId: adminListMedicine, x-status: planned, responses: { '200': { description: OK } } }
+    post: { tags: [admin], operationId: adminCreateMedicine, x-status: planned, responses: { '201': { description: Created } } }
+  /admin/medicine-library/{id}/submit-review:
+    post: { tags: [admin], operationId: adminSubmitMedicineReview, x-status: planned, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK } } }
+  /admin/medicine-library/{id}/approve:
+    post: { tags: [admin], operationId: reviewerApproveMedicine, x-status: planned, description: 'Requires role pharmacist_reviewer.', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK } } }
+  /admin/crisis-keywords:
+    get: { tags: [admin], operationId: adminListCrisisKeywords, x-status: planned, responses: { '200': { description: OK } } }
+  /admin/helplines:
+    get: { tags: [admin], operationId: adminListHelplines, x-status: planned, responses: { '200': { description: OK } } }
+  /admin/analytics:
+    get: { tags: [admin], operationId: adminAnalytics, x-status: planned, description: 'Anonymised aggregates; groups under 10 users are hidden.', responses: { '200': { description: OK } } }
+  /admin/moderation:
+    get: { tags: [admin], operationId: adminModeration, x-status: planned, responses: { '200': { description: OK } } }
+  /admin/model-reports:
+    get: { tags: [admin], operationId: adminModelReports, x-status: planned, responses: { '200': { description: OK } } }
+  /admin/audit-logs:
+    get: { tags: [admin], operationId: adminAuditLogs, x-status: planned, responses: { '200': { description: OK } } }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string } }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+                  issues: { type: array, items: {} }
+  schemas:
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties: { refreshToken: { type: string } }
+    AuthResponse:
+      type: object
+      required: [user, accessToken, refreshToken]
+      properties:
+        user:
+          type: object
+          required: [id, email, role, onboarded]
+          properties:
+            id: { type: string, format: uuid }
+            email: { type: string }
+            role: { type: string, enum: [patient, admin, pharmacist_reviewer] }
+            onboarded: { type: boolean }
+        accessToken: { type: string, description: 'JWT, 15 minutes' }
+        refreshToken: { type: string, description: 'Opaque, rotates on every refresh' }
+    ProfileUpdate:
+      type: object
+      properties:
+        displayName: { type: string }
+        age: { type: integer, minimum: 13 }
+        occupation: { type: string, enum: [student, work, other] }
+        usualSleepHours: { type: number }
+        supportPersonNote: { type: [string, 'null'] }
+        priorDiagnosis: { type: string, enum: [yes, no, prefer_not] }
+        helpGoals: { type: array, items: { type: string, enum: [stress, low_mood, sleep, worry] } }
+        preferredGames: { type: array, items: { type: string } }
+        reminderTime: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        timezone: { type: string }
+        country: { type: string, minLength: 2, maxLength: 2 }
+        language: { type: string, enum: [en, bn] }
+        consentStoreVoice: { type: boolean }
+        consentShareCounsel: { type: boolean }
+        consentAnalytics: { type: boolean }
+    Me:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        role: { type: string }
+        profile: { type: [object, 'null'] }
+        allergies: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string } } } }
+        currentMedicines: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, notes: { type: [string, 'null'] } } } }
+        emergencyContacts: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, phone: { type: string }, relation: { type: [string, 'null'] } } } }
+    SupportEvent:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        trigger: { type: string, enum: [high_daily_risk, weekly_worse, weekly_q5, phq9_item9, severe_baseline, crisis_words, late_night_distress] }
+        level: { type: string, enum: [comfort, extra_support, emergency] }

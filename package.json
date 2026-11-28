@@ -1,0 +1,10 @@
+{
+  "name": "mindpulse",
+  "private": true,
+  "workspaces": ["apps/api", "apps/web"],
+  "scripts": {
+    "db:dev": "npm run db:dev -w apps/api",
+    "dev:api": "npm run dev -w apps/api",
+    "test:api": "npm test -w apps/api"
+  }
+}

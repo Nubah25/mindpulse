@@ -1,0 +1,47 @@
+name: mindpulse
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mindpulse
+      POSTGRES_PASSWORD: mindpulse
+      POSTGRES_DB: mindpulse
+      POSTGRES_INITDB_ARGS: --encoding=UTF8
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data, ./init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mindpulse"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  ai:
+    build: ../apps/ai
+    ports: ["8000:8000"]
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://mindpulse:mindpulse@postgres:5432/mindpulse?schema=public
+      REDIS_URL: redis://redis:6379
+      AI_SERVICE_URL: http://ai:8000
+    ports: ["4000:4000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+      ai: { condition: service_started }
+
+  web:
+    profiles: ["web"] # enabled once apps/web lands (Phase 2)
+    build: ../apps/web
+    ports: ["5173:80"]
+    depends_on: [api]
+
+volumes:
+  pgdata:
