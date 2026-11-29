@@ -16,9 +16,9 @@ jobs:
       JWT_REFRESH_SECRET: ci-refresh-secret-16-chars
       ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx prisma generate
         working-directory: apps/api
@@ -27,21 +27,26 @@ jobs:
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run lint -w apps/web
       - run: npm run build -w apps/web
   mobile:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with: { channel: stable }
       - run: flutter pub get
         working-directory: apps/mobile
-      - run: flutter analyze
+      # Infos (e.g. Flutter 3.47+ deprecating package:flutter/material.dart) are reported but don't fail the build.
+      - run: flutter analyze --no-fatal-infos
         working-directory: apps/mobile
       - run: flutter test
         working-directory: apps/mobile
+      - run: flutter analyze --no-fatal-infos
+        working-directory: packages/games
+      - run: flutter test
+        working-directory: packages/games
