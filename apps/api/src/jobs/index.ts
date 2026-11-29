@@ -1,0 +1,38 @@
+/**
+ * Scheduled jobs (spec §10). node-cron for the minimum version; each job is a
+ * plain async function so it can be called from tests or moved to BullMQ later.
+ */
+import cron from 'node-cron';
+import { prisma } from '../lib/prisma';
+import { addDays, dateOnly, localParts, ymd } from '../lib/time';
+import { computeDailyRisk } from '../risk/engine';
+
+/** Nightly risk index at 02:30 in each user's own time zone, for the day that just ended. */
+export async function runNightlyRisk(now = new Date()) {
+  const patients = await prisma.patientProfile.findMany({
+    where: { onboardedAt: { not: null }, user: { status: 'active' } },
+    select: { userId: true, timezone: true },
+  });
+  let computed = 0;
+  for (const p of patients) {
+    const local = localParts(p.timezone || 'Asia/Dhaka', now);
+    if (local.hour !== 2) continue;
+    const yesterday = ymd(addDays(dateOnly(local.date), -1));
+    try {
+      if (await computeDailyRisk(p.userId, yesterday)) computed++;
+    } catch (e) {
+      console.error(`nightly risk failed for ${p.userId}`, e);
+    }
+  }
+  return computed;
+}
+
+export function startJobs() {
+  // Every hour at :30 → covers 02:30 local for every time zone with whole-hour offsets.
+  cron.schedule('30 * * * *', () => {
+    runNightlyRisk()
+      .then((n) => n && console.log(`[jobs] nightly risk computed for ${n} user(s)`))
+      .catch((e) => console.error('[jobs] nightly risk', e));
+  });
+  console.log('[jobs] scheduled: nightly risk index (02:30 local)');
+}

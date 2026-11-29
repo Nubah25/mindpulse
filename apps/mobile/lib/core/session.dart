@@ -39,6 +39,8 @@ class Api {
     checkins = CheckinsApi(client);
     games = GamesApi(client);
     support = SupportApi(client);
+    chat = ChatApi(client);
+    risk = RiskApi(client);
   }
 
   final TokenStore _store;
@@ -49,6 +51,8 @@ class Api {
   late final CheckinsApi checkins;
   late final GamesApi games;
   late final SupportApi support;
+  late final ChatApi chat;
+  late final RiskApi risk;
 
   String? _accessToken;
   Future<bool>? _refreshing;

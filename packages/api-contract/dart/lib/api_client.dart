@@ -183,10 +183,26 @@ class ApiClient {
           return valueString == 'true' || valueString == '1';
         case 'DateTime':
           return value is DateTime ? value : DateTime.tryParse(value);
+        case 'AdminUpdateGameConfigRequest':
+          return AdminUpdateGameConfigRequest.fromJson(value);
         case 'AuthResponse':
           return AuthResponse.fromJson(value);
         case 'AuthResponseUser':
           return AuthResponseUser.fromJson(value);
+        case 'ChatMessage':
+          return ChatMessage.fromJson(value);
+        case 'ChatReply':
+          return ChatReply.fromJson(value);
+        case 'Conversation':
+          return Conversation.fromJson(value);
+        case 'ConversationSummary':
+          return ConversationSummary.fromJson(value);
+        case 'CreateConversationRequest':
+          return CreateConversationRequest.fromJson(value);
+        case 'CrisisKeyword':
+          return CrisisKeyword.fromJson(value);
+        case 'CrisisKeywordInput':
+          return CrisisKeywordInput.fromJson(value);
         case 'EmergencySupport':
           return EmergencySupport.fromJson(value);
         case 'EmergencySupportEmergencyContactsInner':
@@ -195,6 +211,18 @@ class ApiClient {
           return EmergencySupportHelplinesInner.fromJson(value);
         case 'Game':
           return Game.fromJson(value);
+        case 'GameSession':
+          return GameSession.fromJson(value);
+        case 'GameSessionInput':
+          return GameSessionInput.fromJson(value);
+        case 'GameSessionResult':
+          return GameSessionResult.fromJson(value);
+        case 'GameSessionResultSession':
+          return GameSessionResultSession.fromJson(value);
+        case 'Helpline':
+          return Helpline.fromJson(value);
+        case 'HelplineInput':
+          return HelplineInput.fromJson(value);
         case 'InlineObject':
           return InlineObject.fromJson(value);
         case 'InlineObjectError':
@@ -241,6 +269,14 @@ class ApiClient {
           return RegisterDeviceRequest.fromJson(value);
         case 'RegisterRequest':
           return RegisterRequest.fromJson(value);
+        case 'RiskDay':
+          return RiskDay.fromJson(value);
+        case 'RiskToday':
+          return RiskToday.fromJson(value);
+        case 'SafeboxSuggestion':
+          return SafeboxSuggestion.fromJson(value);
+        case 'SendChatMessageRequest':
+          return SendChatMessageRequest.fromJson(value);
         case 'SubmitOnboarding201Response':
           return SubmitOnboarding201Response.fromJson(value);
         case 'SubmitOnboarding201ResponseAssessment':

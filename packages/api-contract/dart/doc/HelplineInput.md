@@ -1,0 +1,20 @@
+# mindpulse_api.model.HelplineInput
+
+## Load the model package
+```dart
+import 'package:mindpulse_api/api.dart';
+```
+
+## Properties
+Name | Type | Description | Notes
+------------ | ------------- | ------------- | -------------
+**country** | **String** |  | [optional] 
+**name** | **String** |  | [optional] 
+**phone** | **String** |  | [optional] 
+**hours** | **String** |  | [optional] 
+**isActive** | **bool** |  | [optional] 
+**verified** | **bool** |  | [optional] 
+
+[[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
+
+

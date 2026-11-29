@@ -1,0 +1,211 @@
+//
+// AUTO-GENERATED FILE, DO NOT MODIFY!
+//
+// @dart=2.18
+
+// ignore_for_file: unused_element, unused_import
+// ignore_for_file: always_put_required_named_parameters_first
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: lines_longer_than_80_chars
+
+part of openapi.api;
+
+class GameSession {
+  /// Returns a new [GameSession] instance.
+  GameSession({
+    this.id,
+    this.startedAt,
+    this.endedAt,
+    this.completed,
+    this.localHour,
+    this.metrics = const {},
+    this.freeText,
+    this.source_,
+  });
+
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  String? id;
+
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  DateTime? startedAt;
+
+  String? endedAt;
+
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  bool? completed;
+
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  int? localHour;
+
+  Map<String, Object> metrics;
+
+  String? freeText;
+
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  String? source_;
+
+  @override
+  bool operator ==(Object other) => identical(this, other) || other is GameSession &&
+    other.id == id &&
+    other.startedAt == startedAt &&
+    other.endedAt == endedAt &&
+    other.completed == completed &&
+    other.localHour == localHour &&
+    _deepEquality.equals(other.metrics, metrics) &&
+    other.freeText == freeText &&
+    other.source_ == source_;
+
+  @override
+  int get hashCode =>
+    // ignore: unnecessary_parenthesis
+    (id == null ? 0 : id!.hashCode) +
+    (startedAt == null ? 0 : startedAt!.hashCode) +
+    (endedAt == null ? 0 : endedAt!.hashCode) +
+    (completed == null ? 0 : completed!.hashCode) +
+    (localHour == null ? 0 : localHour!.hashCode) +
+    (metrics.hashCode) +
+    (freeText == null ? 0 : freeText!.hashCode) +
+    (source_ == null ? 0 : source_!.hashCode);
+
+  @override
+  String toString() => 'GameSession[id=$id, startedAt=$startedAt, endedAt=$endedAt, completed=$completed, localHour=$localHour, metrics=$metrics, freeText=$freeText, source_=$source_]';
+
+  Map<String, dynamic> toJson() {
+    final json = <String, dynamic>{};
+    if (this.id != null) {
+      json[r'id'] = this.id;
+    } else {
+      json[r'id'] = null;
+    }
+    if (this.startedAt != null) {
+      json[r'startedAt'] = this.startedAt!.toUtc().toIso8601String();
+    } else {
+      json[r'startedAt'] = null;
+    }
+    if (this.endedAt != null) {
+      json[r'endedAt'] = this.endedAt;
+    } else {
+      json[r'endedAt'] = null;
+    }
+    if (this.completed != null) {
+      json[r'completed'] = this.completed;
+    } else {
+      json[r'completed'] = null;
+    }
+    if (this.localHour != null) {
+      json[r'localHour'] = this.localHour;
+    } else {
+      json[r'localHour'] = null;
+    }
+      json[r'metrics'] = this.metrics;
+    if (this.freeText != null) {
+      json[r'freeText'] = this.freeText;
+    } else {
+      json[r'freeText'] = null;
+    }
+    if (this.source_ != null) {
+      json[r'source'] = this.source_;
+    } else {
+      json[r'source'] = null;
+    }
+    return json;
+  }
+
+  /// Returns a new [GameSession] instance and imports its values from
+  /// [value] if it's a [Map], null otherwise.
+  // ignore: prefer_constructors_over_static_methods
+  static GameSession? fromJson(dynamic value) {
+    if (value is Map) {
+      final json = value.cast<String, dynamic>();
+
+      // Ensure that the map contains the required keys.
+      // Note 1: the values aren't checked for validity beyond being non-null.
+      // Note 2: this code is stripped in release mode!
+      assert(() {
+        return true;
+      }());
+
+      return GameSession(
+        id: mapValueOfType<String>(json, r'id'),
+        startedAt: mapDateTime(json, r'startedAt', r''),
+        endedAt: mapValueOfType<String>(json, r'endedAt'),
+        completed: mapValueOfType<bool>(json, r'completed'),
+        localHour: mapValueOfType<int>(json, r'localHour'),
+        metrics: mapCastOfType<String, Object>(json, r'metrics') ?? const {},
+        freeText: mapValueOfType<String>(json, r'freeText'),
+        source_: mapValueOfType<String>(json, r'source'),
+      );
+    }
+    return null;
+  }
+
+  static List<GameSession> listFromJson(dynamic json, {bool growable = false,}) {
+    final result = <GameSession>[];
+    if (json is List && json.isNotEmpty) {
+      for (final row in json) {
+        final value = GameSession.fromJson(row);
+        if (value != null) {
+          result.add(value);
+        }
+      }
+    }
+    return result.toList(growable: growable);
+  }
+
+  static Map<String, GameSession> mapFromJson(dynamic json) {
+    final map = <String, GameSession>{};
+    if (json is Map && json.isNotEmpty) {
+      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
+      for (final entry in json.entries) {
+        final value = GameSession.fromJson(entry.value);
+        if (value != null) {
+          map[entry.key] = value;
+        }
+      }
+    }
+    return map;
+  }
+
+  // maps a json object with a list of GameSession-objects as value to a dart map
+  static Map<String, List<GameSession>> mapListFromJson(dynamic json, {bool growable = false,}) {
+    final map = <String, List<GameSession>>{};
+    if (json is Map && json.isNotEmpty) {
+      // ignore: parameter_assignments
+      json = json.cast<String, dynamic>();
+      for (final entry in json.entries) {
+        map[entry.key] = GameSession.listFromJson(entry.value, growable: growable,);
+      }
+    }
+    return map;
+  }
+
+  /// The list of required keys that must be present in a JSON.
+  static const requiredKeys = <String>{
+  };
+}
+

@@ -81,6 +81,38 @@ const authMiddleware: Middleware = {
 export const api = createClient<paths>({ baseUrl: '/api/v1' });
 api.use(authMiddleware);
 
+/** fetch() with the bearer token and one refresh-and-retry — for streaming endpoints (SSE). */
+export async function authFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  if (!accessToken && tokens.hasSession()) await refreshSession();
+  const go = () => {
+    const headers = new Headers(init.headers);
+    if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+    return fetch(`/api/v1${path}`, { ...init, headers });
+  };
+  const res = await go();
+  if (res.status === 401 && (await refreshSession())) return go();
+  return res;
+}
+
+/** Parse a text/event-stream body, calling onEvent for each complete event. */
+export async function readSse(res: Response, onEvent: (event: string, data: unknown) => void) {
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += value;
+    let i: number;
+    while ((i = buf.indexOf('\n\n')) >= 0) {
+      const block = buf.slice(0, i);
+      buf = buf.slice(i + 2);
+      const ev = /^event: (.*)$/m.exec(block)?.[1] ?? 'message';
+      const data = /^data: (.*)$/m.exec(block)?.[1];
+      if (data) onEvent(ev, JSON.parse(data));
+    }
+  }
+}
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
     super(message);

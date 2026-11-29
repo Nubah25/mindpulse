@@ -15,7 +15,7 @@ Method | HTTP request | Description
 
 
 # **createGameSession**
-> createGameSession(id)
+> GameSessionResult createGameSession(id, gameSessionInput)
 
 
 
@@ -31,9 +31,11 @@ import 'package:mindpulse_api/api.dart';
 
 final api_instance = GamesApi();
 final id = id_example; // String | 
+final gameSessionInput = GameSessionInput(); // GameSessionInput | 
 
 try {
-    api_instance.createGameSession(id);
+    final result = api_instance.createGameSession(id, gameSessionInput);
+    print(result);
 } catch (e) {
     print('Exception when calling GamesApi->createGameSession: $e\n');
 }
@@ -44,10 +46,11 @@ try {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **id** | **String**|  | 
+ **gameSessionInput** | [**GameSessionInput**](GameSessionInput.md)|  | 
 
 ### Return type
 
-void (empty response body)
+[**GameSessionResult**](GameSessionResult.md)
 
 ### Authorization
 
@@ -55,13 +58,13 @@ void (empty response body)
 
 ### HTTP request headers
 
- - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Content-Type**: application/json
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **listGameSessions**
-> listGameSessions(id)
+> List<GameSession> listGameSessions(id, limit)
 
 
 
@@ -77,9 +80,11 @@ import 'package:mindpulse_api/api.dart';
 
 final api_instance = GamesApi();
 final id = id_example; // String | 
+final limit = 56; // int | 
 
 try {
-    api_instance.listGameSessions(id);
+    final result = api_instance.listGameSessions(id, limit);
+    print(result);
 } catch (e) {
     print('Exception when calling GamesApi->listGameSessions: $e\n');
 }
@@ -90,10 +95,11 @@ try {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **id** | **String**|  | 
+ **limit** | **int**|  | [optional] 
 
 ### Return type
 
-void (empty response body)
+[**List<GameSession>**](GameSession.md)
 
 ### Authorization
 
@@ -102,7 +108,7 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

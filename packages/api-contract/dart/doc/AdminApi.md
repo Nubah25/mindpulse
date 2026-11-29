@@ -11,16 +11,23 @@ Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**adminAnalytics**](AdminApi.md#adminanalytics) | **GET** /admin/analytics | 
 [**adminAuditLogs**](AdminApi.md#adminauditlogs) | **GET** /admin/audit-logs | 
+[**adminCreateCrisisKeyword**](AdminApi.md#admincreatecrisiskeyword) | **POST** /admin/crisis-keywords | 
+[**adminCreateHelpline**](AdminApi.md#admincreatehelpline) | **POST** /admin/helplines | 
 [**adminCreateMedicine**](AdminApi.md#admincreatemedicine) | **POST** /admin/medicine-library | 
 [**adminCreateQuestionSetVersion**](AdminApi.md#admincreatequestionsetversion) | **POST** /admin/question-sets | 
+[**adminDeleteCrisisKeyword**](AdminApi.md#admindeletecrisiskeyword) | **DELETE** /admin/crisis-keywords/{id} | 
+[**adminDeleteHelpline**](AdminApi.md#admindeletehelpline) | **DELETE** /admin/helplines/{id} | 
 [**adminListCrisisKeywords**](AdminApi.md#adminlistcrisiskeywords) | **GET** /admin/crisis-keywords | 
+[**adminListGames**](AdminApi.md#adminlistgames) | **GET** /admin/games | 
 [**adminListHelplines**](AdminApi.md#adminlisthelplines) | **GET** /admin/helplines | 
 [**adminListMedicine**](AdminApi.md#adminlistmedicine) | **GET** /admin/medicine-library | 
 [**adminListQuestionSets**](AdminApi.md#adminlistquestionsets) | **GET** /admin/question-sets | 
 [**adminModelReports**](AdminApi.md#adminmodelreports) | **GET** /admin/model-reports | 
 [**adminModeration**](AdminApi.md#adminmoderation) | **GET** /admin/moderation | 
 [**adminSubmitMedicineReview**](AdminApi.md#adminsubmitmedicinereview) | **POST** /admin/medicine-library/{id}/submit-review | 
+[**adminUpdateCrisisKeyword**](AdminApi.md#adminupdatecrisiskeyword) | **PUT** /admin/crisis-keywords/{id} | 
 [**adminUpdateGameConfig**](AdminApi.md#adminupdategameconfig) | **PUT** /admin/games/{id}/config | 
+[**adminUpdateHelpline**](AdminApi.md#adminupdatehelpline) | **PUT** /admin/helplines/{id} | 
 [**reviewerApproveMedicine**](AdminApi.md#reviewerapprovemedicine) | **POST** /admin/medicine-library/{id}/approve | 
 
 
@@ -110,6 +117,100 @@ void (empty response body)
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **adminCreateCrisisKeyword**
+> CrisisKeyword adminCreateCrisisKeyword(crisisKeywordInput)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final crisisKeywordInput = CrisisKeywordInput(); // CrisisKeywordInput | 
+
+try {
+    final result = api_instance.adminCreateCrisisKeyword(crisisKeywordInput);
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminCreateCrisisKeyword: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **crisisKeywordInput** | [**CrisisKeywordInput**](CrisisKeywordInput.md)|  | 
+
+### Return type
+
+[**CrisisKeyword**](CrisisKeyword.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminCreateHelpline**
+> Helpline adminCreateHelpline(helplineInput)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final helplineInput = HelplineInput(); // HelplineInput | 
+
+try {
+    final result = api_instance.adminCreateHelpline(helplineInput);
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminCreateHelpline: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **helplineInput** | [**HelplineInput**](HelplineInput.md)|  | 
+
+### Return type
+
+[**Helpline**](Helpline.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **adminCreateMedicine**
 > adminCreateMedicine()
 
@@ -194,8 +295,8 @@ void (empty response body)
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
-# **adminListCrisisKeywords**
-> adminListCrisisKeywords()
+# **adminDeleteCrisisKeyword**
+> adminDeleteCrisisKeyword(id)
 
 
 
@@ -210,16 +311,20 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = AdminApi();
+final id = id_example; // String | 
 
 try {
-    api_instance.adminListCrisisKeywords();
+    api_instance.adminDeleteCrisisKeyword(id);
 } catch (e) {
-    print('Exception when calling AdminApi->adminListCrisisKeywords: $e\n');
+    print('Exception when calling AdminApi->adminDeleteCrisisKeyword: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
 
 ### Return type
 
@@ -236,8 +341,54 @@ void (empty response body)
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
-# **adminListHelplines**
-> adminListHelplines()
+# **adminDeleteHelpline**
+> adminDeleteHelpline(id)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final id = id_example; // String | 
+
+try {
+    api_instance.adminDeleteHelpline(id);
+} catch (e) {
+    print('Exception when calling AdminApi->adminDeleteHelpline: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: Not defined
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminListCrisisKeywords**
+> List<CrisisKeyword> adminListCrisisKeywords()
 
 
 
@@ -254,7 +405,94 @@ import 'package:mindpulse_api/api.dart';
 final api_instance = AdminApi();
 
 try {
-    api_instance.adminListHelplines();
+    final result = api_instance.adminListCrisisKeywords();
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminListCrisisKeywords: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**List<CrisisKeyword>**](CrisisKeyword.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminListGames**
+> List<Game> adminListGames()
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+
+try {
+    final result = api_instance.adminListGames();
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminListGames: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**List<Game>**](Game.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminListHelplines**
+> List<Helpline> adminListHelplines()
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+
+try {
+    final result = api_instance.adminListHelplines();
+    print(result);
 } catch (e) {
     print('Exception when calling AdminApi->adminListHelplines: $e\n');
 }
@@ -265,7 +503,7 @@ This endpoint does not need any parameter.
 
 ### Return type
 
-void (empty response body)
+[**List<Helpline>**](Helpline.md)
 
 ### Authorization
 
@@ -274,7 +512,7 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -492,8 +730,8 @@ void (empty response body)
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
-# **adminUpdateGameConfig**
-> adminUpdateGameConfig(id)
+# **adminUpdateCrisisKeyword**
+> CrisisKeyword adminUpdateCrisisKeyword(id, crisisKeywordInput)
 
 
 
@@ -509,9 +747,62 @@ import 'package:mindpulse_api/api.dart';
 
 final api_instance = AdminApi();
 final id = id_example; // String | 
+final crisisKeywordInput = CrisisKeywordInput(); // CrisisKeywordInput | 
 
 try {
-    api_instance.adminUpdateGameConfig(id);
+    final result = api_instance.adminUpdateCrisisKeyword(id, crisisKeywordInput);
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminUpdateCrisisKeyword: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+ **crisisKeywordInput** | [**CrisisKeywordInput**](CrisisKeywordInput.md)|  | 
+
+### Return type
+
+[**CrisisKeyword**](CrisisKeyword.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminUpdateGameConfig**
+> Game adminUpdateGameConfig(id, adminUpdateGameConfigRequest)
+
+
+
+Must keep every existing top-level key with the same JSON type; lists cannot be emptied.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final id = id_example; // String | 
+final adminUpdateGameConfigRequest = AdminUpdateGameConfigRequest(); // AdminUpdateGameConfigRequest | 
+
+try {
+    final result = api_instance.adminUpdateGameConfig(id, adminUpdateGameConfigRequest);
+    print(result);
 } catch (e) {
     print('Exception when calling AdminApi->adminUpdateGameConfig: $e\n');
 }
@@ -522,10 +813,11 @@ try {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **id** | **String**|  | 
+ **adminUpdateGameConfigRequest** | [**AdminUpdateGameConfigRequest**](AdminUpdateGameConfigRequest.md)|  | 
 
 ### Return type
 
-void (empty response body)
+[**Game**](Game.md)
 
 ### Authorization
 
@@ -533,8 +825,57 @@ void (empty response body)
 
 ### HTTP request headers
 
- - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminUpdateHelpline**
+> Helpline adminUpdateHelpline(id, helplineInput)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final id = id_example; // String | 
+final helplineInput = HelplineInput(); // HelplineInput | 
+
+try {
+    final result = api_instance.adminUpdateHelpline(id, helplineInput);
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminUpdateHelpline: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+ **helplineInput** | [**HelplineInput**](HelplineInput.md)|  | 
+
+### Return type
+
+[**Helpline**](Helpline.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

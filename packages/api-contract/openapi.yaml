@@ -372,63 +372,147 @@ paths:
       tags:
         - games
       operationId: listGameSessions
-      x-status: planned
       parameters:
-        - $ref: "#/components/parameters/Id"
+        - &a1
+          $ref: "#/components/parameters/Id"
+        - name: limit
+          in: query
+          schema:
+            type: integer
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GameSession"
     post:
       tags:
         - games
       operationId: createGameSession
-      x-status: planned
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: &a3
+        - *a1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameSessionInput"
       responses:
         "201":
-          description: Created
+          description: Logged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSessionResult"
+        "400": &a2
+          $ref: "#/components/responses/Error"
+        "404": *a2
   /chat/conversations:
+    get:
+      tags:
+        - chat
+      operationId: listConversations
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConversationSummary"
     post:
       tags:
         - chat
       operationId: createConversation
-      x-status: planned
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source:
+                  type: string
+                  enum:
+                    - mobile
+                    - web
       responses:
         "201":
           description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
   /chat/conversations/{id}:
     get:
       tags:
         - chat
       operationId: getConversation
-      x-status: planned
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *a3
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+        "404": *a2
   /chat/conversations/{id}/messages:
     post:
       tags:
         - chat
       operationId: sendChatMessage
-      x-status: planned
-      description: Crisis pipeline runs before the LLM call. Supports SSE (Accept text/event-stream).
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      description: Crisis pipeline (keywords + classifier) runs before any LLM call. Crisis → fixed safety message + emergency supportEvent. Rate-limited.
+      parameters: *a3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - content
+              properties:
+                content:
+                  type: string
+                  maxLength: 4000
       responses:
-        "200":
-          description: Reply
+        "201":
+          description: "Reply (JSON). SSE when Accept: text/event-stream."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatReply"
+        "404": *a2
+        "429": *a2
   /risk/daily:
     get:
       tags:
         - risk
       operationId: getDailyRisk
-      x-status: planned
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RiskDay"
   /reports/weekly:
     get:
       tags:
@@ -617,12 +701,28 @@ paths:
       tags:
         - admin
       operationId: adminUpdateGameConfig
-      x-status: planned
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      description: Must keep every existing top-level key with the same JSON type; lists cannot be emptied.
+      parameters: *a3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - config
+              properties:
+                config:
+                  type: object
+                  additionalProperties: true
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Game"
+        "400": *a2
   /admin/medicine-library:
     get:
       tags:
@@ -668,19 +768,64 @@ paths:
       tags:
         - admin
       operationId: adminListCrisisKeywords
-      x-status: planned
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CrisisKeyword"
+    post:
+      tags:
+        - admin
+      operationId: adminCreateCrisisKeyword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrisisKeywordInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CrisisKeyword"
+        "409": *a2
   /admin/helplines:
     get:
       tags:
         - admin
       operationId: adminListHelplines
-      x-status: planned
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Helpline"
+    post:
+      tags:
+        - admin
+      operationId: adminCreateHelpline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelplineInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Helpline"
   /admin/analytics:
     get:
       tags:
@@ -743,6 +888,86 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/QuestionSet"
+  /risk/today:
+    get:
+      tags:
+        - risk
+      operationId: getRiskToday
+      responses:
+        "200":
+          description: Soft label and suggested next step
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskToday"
+  /admin/crisis-keywords/{id}:
+    put:
+      tags:
+        - admin
+      operationId: adminUpdateCrisisKeyword
+      parameters: *a3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrisisKeywordInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CrisisKeyword"
+    delete:
+      tags:
+        - admin
+      operationId: adminDeleteCrisisKeyword
+      parameters: *a3
+      responses:
+        "204":
+          description: Deleted
+  /admin/helplines/{id}:
+    put:
+      tags:
+        - admin
+      operationId: adminUpdateHelpline
+      parameters: *a3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelplineInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Helpline"
+    delete:
+      tags:
+        - admin
+      operationId: adminDeleteHelpline
+      parameters: *a3
+      responses:
+        "204":
+          description: Deleted
+  /admin/games:
+    get:
+      tags:
+        - admin
+      operationId: adminListGames
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Game"
 components:
   securitySchemes:
     bearerAuth:
@@ -1333,3 +1558,321 @@ components:
             - string
             - "null"
           format: date-time
+    ChatMessage:
+      type: object
+      required:
+        - id
+        - role
+        - content
+        - createdAt
+        - crisisFlag
+      properties:
+        id:
+          type: string
+        role:
+          type: string
+          enum:
+            - user
+            - assistant
+            - system
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        crisisFlag:
+          type: boolean
+        safeboxItemShown:
+          type:
+            - string
+            - "null"
+    Conversation:
+      type: object
+      required:
+        - id
+        - startedAt
+        - source
+      properties:
+        id:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMessage"
+    ConversationSummary:
+      type: object
+      required:
+        - id
+        - startedAt
+        - updatedAt
+        - source
+        - messageCount
+      properties:
+        id:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+        messageCount:
+          type: integer
+    SafeboxSuggestion:
+      type: object
+      properties:
+        kind:
+          type:
+            - string
+            - "null"
+          description: photo | voice | playlist | note, or null if the Safe Box is empty
+    ChatReply:
+      type: object
+      required:
+        - userMessage
+        - assistantMessage
+        - riskLevel
+        - fallback
+      description: "With Accept: text/event-stream the same data arrives as SSE events: meta {userMessage,riskLevel,supportEvent,safeboxSuggestion,support} → delta {text}… (reset {text} replaces partial text on fallback) → done {assistantMessage,fallback,safety?,support}."
+      properties:
+        userMessage:
+          $ref: "#/components/schemas/ChatMessage"
+        assistantMessage:
+          $ref: "#/components/schemas/ChatMessage"
+        riskLevel:
+          type: string
+          enum:
+            - none
+            - concern
+            - crisis
+        supportEvent:
+          oneOf:
+            - $ref: "#/components/schemas/SupportEvent"
+            - type: "null"
+        safeboxSuggestion:
+          oneOf:
+            - $ref: "#/components/schemas/SafeboxSuggestion"
+            - type: "null"
+        support:
+          oneOf:
+            - $ref: "#/components/schemas/EmergencySupport"
+            - type: "null"
+        fallback:
+          type: boolean
+        safety:
+          type: boolean
+    RiskDay:
+      type: object
+      required:
+        - date
+        - score
+        - band
+        - label
+      properties:
+        date:
+          type: string
+          format: date
+        score:
+          type: number
+          description: For drawing the trend only — never shown as a number.
+        band:
+          type: string
+          enum:
+            - low
+            - moderate
+            - high
+        label:
+          type: string
+    RiskToday:
+      type: object
+      properties:
+        date:
+          type:
+            - string
+            - "null"
+        band:
+          type:
+            - string
+            - "null"
+        label:
+          type:
+            - string
+            - "null"
+        nextStep:
+          type:
+            - string
+            - "null"
+        supportEvent:
+          oneOf:
+            - $ref: "#/components/schemas/SupportEvent"
+            - type: "null"
+    GameSessionInput:
+      type: object
+      required:
+        - startedAt
+        - completed
+        - localHour
+        - metrics
+      properties:
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        completed:
+          type: boolean
+        localHour:
+          type: integer
+          minimum: 0
+          maximum: 23
+        metrics:
+          type: object
+          additionalProperties: true
+        freeText:
+          type: string
+          maxLength: 1000
+          description: Only kept for lantern_drift, perspective_lens, echoes_of_joy, gratitude_constellation; runs through the crisis check.
+        source:
+          type: string
+          enum:
+            - mobile
+            - web
+    GameSessionResult:
+      type: object
+      required:
+        - session
+        - riskLevel
+      properties:
+        session:
+          type: object
+          properties:
+            id:
+              type: string
+            gameId:
+              type: string
+            startedAt:
+              type: string
+            completed:
+              type: boolean
+        riskLevel:
+          type: string
+        supportEvent:
+          oneOf:
+            - $ref: "#/components/schemas/SupportEvent"
+            - type: "null"
+        support:
+          oneOf:
+            - $ref: "#/components/schemas/EmergencySupport"
+            - type: "null"
+    GameSession:
+      type: object
+      properties:
+        id:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type:
+            - string
+            - "null"
+        completed:
+          type: boolean
+        localHour:
+          type: integer
+        metrics:
+          type: object
+          additionalProperties: true
+        freeText:
+          type:
+            - string
+            - "null"
+        source:
+          type: string
+    CrisisKeyword:
+      type: object
+      required:
+        - id
+        - phrase
+        - language
+        - severity
+      properties:
+        id:
+          type: string
+        phrase:
+          type: string
+        language:
+          type: string
+          enum:
+            - en
+            - bn
+        severity:
+          type: integer
+          minimum: 1
+          maximum: 3
+    CrisisKeywordInput:
+      type: object
+      required:
+        - phrase
+        - language
+        - severity
+      properties:
+        phrase:
+          type: string
+        language:
+          type: string
+          enum:
+            - en
+            - bn
+        severity:
+          type: integer
+          minimum: 1
+          maximum: 3
+    Helpline:
+      type: object
+      required:
+        - id
+        - country
+        - name
+        - phone
+        - hours
+        - isActive
+        - verified
+      properties:
+        id:
+          type: string
+        country:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        hours:
+          type: string
+        isActive:
+          type: boolean
+        verified:
+          type: boolean
+    HelplineInput:
+      type: object
+      properties:
+        country:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        hours:
+          type: string
+        isActive:
+          type: boolean
+        verified:
+          type: boolean

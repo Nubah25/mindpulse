@@ -66,7 +66,7 @@ export function Onboarding() {
   if (baseline.isPending) return <Spinner />;
   if (baseline.error) return <ErrorText error={baseline.error} />;
   const questions = baseline.data.questions;
-  const q = questions[qIndex];
+  const q = questions[Math.min(qIndex, questions.length - 1)];
   const bn = i18n.language === 'bn';
   const allAnswered = questions.every((x) => answers[x.id] !== undefined);
 
@@ -180,7 +180,9 @@ export function Onboarding() {
                   {options.map((o) => (
                     <Choice key={o.value} name={q.key} selected={answers[q.id] === o.value} onClick={() => {
                       setAnswers((a) => ({ ...a, [q.id]: o.value }));
-                      if (qIndex < questions.length - 1) setTimeout(() => setQIndex((i) => i + 1), 180);
+                      // Advance only if still on the question just answered — double taps must not skip or overshoot.
+                      const answered = qIndex;
+                      if (answered < questions.length - 1) setTimeout(() => setQIndex((i) => (i === answered ? i + 1 : i)), 180);
                     }}>{(bn && o.labelBn) || o.label}</Choice>
                   ))}
                 </div>

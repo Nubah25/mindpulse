@@ -87,6 +87,102 @@ class AdminApi {
     }
   }
 
+  /// Performs an HTTP 'POST /admin/crisis-keywords' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [CrisisKeywordInput] crisisKeywordInput (required):
+  Future<Response> adminCreateCrisisKeywordWithHttpInfo(CrisisKeywordInput crisisKeywordInput, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/crisis-keywords';
+
+    // ignore: prefer_final_locals
+    Object? postBody = crisisKeywordInput;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [CrisisKeywordInput] crisisKeywordInput (required):
+  Future<CrisisKeyword?> adminCreateCrisisKeyword(CrisisKeywordInput crisisKeywordInput, { Future<void>? abortTrigger, }) async {
+    final response = await adminCreateCrisisKeywordWithHttpInfo(crisisKeywordInput, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'CrisisKeyword',) as CrisisKeyword;
+    
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /admin/helplines' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [HelplineInput] helplineInput (required):
+  Future<Response> adminCreateHelplineWithHttpInfo(HelplineInput helplineInput, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/helplines';
+
+    // ignore: prefer_final_locals
+    Object? postBody = helplineInput;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [HelplineInput] helplineInput (required):
+  Future<Helpline?> adminCreateHelpline(HelplineInput helplineInput, { Future<void>? abortTrigger, }) async {
+    final response = await adminCreateHelplineWithHttpInfo(helplineInput, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Helpline',) as Helpline;
+    
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'POST /admin/medicine-library' operation and returns the [Response].
   Future<Response> adminCreateMedicineWithHttpInfo({ Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
@@ -155,6 +251,88 @@ class AdminApi {
     }
   }
 
+  /// Performs an HTTP 'DELETE /admin/crisis-keywords/{id}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<Response> adminDeleteCrisisKeywordWithHttpInfo(String id, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/crisis-keywords/{id}'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'DELETE',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<void> adminDeleteCrisisKeyword(String id, { Future<void>? abortTrigger, }) async {
+    final response = await adminDeleteCrisisKeywordWithHttpInfo(id, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+  }
+
+  /// Performs an HTTP 'DELETE /admin/helplines/{id}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<Response> adminDeleteHelplineWithHttpInfo(String id, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/helplines/{id}'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'DELETE',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<void> adminDeleteHelpline(String id, { Future<void>? abortTrigger, }) async {
+    final response = await adminDeleteHelplineWithHttpInfo(id, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+  }
+
   /// Performs an HTTP 'GET /admin/crisis-keywords' operation and returns the [Response].
   Future<Response> adminListCrisisKeywordsWithHttpInfo({ Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
@@ -182,11 +360,67 @@ class AdminApi {
     );
   }
 
-  Future<void> adminListCrisisKeywords({ Future<void>? abortTrigger, }) async {
+  Future<List<CrisisKeyword>?> adminListCrisisKeywords({ Future<void>? abortTrigger, }) async {
     final response = await adminListCrisisKeywordsWithHttpInfo(abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<CrisisKeyword>') as List)
+        .cast<CrisisKeyword>()
+        .toList(growable: false);
+
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /admin/games' operation and returns the [Response].
+  Future<Response> adminListGamesWithHttpInfo({ Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/games';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<List<Game>?> adminListGames({ Future<void>? abortTrigger, }) async {
+    final response = await adminListGamesWithHttpInfo(abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<Game>') as List)
+        .cast<Game>()
+        .toList(growable: false);
+
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /admin/helplines' operation and returns the [Response].
@@ -216,11 +450,22 @@ class AdminApi {
     );
   }
 
-  Future<void> adminListHelplines({ Future<void>? abortTrigger, }) async {
+  Future<List<Helpline>?> adminListHelplines({ Future<void>? abortTrigger, }) async {
     final response = await adminListHelplinesWithHttpInfo(abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<Helpline>') as List)
+        .cast<Helpline>()
+        .toList(growable: false);
+
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /admin/medicine-library' operation and returns the [Response].
@@ -400,23 +645,25 @@ class AdminApi {
     }
   }
 
-  /// Performs an HTTP 'PUT /admin/games/{id}/config' operation and returns the [Response].
+  /// Performs an HTTP 'PUT /admin/crisis-keywords/{id}' operation and returns the [Response].
   /// Parameters:
   ///
   /// * [String] id (required):
-  Future<Response> adminUpdateGameConfigWithHttpInfo(String id, { Future<void>? abortTrigger, }) async {
+  ///
+  /// * [CrisisKeywordInput] crisisKeywordInput (required):
+  Future<Response> adminUpdateCrisisKeywordWithHttpInfo(String id, CrisisKeywordInput crisisKeywordInput, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
-    final path = r'/admin/games/{id}/config'
+    final path = r'/admin/crisis-keywords/{id}'
       .replaceAll('{id}', id);
 
     // ignore: prefer_final_locals
-    Object? postBody;
+    Object? postBody = crisisKeywordInput;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
-    const contentTypes = <String>[];
+    const contentTypes = <String>['application/json'];
 
 
     return apiClient.invokeAPI(
@@ -434,11 +681,132 @@ class AdminApi {
   /// Parameters:
   ///
   /// * [String] id (required):
-  Future<void> adminUpdateGameConfig(String id, { Future<void>? abortTrigger, }) async {
-    final response = await adminUpdateGameConfigWithHttpInfo(id, abortTrigger: abortTrigger,);
+  ///
+  /// * [CrisisKeywordInput] crisisKeywordInput (required):
+  Future<CrisisKeyword?> adminUpdateCrisisKeyword(String id, CrisisKeywordInput crisisKeywordInput, { Future<void>? abortTrigger, }) async {
+    final response = await adminUpdateCrisisKeywordWithHttpInfo(id, crisisKeywordInput, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'CrisisKeyword',) as CrisisKeyword;
+    
+    }
+    return null;
+  }
+
+  /// Must keep every existing top-level key with the same JSON type; lists cannot be emptied.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [AdminUpdateGameConfigRequest] adminUpdateGameConfigRequest (required):
+  Future<Response> adminUpdateGameConfigWithHttpInfo(String id, AdminUpdateGameConfigRequest adminUpdateGameConfigRequest, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/games/{id}/config'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody = adminUpdateGameConfigRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'PUT',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Must keep every existing top-level key with the same JSON type; lists cannot be emptied.
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [AdminUpdateGameConfigRequest] adminUpdateGameConfigRequest (required):
+  Future<Game?> adminUpdateGameConfig(String id, AdminUpdateGameConfigRequest adminUpdateGameConfigRequest, { Future<void>? abortTrigger, }) async {
+    final response = await adminUpdateGameConfigWithHttpInfo(id, adminUpdateGameConfigRequest, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Game',) as Game;
+    
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'PUT /admin/helplines/{id}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [HelplineInput] helplineInput (required):
+  Future<Response> adminUpdateHelplineWithHttpInfo(String id, HelplineInput helplineInput, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/helplines/{id}'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody = helplineInput;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'PUT',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [HelplineInput] helplineInput (required):
+  Future<Helpline?> adminUpdateHelpline(String id, HelplineInput helplineInput, { Future<void>? abortTrigger, }) async {
+    final response = await adminUpdateHelplineWithHttpInfo(id, helplineInput, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Helpline',) as Helpline;
+    
+    }
+    return null;
   }
 
   /// Requires role pharmacist_reviewer.

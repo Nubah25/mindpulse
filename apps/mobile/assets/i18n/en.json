@@ -1,69 +1,205 @@
 {
-  "app": { "name": "MindPulse", "tagline": "A gentle space to check in with yourself." },
+  "app": {
+    "name": "MindPulse",
+    "tagline": "A gentle space to check in with yourself."
+  },
   "disclaimer": "MindPulse supports wellbeing. It does not diagnose and does not replace a doctor.",
   "common": {
-    "next": "Next", "back": "Back", "save": "Save", "saving": "Saving…", "loading": "Loading…",
-    "signOut": "Sign out", "optional": "optional", "add": "Add", "remove": "Remove", "close": "Close",
+    "next": "Next",
+    "back": "Back",
+    "save": "Save",
+    "saving": "Saving…",
+    "loading": "Loading…",
+    "signOut": "Sign out",
+    "optional": "optional",
+    "add": "Add",
+    "remove": "Remove",
+    "close": "Close",
     "error": "Something went wrong. Please try again."
   },
   "auth": {
-    "signIn": "Sign in", "signUp": "Create account", "email": "Email", "password": "Password",
-    "displayName": "What should we call you?", "noAccount": "New here?", "haveAccount": "Already have an account?",
+    "signIn": "Sign in",
+    "signUp": "Create account",
+    "email": "Email",
+    "password": "Password",
+    "displayName": "What should we call you?",
+    "noAccount": "New here?",
+    "haveAccount": "Already have an account?",
     "passwordHint": "At least 8 characters"
   },
   "nav": {
-    "today": "Today", "checkin": "Check-in", "journal": "Journal", "chat": "Companion", "games": "Games",
-    "medicine": "Medicine", "reports": "Progress", "settings": "Settings", "support": "Get support now"
+    "today": "Today",
+    "checkin": "Check-in",
+    "journal": "Journal",
+    "chat": "Companion",
+    "games": "Games",
+    "medicine": "Medicine",
+    "reports": "Progress",
+    "settings": "Settings",
+    "support": "Get support now"
   },
   "onboarding": {
-    "title": "Let's set things up", "subtitle": "About 5 minutes. You can change most of this later.",
-    "steps": { "about": "About you", "baseline": "How you've been", "personal": "Make it yours", "consent": "Your privacy" },
-    "age": "Age", "occupation": "What do you do?",
-    "occupations": { "student": "Student", "work": "Working", "other": "Other" },
-    "sleep": "How many hours do you usually sleep?", "hours": "hours",
+    "title": "Let's set things up",
+    "subtitle": "About 5 minutes. You can change most of this later.",
+    "steps": {
+      "about": "About you",
+      "baseline": "How you've been",
+      "personal": "Make it yours",
+      "consent": "Your privacy"
+    },
+    "age": "Age",
+    "occupation": "What do you do?",
+    "occupations": {
+      "student": "Student",
+      "work": "Working",
+      "other": "Other"
+    },
+    "sleep": "How many hours do you usually sleep?",
+    "hours": "hours",
     "supportPerson": "Who can you talk to when you feel low?",
     "priorDiagnosis": "Have you ever been diagnosed with depression or anxiety?",
-    "diagnosis": { "yes": "Yes", "no": "No", "prefer_not": "Prefer not to say" },
-    "allergies": "Any allergies?", "allergyPlaceholder": "e.g. fish, ragweed",
-    "medicines": "Medicines you take now", "medicinePlaceholder": "Medicine name",
+    "diagnosis": {
+      "yes": "Yes",
+      "no": "No",
+      "prefer_not": "Prefer not to say"
+    },
+    "allergies": "Any allergies?",
+    "allergyPlaceholder": "e.g. fish, ragweed",
+    "medicines": "Medicines you take now",
+    "medicinePlaceholder": "Medicine name",
     "baselineIntro": "Over the last 2 weeks, how often have you been bothered by the following? There are no right or wrong answers.",
     "baselineProgress": "Question {{n}} of {{total}}",
     "goals": "What would you like help with?",
-    "goalOptions": { "stress": "Stress", "low_mood": "Low mood", "sleep": "Sleep", "worry": "Worry" },
+    "goalOptions": {
+      "stress": "Stress",
+      "low_mood": "Low mood",
+      "sleep": "Sleep",
+      "worry": "Worry"
+    },
     "games": "Which of these sound calming?",
     "reminder": "When should we remind you to check in?",
     "contact": "One trusted person we can help you reach",
-    "contactName": "Name", "contactPhone": "Phone", "contactRelation": "Relationship",
+    "contactName": "Name",
+    "contactPhone": "Phone",
+    "contactRelation": "Relationship",
     "consentIntro": "You are in control of your data.",
     "consentVoice": "Keep the audio of my voice journals (otherwise only the text is kept)",
     "consentCounselor": "Let me share reports with a counselor when I choose",
     "consentAnalytics": "Help improve MindPulse with anonymous, grouped statistics",
     "acceptDisclaimer": "I understand that MindPulse does not diagnose and does not replace a doctor.",
-    "finish": "Finish", "answerAll": "Please answer every question."
+    "finish": "Finish",
+    "answerAll": "Please answer every question."
   },
   "emergency": {
     "title": "You don't have to go through this alone",
     "subtitle": "Reaching out right now can help. Here are people who can listen.",
-    "callTrusted": "Call {{name}}", "callEmergency": "Call emergency services ({{number}})",
-    "helplines": "Helplines", "unverified": "Number not yet verified",
+    "callTrusted": "Call {{name}}",
+    "callEmergency": "Call emergency services ({{number}})",
+    "helplines": "Helplines",
+    "unverified": "Number not yet verified",
     "safebox": "Open your Safe Box on your phone for something comforting.",
-    "ack": "I've seen this", "later": "Close for now",
-    "banner": "Support is here whenever you need it.", "open": "Open support"
+    "ack": "I've seen this",
+    "later": "Close for now",
+    "banner": "Support is here whenever you need it.",
+    "open": "Open support"
   },
   "dashboard": {
-    "greeting": "Hello, {{name}}", "todayCheckin": "Today's check-in", "comingSoon": "Coming in the next phase",
-    "trend": "Your last 30 days", "goals": "Your goals"
+    "greeting": "Hello, {{name}}",
+    "todayCheckin": "Today's check-in",
+    "comingSoon": "Coming in the next phase",
+    "trend": "Your last 30 days",
+    "goals": "Your goals"
   },
   "settings": {
-    "title": "Settings", "language": "Language", "theme": "Appearance", "light": "Light", "dark": "Dark",
-    "system": "System", "consent": "Privacy & consent", "deleteAccount": "Delete my data"
+    "title": "Settings",
+    "language": "Language",
+    "theme": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "consent": "Privacy & consent",
+    "deleteAccount": "Delete my data"
   },
   "admin": {
-    "title": "Admin console", "sections": {
-      "questions": "Question sets", "games": "Game content", "medicine": "Medicine library",
-      "crisis": "Crisis keywords & helplines", "analytics": "Analytics", "moderation": "Moderation",
-      "models": "Model reports", "audit": "Audit log"
+    "title": "Admin console",
+    "sections": {
+      "questions": "Question sets",
+      "games": "Game content",
+      "medicine": "Medicine library",
+      "crisis": "Crisis keywords & helplines",
+      "analytics": "Analytics",
+      "moderation": "Moderation",
+      "models": "Model reports",
+      "audit": "Audit log"
     },
     "privacy": "Admins see aggregated, anonymised data only. No screen shows an individual's journal, chat or answers."
+  },
+  "chat": {
+    "title": "Companion",
+    "subtitle": "A kind, private space to talk things through. It is not a therapist.",
+    "placeholder": "Type how you’re feeling…",
+    "send": "Send",
+    "newChat": "New conversation",
+    "empty": "Hi! How has your day been? You can tell me anything — big or small.",
+    "thinking": "Listening…",
+    "fallbackNote": "The companion is having trouble right now. Support options are below.",
+    "safeboxTitle": "Something from your Safe Box",
+    "safeboxBody": "Open your Safe Box on your phone — your {{kind}} might help right now.",
+    "safeboxEmpty": "You can add comforting photos, voice notes or notes to your Safe Box on your phone.",
+    "kinds": {
+      "photo": "photo",
+      "voice": "voice note",
+      "playlist": "playlist",
+      "note": "note"
+    },
+    "supportTitle": "You don’t have to handle this alone",
+    "openSupport": "Open support",
+    "you": "You",
+    "companion": "Companion",
+    "rateLimited": "Let’s slow down a little — try again in a minute."
+  },
+  "risk": {
+    "title": "How things have been",
+    "today": "Today looks like",
+    "noData": "Check in for a few days and your trend will appear here.",
+    "labels": {
+      "low": "a good stretch",
+      "moderate": "steady",
+      "high": "a tougher day"
+    },
+    "nextSteps": {
+      "low": "Keep doing what is working — maybe note one good thing in your journal.",
+      "moderate": "A short walk, a glass of water or a few minutes of BreathSync can help keep things steady.",
+      "high": "Be gentle with yourself today. A short breathing exercise or your Safe Box might help, and support is always here."
+    },
+    "chartLabel": "Your last 30 days — lower is calmer"
+  },
+  "adminCrisis": {
+    "keywords": "Crisis keywords",
+    "helplines": "Helplines",
+    "phrase": "Phrase",
+    "language": "Language",
+    "severity": "Severity",
+    "sev": {
+      "1": "1 · mild concern",
+      "2": "2 · concern",
+      "3": "3 · crisis"
+    },
+    "add": "Add",
+    "delete": "Delete",
+    "keywordsHelp": "Matched case- and spacing-insensitively in chat, journals and game text. Changes apply within a minute.",
+    "country": "Country",
+    "name": "Name",
+    "phone": "Phone",
+    "hours": "Hours",
+    "active": "Active",
+    "verified": "Verified",
+    "helplinesHelp": "Patients only see active helplines for their country. Mark a number verified once you have called it."
+  },
+  "adminGames": {
+    "help": "Edit the content each game shows. Keep the same fields — the server rejects changes that would break the games.",
+    "save": "Save content",
+    "saved": "Saved",
+    "invalidJson": "That is not valid JSON."
   }
 }

@@ -4,9 +4,9 @@ import { Card } from '../../components/ui';
 
 const SECTIONS = [
   ['questions', 'Versioned editor — edits create a new version and never change past answers.', 5],
-  ['games', 'Thought clouds, cue cards, quests, stories and scenarios for the 10 games.', 3],
+  ['games', 'Thought clouds, cue cards, quests, stories and scenarios for the 10 games.', 0],
   ['medicine', 'Draft → in review → approved. Only a pharmacist reviewer can approve.', 5],
-  ['crisis', 'English and Bangla crisis phrases; helplines per country (verify numbers).', 3],
+  ['crisis', 'English and Bangla crisis phrases; helplines per country (verify numbers).', 0],
   ['analytics', 'Active users, check-in completion, risk bands, game and chat usage (k ≥ 10).', 6],
   ['moderation', 'Flagged content, redacted by default; every reveal is audit-logged.', 6],
   ['models', 'Risk model versions and validation metrics.', 6],
@@ -25,7 +25,7 @@ export function AdminHome() {
             <Card className="h-full transition hover:ring-sage-300">
               <h2 className="font-semibold">{t(`admin.sections.${k}`)}</h2>
               <p className="mt-2 text-sm text-ink-500">{desc}</p>
-              <p className="mt-3 text-xs uppercase tracking-wide text-sage-600">Phase {phase}</p>
+              {phase > 0 && <p className="mt-3 text-xs uppercase tracking-wide text-sage-600">Phase {phase}</p>}
             </Card>
           </Link>
         ))}

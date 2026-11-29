@@ -73,16 +73,23 @@ Class | Method | HTTP request | Description
 ------------ | ------------- | ------------- | -------------
 *AdminApi* | [**adminAnalytics**](doc//AdminApi.md#adminanalytics) | **GET** /admin/analytics | 
 *AdminApi* | [**adminAuditLogs**](doc//AdminApi.md#adminauditlogs) | **GET** /admin/audit-logs | 
+*AdminApi* | [**adminCreateCrisisKeyword**](doc//AdminApi.md#admincreatecrisiskeyword) | **POST** /admin/crisis-keywords | 
+*AdminApi* | [**adminCreateHelpline**](doc//AdminApi.md#admincreatehelpline) | **POST** /admin/helplines | 
 *AdminApi* | [**adminCreateMedicine**](doc//AdminApi.md#admincreatemedicine) | **POST** /admin/medicine-library | 
 *AdminApi* | [**adminCreateQuestionSetVersion**](doc//AdminApi.md#admincreatequestionsetversion) | **POST** /admin/question-sets | 
+*AdminApi* | [**adminDeleteCrisisKeyword**](doc//AdminApi.md#admindeletecrisiskeyword) | **DELETE** /admin/crisis-keywords/{id} | 
+*AdminApi* | [**adminDeleteHelpline**](doc//AdminApi.md#admindeletehelpline) | **DELETE** /admin/helplines/{id} | 
 *AdminApi* | [**adminListCrisisKeywords**](doc//AdminApi.md#adminlistcrisiskeywords) | **GET** /admin/crisis-keywords | 
+*AdminApi* | [**adminListGames**](doc//AdminApi.md#adminlistgames) | **GET** /admin/games | 
 *AdminApi* | [**adminListHelplines**](doc//AdminApi.md#adminlisthelplines) | **GET** /admin/helplines | 
 *AdminApi* | [**adminListMedicine**](doc//AdminApi.md#adminlistmedicine) | **GET** /admin/medicine-library | 
 *AdminApi* | [**adminListQuestionSets**](doc//AdminApi.md#adminlistquestionsets) | **GET** /admin/question-sets | 
 *AdminApi* | [**adminModelReports**](doc//AdminApi.md#adminmodelreports) | **GET** /admin/model-reports | 
 *AdminApi* | [**adminModeration**](doc//AdminApi.md#adminmoderation) | **GET** /admin/moderation | 
 *AdminApi* | [**adminSubmitMedicineReview**](doc//AdminApi.md#adminsubmitmedicinereview) | **POST** /admin/medicine-library/{id}/submit-review | 
+*AdminApi* | [**adminUpdateCrisisKeyword**](doc//AdminApi.md#adminupdatecrisiskeyword) | **PUT** /admin/crisis-keywords/{id} | 
 *AdminApi* | [**adminUpdateGameConfig**](doc//AdminApi.md#adminupdategameconfig) | **PUT** /admin/games/{id}/config | 
+*AdminApi* | [**adminUpdateHelpline**](doc//AdminApi.md#adminupdatehelpline) | **PUT** /admin/helplines/{id} | 
 *AdminApi* | [**reviewerApproveMedicine**](doc//AdminApi.md#reviewerapprovemedicine) | **POST** /admin/medicine-library/{id}/approve | 
 *AssessmentsApi* | [**getDueAssessments**](doc//AssessmentsApi.md#getdueassessments) | **GET** /assessments/due | 
 *AssessmentsApi* | [**listAssessments**](doc//AssessmentsApi.md#listassessments) | **GET** /assessments | 
@@ -94,6 +101,7 @@ Class | Method | HTTP request | Description
 *AuthApi* | [**registerDevice**](doc//AuthApi.md#registerdevice) | **POST** /devices | 
 *ChatApi* | [**createConversation**](doc//ChatApi.md#createconversation) | **POST** /chat/conversations | 
 *ChatApi* | [**getConversation**](doc//ChatApi.md#getconversation) | **GET** /chat/conversations/{id} | 
+*ChatApi* | [**listConversations**](doc//ChatApi.md#listconversations) | **GET** /chat/conversations | 
 *ChatApi* | [**sendChatMessage**](doc//ChatApi.md#sendchatmessage) | **POST** /chat/conversations/{id}/messages | 
 *CheckinsApi* | [**getActiveQuestionSet**](doc//CheckinsApi.md#getactivequestionset) | **GET** /question-sets/{type}/active | 
 *CheckinsApi* | [**getNextCheckin**](doc//CheckinsApi.md#getnextcheckin) | **GET** /checkins/next | 
@@ -121,6 +129,7 @@ Class | Method | HTTP request | Description
 *RiskApi* | [**exportReportPdf**](doc//RiskApi.md#exportreportpdf) | **GET** /reports/export.pdf | 
 *RiskApi* | [**getDailyRisk**](doc//RiskApi.md#getdailyrisk) | **GET** /risk/daily | 
 *RiskApi* | [**getMonthlyReport**](doc//RiskApi.md#getmonthlyreport) | **GET** /reports/monthly | 
+*RiskApi* | [**getRiskToday**](doc//RiskApi.md#getrisktoday) | **GET** /risk/today | 
 *RiskApi* | [**getWeeklyReport**](doc//RiskApi.md#getweeklyreport) | **GET** /reports/weekly | 
 *SafeboxApi* | [**createSafeboxMeta**](doc//SafeboxApi.md#createsafeboxmeta) | **POST** /safebox/meta | 
 *SafeboxApi* | [**deleteSafeboxMeta**](doc//SafeboxApi.md#deletesafeboxmeta) | **DELETE** /safebox/meta/{id} | 
@@ -131,12 +140,26 @@ Class | Method | HTTP request | Description
 
 ## Documentation For Models
 
+ - [AdminUpdateGameConfigRequest](doc//AdminUpdateGameConfigRequest.md)
  - [AuthResponse](doc//AuthResponse.md)
  - [AuthResponseUser](doc//AuthResponseUser.md)
+ - [ChatMessage](doc//ChatMessage.md)
+ - [ChatReply](doc//ChatReply.md)
+ - [Conversation](doc//Conversation.md)
+ - [ConversationSummary](doc//ConversationSummary.md)
+ - [CreateConversationRequest](doc//CreateConversationRequest.md)
+ - [CrisisKeyword](doc//CrisisKeyword.md)
+ - [CrisisKeywordInput](doc//CrisisKeywordInput.md)
  - [EmergencySupport](doc//EmergencySupport.md)
  - [EmergencySupportEmergencyContactsInner](doc//EmergencySupportEmergencyContactsInner.md)
  - [EmergencySupportHelplinesInner](doc//EmergencySupportHelplinesInner.md)
  - [Game](doc//Game.md)
+ - [GameSession](doc//GameSession.md)
+ - [GameSessionInput](doc//GameSessionInput.md)
+ - [GameSessionResult](doc//GameSessionResult.md)
+ - [GameSessionResultSession](doc//GameSessionResultSession.md)
+ - [Helpline](doc//Helpline.md)
+ - [HelplineInput](doc//HelplineInput.md)
  - [InlineObject](doc//InlineObject.md)
  - [InlineObjectError](doc//InlineObjectError.md)
  - [LoginRequest](doc//LoginRequest.md)
@@ -160,6 +183,10 @@ Class | Method | HTTP request | Description
  - [RefreshRequest](doc//RefreshRequest.md)
  - [RegisterDeviceRequest](doc//RegisterDeviceRequest.md)
  - [RegisterRequest](doc//RegisterRequest.md)
+ - [RiskDay](doc//RiskDay.md)
+ - [RiskToday](doc//RiskToday.md)
+ - [SafeboxSuggestion](doc//SafeboxSuggestion.md)
+ - [SendChatMessageRequest](doc//SendChatMessageRequest.md)
  - [SubmitOnboarding201Response](doc//SubmitOnboarding201Response.md)
  - [SubmitOnboarding201ResponseAssessment](doc//SubmitOnboarding201ResponseAssessment.md)
  - [SupportEvent](doc//SupportEvent.md)

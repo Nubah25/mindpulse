@@ -17,18 +17,21 @@ class ChatApi {
   final ApiClient apiClient;
 
   /// Performs an HTTP 'POST /chat/conversations' operation and returns the [Response].
-  Future<Response> createConversationWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  /// Parameters:
+  ///
+  /// * [CreateConversationRequest] createConversationRequest:
+  Future<Response> createConversationWithHttpInfo({ CreateConversationRequest? createConversationRequest, Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/chat/conversations';
 
     // ignore: prefer_final_locals
-    Object? postBody;
+    Object? postBody = createConversationRequest;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
-    const contentTypes = <String>[];
+    const contentTypes = <String>['application/json'];
 
 
     return apiClient.invokeAPI(
@@ -43,11 +46,22 @@ class ChatApi {
     );
   }
 
-  Future<void> createConversation({ Future<void>? abortTrigger, }) async {
-    final response = await createConversationWithHttpInfo(abortTrigger: abortTrigger,);
+  /// Parameters:
+  ///
+  /// * [CreateConversationRequest] createConversationRequest:
+  Future<Conversation?> createConversation({ CreateConversationRequest? createConversationRequest, Future<void>? abortTrigger, }) async {
+    final response = await createConversationWithHttpInfo(createConversationRequest: createConversationRequest, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Conversation',) as Conversation;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /chat/conversations/{id}' operation and returns the [Response].
@@ -84,24 +98,25 @@ class ChatApi {
   /// Parameters:
   ///
   /// * [String] id (required):
-  Future<void> getConversation(String id, { Future<void>? abortTrigger, }) async {
+  Future<Conversation?> getConversation(String id, { Future<void>? abortTrigger, }) async {
     final response = await getConversationWithHttpInfo(id, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Conversation',) as Conversation;
+    
+    }
+    return null;
   }
 
-  /// Crisis pipeline runs before the LLM call. Supports SSE (Accept text/event-stream).
-  ///
-  /// Note: This method returns the HTTP [Response].
-  ///
-  /// Parameters:
-  ///
-  /// * [String] id (required):
-  Future<Response> sendChatMessageWithHttpInfo(String id, { Future<void>? abortTrigger, }) async {
+  /// Performs an HTTP 'GET /chat/conversations' operation and returns the [Response].
+  Future<Response> listConversationsWithHttpInfo({ Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
-    final path = r'/chat/conversations/{id}/messages'
-      .replaceAll('{id}', id);
+    final path = r'/chat/conversations';
 
     // ignore: prefer_final_locals
     Object? postBody;
@@ -111,6 +126,60 @@ class ChatApi {
     final formParams = <String, String>{};
 
     const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<List<ConversationSummary>?> listConversations({ Future<void>? abortTrigger, }) async {
+    final response = await listConversationsWithHttpInfo(abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<ConversationSummary>') as List)
+        .cast<ConversationSummary>()
+        .toList(growable: false);
+
+    }
+    return null;
+  }
+
+  /// Crisis pipeline (keywords + classifier) runs before any LLM call. Crisis → fixed safety message + emergency supportEvent. Rate-limited.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [SendChatMessageRequest] sendChatMessageRequest (required):
+  Future<Response> sendChatMessageWithHttpInfo(String id, SendChatMessageRequest sendChatMessageRequest, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/chat/conversations/{id}/messages'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody = sendChatMessageRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
 
 
     return apiClient.invokeAPI(
@@ -125,15 +194,25 @@ class ChatApi {
     );
   }
 
-  /// Crisis pipeline runs before the LLM call. Supports SSE (Accept text/event-stream).
+  /// Crisis pipeline (keywords + classifier) runs before any LLM call. Crisis → fixed safety message + emergency supportEvent. Rate-limited.
   ///
   /// Parameters:
   ///
   /// * [String] id (required):
-  Future<void> sendChatMessage(String id, { Future<void>? abortTrigger, }) async {
-    final response = await sendChatMessageWithHttpInfo(id, abortTrigger: abortTrigger,);
+  ///
+  /// * [SendChatMessageRequest] sendChatMessageRequest (required):
+  Future<ChatReply?> sendChatMessage(String id, SendChatMessageRequest sendChatMessageRequest, { Future<void>? abortTrigger, }) async {
+    final response = await sendChatMessageWithHttpInfo(id, sendChatMessageRequest, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'ChatReply',) as ChatReply;
+    
+    }
+    return null;
   }
 }

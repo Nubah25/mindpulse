@@ -20,19 +20,21 @@ class GamesApi {
   /// Parameters:
   ///
   /// * [String] id (required):
-  Future<Response> createGameSessionWithHttpInfo(String id, { Future<void>? abortTrigger, }) async {
+  ///
+  /// * [GameSessionInput] gameSessionInput (required):
+  Future<Response> createGameSessionWithHttpInfo(String id, GameSessionInput gameSessionInput, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/games/{id}/sessions'
       .replaceAll('{id}', id);
 
     // ignore: prefer_final_locals
-    Object? postBody;
+    Object? postBody = gameSessionInput;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
-    const contentTypes = <String>[];
+    const contentTypes = <String>['application/json'];
 
 
     return apiClient.invokeAPI(
@@ -50,18 +52,30 @@ class GamesApi {
   /// Parameters:
   ///
   /// * [String] id (required):
-  Future<void> createGameSession(String id, { Future<void>? abortTrigger, }) async {
-    final response = await createGameSessionWithHttpInfo(id, abortTrigger: abortTrigger,);
+  ///
+  /// * [GameSessionInput] gameSessionInput (required):
+  Future<GameSessionResult?> createGameSession(String id, GameSessionInput gameSessionInput, { Future<void>? abortTrigger, }) async {
+    final response = await createGameSessionWithHttpInfo(id, gameSessionInput, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'GameSessionResult',) as GameSessionResult;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /games/{id}/sessions' operation and returns the [Response].
   /// Parameters:
   ///
   /// * [String] id (required):
-  Future<Response> listGameSessionsWithHttpInfo(String id, { Future<void>? abortTrigger, }) async {
+  ///
+  /// * [int] limit:
+  Future<Response> listGameSessionsWithHttpInfo(String id, { int? limit, Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/games/{id}/sessions'
       .replaceAll('{id}', id);
@@ -72,6 +86,10 @@ class GamesApi {
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
+
+    if (limit != null) {
+      queryParams.addAll(_queryParams('', 'limit', limit));
+    }
 
     const contentTypes = <String>[];
 
@@ -91,11 +109,24 @@ class GamesApi {
   /// Parameters:
   ///
   /// * [String] id (required):
-  Future<void> listGameSessions(String id, { Future<void>? abortTrigger, }) async {
-    final response = await listGameSessionsWithHttpInfo(id, abortTrigger: abortTrigger,);
+  ///
+  /// * [int] limit:
+  Future<List<GameSession>?> listGameSessions(String id, { int? limit, Future<void>? abortTrigger, }) async {
+    final response = await listGameSessionsWithHttpInfo(id, limit: limit, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<GameSession>') as List)
+        .cast<GameSession>()
+        .toList(growable: false);
+
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /games' operation and returns the [Response].

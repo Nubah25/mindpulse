@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mindpulse_api/api.dart';
 
 import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../support/emergency_screen.dart';
+
+final riskTodayProvider = FutureProvider.autoDispose<RiskToday?>((ref) => ref.read(apiProvider).risk.getRiskToday());
 
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
@@ -15,6 +18,7 @@ class TodayScreen extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final me = ref.watch(sessionProvider).valueOrNull;
     final pending = ref.watch(pendingSupportProvider).valueOrNull ?? const [];
+    final band = ref.watch(riskTodayProvider).valueOrNull?.band;
 
     // Safety net (§7.8): an emergency event never shown yet (e.g. weekly Q5 > 0 answered on the web)
     // opens Emergency Support straight away. Once seen, it stays as a banner until acknowledged.
@@ -26,7 +30,10 @@ class TodayScreen extends ConsumerWidget {
     }
 
     return RefreshIndicator(
-      onRefresh: () async => ref.invalidate(pendingSupportProvider),
+      onRefresh: () async {
+        ref.invalidate(pendingSupportProvider);
+        ref.invalidate(riskTodayProvider);
+      },
       child: ListView(padding: const EdgeInsets.all(20), children: [
         Semantics(header: true, child: Text(t('dashboard.greeting', {'name': me?.profile?.displayName ?? ''}), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600, color: MpColors.sage))),
         const SizedBox(height: 16),
@@ -43,6 +50,20 @@ class TodayScreen extends ConsumerWidget {
                   onPressed: () => context.push('/support?event=${pending.first.id}'),
                   child: Text(t('emergency.open')),
                 ),
+              ]),
+            ),
+          ),
+        // Soft label + next step only — never a number (spec §7.7).
+        if (band != null)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t('risk.today'), style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 4),
+                Text(t('risk.labels.$band'), style: Theme.of(context).textTheme.titleLarge?.copyWith(color: MpColors.sage, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                Text(t('risk.nextSteps.$band')),
               ]),
             ),
           ),

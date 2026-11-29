@@ -51,7 +51,12 @@ class RiskApi {
   }
 
   /// Performs an HTTP 'GET /risk/daily' operation and returns the [Response].
-  Future<Response> getDailyRiskWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  /// Parameters:
+  ///
+  /// * [DateTime] from:
+  ///
+  /// * [DateTime] to:
+  Future<Response> getDailyRiskWithHttpInfo({ DateTime? from, DateTime? to, Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/risk/daily';
 
@@ -61,6 +66,13 @@ class RiskApi {
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
+
+    if (from != null) {
+      queryParams.addAll(_queryParams('', 'from', from));
+    }
+    if (to != null) {
+      queryParams.addAll(_queryParams('', 'to', to));
+    }
 
     const contentTypes = <String>[];
 
@@ -77,11 +89,27 @@ class RiskApi {
     );
   }
 
-  Future<void> getDailyRisk({ Future<void>? abortTrigger, }) async {
-    final response = await getDailyRiskWithHttpInfo(abortTrigger: abortTrigger,);
+  /// Parameters:
+  ///
+  /// * [DateTime] from:
+  ///
+  /// * [DateTime] to:
+  Future<List<RiskDay>?> getDailyRisk({ DateTime? from, DateTime? to, Future<void>? abortTrigger, }) async {
+    final response = await getDailyRiskWithHttpInfo(from: from, to: to, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<RiskDay>') as List)
+        .cast<RiskDay>()
+        .toList(growable: false);
+
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /reports/monthly' operation and returns the [Response].
@@ -116,6 +144,48 @@ class RiskApi {
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+  }
+
+  /// Performs an HTTP 'GET /risk/today' operation and returns the [Response].
+  Future<Response> getRiskTodayWithHttpInfo({ Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/risk/today';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<RiskToday?> getRiskToday({ Future<void>? abortTrigger, }) async {
+    final response = await getRiskTodayWithHttpInfo(abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'RiskToday',) as RiskToday;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /reports/weekly' operation and returns the [Response].

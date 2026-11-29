@@ -41,7 +41,8 @@ Both clients go through the same REST API (`/api/v1`). Firebase is used only for
 | --- | --- | --- |
 | 1 (wk 1–2) | Monorepo, Docker, Prisma schema + migration, seed, auth, OpenAPI skeleton | **done** |
 | 2 (wk 3–4) | React patient + admin shells, Flutter app shell, onboarding end to end on both, Emergency Support | **done** (mobile written, not yet run on a device) |
-| 3 (wk 5–6) | Gemini chat + crisis pipeline, rule-based risk index, games package | next |
+| 3a (wk 5–6) | Gemini companion + crisis pipeline, rule-based risk index + nightly job, game-session logging, admin crisis/helpline/game-content editors | **done** (mobile written, not yet run on a device) |
+| 3b (wk 5–6) | The 10 Flame games (packages/games) + web embed | next |
 | 4 (wk 7–8) | Voice journal, Safe Box, check-ins with escalation | planned |
 | 5 (wk 9–10) | Medicine workflow, reminders, monthly assessments, reports/PDF | planned |
 | 6 (wk 11–12) | ML risk v2, analytics, realtime, full test suite, security pass | planned |
@@ -81,6 +82,12 @@ Mobile: see [apps/mobile/README.md](apps/mobile/README.md).
 (`packages/api-contract/dart`, used by mobile) from `packages/api-contract/openapi.yaml`.
 Shared strings: edit `apps/web/src/i18n/*.json`, then `npm run sync:i18n`.
 
+### Gemini (AI companion)
+
+Set `GEMINI_API_KEY` and `GEMINI_MODEL` in `apps/api/.env` (the model name is never hard-coded).
+Without them the companion still works safely: crisis keywords are caught and every other
+message gets a kind fallback reply with support options.
+
 Generate an encryption key with:
 `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
 
@@ -116,6 +123,14 @@ cd apps/mobile && flutter test     # widget tests
   client opens Emergency Support before home. As a second safety net, Today opens it automatically for
   any emergency event that was never shown (e.g. triggered on the other device), then keeps a banner
   until the user acknowledges it. Opening and acknowledging are both logged.
+- **AI companion safety.** Every chat message and game free-text (and, from Phase 4, journal text and voice transcripts) goes through the
+  crisis pipeline on the server before any LLM reply: English/Bangla keyword match, then a
+  Gemini classifier with structured JSON output. If either says *crisis*, the LLM reply is skipped,
+  a fixed human-reviewable safety message is returned with helplines, the trusted-contact button
+  and an emergency support event. If the classifier fails, the keyword result stands. Only first
+  name, goals, today's soft band and recent mood are sent as context — never email, phone or contacts
+  (tested). Conversation history is encrypted at rest and shared across devices.
+- **Daily risk index** — see [docs/risk-model.md](docs/risk-model.md).
 - **Server-side crisis rules.** Crisis words (English + Bangla, normalised), PHQ-9 item 9 > 0,
   weekly Q5 > 0 and a severe baseline are evaluated in the API inside the write, never only in a client.
   Each write response carries any `supportEvent` it triggered.

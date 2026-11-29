@@ -7,7 +7,8 @@ import { randomUUID } from 'crypto';
 import bcrypt from 'bcryptjs';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { encrypt } from '../src/lib/crypto';
-import { riskBand, routineScore, scoreWeekly, weeklyTrend, phq9Band, gad7Band, monthlyVerdict, type YesSomeNo } from '../src/scoring';
+import { routineScore, scoreWeekly, weeklyTrend, phq9Band, gad7Band, monthlyVerdict, type YesSomeNo } from '../src/scoring';
+import { computeDailyRisk } from '../src/risk/engine';
 import { CRISIS_KEYWORDS, GAMES, HELPLINES, MEDICINES, QUESTION_SETS } from './seed-data';
 
 const prisma = new PrismaClient();
@@ -139,7 +140,6 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
 
   const checkins: Prisma.CheckinCreateManyInput[] = [];
   const answers: Prisma.CheckinAnswerCreateManyInput[] = [];
-  const risk: Prisma.DailyRiskIndexCreateManyInput[] = [];
   const journal: Prisma.JournalEntryCreateManyInput[] = [];
   const sessions: Prisma.GameSessionCreateManyInput[] = [];
   let prevWeekly: number | null = null;
@@ -149,7 +149,6 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
     const w = clamp(p.wellStart + (p.wellEnd - p.wellStart) * t + noise(0.12), 0, 1);
     const at = daysAgo(d);
     const missed = rand() < 0.1;
-    let routine = 50;
 
     if (!missed) {
       const ans = {
@@ -159,7 +158,7 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
         activity: (rand() < w ? 'yes' : rand() < 0.6 ? 'some' : 'no') as YesSomeNo,
         wentOutOrTalked: rand() < 0.3 + w * 0.6,
       };
-      routine = routineScore(ans, p.sleep).total;
+      const routine = routineScore(ans, p.sleep).total;
       const id = randomUUID();
       checkins.push({ id, userId, setId: sets.daily.id, kind: 'daily', submittedAt: at, createdAt: at, source: rand() < 0.7 ? 'mobile' : 'web', totalScore: routine });
       const vals = [ans.sleepHours, ans.mood, ans.meals, ans.activity, ans.wentOutOrTalked];
@@ -196,15 +195,10 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
       });
     }
 
-    // Placeholder index for the demo history; the real rules engine (Phase 3) recomputes it.
-    const score = Math.round(clamp(100 - routine + (missed ? 5 : 0) + noise(6), 0, 100));
-    const date = new Date(at); date.setUTCHours(0, 0, 0, 0);
-    risk.push({ userId, date, score, band: riskBand(score), components: { routine: 100 - routine, mood: Math.round((1 - w) * 100), source: 'seed' }, createdAt: at });
   }
 
   await prisma.checkin.createMany({ data: checkins });
   await prisma.checkinAnswer.createMany({ data: answers });
-  await prisma.dailyRiskIndex.createMany({ data: risk });
   await prisma.journalEntry.createMany({ data: journal });
   await prisma.gameSession.createMany({ data: sessions });
   await prisma.safeboxItemMeta.createMany({
@@ -213,7 +207,13 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
       { userId, localItemId: 'seed-note-1', kind: 'note', title: 'Note from a good day' },
     ],
   });
-  return { checkins: checkins.length, journal: journal.length, sessions: sessions.length };
+  // Real rules-v1 index for every day of history (no support events for the past).
+  let riskDays = 0;
+  for (let d = DAYS - 1; d >= 0; d--) {
+    const day = new Date(Date.now() - d * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    if (await computeDailyRisk(userId, day, { createEvents: false })) riskDays++;
+  }
+  return { checkins: checkins.length, journal: journal.length, sessions: sessions.length, riskDays };
 }
 
 async function main() {
@@ -231,7 +231,7 @@ async function main() {
   });
   for (const p of PERSONAS) {
     const r = await seedPersona(p, sets, passwordHash);
-    console.log(`  ${p.email}: ${r.checkins} check-ins, ${r.journal} journal entries, ${r.sessions} game sessions`);
+    console.log(`  ${p.email}: ${r.checkins} check-ins, ${r.journal} journal entries, ${r.sessions} game sessions, ${r.riskDays} risk days`);
   }
   console.log(`Seed complete. All demo accounts use password: ${DEMO_PASSWORD}`);
 }

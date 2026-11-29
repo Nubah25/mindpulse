@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 
 import '../features/auth/auth_screen.dart';
+import '../features/chat/chat_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/home/today_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
@@ -50,7 +51,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/today', builder: (_, __) => const TodayScreen()),
           GoRoute(path: '/checkin', builder: (_, __) => const ComingSoon(titleKey: 'nav.checkin', phase: 4)),
           GoRoute(path: '/journal', builder: (_, __) => const ComingSoon(titleKey: 'nav.journal', phase: 4)),
-          GoRoute(path: '/chat', builder: (_, __) => const ComingSoon(titleKey: 'nav.chat', phase: 3)),
+          GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),
           GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
         ],
       ),

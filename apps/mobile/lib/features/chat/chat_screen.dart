@@ -1,0 +1,296 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mindpulse_api/api.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/i18n.dart';
+import '../../core/session.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../support/emergency_screen.dart';
+
+/// One extra card shown under an assistant reply (support options / Safe Box).
+class _Notice {
+  _Notice({required this.crisis, required this.fallback, this.safeboxKind, this.hasSafebox = false, this.support, this.eventId});
+  final bool crisis;
+  final bool fallback;
+  final String? safeboxKind;
+  final bool hasSafebox;
+  final EmergencySupport? support;
+  final String? eventId;
+}
+
+/// AI companion. History is stored server-side, so it continues the latest
+/// conversation — including one started on the web portal.
+class ChatScreen extends ConsumerStatefulWidget {
+  const ChatScreen({super.key});
+
+  @override
+  ConsumerState<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends ConsumerState<ChatScreen> {
+  final _input = TextEditingController();
+  final _scroll = ScrollController();
+  final List<ChatMessage> _messages = [];
+  final Map<String, _Notice> _notices = {}; // keyed by assistant message id
+  String? _convId;
+  bool _loading = true;
+  bool _sending = false;
+  String? _error;
+
+  Api get _api => ref.read(apiProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLatest();
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadLatest() async {
+    try {
+      final list = await _api.chat.listConversations() ?? const [];
+      if (list.isNotEmpty) {
+        final conv = await _api.chat.getConversation(list.first.id);
+        _convId = conv?.id;
+        _messages.addAll(conv?.messages ?? const []);
+      }
+    } catch (e) {
+      _error = friendlyError(e, ref.read(tProvider)('common.error'));
+    }
+    if (mounted) setState(() => _loading = false);
+    _scrollToEnd();
+  }
+
+  Future<void> _newConversation() async {
+    final conv = await _api.chat.createConversation(
+      createConversationRequest: CreateConversationRequest(source_: CreateConversationRequestSource_Enum.fromJson('mobile')),
+    );
+    setState(() {
+      _convId = conv!.id;
+      _messages.clear();
+      _notices.clear();
+    });
+  }
+
+  Future<void> _send() async {
+    final text = _input.text.trim();
+    if (text.isEmpty || _sending) return;
+    final t = ref.read(tProvider);
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    _input.clear();
+    try {
+      if (_convId == null) {
+        final conv = await _api.chat.createConversation(
+          createConversationRequest: CreateConversationRequest(source_: CreateConversationRequestSource_Enum.fromJson('mobile')),
+        );
+        _convId = conv!.id;
+      }
+      final r = (await _api.chat.sendChatMessage(_convId!, SendChatMessageRequest(content: text)))!;
+      setState(() {
+        _messages
+          ..add(r.userMessage)
+          ..add(r.assistantMessage);
+        final crisis = r.riskLevel.toJson() == 'crisis';
+        if (crisis || r.fallback || r.safeboxSuggestion != null) {
+          _notices[r.assistantMessage.id] = _Notice(
+            crisis: crisis,
+            fallback: r.fallback,
+            safeboxKind: r.safeboxSuggestion?.kind,
+            hasSafebox: r.safeboxSuggestion != null,
+            support: r.support,
+            eventId: r.supportEvent?.id,
+          );
+        }
+      });
+      if (r.supportEvent != null) ref.invalidate(pendingSupportProvider);
+    } on ApiException catch (e) {
+      _input.text = text; // keep what they wrote
+      setState(() => _error = e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t('common.error')));
+    } catch (e) {
+      _input.text = text;
+      setState(() => _error = friendlyError(e, t('common.error')));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+      _scrollToEnd();
+    }
+  }
+
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    final scheme = Theme.of(context).colorScheme;
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 8, 4),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Semantics(header: true, child: Text(t('chat.title'), style: Theme.of(context).textTheme.headlineSmall)),
+              Text(t('chat.subtitle'), style: TextStyle(color: scheme.onSurfaceVariant)),
+            ]),
+          ),
+          IconButton(tooltip: t('chat.newChat'), onPressed: _sending ? null : _newConversation, icon: const Icon(Icons.add_comment_outlined)),
+        ]),
+      ),
+      Expanded(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : Semantics(
+                liveRegion: true,
+                child: ListView(controller: _scroll, padding: const EdgeInsets.all(16), children: [
+                  if (_messages.isEmpty) _Bubble(text: t('chat.empty'), mine: false, label: t('chat.companion')),
+                  for (final m in _messages) ...[
+                    _Bubble(text: m.content, mine: m.role.toJson() == 'user', label: m.role.toJson() == 'user' ? t('chat.you') : t('chat.companion')),
+                    if (_notices[m.id] != null) _NoticeCard(notice: _notices[m.id]!, t: t),
+                  ],
+                  if (_sending) _Bubble(text: t('chat.thinking'), mine: false, label: t('chat.companion'), muted: true),
+                ]),
+              ),
+      ),
+      if (_error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: ErrorBanner(_error!)),
+      SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _input,
+                minLines: 1,
+                maxLines: 4,
+                maxLength: 4000,
+                buildCounter: (_, {required currentLength, required isFocused, required maxLength}) => null,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _send(),
+                decoration: InputDecoration(hintText: t('chat.placeholder')),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              tooltip: t('chat.send'),
+              constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
+              onPressed: _sending ? null : _send,
+              icon: const Icon(Icons.send),
+            ),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.text, required this.mine, required this.label, this.muted = false});
+  final String text;
+  final bool mine;
+  final String label;
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: '$label: $text',
+      excludeSemantics: true,
+      child: Align(
+        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: mine ? MpColors.sage : scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(20),
+              topRight: const Radius.circular(20),
+              bottomLeft: Radius.circular(mine ? 20 : 6),
+              bottomRight: Radius.circular(mine ? 6 : 20),
+            ),
+          ),
+          child: Text(
+            text,
+            style: TextStyle(fontSize: 16, color: mine ? Colors.white : scheme.onSurface, fontStyle: muted ? FontStyle.italic : null),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NoticeCard extends StatelessWidget {
+  const _NoticeCard({required this.notice, required this.t});
+  final _Notice notice;
+  final Translate t;
+
+  Future<void> _call(String phone) => launchUrl(Uri(scheme: 'tel', path: phone.replaceAll(RegExp(r'[^+\d]'), '')));
+
+  @override
+  Widget build(BuildContext context) {
+    final n = notice;
+    final s = n.support;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (n.fallback) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(t('chat.fallbackNote'), style: const TextStyle(fontStyle: FontStyle.italic))),
+        if (n.hasSafebox && !n.crisis)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.lock_outline),
+              title: Text(t('chat.safeboxTitle')),
+              // Phase 4: open the matching local Safe Box item inline.
+              subtitle: Text(n.safeboxKind != null ? t('chat.safeboxBody', {'kind': t('chat.kinds.${n.safeboxKind}')}) : t('chat.safeboxEmpty')),
+            ),
+          ),
+        if ((n.crisis || n.fallback) && s != null)
+          Card(
+            color: MpColors.roseLight,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(t('chat.supportTitle'), style: const TextStyle(color: MpColors.rose, fontWeight: FontWeight.w600, fontSize: 17)),
+                const SizedBox(height: 12),
+                if (s.emergencyContacts.isNotEmpty)
+                  FilledButton.icon(
+                    onPressed: () => _call(s.emergencyContacts.first.phone),
+                    icon: const Icon(Icons.call),
+                    label: Text(t('emergency.callTrusted', {'name': s.emergencyContacts.first.name})),
+                  ),
+                if (s.emergencyNumber != null) ...[
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: MpColors.rose),
+                    onPressed: () => _call(s.emergencyNumber!),
+                    child: Text(t('emergency.callEmergency', {'number': s.emergencyNumber})),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () => context.push(n.eventId != null ? '/support?event=${n.eventId}' : '/support'),
+                  child: Text(t('chat.openSupport')),
+                ),
+                if (n.crisis) ...[const SizedBox(height: 12), const Disclaimer()],
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+}

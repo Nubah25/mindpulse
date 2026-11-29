@@ -1,3 +1,4 @@
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Outlet, createBrowserRouter, useLocation } from 'react-router-dom';
 import type { Me } from './api/client';
 import { useAuth } from './auth/AuthContext';
@@ -5,11 +6,17 @@ import { AdminLayout, PatientLayout } from './components/Layouts';
 import { Spinner } from './components/ui';
 import { AuthPage } from './pages/AuthPage';
 import { Placeholder } from './pages/Placeholder';
-import { AdminHome } from './pages/admin/AdminHome';
+import { Chat } from './pages/patient/Chat';
 import { Dashboard } from './pages/patient/Dashboard';
 import { Emergency } from './pages/patient/Emergency';
 import { Onboarding } from './pages/patient/Onboarding';
 import { Settings } from './pages/patient/Settings';
+
+// Staff-only screens are split out so patients never download them.
+const AdminHome = lazy(() => import('./pages/admin/AdminHome').then((m) => ({ default: m.AdminHome })));
+const CrisisAdmin = lazy(() => import('./pages/admin/CrisisAdmin').then((m) => ({ default: m.CrisisAdmin })));
+const GamesAdmin = lazy(() => import('./pages/admin/GamesAdmin').then((m) => ({ default: m.GamesAdmin })));
+const L = (el: ReactNode) => <Suspense fallback={<Spinner />}>{el}</Suspense>;
 
 export function homeFor(me: Me) {
   if (me.role !== 'patient') return '/admin';
@@ -63,7 +70,7 @@ export const router = createBrowserRouter([
           { index: true, element: <Dashboard /> },
           { path: 'checkin', element: P('Check-in', 4) },
           { path: 'journal', element: P('Journal', 4) },
-          { path: 'chat', element: P('Companion', 3) },
+          { path: 'chat', element: <Chat /> },
           { path: 'games', element: P('Games', 3) },
           { path: 'medicine', element: P('Medicine', 5) },
           { path: 'reports', element: P('Progress', 5) },
@@ -79,10 +86,12 @@ export const router = createBrowserRouter([
         path: '/admin',
         element: <AdminLayout />,
         children: [
-          { index: true, element: <AdminHome /> },
-          ...['questions', 'games', 'medicine', 'crisis', 'analytics', 'moderation', 'models', 'audit'].map((s) => ({
+          { index: true, element: L(<AdminHome />) },
+          { path: 'crisis', element: L(<CrisisAdmin />) },
+          { path: 'games', element: L(<GamesAdmin />) },
+          ...['questions', 'medicine', 'analytics', 'moderation', 'models', 'audit'].map((s) => ({
             path: s,
-            element: P(s[0].toUpperCase() + s.slice(1), ['games', 'crisis'].includes(s) ? 3 : ['questions', 'medicine'].includes(s) ? 5 : 6),
+            element: P(s[0].toUpperCase() + s.slice(1), ['questions', 'medicine'].includes(s) ? 5 : 6),
           })),
         ],
       },

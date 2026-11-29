@@ -9,11 +9,13 @@ import { requireAuth } from '../middleware/auth';
 
 export const authRouter = Router();
 
+// Per IP, per 15 minutes. Override with AUTH_RATE_LIMIT (e.g. higher in local dev/e2e).
 const authLimiter = rateLimit({
   windowMs: 15 * 60_000,
-  limit: process.env.NODE_ENV === 'test' ? 1000 : 30,
+  limit: process.env.NODE_ENV === 'test' ? 1000 : Number(process.env.AUTH_RATE_LIMIT ?? 30),
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  message: { error: { code: 'rate_limited', message: 'Too many attempts. Please wait a few minutes and try again.' } },
 });
 
 const credentials = z.object({

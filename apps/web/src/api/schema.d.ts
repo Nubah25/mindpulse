@@ -303,7 +303,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["listConversations"];
         put?: never;
         post: operations["createConversation"];
         delete?: never;
@@ -337,7 +337,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Crisis pipeline runs before the LLM call. Supports SSE (Accept text/event-stream). */
+        /** @description Crisis pipeline (keywords + classifier) runs before any LLM call. Crisis → fixed safety message + emergency supportEvent. Rate-limited. */
         post: operations["sendChatMessage"];
         delete?: never;
         options?: never;
@@ -594,6 +594,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** @description Must keep every existing top-level key with the same JSON type; lists cannot be emptied. */
         put: operations["adminUpdateGameConfig"];
         post?: never;
         delete?: never;
@@ -660,7 +661,7 @@ export interface paths {
         };
         get: operations["adminListCrisisKeywords"];
         put?: never;
-        post?: never;
+        post: operations["adminCreateCrisisKeyword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -676,7 +677,7 @@ export interface paths {
         };
         get: operations["adminListHelplines"];
         put?: never;
-        post?: never;
+        post: operations["adminCreateHelpline"];
         delete?: never;
         options?: never;
         head?: never;
@@ -756,6 +757,70 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getActiveQuestionSet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/risk/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getRiskToday"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/crisis-keywords/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["adminUpdateCrisisKeyword"];
+        post?: never;
+        delete: operations["adminDeleteCrisisKeyword"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/helplines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["adminUpdateHelpline"];
+        post?: never;
+        delete: operations["adminDeleteHelpline"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminListGames"];
         put?: never;
         post?: never;
         delete?: never;
@@ -961,6 +1026,133 @@ export interface components {
             consentAnalytics: boolean;
             /** Format: date-time */
             onboardedAt?: string | null;
+        };
+        ChatMessage: {
+            id: string;
+            /** @enum {string} */
+            role: "user" | "assistant" | "system";
+            content: string;
+            /** Format: date-time */
+            createdAt: string;
+            crisisFlag: boolean;
+            safeboxItemShown?: string | null;
+        };
+        Conversation: {
+            id: string;
+            /** Format: date-time */
+            startedAt: string;
+            source: string;
+            messages?: components["schemas"]["ChatMessage"][];
+        };
+        ConversationSummary: {
+            id: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            source: string;
+            messageCount: number;
+        };
+        SafeboxSuggestion: {
+            /** @description photo | voice | playlist | note, or null if the Safe Box is empty */
+            kind?: string | null;
+        };
+        /** @description With Accept: text/event-stream the same data arrives as SSE events: meta {userMessage,riskLevel,supportEvent,safeboxSuggestion,support} → delta {text}… (reset {text} replaces partial text on fallback) → done {assistantMessage,fallback,safety?,support}. */
+        ChatReply: {
+            userMessage: components["schemas"]["ChatMessage"];
+            assistantMessage: components["schemas"]["ChatMessage"];
+            /** @enum {string} */
+            riskLevel: "none" | "concern" | "crisis";
+            supportEvent?: components["schemas"]["SupportEvent"] | null;
+            safeboxSuggestion?: components["schemas"]["SafeboxSuggestion"] | null;
+            support?: components["schemas"]["EmergencySupport"] | null;
+            fallback: boolean;
+            safety?: boolean;
+        };
+        RiskDay: {
+            /** Format: date */
+            date: string;
+            /** @description For drawing the trend only — never shown as a number. */
+            score: number;
+            /** @enum {string} */
+            band: "low" | "moderate" | "high";
+            label: string;
+        };
+        RiskToday: {
+            date?: string | null;
+            band?: string | null;
+            label?: string | null;
+            nextStep?: string | null;
+            supportEvent?: components["schemas"]["SupportEvent"] | null;
+        };
+        GameSessionInput: {
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt?: string;
+            completed: boolean;
+            localHour: number;
+            metrics: {
+                [key: string]: unknown;
+            };
+            /** @description Only kept for lantern_drift, perspective_lens, echoes_of_joy, gratitude_constellation; runs through the crisis check. */
+            freeText?: string;
+            /** @enum {string} */
+            source?: "mobile" | "web";
+        };
+        GameSessionResult: {
+            session: {
+                id?: string;
+                gameId?: string;
+                startedAt?: string;
+                completed?: boolean;
+            };
+            riskLevel: string;
+            supportEvent?: components["schemas"]["SupportEvent"] | null;
+            support?: components["schemas"]["EmergencySupport"] | null;
+        };
+        GameSession: {
+            id?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            endedAt?: string | null;
+            completed?: boolean;
+            localHour?: number;
+            metrics?: {
+                [key: string]: unknown;
+            };
+            freeText?: string | null;
+            source?: string;
+        };
+        CrisisKeyword: {
+            id: string;
+            phrase: string;
+            /** @enum {string} */
+            language: "en" | "bn";
+            severity: number;
+        };
+        CrisisKeywordInput: {
+            phrase: string;
+            /** @enum {string} */
+            language: "en" | "bn";
+            severity: number;
+        };
+        Helpline: {
+            id: string;
+            country: string;
+            name: string;
+            phone: string;
+            hours: string;
+            isActive: boolean;
+            verified: boolean;
+        };
+        HelplineInput: {
+            country?: string;
+            name?: string;
+            phone?: string;
+            hours?: string;
+            isActive?: boolean;
+            verified?: boolean;
         };
     };
     responses: {
@@ -1430,7 +1622,9 @@ export interface operations {
     };
     listGameSessions: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["Id"];
@@ -1444,7 +1638,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["GameSession"][];
+                };
             };
         };
     };
@@ -1457,14 +1653,42 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameSessionInput"];
+            };
+        };
         responses: {
-            /** @description Created */
+            /** @description Logged */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["GameSessionResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listConversations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationSummary"][];
+                };
             };
         };
     };
@@ -1475,14 +1699,23 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    source?: "mobile" | "web";
+                };
+            };
+        };
         responses: {
             /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
             };
         };
     };
@@ -1502,8 +1735,11 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
             };
+            404: components["responses"]["Error"];
         };
     };
     sendChatMessage: {
@@ -1515,20 +1751,33 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    content: string;
+                };
+            };
+        };
         responses: {
-            /** @description Reply */
-            200: {
+            /** @description Reply (JSON). SSE when Accept: text/event-stream. */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ChatReply"];
+                };
             };
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     getDailyRisk: {
         parameters: {
-            query?: never;
+            query?: {
+                from?: string;
+                to?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1540,7 +1789,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RiskDay"][];
+                };
             };
         };
     };
@@ -1896,15 +2147,26 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    config: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Game"];
+                };
             };
+            400: components["responses"]["Error"];
         };
     };
     adminListMedicine: {
@@ -1997,8 +2259,35 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CrisisKeyword"][];
+                };
             };
+        };
+    };
+    adminCreateCrisisKeyword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrisisKeywordInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrisisKeyword"];
+                };
+            };
+            409: components["responses"]["Error"];
         };
     };
     adminListHelplines: {
@@ -2015,7 +2304,33 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Helpline"][];
+                };
+            };
+        };
+    };
+    adminCreateHelpline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelplineInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Helpline"];
+                };
             };
         };
     };
@@ -2109,6 +2424,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuestionSet"];
+                };
+            };
+        };
+    };
+    getRiskToday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Soft label and suggested next step */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiskToday"];
+                };
+            };
+        };
+    };
+    adminUpdateCrisisKeyword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrisisKeywordInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrisisKeyword"];
+                };
+            };
+        };
+    };
+    adminDeleteCrisisKeyword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminUpdateHelpline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelplineInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Helpline"];
+                };
+            };
+        };
+    };
+    adminDeleteHelpline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminListGames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Game"][];
                 };
             };
         };

@@ -11,11 +11,12 @@ Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**createConversation**](ChatApi.md#createconversation) | **POST** /chat/conversations | 
 [**getConversation**](ChatApi.md#getconversation) | **GET** /chat/conversations/{id} | 
+[**listConversations**](ChatApi.md#listconversations) | **GET** /chat/conversations | 
 [**sendChatMessage**](ChatApi.md#sendchatmessage) | **POST** /chat/conversations/{id}/messages | 
 
 
 # **createConversation**
-> createConversation()
+> Conversation createConversation(createConversationRequest)
 
 
 
@@ -30,20 +31,25 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = ChatApi();
+final createConversationRequest = CreateConversationRequest(); // CreateConversationRequest | 
 
 try {
-    api_instance.createConversation();
+    final result = api_instance.createConversation(createConversationRequest);
+    print(result);
 } catch (e) {
     print('Exception when calling ChatApi->createConversation: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **createConversationRequest** | [**CreateConversationRequest**](CreateConversationRequest.md)|  | [optional] 
 
 ### Return type
 
-void (empty response body)
+[**Conversation**](Conversation.md)
 
 ### Authorization
 
@@ -51,13 +57,13 @@ void (empty response body)
 
 ### HTTP request headers
 
- - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Content-Type**: application/json
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **getConversation**
-> getConversation(id)
+> Conversation getConversation(id)
 
 
 
@@ -75,7 +81,8 @@ final api_instance = ChatApi();
 final id = id_example; // String | 
 
 try {
-    api_instance.getConversation(id);
+    final result = api_instance.getConversation(id);
+    print(result);
 } catch (e) {
     print('Exception when calling ChatApi->getConversation: $e\n');
 }
@@ -89,7 +96,7 @@ Name | Type | Description  | Notes
 
 ### Return type
 
-void (empty response body)
+[**Conversation**](Conversation.md)
 
 ### Authorization
 
@@ -98,16 +105,59 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **listConversations**
+> List<ConversationSummary> listConversations()
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = ChatApi();
+
+try {
+    final result = api_instance.listConversations();
+    print(result);
+} catch (e) {
+    print('Exception when calling ChatApi->listConversations: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**List<ConversationSummary>**](ConversationSummary.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **sendChatMessage**
-> sendChatMessage(id)
+> ChatReply sendChatMessage(id, sendChatMessageRequest)
 
 
 
-Crisis pipeline runs before the LLM call. Supports SSE (Accept text/event-stream).
+Crisis pipeline (keywords + classifier) runs before any LLM call. Crisis → fixed safety message + emergency supportEvent. Rate-limited.
 
 ### Example
 ```dart
@@ -121,9 +171,11 @@ import 'package:mindpulse_api/api.dart';
 
 final api_instance = ChatApi();
 final id = id_example; // String | 
+final sendChatMessageRequest = SendChatMessageRequest(); // SendChatMessageRequest | 
 
 try {
-    api_instance.sendChatMessage(id);
+    final result = api_instance.sendChatMessage(id, sendChatMessageRequest);
+    print(result);
 } catch (e) {
     print('Exception when calling ChatApi->sendChatMessage: $e\n');
 }
@@ -134,10 +186,11 @@ try {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **id** | **String**|  | 
+ **sendChatMessageRequest** | [**SendChatMessageRequest**](SendChatMessageRequest.md)|  | 
 
 ### Return type
 
-void (empty response body)
+[**ChatReply**](ChatReply.md)
 
 ### Authorization
 
@@ -145,8 +198,8 @@ void (empty response body)
 
 ### HTTP request headers
 
- - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Content-Type**: application/json
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

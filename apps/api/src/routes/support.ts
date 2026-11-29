@@ -13,42 +13,48 @@ export const DISCLAIMER =
  * Everything the Emergency Support screen needs. Passing ?eventId= marks that
  * event as shown (opening is logged, spec §7.8).
  */
+/** Helplines, trusted contacts and Safe Box availability — reused by chat/journal/game responses. */
+export async function emergencyPayload(userId: string) {
+  const profile = await prisma.patientProfile.findUnique({ where: { userId }, select: { country: true } });
+  const [helplines, contacts, safeboxCount, pending] = await Promise.all([
+    prisma.helpline.findMany({
+      where: { isActive: true, country: profile?.country ?? 'BD' },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, phone: true, hours: true, verified: true },
+    }),
+    prisma.emergencyContact.findMany({
+      where: { userId },
+      select: { id: true, name: true, phone: true, relation: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+    prisma.safeboxItemMeta.count({ where: { userId } }),
+    prisma.supportEvent.findMany({
+      where: { userId, acknowledgedAt: null, level: { in: ['emergency', 'extra_support'] } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, trigger: true, level: true, createdAt: true, shownAt: true },
+    }),
+  ]);
+  return {
+    disclaimer: DISCLAIMER,
+    helplines,
+    emergencyContacts: contacts,
+    emergencyNumber: profile?.country === 'BD' || !profile ? '999' : null,
+    openSafeBox: safeboxCount > 0,
+    pendingEvents: pending,
+  };
+}
+
 supportRouter.get(
   '/support/emergency',
   requireAuth,
   asyncHandler(async (req, res) => {
     const userId = req.user!.id;
     const { eventId } = z.object({ eventId: z.string().uuid().optional() }).parse(req.query);
-    const profile = await prisma.patientProfile.findUnique({ where: { userId } });
-    const [helplines, contacts, safeboxCount, pending] = await Promise.all([
-      prisma.helpline.findMany({
-        where: { isActive: true, country: profile?.country ?? 'BD' },
-        orderBy: { name: 'asc' },
-        select: { id: true, name: true, phone: true, hours: true, verified: true },
-      }),
-      prisma.emergencyContact.findMany({
-        where: { userId },
-        select: { id: true, name: true, phone: true, relation: true },
-        orderBy: { createdAt: 'asc' },
-      }),
-      prisma.safeboxItemMeta.count({ where: { userId } }),
-      prisma.supportEvent.findMany({
-        where: { userId, acknowledgedAt: null, level: { in: ['emergency', 'extra_support'] } },
-        orderBy: { createdAt: 'desc' },
-        select: { id: true, trigger: true, level: true, createdAt: true, shownAt: true },
-      }),
-    ]);
+    // Mark as shown first so this response already reflects it.
     if (eventId) {
       await prisma.supportEvent.updateMany({ where: { id: eventId, userId, shownAt: null }, data: { shownAt: new Date() } });
     }
-    res.json({
-      disclaimer: DISCLAIMER,
-      helplines,
-      emergencyContacts: contacts,
-      emergencyNumber: profile?.country === 'BD' || !profile ? '999' : null,
-      openSafeBox: safeboxCount > 0,
-      pendingEvents: pending,
-    });
+    res.json(await emergencyPayload(userId));
   }),
 );
 

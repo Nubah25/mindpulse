@@ -12,6 +12,9 @@ import { meRouter } from './routes/me';
 import { onboardingRouter } from './routes/onboarding';
 import { supportRouter } from './routes/support';
 import { gamesRouter } from './routes/games';
+import { chatRouter } from './routes/chat';
+import { riskRouter } from './routes/risk';
+import { adminRouter } from './routes/admin';
 
 export function createApp() {
   const app = express();
@@ -35,6 +38,9 @@ export function createApp() {
   v1.use(onboardingRouter);
   v1.use(supportRouter);
   v1.use(gamesRouter);
+  v1.use(chatRouter);
+  v1.use(riskRouter);
+  v1.use(adminRouter);
   app.use('/api/v1', v1);
 
   app.use((_req, _res, next) => next(new HttpError(404, 'Not found', 'not_found')));
