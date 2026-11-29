@@ -63,7 +63,7 @@ docker compose -f infra/docker-compose.yml exec api npx tsx prisma/seed.ts
 
 ```bash
 npm install
-cp infra/.env.example apps/api/.env  # fill in secrets
+cp apps/api/.env.example apps/api/.env  # fill in the secrets (see comments inside)
 npm run db:dev                       # terminal 1: Postgres on :5432 (dbs mindpulse + mindpulse_test)
 cd apps/api
 npx prisma migrate deploy
