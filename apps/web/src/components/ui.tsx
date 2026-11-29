@@ -114,4 +114,36 @@ export function Spinner() {
   );
 }
 
+/** Two or more tabs in a soft track — the Daily/Weekly and Voice/Text switches. */
+export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange(v: T): void; options: { value: T; label: ReactNode }[]; label: string }) {
+  return (
+    <div role="tablist" aria-label={label} className="flex rounded-2xl bg-sage-50 p-1 dark:bg-ink-900">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="tab"
+          aria-selected={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cx(
+            'min-h-11 flex-1 rounded-xl px-3 text-sm font-medium transition focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200',
+            value === o.value ? 'bg-sage-600 text-white shadow-sm' : 'text-ink-500 hover:text-sage-800 dark:text-sand-200',
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function PageTitle({ children, subtitle }: { children: ReactNode; subtitle?: ReactNode }) {
+  return (
+    <header>
+      <h1 className="text-3xl font-semibold text-sage-800 dark:text-sage-100">{children}</h1>
+      {subtitle && <p className="mt-1 text-ink-500 dark:text-sand-200">{subtitle}</p>}
+    </header>
+  );
+}
+
 export { cx };

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
+import { speechSupported, useDictation } from '../../lib/speech';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, authFetch, call, readSse, type Schemas } from '../../api/client';
-import { Button, Card, Disclaimer, ErrorText } from '../../components/ui';
+import { Button, Card, Disclaimer, ErrorText, cx } from '../../components/ui';
 
 type Msg = Schemas['ChatMessage'] & { pending?: boolean };
 type Support = Schemas['EmergencySupport'];
@@ -18,7 +20,11 @@ interface Notice {
 }
 
 export function Chat() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { me } = useAuth();
+  const dict = useDictation({ lang: i18n.language === 'bn' ? 'bn' : 'en', maxSeconds: 60 });
+  const today = useQuery({ queryKey: ['risk', 'today'], queryFn: () => call(api.GET('/risk/today')) });
+  const heavy = today.data?.band === 'high';
   const qc = useQueryClient();
   const [convId, setConvId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -43,6 +49,17 @@ export function Chat() {
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, notices]);
+
+  // Voice input: when listening ends, what the browser heard goes into the text box to review before sending.
+  const wasListening = useRef(false);
+  useEffect(() => {
+    if (wasListening.current && !dict.listening && dict.transcript) {
+      const heard = dict.transcript;
+      setText((cur) => (cur.trim() ? `${cur.trim()} ${heard}` : heard));
+      dict.reset();
+    }
+    wasListening.current = dict.listening;
+  }, [dict]);
 
   const createConversation = async () => {
     const c = await call(api.POST('/chat/conversations', { body: { source: 'web' } }));
@@ -119,16 +136,25 @@ export function Chat() {
 
   return (
     <div className="mx-auto flex h-[calc(100vh-4rem)] max-w-3xl flex-col gap-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold text-sage-800 dark:text-sage-100">{t('chat.title')}</h1>
-          <p className="text-ink-500">{t('chat.subtitle')}</p>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span aria-hidden className="grid h-11 w-11 place-items-center rounded-full bg-sage-600 text-lg font-semibold text-white">M</span>
+          <div>
+            <h1 className="text-2xl font-semibold text-sage-800 dark:text-sage-100">{t('chat.title')}</h1>
+            <p className="text-sm font-medium text-sage-600 dark:text-sage-300">{t('chat.status')}</p>
+          </div>
         </div>
         <Button variant="secondary" onClick={() => void newConversation()} disabled={busy}>{t('chat.newChat')}</Button>
       </header>
+      <p className="-mt-2 text-sm text-ink-500 dark:text-sand-200">{t('chat.subtitle')}</p>
 
       <div role="log" aria-live="polite" aria-label={t('chat.title')} className="flex-1 space-y-3 overflow-y-auto rounded-3xl bg-white p-4 ring-1 ring-sand-200 dark:bg-ink-900 dark:ring-ink-700">
-        {messages.length === 0 && <Bubble role="assistant" content={t('chat.empty')} label={t('chat.companion')} />}
+        {messages.length === 0 && (
+          <>
+            <Bubble role="assistant" content={heavy ? t('chat.heavyOpener', { name: me?.profile?.displayName ?? '' }) : t('chat.empty')} label={t('chat.companion')} />
+            <QuickChips />
+          </>
+        )}
         {messages.map((m) => (
           <div key={m.id}>
             <Bubble role={m.role} content={m.content || (m.pending ? t('chat.thinking') : '')} label={m.role === 'user' ? t('chat.you') : t('chat.companion')} muted={m.pending && !m.content} />
@@ -139,20 +165,54 @@ export function Chat() {
       </div>
 
       <ErrorText error={error} />
-      <form onSubmit={send} className="flex gap-2">
+      {messages.length > 0 && <QuickChips />}
+      <form onSubmit={send} className="flex items-end gap-2">
+        {speechSupported() && (
+          <button
+            type="button"
+            onClick={() => (dict.listening ? dict.stop() : void dict.start())}
+            aria-label={dict.listening ? t('chat.stopVoice') : t('chat.voice')}
+            aria-pressed={dict.listening}
+            className={cx(
+              'grid h-12 w-12 shrink-0 place-items-center rounded-full border-2 transition focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200',
+              dict.listening ? 'border-rose-500 bg-rose-50 text-rose-600 dark:bg-rose-700/20' : 'border-sand-200 bg-white text-ink-500 hover:border-sage-300 dark:border-ink-700 dark:bg-ink-900',
+            )}
+          >
+            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="9" y="2" width="6" height="12" rx="3" stroke="currentColor" strokeWidth="1.8" /><path d="M5 11a7 7 0 0014 0M12 18v3" stroke="currentColor" strokeWidth="1.8" /></svg>
+          </button>
+        )}
         <label htmlFor="chat-input" className="sr-only">{t('chat.placeholder')}</label>
         <textarea
           id="chat-input"
-          rows={2}
-          value={text}
+          rows={1}
+          value={dict.listening && dict.interim ? `${text}${text ? ' ' : ''}${dict.interim}` : text}
           maxLength={4000}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(e); } }}
           placeholder={t('chat.placeholder')}
-          className="min-h-12 flex-1 resize-none rounded-2xl border border-sand-300 bg-white px-4 py-3 text-base focus:border-sage-500 focus:outline-none focus:ring-4 focus:ring-sage-100 dark:border-ink-700 dark:bg-ink-900"
+          className="min-h-12 flex-1 resize-none rounded-3xl border border-sand-300 bg-white px-4 py-3 text-base focus:border-sage-500 focus:outline-none focus:ring-4 focus:ring-sage-100 dark:border-ink-700 dark:bg-ink-900"
         />
-        <Button type="submit" disabled={busy || !text.trim()}>{t('chat.send')}</Button>
+        <button
+          type="submit" disabled={busy || !text.trim()} aria-label={t('chat.sendAria')}
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-sage-600 text-white transition hover:bg-sage-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-300 disabled:opacity-50"
+        >
+          <svg aria-hidden width="18" height="18" viewBox="0 0 24 24"><path d="M4 12l16-8-6 8 6 8-16-8z" fill="currentColor" /></svg>
+        </button>
       </form>
+      {dict.error === 'mic' && <p role="alert" className="text-sm text-rose-600">{t('journal.micBlocked')}</p>}
+    </div>
+  );
+}
+
+/** One-tap ways to feel a little better, under the companion's message. */
+function QuickChips() {
+  const { t } = useTranslation();
+  const chip = 'inline-flex min-h-10 items-center rounded-full border-2 px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200';
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Link to="/app/games?play=breath_sync" className={cx(chip, 'border-sage-600 bg-white text-sage-700 hover:bg-sage-50 dark:bg-ink-900 dark:text-sage-200')}>{t('chat.chips.breath')}</Link>
+      <Link to="/app/safebox" className={cx(chip, 'border-sand-200 bg-white hover:border-sage-300 dark:border-ink-700 dark:bg-ink-900')}>{t('chat.chips.safebox')}</Link>
+      <Link to="/app/support" className={cx(chip, 'border-sand-200 bg-white hover:border-sage-300 dark:border-ink-700 dark:bg-ink-900')}>{t('chat.chips.helpline')}</Link>
     </div>
   );
 }

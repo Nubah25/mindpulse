@@ -208,7 +208,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Multipart, audio ≤ 60 s. Returns transcript and a gentle summary. */
+        /** @description The web portal transcribes on the device and sends only the transcript (audio is not uploaded). */
         post: operations["createVoiceJournal"];
         delete?: never;
         options?: never;
@@ -829,6 +829,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/medicine/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getTodayDoses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medicine/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPrescriptionUploads"];
+        put?: never;
+        /** @description Raw body (image/jpeg, image/png, image/webp, image/heic or application/pdf, up to 5 MB). File name in the X-Filename header. */
+        post: operations["uploadPrescription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medicine/uploads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deletePrescriptionUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1154,6 +1203,162 @@ export interface components {
             isActive?: boolean;
             verified?: boolean;
         };
+        CheckinNext: {
+            /** @enum {string} */
+            kind: "daily" | "weekly";
+            due: boolean;
+            lastSubmittedAt?: string | null;
+            set: components["schemas"]["QuestionSet"];
+        };
+        CheckinSubmit: {
+            /** @enum {string} */
+            kind: "daily" | "weekly";
+            /** Format: uuid */
+            setId: string;
+            /**
+             * @default web
+             * @enum {string}
+             */
+            source: "mobile" | "web";
+            answers: {
+                /** Format: uuid */
+                questionId: string;
+                value: number | string | boolean;
+            }[];
+        };
+        CheckinResult: {
+            checkin: {
+                /** Format: uuid */
+                id: string;
+                kind: string;
+                /** Format: date-time */
+                submittedAt: string;
+                trend?: ("improving" | "stable" | "worsening") | null;
+            };
+            supportEvent: components["schemas"]["SupportEvent"] | null;
+        };
+        CheckinSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "daily" | "weekly";
+            /** Format: date-time */
+            submittedAt: string;
+            totalScore?: number | null;
+            band?: string | null;
+            trend?: string | null;
+            source?: string;
+        };
+        JournalEntry: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "text" | "voice";
+            text: string;
+            /** @enum {string} */
+            mood: "low" | "okay" | "calm";
+            hasAudio?: boolean;
+            crisisFlag?: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        JournalResult: {
+            entry: components["schemas"]["JournalEntry"];
+            /** @enum {string} */
+            riskLevel: "none" | "concern" | "crisis";
+            supportEvent: components["schemas"]["SupportEvent"] | null;
+            support?: components["schemas"]["EmergencySupport"] | null;
+        };
+        SafeboxItem: {
+            /** Format: uuid */
+            id: string;
+            localItemId: string;
+            /** @enum {string} */
+            kind: "photo" | "voice" | "playlist" | "note";
+            title: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SafeboxItemInput: {
+            localItemId: string;
+            /** @enum {string} */
+            kind: "photo" | "voice" | "playlist" | "note";
+            title: string;
+        };
+        PrescriptionInput: {
+            name: string;
+            /** @description Free text from the person; never computed. */
+            doseText?: string;
+            times: string[];
+            note?: string | null;
+            prescribedByNote?: string | null;
+        };
+        Prescription: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            doseText: string;
+            times: string[];
+            note?: string | null;
+            prescribedByNote?: string | null;
+            active: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Dose: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            prescriptionId: string;
+            name: string;
+            doseText: string;
+            note?: string | null;
+            /** @description Local HH:mm */
+            time: string;
+            /** Format: date-time */
+            scheduledFor: string;
+            /** @enum {string} */
+            status: "pending" | "taken" | "skipped" | "missed";
+            respondedAt?: string | null;
+        };
+        MedicineToday: {
+            /** Format: date */
+            date: string;
+            doses: components["schemas"]["Dose"][];
+        };
+        Adherence: {
+            /** Format: date */
+            weekStart: string;
+            days: {
+                /** Format: date */
+                date: string;
+                /** @enum {string} */
+                status: "none" | "pending" | "taken" | "missed";
+                total: number;
+                taken: number;
+            }[];
+            daysTaken: number;
+            daysWithDoses: number;
+            lastMissed: components["schemas"]["Dose"] | null;
+        };
+        PrescriptionUpload: {
+            /** Format: uuid */
+            id: string;
+            filename: string;
+            mimeType: string;
+            sizeBytes: number;
+            reviewedAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MedicineSuggestion: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            category: string;
+            description: string;
+            disclaimer: string;
+        };
     };
     responses: {
         /** @description Error */
@@ -1412,13 +1617,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CheckinNext"];
+                };
             };
         };
     };
     listCheckins: {
         parameters: {
-            query?: never;
+            query?: {
+                kind?: "daily" | "weekly";
+                days?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1430,7 +1640,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CheckinSummary"][];
+                };
             };
         };
     };
@@ -1441,15 +1653,23 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckinSubmit"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CheckinResult"];
+                };
             };
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     getDueAssessments: {
@@ -1513,15 +1733,29 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                    /**
+                     * @default web
+                     * @enum {string}
+                     */
+                    source?: "mobile" | "web";
+                };
+            };
+        };
         responses: {
             /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["JournalResult"];
+                };
             };
+            400: components["responses"]["Error"];
         };
     };
     createVoiceJournal: {
@@ -1531,20 +1765,37 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    transcript: string;
+                    durationSec?: number;
+                    /**
+                     * @default web
+                     * @enum {string}
+                     */
+                    source?: "mobile" | "web";
+                };
+            };
+        };
         responses: {
             /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["JournalResult"];
+                };
             };
+            400: components["responses"]["Error"];
         };
     };
     listJournal: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1556,7 +1807,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"][];
+                };
             };
         };
     };
@@ -1578,6 +1831,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["Error"];
         };
     };
     deleteJournalAudio: {
@@ -1908,7 +2162,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SafeboxItem"][];
+                };
             };
         };
     };
@@ -1919,14 +2175,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafeboxItemInput"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SafeboxItem"];
+                };
             };
         };
     };
@@ -1948,6 +2210,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["Error"];
         };
     };
     listMedicineSuggestions: {
@@ -1964,7 +2227,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MedicineSuggestion"][];
+                };
             };
         };
     };
@@ -2002,7 +2267,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Prescription"][];
+                };
             };
         };
     };
@@ -2013,15 +2280,22 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrescriptionInput"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Prescription"];
+                };
             };
+            400: components["responses"]["Error"];
         };
     };
     updatePrescription: {
@@ -2033,15 +2307,22 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrescriptionInput"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Prescription"];
+                };
             };
+            404: components["responses"]["Error"];
         };
     };
     deletePrescription: {
@@ -2062,6 +2343,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["Error"];
         };
     };
     respondReminder: {
@@ -2073,15 +2355,30 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "taken" | "skipped" | "pending";
+                    /**
+                     * @default web
+                     * @enum {string}
+                     */
+                    source?: "mobile" | "web";
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Dose"];
+                };
             };
+            404: components["responses"]["Error"];
         };
     };
     getAdherence: {
@@ -2093,12 +2390,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description This week, Monday to Sunday, in the local time zone */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Adherence"];
+                };
             };
         };
     };
@@ -2558,6 +2857,94 @@ export interface operations {
                     "application/json": components["schemas"]["Game"][];
                 };
             };
+        };
+    };
+    getTodayDoses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineToday"];
+                };
+            };
+        };
+    };
+    listPrescriptionUploads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionUpload"][];
+                };
+            };
+        };
+    };
+    uploadPrescription: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Filename"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionUpload"];
+                };
+            };
+            415: components["responses"]["Error"];
+        };
+    };
+    deletePrescriptionUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
         };
     };
 }

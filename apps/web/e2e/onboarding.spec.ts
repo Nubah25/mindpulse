@@ -20,31 +20,39 @@ async function signUp(page: Page) {
 
 async function completeOnboarding(page: Page, phq9Item9: 0 | 1) {
   // Step 1 — About you
-  await page.getByLabel('Age').fill('21');
+  await expect(page.getByLabel('Full name')).toHaveValue('Mitu');
+  await page.getByLabel('Age', { exact: true }).fill('21');
   await page.getByRole('radio', { name: 'Student' }).click();
-  await page.getByRole('button', { name: '+ Add' }).first().click();
-  await page.getByLabel('Any allergies? 1').fill('fish');
   await snap(page, '02-about');
-  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
 
-  // Step 2 — PHQ-9 + GAD-7, one question at a time (16 total)
+  // Step 2 — Your medicines (optional) + allergies
+  await page.getByLabel('Medicines you take regularly').fill('Sertraline 50mg');
+  await page.getByRole('button', { name: 'Add medicine' }).click();
+  await expect(page.getByText('Sertraline 50mg')).toBeVisible();
+  await page.getByLabel(/^Allergies/).fill('fish');
+  await snap(page, '02b-medicines');
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  // Step 3 — PHQ-9 + GAD-7, one question at a time (16 total)
   for (let i = 1; i <= 16; i++) {
-    await expect(page.getByText(`Question ${i} of 16`)).toBeVisible();
+    await expect(page.getByText(`Question ${i} of 16`)).toBeAttached();
+    await expect(page.getByText(i <= 9 ? `PHQ-9 · Question ${i} of 9` : `GAD-7 · Question ${i - 9} of 7`)).toBeVisible();
     const choice = i === 9 && phq9Item9 ? 'Several days' : i <= 3 ? 'Several days' : 'Not at all';
     if (i === 9) await snap(page, '03-baseline-item9');
     await page.getByRole('radio', { name: choice, exact: true }).click();
   }
   await page.getByRole('button', { name: 'Next', exact: true }).last().click();
 
-  // Step 3 — Make it yours
+  // Step 4 — Make it yours
   await page.getByRole('checkbox', { name: 'Stress' }).click();
   await page.getByRole('checkbox', { name: 'BreathSync' }).click();
-  await page.getByLabel('Name').fill('Apu');
+  await page.getByLabel('Name', { exact: true }).fill('Apu');
   await page.getByLabel('Phone').fill('+8801712345678');
   await snap(page, '04-personal');
-  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
 
-  // Step 4 — Consent + disclaimer (required)
+  // Step 5 — Consent + disclaimer (required)
   await page.getByRole('button', { name: 'Finish' }).click();
   await expect(page.getByRole('alert')).toContainText('accept');
   await page.getByLabel('I understand that MindPulse does not diagnose').check();
@@ -56,8 +64,9 @@ test('onboarding with a safe baseline lands on Today', async ({ page }) => {
   await signUp(page);
   await completeOnboarding(page, 0);
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole('heading', { name: 'Hello, Mitu' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mitu' })).toBeVisible();
   await expect(page.getByText('Stress')).toBeVisible();
+  await expect(page.getByText('Not done yet · takes 30 seconds')).toBeVisible();
   await snap(page, '06-today');
 });
 
@@ -65,19 +74,19 @@ test('PHQ-9 item 9 > 0 opens Emergency Support before home, and it stays on Toda
   await signUp(page);
   await completeOnboarding(page, 1);
 
-  const dialog = page.getByRole('dialog', { name: "You don't have to go through this alone" });
+  const dialog = page.getByRole('dialog', { name: "You're not alone right now" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('link', { name: /Call Apu/ })).toHaveAttribute('href', 'tel:+8801712345678');
-  await expect(dialog.getByRole('link', { name: /Call emergency services \(999\)/ })).toBeVisible();
+  await expect(dialog.getByRole('link', { name: /Call your emergency contact — Apu/ })).toHaveAttribute('href', 'tel:+8801712345678');
+  await expect(dialog.getByRole('link', { name: /Call emergency services \(999\)/ })).toHaveAttribute('href', 'tel:999');
   await expect(dialog.getByText('does not diagnose')).toBeVisible();
   await snap(page, '07-emergency');
 
-  // Closing is allowed, but Today keeps offering support until acknowledged.
-  await dialog.getByRole('button', { name: 'Close for now' }).click();
+  // Leaving without saying "I'm safe" keeps support on Today until it is acknowledged.
+  await page.goto('/app');
   await expect(page.getByText('Support is here whenever you need it.')).toBeVisible();
   await snap(page, '08-today-banner');
   await page.getByRole('link', { name: 'Open support' }).click();
-  await page.getByRole('button', { name: "I've seen this" }).click();
+  await page.getByRole('button', { name: "I'm safe for now, close this" }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByText('Support is here whenever you need it.')).toHaveCount(0);
 });
@@ -86,8 +95,8 @@ test('an onboarded patient keeps their session across a reload, and Bangla works
   await signUp(page);
   await completeOnboarding(page, 0);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Hello, Mitu' })).toBeVisible();
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Mitu' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('radio', { name: 'বাংলা' }).click();
   await expect(page.getByRole('heading', { name: 'সেটিংস' })).toBeVisible();
   await snap(page, '09-settings-bn');

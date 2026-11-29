@@ -23,7 +23,7 @@ export function PatientLayout() {
   const { t } = useTranslation();
   const { signOut } = useAuth();
   const items = [
-    ['/app', 'today'], ['/app/checkin', 'checkin'], ['/app/journal', 'journal'], ['/app/chat', 'chat'],
+    ['/app', 'today'], ['/app/checkin', 'checkin'], ['/app/journal', 'journal'], ['/app/chat', 'chat'], ['/app/safebox', 'safebox'],
     ['/app/games', 'games'], ['/app/medicine', 'medicine'], ['/app/reports', 'reports'], ['/app/settings', 'settings'],
   ] as const;
   return (
@@ -47,10 +47,30 @@ export function PatientLayout() {
           {t('common.signOut')}
         </button>
       </aside>
-      <main id="main" className="flex-1 p-4 md:p-8">
+      <main id="main" className="flex-1 p-4 pb-28 md:p-8">
         <Outlet />
       </main>
+      <TabBar />
     </div>
+  );
+}
+
+/** Phone-sized screens: the five main places, always one tap away. */
+function TabBar() {
+  const { t } = useTranslation();
+  const tabs = [
+    ['/app', 'home', '🏠'], ['/app/checkin', 'checkin', '✅'], ['/app/chat', 'chat', '💬'], ['/app/safebox', 'safebox', '🔒'], ['/app/settings', 'profile', '👤'],
+  ] as const;
+  return (
+    <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-sand-200 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur dark:border-ink-700 dark:bg-ink-950/95 md:hidden">
+      {tabs.map(([to, key, icon]) => (
+        <NavLink key={to} to={to} end={to === '/app'}
+          className={({ isActive }) => cx('flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-xl text-xs', isActive ? 'font-semibold text-sage-700 dark:text-sage-200' : 'text-ink-500')}>
+          <span aria-hidden className="text-lg leading-none">{icon}</span>
+          {t(`nav.${key}`)}
+        </NavLink>
+      ))}
+    </nav>
   );
 }
 

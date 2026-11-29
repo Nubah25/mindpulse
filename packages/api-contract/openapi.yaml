@@ -246,12 +246,11 @@ paths:
       tags:
         - checkins
       operationId: getNextCheckin
-      x-status: planned
       parameters:
         - name: kind
           in: query
           required: true
-          schema:
+          schema: &a1
             type: string
             enum:
               - daily
@@ -259,24 +258,55 @@ paths:
       responses:
         "200":
           description: Active questions and whether a check-in is due
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckinNext"
   /checkins:
     get:
       tags:
         - checkins
       operationId: listCheckins
-      x-status: planned
+      parameters:
+        - name: kind
+          in: query
+          schema: *a1
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 30
+            maximum: 120
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CheckinSummary"
     post:
       tags:
         - checkins
       operationId: submitCheckin
-      x-status: planned
       description: Weekly Q5 > 0 returns an emergency supportEvent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckinSubmit"
       responses:
         "201":
           description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckinResult"
+        "400": &a2
+          $ref: "#/components/responses/Error"
+        "409": *a2
   /assessments/due:
     get:
       tags:
@@ -308,40 +338,82 @@ paths:
       tags:
         - journal
       operationId: createTextJournal
-      x-status: planned
-      responses:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - text
+              properties:
+                text: &a3
+                  type: string
+                source: &a4
+                  type: string
+                  enum:
+                    - mobile
+                    - web
+                  default: web
+      responses: &a5
         "201":
           description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalResult"
+        "400": *a2
   /journal/voice:
     post:
       tags:
         - journal
       operationId: createVoiceJournal
-      x-status: planned
-      description: Multipart, audio ≤ 60 s. Returns transcript and a gentle summary.
-      responses:
-        "201":
-          description: Created
+      description: The web portal transcribes on the device and sends only the transcript (audio is not uploaded).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - transcript
+              properties:
+                transcript: *a3
+                durationSec:
+                  type: number
+                source: *a4
+      responses: *a5
   /journal:
     get:
       tags:
         - journal
       operationId: listJournal
-      x-status: planned
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JournalEntry"
   /journal/{id}:
     delete:
       tags:
         - journal
       operationId: deleteJournal
-      x-status: planned
-      parameters:
+      parameters: &a9
         - $ref: "#/components/parameters/Id"
-      responses:
+      responses: &a10
         "204":
           description: Deleted
+        "404": *a2
   /journal/{id}/audio:
     delete:
       tags:
@@ -373,7 +445,7 @@ paths:
         - games
       operationId: listGameSessions
       parameters:
-        - &a1
+        - &a6
           $ref: "#/components/parameters/Id"
         - name: limit
           in: query
@@ -392,8 +464,8 @@ paths:
       tags:
         - games
       operationId: createGameSession
-      parameters: &a3
-        - *a1
+      parameters: &a8
+        - *a6
       requestBody:
         required: true
         content:
@@ -407,9 +479,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GameSessionResult"
-        "400": &a2
+        "400": &a7
           $ref: "#/components/responses/Error"
-        "404": *a2
+        "404": *a7
   /chat/conversations:
     get:
       tags:
@@ -451,7 +523,7 @@ paths:
       tags:
         - chat
       operationId: getConversation
-      parameters: *a3
+      parameters: *a8
       responses:
         "200":
           description: OK
@@ -459,14 +531,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Conversation"
-        "404": *a2
+        "404": *a7
   /chat/conversations/{id}/messages:
     post:
       tags:
         - chat
       operationId: sendChatMessage
       description: Crisis pipeline (keywords + classifier) runs before any LLM call. Crisis → fixed safety message + emergency supportEvent. Rate-limited.
-      parameters: *a3
+      parameters: *a8
       requestBody:
         required: true
         content:
@@ -486,8 +558,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatReply"
-        "404": *a2
-        "429": *a2
+        "404": *a7
+        "429": *a7
   /risk/daily:
     get:
       tags:
@@ -578,46 +650,59 @@ paths:
       tags:
         - safebox
       operationId: listSafeboxMeta
-      x-status: planned
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SafeboxItem"
     post:
       tags:
         - safebox
       operationId: createSafeboxMeta
-      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SafeboxItemInput"
       responses:
         "201":
           description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SafeboxItem"
   /safebox/meta/{id}:
     delete:
       tags:
         - safebox
       operationId: deleteSafeboxMeta
-      x-status: planned
-      parameters:
-        - $ref: "#/components/parameters/Id"
-      responses:
-        "204":
-          description: Deleted
+      parameters: *a9
+      responses: *a10
   /medicine/suggestions:
     get:
       tags:
         - medicine
       operationId: listMedicineSuggestions
-      x-status: planned
       responses:
         "200":
           description: Approved, safety-filtered suggestions only
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MedicineSuggestion"
   /medicine/suggestions/{id}/dismiss:
     post:
       tags:
         - medicine
       operationId: dismissMedicineSuggestion
-      x-status: planned
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *a9
       responses:
         "204":
           description: Dismissed
@@ -626,59 +711,101 @@ paths:
       tags:
         - medicine
       operationId: listPrescriptions
-      x-status: planned
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Prescription"
     post:
       tags:
         - medicine
       operationId: createPrescription
-      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrescriptionInput"
       responses:
         "201":
           description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prescription"
+        "400": *a2
   /medicine/prescriptions/{id}:
     put:
       tags:
         - medicine
       operationId: updatePrescription
-      x-status: planned
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *a9
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrescriptionInput"
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prescription"
+        "404": *a2
     delete:
       tags:
         - medicine
       operationId: deletePrescription
-      x-status: planned
-      parameters:
-        - $ref: "#/components/parameters/Id"
-      responses:
-        "204":
-          description: Deleted
+      parameters: *a9
+      responses: *a10
   /medicine/reminders/{id}:
     post:
       tags:
         - medicine
       operationId: respondReminder
-      x-status: planned
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *a9
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - taken
+                    - skipped
+                    - pending
+                source: *a4
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dose"
+        "404": *a2
   /medicine/adherence:
     get:
       tags:
         - medicine
       operationId: getAdherence
-      x-status: planned
       responses:
         "200":
-          description: OK
+          description: This week, Monday to Sunday, in the local time zone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Adherence"
   /admin/question-sets:
     get:
       tags:
@@ -702,7 +829,7 @@ paths:
         - admin
       operationId: adminUpdateGameConfig
       description: Must keep every existing top-level key with the same JSON type; lists cannot be emptied.
-      parameters: *a3
+      parameters: *a8
       requestBody:
         required: true
         content:
@@ -722,7 +849,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Game"
-        "400": *a2
+        "400": *a7
   /admin/medicine-library:
     get:
       tags:
@@ -794,7 +921,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CrisisKeyword"
-        "409": *a2
+        "409": *a7
   /admin/helplines:
     get:
       tags:
@@ -905,7 +1032,7 @@ paths:
       tags:
         - admin
       operationId: adminUpdateCrisisKeyword
-      parameters: *a3
+      parameters: *a8
       requestBody:
         required: true
         content:
@@ -923,7 +1050,7 @@ paths:
       tags:
         - admin
       operationId: adminDeleteCrisisKeyword
-      parameters: *a3
+      parameters: *a8
       responses:
         "204":
           description: Deleted
@@ -932,7 +1059,7 @@ paths:
       tags:
         - admin
       operationId: adminUpdateHelpline
-      parameters: *a3
+      parameters: *a8
       requestBody:
         required: true
         content:
@@ -950,7 +1077,7 @@ paths:
       tags:
         - admin
       operationId: adminDeleteHelpline
-      parameters: *a3
+      parameters: *a8
       responses:
         "204":
           description: Deleted
@@ -968,6 +1095,63 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Game"
+  /medicine/today:
+    get:
+      tags:
+        - medicine
+      operationId: getTodayDoses
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicineToday"
+  /medicine/uploads:
+    get:
+      tags:
+        - medicine
+      operationId: listPrescriptionUploads
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PrescriptionUpload"
+    post:
+      tags:
+        - medicine
+      operationId: uploadPrescription
+      description: Raw body (image/jpeg, image/png, image/webp, image/heic or application/pdf, up to 5 MB). File name in the X-Filename header.
+      parameters:
+        - name: X-Filename
+          in: header
+          schema: *a3
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionUpload"
+        "415": *a2
+  /medicine/uploads/{id}:
+    delete:
+      tags:
+        - medicine
+      operationId: deletePrescriptionUpload
+      parameters: *a9
+      responses: *a10
 components:
   securitySchemes:
     bearerAuth:
@@ -1876,3 +2060,349 @@ components:
           type: boolean
         verified:
           type: boolean
+    CheckinNext:
+      type: object
+      required:
+        - kind
+        - due
+        - set
+      properties:
+        kind: *a1
+        due:
+          type: boolean
+        lastSubmittedAt:
+          oneOf:
+            - &a12
+              type: string
+              format: date-time
+            - type: "null"
+        set:
+          $ref: "#/components/schemas/QuestionSet"
+    CheckinSubmit:
+      type: object
+      required:
+        - kind
+        - setId
+        - answers
+      properties:
+        kind: *a1
+        setId: &a11
+          type: string
+          format: uuid
+        source: *a4
+        answers:
+          type: array
+          items:
+            type: object
+            required:
+              - questionId
+              - value
+            properties:
+              questionId: *a11
+              value:
+                oneOf:
+                  - type: number
+                  - type: string
+                  - type: boolean
+    CheckinResult:
+      type: object
+      required:
+        - checkin
+        - supportEvent
+      properties:
+        checkin:
+          type: object
+          required:
+            - id
+            - kind
+            - submittedAt
+          properties:
+            id: *a11
+            kind: *a3
+            submittedAt: *a12
+            trend:
+              oneOf:
+                - type: string
+                  enum:
+                    - improving
+                    - stable
+                    - worsening
+                - type: "null"
+        supportEvent:
+          oneOf:
+            - $ref: "#/components/schemas/SupportEvent"
+            - type: "null"
+    CheckinSummary:
+      type: object
+      required:
+        - id
+        - kind
+        - submittedAt
+      properties:
+        id: *a11
+        kind: *a1
+        submittedAt: *a12
+        totalScore:
+          oneOf:
+            - type: number
+              description: Daily routine score 0-100; null for weekly.
+            - type: "null"
+        band:
+          oneOf:
+            - *a3
+            - type: "null"
+        trend:
+          oneOf:
+            - *a3
+            - type: "null"
+        source: *a3
+    JournalEntry:
+      type: object
+      required:
+        - id
+        - type
+        - text
+        - mood
+        - createdAt
+      properties:
+        id: *a11
+        type:
+          type: string
+          enum:
+            - text
+            - voice
+        text: *a3
+        mood:
+          type: string
+          enum:
+            - low
+            - okay
+            - calm
+        hasAudio:
+          type: boolean
+        crisisFlag:
+          type: boolean
+        createdAt: *a12
+    JournalResult:
+      type: object
+      required:
+        - entry
+        - riskLevel
+        - supportEvent
+      properties:
+        entry:
+          $ref: "#/components/schemas/JournalEntry"
+        riskLevel:
+          type: string
+          enum:
+            - none
+            - concern
+            - crisis
+        supportEvent:
+          oneOf:
+            - $ref: "#/components/schemas/SupportEvent"
+            - type: "null"
+        support:
+          oneOf:
+            - $ref: "#/components/schemas/EmergencySupport"
+            - type: "null"
+    SafeboxItem:
+      type: object
+      required:
+        - id
+        - localItemId
+        - kind
+        - title
+        - createdAt
+      properties:
+        id: *a11
+        localItemId: *a3
+        kind: &a13
+          type: string
+          enum:
+            - photo
+            - voice
+            - playlist
+            - note
+        title: *a3
+        createdAt: *a12
+    SafeboxItemInput:
+      type: object
+      required:
+        - localItemId
+        - kind
+        - title
+      properties:
+        localItemId: *a3
+        kind: *a13
+        title: *a3
+    PrescriptionInput:
+      type: object
+      required:
+        - name
+        - times
+      properties:
+        name: *a3
+        doseText:
+          type: string
+          description: Free text from the person; never computed.
+        times:
+          type: array
+          items:
+            type: string
+            pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        note:
+          oneOf:
+            - *a3
+            - type: "null"
+        prescribedByNote:
+          oneOf:
+            - *a3
+            - type: "null"
+    Prescription:
+      type: object
+      required:
+        - id
+        - name
+        - doseText
+        - times
+        - active
+        - createdAt
+      properties:
+        id: *a11
+        name: *a3
+        doseText: *a3
+        times:
+          type: array
+          items: *a3
+        note:
+          oneOf:
+            - *a3
+            - type: "null"
+        prescribedByNote:
+          oneOf:
+            - *a3
+            - type: "null"
+        active:
+          type: boolean
+        createdAt: *a12
+    Dose:
+      type: object
+      required:
+        - id
+        - prescriptionId
+        - name
+        - doseText
+        - time
+        - scheduledFor
+        - status
+      properties:
+        id: *a11
+        prescriptionId: *a11
+        name: *a3
+        doseText: *a3
+        note:
+          oneOf:
+            - *a3
+            - type: "null"
+        time:
+          type: string
+          description: Local HH:mm
+        scheduledFor: *a12
+        status:
+          type: string
+          enum:
+            - pending
+            - taken
+            - skipped
+            - missed
+        respondedAt:
+          oneOf:
+            - *a12
+            - type: "null"
+    MedicineToday:
+      type: object
+      required:
+        - date
+        - doses
+      properties:
+        date: &a14
+          type: string
+          format: date
+        doses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Dose"
+    Adherence:
+      type: object
+      required:
+        - weekStart
+        - days
+        - daysTaken
+        - daysWithDoses
+        - lastMissed
+      properties:
+        weekStart: *a14
+        days:
+          type: array
+          items:
+            type: object
+            required:
+              - date
+              - status
+              - total
+              - taken
+            properties:
+              date: *a14
+              status:
+                type: string
+                enum:
+                  - none
+                  - pending
+                  - taken
+                  - missed
+              total:
+                type: integer
+              taken:
+                type: integer
+        daysTaken:
+          type: integer
+        daysWithDoses:
+          type: integer
+        lastMissed:
+          oneOf:
+            - $ref: "#/components/schemas/Dose"
+            - type: "null"
+    PrescriptionUpload:
+      type: object
+      required:
+        - id
+        - filename
+        - mimeType
+        - sizeBytes
+        - createdAt
+      properties:
+        id: *a11
+        filename: *a3
+        mimeType: *a3
+        sizeBytes:
+          type: integer
+        reviewedAt:
+          oneOf:
+            - *a12
+            - type: "null"
+        createdAt: *a12
+    MedicineSuggestion:
+      type: object
+      required:
+        - id
+        - name
+        - category
+        - description
+        - disclaimer
+      properties:
+        id: *a11
+        name: *a3
+        category: *a3
+        description: *a3
+        disclaimer: *a3

@@ -15,6 +15,10 @@ import { gamesRouter } from './routes/games';
 import { chatRouter } from './routes/chat';
 import { riskRouter } from './routes/risk';
 import { adminRouter } from './routes/admin';
+import { checkinsRouter } from './routes/checkins';
+import { journalRouter } from './routes/journal';
+import { safeboxRouter } from './routes/safebox';
+import { medicineRouter } from './routes/medicine';
 
 export function createApp() {
   const app = express();
@@ -40,6 +44,10 @@ export function createApp() {
   v1.use(gamesRouter);
   v1.use(chatRouter);
   v1.use(riskRouter);
+  v1.use(checkinsRouter);
+  v1.use(journalRouter);
+  v1.use(safeboxRouter);
+  v1.use(medicineRouter);
   v1.use(adminRouter);
   app.use('/api/v1', v1);
 

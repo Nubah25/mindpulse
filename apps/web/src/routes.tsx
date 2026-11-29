@@ -7,6 +7,10 @@ import { Spinner } from './components/ui';
 import { AuthPage } from './pages/AuthPage';
 import { Placeholder } from './pages/Placeholder';
 import { Chat } from './pages/patient/Chat';
+import { CheckIn } from './pages/patient/CheckIn';
+import { Journal } from './pages/patient/Journal';
+import { Medicine } from './pages/patient/Medicine';
+import { SafeBox } from './pages/patient/SafeBox';
 import { Dashboard } from './pages/patient/Dashboard';
 import { Emergency } from './pages/patient/Emergency';
 import { Onboarding } from './pages/patient/Onboarding';
@@ -68,11 +72,12 @@ export const router = createBrowserRouter([
         element: <PatientLayout />,
         children: [
           { index: true, element: <Dashboard /> },
-          { path: 'checkin', element: P('Check-in', 4) },
-          { path: 'journal', element: P('Journal', 4) },
+          { path: 'checkin', element: <CheckIn /> },
+          { path: 'journal', element: <Journal /> },
+          { path: 'safebox', element: <SafeBox /> },
           { path: 'chat', element: <Chat /> },
           { path: 'games', element: P('Games', 3) },
-          { path: 'medicine', element: P('Medicine', 5) },
+          { path: 'medicine', element: <Medicine /> },
           { path: 'reports', element: P('Progress', 5) },
           { path: 'settings', element: <Settings /> },
         ],

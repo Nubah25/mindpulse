@@ -22,24 +22,24 @@ export interface SeedQuestion {
 }
 
 export const DAILY: SeedQuestion[] = [
-  { key: 'sleep_hours', text: 'Hours slept last night', textBn: 'গত রাতে কত ঘণ্টা ঘুমিয়েছেন', answerType: 'slider', options: { min: 0, max: 12, step: 0.5 } },
+  { key: 'sleep_hours', text: 'How many hours did you sleep?', textBn: 'আপনি কত ঘণ্টা ঘুমিয়েছেন?', answerType: 'slider', options: { min: 0, max: 12, step: 0.5 } },
   {
     key: 'mood', text: 'How are you feeling right now?', textBn: 'এই মুহূর্তে আপনি কেমন বোধ করছেন?', answerType: 'faces',
     options: { min: 1, max: 5, labels: ['Very low', 'Low', 'Okay', 'Good', 'Very good'] },
   },
-  { key: 'meals', text: 'Did you eat your regular meals today?', textBn: 'আজ কি নিয়মিত খাবার খেয়েছেন?', answerType: 'choice', options: YES_SOME_NO },
+  { key: 'meals', text: 'Did you eat your regular meals?', textBn: 'আপনি কি নিয়মিত খাবার খেয়েছেন?', answerType: 'choice', options: YES_SOME_NO },
   { key: 'activity', text: 'Did you do your normal activities (study, work, chores)?', textBn: 'আজ কি স্বাভাবিক কাজগুলো (পড়াশোনা, কাজ, ঘরের কাজ) করেছেন?', answerType: 'choice', options: YES_SOME_NO },
   { key: 'contact', text: 'Did you go out or talk to someone today?', textBn: 'আজ কি বাইরে গিয়েছেন বা কারো সাথে কথা বলেছেন?', answerType: 'yes_no' },
 ];
 
-export const WEEKLY_PROMPT = 'Over the last week, how often have you…';
+export const WEEKLY_PROMPT = 'Over the last week, how often have you been bothered by any of the following?';
 export const WEEKLY: SeedQuestion[] = [
   { key: 'weekly_q1', text: 'Little interest or pleasure in doing things', textBn: 'কাজে আগ্রহ বা আনন্দ কম পাওয়া', answerType: 'likert_0_3', options: LIKERT_0_3 },
   { key: 'weekly_q2', text: 'Felt down, sad or hopeless', textBn: 'মন খারাপ, দুঃখী বা হতাশ লাগা', answerType: 'likert_0_3', options: LIKERT_0_3 },
   { key: 'weekly_q3', text: 'Felt nervous, anxious or on edge', textBn: 'নার্ভাস, উদ্বিগ্ন বা অস্থির লাগা', answerType: 'likert_0_3', options: LIKERT_0_3 },
-  { key: 'weekly_q4', text: 'Trouble sleeping, or sleeping too much', textBn: 'ঘুমাতে সমস্যা, বা বেশি ঘুমানো', answerType: 'likert_0_3', options: LIKERT_0_3 },
+  { key: 'weekly_q4', text: 'Felt tired or had little energy, even after resting', textBn: 'বিশ্রামের পরেও ক্লান্ত লাগা বা শক্তি কম থাকা', answerType: 'likert_0_3', options: LIKERT_0_3 },
   {
-    key: 'weekly_q5', text: 'Thoughts of self-harm or of being better off dead', textBn: 'নিজের ক্ষতি করার বা মরে গেলে ভালো হতো এমন চিন্তা',
+    key: 'weekly_q5', text: 'Thoughts of self-harm or being better off dead', textBn: 'নিজের ক্ষতি করার বা মরে গেলে ভালো হতো এমন চিন্তা',
     answerType: 'likert_0_3', options: LIKERT_0_3, isSafetyItem: true,
   },
 ];

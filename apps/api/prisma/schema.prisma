@@ -175,6 +175,7 @@ model User {
   safeboxItems      SafeboxItemMeta[]
   medSuggestions    MedicineSuggestion[]
   prescriptions     UserPrescription[]
+  prescriptionFiles PrescriptionUpload[]
   reviewedMedicines MedicineLibrary[]  @relation("ReviewedBy")
   auditLogs         AuditLog[]         @relation("AuditActor")
 
@@ -620,6 +621,25 @@ model MedicineReminder {
   @@unique([prescriptionId, scheduledFor])
   @@index([status, scheduledFor])
   @@map("medicine_reminders")
+}
+
+/// A photo or PDF of a prescription the patient uploaded so a pharmacist can confirm
+/// doses and reminders. Bytes are AES-GCM encrypted (base64 inside the cipher text).
+model PrescriptionUpload {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  filename   String
+  mimeType   String    @map("mime_type")
+  sizeBytes  Int       @map("size_bytes")
+  data       String // encrypted base64
+  reviewedAt DateTime? @map("reviewed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("prescription_uploads")
 }
 
 // ───────────────────────── Admin & safety config ─────────────────────────
