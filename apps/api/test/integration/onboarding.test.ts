@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../src/lib/prisma';
 import { sentPushes } from '../../src/lib/push';
@@ -113,7 +113,8 @@ describe('POST /me/onboarding', () => {
       .send(payload(set, [0, 0, 0, 0, 0, 0, 0, 0, 1], MILD_GAD));
     expect(res.status).toBe(201);
     expect(res.body.supportEvent).toMatchObject({ level: 'emergency', trigger: 'phq9_item9' });
-    expect(sentPushes.length).toBe(before + 1); // backup push
+    // The backup push is sent after the response (it must never delay it), so wait for it.
+    await vi.waitFor(() => expect(sentPushes.length).toBe(before + 1));
     expect(await prisma.supportEvent.count({ where: { userId: p.user.id, level: 'emergency' } })).toBe(1);
   });
 
