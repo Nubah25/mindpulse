@@ -21,6 +21,9 @@ dependencies:
   # Typed client generated from packages/api-contract/openapi.yaml (npm run gen:dart).
   mindpulse_api:
     path: ../../packages/api-contract/dart
+  # The ten calming games (Flutter + Flame), shared with the web portal's embed.
+  mindpulse_games:
+    path: ../../packages/games
 
 dev_dependencies:
   flutter_test:

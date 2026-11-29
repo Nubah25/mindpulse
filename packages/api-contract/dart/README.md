@@ -117,12 +117,16 @@ Class | Method | HTTP request | Description
 *JournalApi* | [**listJournal**](doc//JournalApi.md#listjournal) | **GET** /journal | 
 *MedicineApi* | [**createPrescription**](doc//MedicineApi.md#createprescription) | **POST** /medicine/prescriptions | 
 *MedicineApi* | [**deletePrescription**](doc//MedicineApi.md#deleteprescription) | **DELETE** /medicine/prescriptions/{id} | 
+*MedicineApi* | [**deletePrescriptionUpload**](doc//MedicineApi.md#deleteprescriptionupload) | **DELETE** /medicine/uploads/{id} | 
 *MedicineApi* | [**dismissMedicineSuggestion**](doc//MedicineApi.md#dismissmedicinesuggestion) | **POST** /medicine/suggestions/{id}/dismiss | 
 *MedicineApi* | [**getAdherence**](doc//MedicineApi.md#getadherence) | **GET** /medicine/adherence | 
+*MedicineApi* | [**getTodayDoses**](doc//MedicineApi.md#gettodaydoses) | **GET** /medicine/today | 
 *MedicineApi* | [**listMedicineSuggestions**](doc//MedicineApi.md#listmedicinesuggestions) | **GET** /medicine/suggestions | 
+*MedicineApi* | [**listPrescriptionUploads**](doc//MedicineApi.md#listprescriptionuploads) | **GET** /medicine/uploads | 
 *MedicineApi* | [**listPrescriptions**](doc//MedicineApi.md#listprescriptions) | **GET** /medicine/prescriptions | 
 *MedicineApi* | [**respondReminder**](doc//MedicineApi.md#respondreminder) | **POST** /medicine/reminders/{id} | 
 *MedicineApi* | [**updatePrescription**](doc//MedicineApi.md#updateprescription) | **PUT** /medicine/prescriptions/{id} | 
+*MedicineApi* | [**uploadPrescription**](doc//MedicineApi.md#uploadprescription) | **POST** /medicine/uploads | 
 *ProfileApi* | [**getProfile**](doc//ProfileApi.md#getprofile) | **GET** /me/profile | 
 *ProfileApi* | [**submitOnboarding**](doc//ProfileApi.md#submitonboarding) | **POST** /me/onboarding | 
 *ProfileApi* | [**updateProfile**](doc//ProfileApi.md#updateprofile) | **PUT** /me/profile | 
@@ -140,16 +144,27 @@ Class | Method | HTTP request | Description
 
 ## Documentation For Models
 
+ - [Adherence](doc//Adherence.md)
+ - [AdherenceDaysInner](doc//AdherenceDaysInner.md)
  - [AdminUpdateGameConfigRequest](doc//AdminUpdateGameConfigRequest.md)
  - [AuthResponse](doc//AuthResponse.md)
  - [AuthResponseUser](doc//AuthResponseUser.md)
  - [ChatMessage](doc//ChatMessage.md)
  - [ChatReply](doc//ChatReply.md)
+ - [CheckinNext](doc//CheckinNext.md)
+ - [CheckinResult](doc//CheckinResult.md)
+ - [CheckinResultCheckin](doc//CheckinResultCheckin.md)
+ - [CheckinSubmit](doc//CheckinSubmit.md)
+ - [CheckinSubmitAnswersInner](doc//CheckinSubmitAnswersInner.md)
+ - [CheckinSummary](doc//CheckinSummary.md)
  - [Conversation](doc//Conversation.md)
  - [ConversationSummary](doc//ConversationSummary.md)
  - [CreateConversationRequest](doc//CreateConversationRequest.md)
+ - [CreateTextJournalRequest](doc//CreateTextJournalRequest.md)
+ - [CreateVoiceJournalRequest](doc//CreateVoiceJournalRequest.md)
  - [CrisisKeyword](doc//CrisisKeyword.md)
  - [CrisisKeywordInput](doc//CrisisKeywordInput.md)
+ - [Dose](doc//Dose.md)
  - [EmergencySupport](doc//EmergencySupport.md)
  - [EmergencySupportEmergencyContactsInner](doc//EmergencySupportEmergencyContactsInner.md)
  - [EmergencySupportHelplinesInner](doc//EmergencySupportHelplinesInner.md)
@@ -162,11 +177,15 @@ Class | Method | HTTP request | Description
  - [HelplineInput](doc//HelplineInput.md)
  - [InlineObject](doc//InlineObject.md)
  - [InlineObjectError](doc//InlineObjectError.md)
+ - [JournalEntry](doc//JournalEntry.md)
+ - [JournalResult](doc//JournalResult.md)
  - [LoginRequest](doc//LoginRequest.md)
  - [Me](doc//Me.md)
  - [MeAllergiesInner](doc//MeAllergiesInner.md)
  - [MeCurrentMedicinesInner](doc//MeCurrentMedicinesInner.md)
  - [MeEmergencyContactsInner](doc//MeEmergencyContactsInner.md)
+ - [MedicineSuggestion](doc//MedicineSuggestion.md)
+ - [MedicineToday](doc//MedicineToday.md)
  - [OnboardingRequest](doc//OnboardingRequest.md)
  - [OnboardingRequestAbout](doc//OnboardingRequestAbout.md)
  - [OnboardingRequestAboutCurrentMedicinesInner](doc//OnboardingRequestAboutCurrentMedicinesInner.md)
@@ -176,6 +195,9 @@ Class | Method | HTTP request | Description
  - [OnboardingRequestPersonalize](doc//OnboardingRequestPersonalize.md)
  - [OnboardingRequestPersonalizeEmergencyContact](doc//OnboardingRequestPersonalizeEmergencyContact.md)
  - [PatientProfile](doc//PatientProfile.md)
+ - [Prescription](doc//Prescription.md)
+ - [PrescriptionInput](doc//PrescriptionInput.md)
+ - [PrescriptionUpload](doc//PrescriptionUpload.md)
  - [ProfileUpdate](doc//ProfileUpdate.md)
  - [Question](doc//Question.md)
  - [QuestionSet](doc//QuestionSet.md)
@@ -183,8 +205,11 @@ Class | Method | HTTP request | Description
  - [RefreshRequest](doc//RefreshRequest.md)
  - [RegisterDeviceRequest](doc//RegisterDeviceRequest.md)
  - [RegisterRequest](doc//RegisterRequest.md)
+ - [RespondReminderRequest](doc//RespondReminderRequest.md)
  - [RiskDay](doc//RiskDay.md)
  - [RiskToday](doc//RiskToday.md)
+ - [SafeboxItem](doc//SafeboxItem.md)
+ - [SafeboxItemInput](doc//SafeboxItemInput.md)
  - [SafeboxSuggestion](doc//SafeboxSuggestion.md)
  - [SendChatMessageRequest](doc//SendChatMessageRequest.md)
  - [SubmitOnboarding201Response](doc//SubmitOnboarding201Response.md)

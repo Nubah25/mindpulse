@@ -183,6 +183,10 @@ class ApiClient {
           return valueString == 'true' || valueString == '1';
         case 'DateTime':
           return value is DateTime ? value : DateTime.tryParse(value);
+        case 'Adherence':
+          return Adherence.fromJson(value);
+        case 'AdherenceDaysInner':
+          return AdherenceDaysInner.fromJson(value);
         case 'AdminUpdateGameConfigRequest':
           return AdminUpdateGameConfigRequest.fromJson(value);
         case 'AuthResponse':
@@ -193,16 +197,34 @@ class ApiClient {
           return ChatMessage.fromJson(value);
         case 'ChatReply':
           return ChatReply.fromJson(value);
+        case 'CheckinNext':
+          return CheckinNext.fromJson(value);
+        case 'CheckinResult':
+          return CheckinResult.fromJson(value);
+        case 'CheckinResultCheckin':
+          return CheckinResultCheckin.fromJson(value);
+        case 'CheckinSubmit':
+          return CheckinSubmit.fromJson(value);
+        case 'CheckinSubmitAnswersInner':
+          return CheckinSubmitAnswersInner.fromJson(value);
+        case 'CheckinSummary':
+          return CheckinSummary.fromJson(value);
         case 'Conversation':
           return Conversation.fromJson(value);
         case 'ConversationSummary':
           return ConversationSummary.fromJson(value);
         case 'CreateConversationRequest':
           return CreateConversationRequest.fromJson(value);
+        case 'CreateTextJournalRequest':
+          return CreateTextJournalRequest.fromJson(value);
+        case 'CreateVoiceJournalRequest':
+          return CreateVoiceJournalRequest.fromJson(value);
         case 'CrisisKeyword':
           return CrisisKeyword.fromJson(value);
         case 'CrisisKeywordInput':
           return CrisisKeywordInput.fromJson(value);
+        case 'Dose':
+          return Dose.fromJson(value);
         case 'EmergencySupport':
           return EmergencySupport.fromJson(value);
         case 'EmergencySupportEmergencyContactsInner':
@@ -227,6 +249,10 @@ class ApiClient {
           return InlineObject.fromJson(value);
         case 'InlineObjectError':
           return InlineObjectError.fromJson(value);
+        case 'JournalEntry':
+          return JournalEntry.fromJson(value);
+        case 'JournalResult':
+          return JournalResult.fromJson(value);
         case 'LoginRequest':
           return LoginRequest.fromJson(value);
         case 'Me':
@@ -237,6 +263,10 @@ class ApiClient {
           return MeCurrentMedicinesInner.fromJson(value);
         case 'MeEmergencyContactsInner':
           return MeEmergencyContactsInner.fromJson(value);
+        case 'MedicineSuggestion':
+          return MedicineSuggestion.fromJson(value);
+        case 'MedicineToday':
+          return MedicineToday.fromJson(value);
         case 'OnboardingRequest':
           return OnboardingRequest.fromJson(value);
         case 'OnboardingRequestAbout':
@@ -255,6 +285,12 @@ class ApiClient {
           return OnboardingRequestPersonalizeEmergencyContact.fromJson(value);
         case 'PatientProfile':
           return PatientProfile.fromJson(value);
+        case 'Prescription':
+          return Prescription.fromJson(value);
+        case 'PrescriptionInput':
+          return PrescriptionInput.fromJson(value);
+        case 'PrescriptionUpload':
+          return PrescriptionUpload.fromJson(value);
         case 'ProfileUpdate':
           return ProfileUpdate.fromJson(value);
         case 'Question':
@@ -269,10 +305,16 @@ class ApiClient {
           return RegisterDeviceRequest.fromJson(value);
         case 'RegisterRequest':
           return RegisterRequest.fromJson(value);
+        case 'RespondReminderRequest':
+          return RespondReminderRequest.fromJson(value);
         case 'RiskDay':
           return RiskDay.fromJson(value);
         case 'RiskToday':
           return RiskToday.fromJson(value);
+        case 'SafeboxItem':
+          return SafeboxItem.fromJson(value);
+        case 'SafeboxItemInput':
+          return SafeboxItemInput.fromJson(value);
         case 'SafeboxSuggestion':
           return SafeboxSuggestion.fromJson(value);
         case 'SendChatMessageRequest':

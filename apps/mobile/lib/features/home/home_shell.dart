@@ -15,6 +15,7 @@ class HomeShell extends ConsumerWidget {
     ('/checkin', 'nav.checkin', Icons.check_circle_outline),
     ('/journal', 'nav.journal', Icons.edit_note),
     ('/chat', 'nav.chat', Icons.chat_bubble_outline),
+    ('/games', 'nav.games', Icons.spa_outlined),
     ('/settings', 'nav.settings', Icons.tune),
   ];
 

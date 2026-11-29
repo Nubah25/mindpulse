@@ -12,3 +12,7 @@ build/
 test-results/
 playwright-report/
 .api-smoke.log
+# Flutter web build of packages/games/embed (npm run build:games -w apps/web)
+apps/web/public/games/
+.flutter-plugins
+.flutter-plugins-dependencies

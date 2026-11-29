@@ -210,7 +210,7 @@ function QuickChips() {
   const chip = 'inline-flex min-h-10 items-center rounded-full border-2 px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200';
   return (
     <div className="flex flex-wrap gap-2">
-      <Link to="/app/games?play=breath_sync" className={cx(chip, 'border-sage-600 bg-white text-sage-700 hover:bg-sage-50 dark:bg-ink-900 dark:text-sage-200')}>{t('chat.chips.breath')}</Link>
+      <Link to="/app/games?play=breathsync" className={cx(chip, 'border-sage-600 bg-white text-sage-700 hover:bg-sage-50 dark:bg-ink-900 dark:text-sage-200')}>{t('chat.chips.breath')}</Link>
       <Link to="/app/safebox" className={cx(chip, 'border-sand-200 bg-white hover:border-sage-300 dark:border-ink-700 dark:bg-ink-900')}>{t('chat.chips.safebox')}</Link>
       <Link to="/app/support" className={cx(chip, 'border-sand-200 bg-white hover:border-sage-300 dark:border-ink-700 dark:bg-ink-900')}>{t('chat.chips.helpline')}</Link>
     </div>

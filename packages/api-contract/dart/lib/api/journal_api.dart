@@ -17,18 +17,21 @@ class JournalApi {
   final ApiClient apiClient;
 
   /// Performs an HTTP 'POST /journal/text' operation and returns the [Response].
-  Future<Response> createTextJournalWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  /// Parameters:
+  ///
+  /// * [CreateTextJournalRequest] createTextJournalRequest (required):
+  Future<Response> createTextJournalWithHttpInfo(CreateTextJournalRequest createTextJournalRequest, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/journal/text';
 
     // ignore: prefer_final_locals
-    Object? postBody;
+    Object? postBody = createTextJournalRequest;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
-    const contentTypes = <String>[];
+    const contentTypes = <String>['application/json'];
 
 
     return apiClient.invokeAPI(
@@ -43,28 +46,43 @@ class JournalApi {
     );
   }
 
-  Future<void> createTextJournal({ Future<void>? abortTrigger, }) async {
-    final response = await createTextJournalWithHttpInfo(abortTrigger: abortTrigger,);
+  /// Parameters:
+  ///
+  /// * [CreateTextJournalRequest] createTextJournalRequest (required):
+  Future<JournalResult?> createTextJournal(CreateTextJournalRequest createTextJournalRequest, { Future<void>? abortTrigger, }) async {
+    final response = await createTextJournalWithHttpInfo(createTextJournalRequest, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'JournalResult',) as JournalResult;
+    
+    }
+    return null;
   }
 
-  /// Multipart, audio ≤ 60 s. Returns transcript and a gentle summary.
+  /// The web portal transcribes on the device and sends only the transcript (audio is not uploaded).
   ///
   /// Note: This method returns the HTTP [Response].
-  Future<Response> createVoiceJournalWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  ///
+  /// Parameters:
+  ///
+  /// * [CreateVoiceJournalRequest] createVoiceJournalRequest (required):
+  Future<Response> createVoiceJournalWithHttpInfo(CreateVoiceJournalRequest createVoiceJournalRequest, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/journal/voice';
 
     // ignore: prefer_final_locals
-    Object? postBody;
+    Object? postBody = createVoiceJournalRequest;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
-    const contentTypes = <String>[];
+    const contentTypes = <String>['application/json'];
 
 
     return apiClient.invokeAPI(
@@ -79,12 +97,24 @@ class JournalApi {
     );
   }
 
-  /// Multipart, audio ≤ 60 s. Returns transcript and a gentle summary.
-  Future<void> createVoiceJournal({ Future<void>? abortTrigger, }) async {
-    final response = await createVoiceJournalWithHttpInfo(abortTrigger: abortTrigger,);
+  /// The web portal transcribes on the device and sends only the transcript (audio is not uploaded).
+  ///
+  /// Parameters:
+  ///
+  /// * [CreateVoiceJournalRequest] createVoiceJournalRequest (required):
+  Future<JournalResult?> createVoiceJournal(CreateVoiceJournalRequest createVoiceJournalRequest, { Future<void>? abortTrigger, }) async {
+    final response = await createVoiceJournalWithHttpInfo(createVoiceJournalRequest, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'JournalResult',) as JournalResult;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'DELETE /journal/{id}' operation and returns the [Response].
@@ -170,7 +200,10 @@ class JournalApi {
   }
 
   /// Performs an HTTP 'GET /journal' operation and returns the [Response].
-  Future<Response> listJournalWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  /// Parameters:
+  ///
+  /// * [int] limit:
+  Future<Response> listJournalWithHttpInfo({ int? limit, Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/journal';
 
@@ -180,6 +213,10 @@ class JournalApi {
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
+
+    if (limit != null) {
+      queryParams.addAll(_queryParams('', 'limit', limit));
+    }
 
     const contentTypes = <String>[];
 
@@ -196,10 +233,24 @@ class JournalApi {
     );
   }
 
-  Future<void> listJournal({ Future<void>? abortTrigger, }) async {
-    final response = await listJournalWithHttpInfo(abortTrigger: abortTrigger,);
+  /// Parameters:
+  ///
+  /// * [int] limit:
+  Future<List<JournalEntry>?> listJournal({ int? limit, Future<void>? abortTrigger, }) async {
+    final response = await listJournalWithHttpInfo(limit: limit, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<JournalEntry>') as List)
+        .cast<JournalEntry>()
+        .toList(growable: false);
+
+    }
+    return null;
   }
 }

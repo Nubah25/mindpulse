@@ -1,0 +1,197 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../core.dart';
+
+/// Card faces: built-in icons with a warm colour each (no emoji font needed).
+const _faces = <String, (IconData, Color)>{
+  'sunrise': (Icons.wb_twilight_rounded, Color(0xFFF4A261)), 'tea': (Icons.emoji_food_beverage_rounded, Color(0xFF8D6E63)),
+  'rain': (Icons.water_drop_rounded, Color(0xFF5FA8D3)), 'friend': (Icons.people_alt_rounded, Color(0xFFE07A5F)),
+  'music': (Icons.music_note_rounded, Color(0xFF9B72CF)), 'garden': (Icons.local_florist_rounded, Color(0xFFE5739D)),
+  'book': (Icons.menu_book_rounded, Color(0xFF2F6F6A)), 'sea': (Icons.sailing_rounded, Color(0xFF3D8FB5)),
+  'sun': (Icons.wb_sunny_rounded, Color(0xFFF2B33D)), 'cat': (Icons.pets_rounded, Color(0xFF8D6E63)),
+  'family': (Icons.family_restroom_rounded, Color(0xFFE07A5F)), 'food': (Icons.ramen_dining_rounded, Color(0xFFD08C60)),
+  'walk': (Icons.directions_walk_rounded, Color(0xFF4E8C5A)), 'stars': (Icons.auto_awesome_rounded, Color(0xFFF2B33D)),
+};
+(IconData, Color) _face(String k) => _faces[k] ?? (Icons.auto_awesome_rounded, const Color(0xFFF2B33D));
+
+const _bn = {
+  'sunrise': 'সূর্যোদয়', 'tea': 'চা', 'rain': 'বৃষ্টি', 'friend': 'বন্ধু', 'music': 'গান', 'garden': 'বাগান', 'book': 'বই', 'sea': 'সমুদ্র',
+};
+
+/// Gentle memory matching with joyful cards, then an optional one-line reflection.
+class EchoesOfJoyGame extends StatefulWidget {
+  const EchoesOfJoyGame(this.ctx, {super.key});
+  final GameContext ctx;
+
+  @override
+  State<EchoesOfJoyGame> createState() => _EchoesOfJoyGameState();
+}
+
+class _EchoesOfJoyGameState extends State<EchoesOfJoyGame> {
+  late final GameContext c = widget.ctx;
+  late final List<String> kinds = c.strings('cards', const ['sunrise', 'tea', 'friend', 'music', 'garden', 'sea']).take(8).toList();
+  late final List<String> deck = ([...kinds, ...kinds]..shuffle(math.Random()));
+  late final Set<int> matched = {};
+  final List<int> open = [];
+  final clock = GameClock();
+  final note = TextEditingController();
+  int mismatches = 0;
+  bool busy = false, reflecting = false;
+  String? favourite;
+
+  bool get allMatched => matched.length == deck.length;
+
+  void flip(int i) {
+    if (busy || open.contains(i) || matched.contains(i)) return;
+    setState(() => open.add(i));
+    if (open.length < 2) return;
+    final a = open[0], b = open[1];
+    if (deck[a] == deck[b]) {
+      setState(() {
+        matched..add(a)..add(b);
+        open.clear();
+      });
+      if (allMatched) Future.delayed(const Duration(milliseconds: 500), () => mounted ? setState(() => reflecting = true) : null);
+    } else {
+      mismatches++;
+      busy = true;
+      Future.delayed(const Duration(milliseconds: 850), () {
+        if (!mounted) return;
+        setState(() {
+          open.clear();
+          busy = false;
+        });
+      });
+    }
+  }
+
+  Map<String, Object> metrics() {
+    final minutes = math.max(clock.elapsedMs / 60000, 0.05);
+    return {
+      'pairsFound': matched.length ~/ 2,
+      'mismatches': mismatches,
+      'pairsPerMinute': round((matched.length / 2) / minutes, 1),
+      if (favourite != null) 'favourite': favourite!,
+    };
+  }
+
+  String label(String k) => c.bn ? (_bn[k] ?? k) : k[0].toUpperCase() + k.substring(1);
+
+  GameResult result(bool completed) {
+    final text = [if (favourite != null) label(favourite!), note.text.trim()].where((s) => s.isNotEmpty).join(' — ');
+    return GameResult(completed: completed, metrics: metrics(), freeText: text.isEmpty ? null : text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GameFrame(
+      title: c.t('Echoes of Joy', 'আনন্দের প্রতিধ্বনি'),
+      subtitle: reflecting ? null : c.t('Find the matching pairs. Take your time.', 'মিলে যাওয়া জোড়াগুলো খুঁজুন। তাড়াহুড়ো নেই।'),
+      onExit: () => c.onDone(result(allMatched)),
+      child: reflecting ? _reflection() : _board(),
+    );
+  }
+
+  Widget _board() {
+    final cols = deck.length <= 12 ? 3 : 4;
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: GridView.count(
+            crossAxisCount: cols,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            shrinkWrap: true,
+            children: [
+              for (var i = 0; i < deck.length; i++)
+                _Card(
+                  face: _face(deck[i]),
+                  label: label(deck[i]),
+                  up: open.contains(i) || matched.contains(i),
+                  matched: matched.contains(i),
+                  onTap: () => flip(i),
+                  hidden: c.t('Hidden card ${i + 1}', 'লুকানো কার্ড ${i + 1}'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _reflection() {
+    final prompt = c.config['reflectionPrompt'] is String ? c.config['reflectionPrompt'] as String : c.t('Which card felt good today?', 'আজ কোন কার্ডটি ভালো লাগল?');
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text(c.t('All pairs found', 'সব জোড়া পাওয়া গেছে'), style: const TextStyle(fontSize: 18, color: Calm.sage, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Text(prompt, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Calm.ink)),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 8, runSpacing: 8,
+          children: [
+            for (final k in kinds)
+              ChoiceChip(avatar: Icon(_face(k).$1, color: _face(k).$2, size: 18), label: Text(label(k)), selected: favourite == k, onSelected: (on) => setState(() => favourite = on ? k : null)),
+          ],
+        ),
+        const SizedBox(height: 16),
+        TextField(controller: note, maxLength: 200, maxLines: 2, decoration: InputDecoration(labelText: c.t('A few words about it (optional)', 'এ নিয়ে কয়েকটি কথা (ঐচ্ছিক)'))),
+        const SizedBox(height: 12),
+        CalmButton(label: c.t('Finish', 'শেষ করুন'), onPressed: () => c.onDone(result(true))),
+      ],
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.face, required this.label, required this.up, required this.matched, required this.onTap, required this.hidden});
+  final (IconData, Color) face;
+  final String label, hidden;
+  final bool up, matched;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: !up,
+      label: up ? label : hidden,
+      child: GestureDetector(
+        onTap: onTap,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: up ? 1 : 0),
+          duration: const Duration(milliseconds: 300),
+          builder: (_, v, _) {
+            final showFace = v > 0.5;
+            return Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()..rotateY(math.pi * v),
+              child: Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()..rotateY(showFace ? math.pi : 0),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: showFace ? (matched ? Calm.sageLight : Colors.white) : Calm.sage,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: matched ? Calm.sage : Calm.sand2, width: 2),
+                  ),
+                  alignment: Alignment.center,
+                  child: showFace
+                      ? Column(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(face.$1, size: 36, color: face.$2),
+                          Text(label, style: const TextStyle(fontSize: 12, color: Calm.ink)),
+                        ])
+                      : const Icon(Icons.favorite_rounded, color: Colors.white54),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

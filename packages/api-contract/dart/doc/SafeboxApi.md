@@ -15,7 +15,7 @@ Method | HTTP request | Description
 
 
 # **createSafeboxMeta**
-> createSafeboxMeta()
+> SafeboxItem createSafeboxMeta(safeboxItemInput)
 
 
 
@@ -30,20 +30,25 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = SafeboxApi();
+final safeboxItemInput = SafeboxItemInput(); // SafeboxItemInput | 
 
 try {
-    api_instance.createSafeboxMeta();
+    final result = api_instance.createSafeboxMeta(safeboxItemInput);
+    print(result);
 } catch (e) {
     print('Exception when calling SafeboxApi->createSafeboxMeta: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **safeboxItemInput** | [**SafeboxItemInput**](SafeboxItemInput.md)|  | 
 
 ### Return type
 
-void (empty response body)
+[**SafeboxItem**](SafeboxItem.md)
 
 ### Authorization
 
@@ -51,8 +56,8 @@ void (empty response body)
 
 ### HTTP request headers
 
- - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Content-Type**: application/json
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -98,12 +103,12 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **listSafeboxMeta**
-> listSafeboxMeta()
+> List<SafeboxItem> listSafeboxMeta()
 
 
 
@@ -120,7 +125,8 @@ import 'package:mindpulse_api/api.dart';
 final api_instance = SafeboxApi();
 
 try {
-    api_instance.listSafeboxMeta();
+    final result = api_instance.listSafeboxMeta();
+    print(result);
 } catch (e) {
     print('Exception when calling SafeboxApi->listSafeboxMeta: $e\n');
 }
@@ -131,7 +137,7 @@ This endpoint does not need any parameter.
 
 ### Return type
 
-void (empty response body)
+[**List<SafeboxItem>**](SafeboxItem.md)
 
 ### Authorization
 
@@ -140,7 +146,7 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

@@ -100,15 +100,28 @@ class CheckinsApi {
   /// Parameters:
   ///
   /// * [String] kind (required):
-  Future<void> getNextCheckin(String kind, { Future<void>? abortTrigger, }) async {
+  Future<CheckinNext?> getNextCheckin(String kind, { Future<void>? abortTrigger, }) async {
     final response = await getNextCheckinWithHttpInfo(kind, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'CheckinNext',) as CheckinNext;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /checkins' operation and returns the [Response].
-  Future<Response> listCheckinsWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  /// Parameters:
+  ///
+  /// * [String] kind:
+  ///
+  /// * [int] days:
+  Future<Response> listCheckinsWithHttpInfo({ String? kind, int? days, Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/checkins';
 
@@ -118,6 +131,13 @@ class CheckinsApi {
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
+
+    if (kind != null) {
+      queryParams.addAll(_queryParams('', 'kind', kind));
+    }
+    if (days != null) {
+      queryParams.addAll(_queryParams('', 'days', days));
+    }
 
     const contentTypes = <String>[];
 
@@ -134,28 +154,48 @@ class CheckinsApi {
     );
   }
 
-  Future<void> listCheckins({ Future<void>? abortTrigger, }) async {
-    final response = await listCheckinsWithHttpInfo(abortTrigger: abortTrigger,);
+  /// Parameters:
+  ///
+  /// * [String] kind:
+  ///
+  /// * [int] days:
+  Future<List<CheckinSummary>?> listCheckins({ String? kind, int? days, Future<void>? abortTrigger, }) async {
+    final response = await listCheckinsWithHttpInfo(kind: kind, days: days, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<CheckinSummary>') as List)
+        .cast<CheckinSummary>()
+        .toList(growable: false);
+
+    }
+    return null;
   }
 
   /// Weekly Q5 > 0 returns an emergency supportEvent.
   ///
   /// Note: This method returns the HTTP [Response].
-  Future<Response> submitCheckinWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  ///
+  /// Parameters:
+  ///
+  /// * [CheckinSubmit] checkinSubmit (required):
+  Future<Response> submitCheckinWithHttpInfo(CheckinSubmit checkinSubmit, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/checkins';
 
     // ignore: prefer_final_locals
-    Object? postBody;
+    Object? postBody = checkinSubmit;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
-    const contentTypes = <String>[];
+    const contentTypes = <String>['application/json'];
 
 
     return apiClient.invokeAPI(
@@ -171,10 +211,22 @@ class CheckinsApi {
   }
 
   /// Weekly Q5 > 0 returns an emergency supportEvent.
-  Future<void> submitCheckin({ Future<void>? abortTrigger, }) async {
-    final response = await submitCheckinWithHttpInfo(abortTrigger: abortTrigger,);
+  ///
+  /// Parameters:
+  ///
+  /// * [CheckinSubmit] checkinSubmit (required):
+  Future<CheckinResult?> submitCheckin(CheckinSubmit checkinSubmit, { Future<void>? abortTrigger, }) async {
+    final response = await submitCheckinWithHttpInfo(checkinSubmit, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'CheckinResult',) as CheckinResult;
+    
+    }
+    return null;
   }
 }

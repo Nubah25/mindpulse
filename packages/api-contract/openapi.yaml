@@ -250,7 +250,7 @@ paths:
         - name: kind
           in: query
           required: true
-          schema: &a1
+          schema:
             type: string
             enum:
               - daily
@@ -270,7 +270,11 @@ paths:
       parameters:
         - name: kind
           in: query
-          schema: *a1
+          schema:
+            type: string
+            enum:
+              - daily
+              - weekly
         - name: days
           in: query
           schema:
@@ -304,9 +308,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CheckinResult"
-        "400": &a2
+        "400":
           $ref: "#/components/responses/Error"
-        "409": *a2
+        "409":
+          $ref: "#/components/responses/Error"
   /assessments/due:
     get:
       tags:
@@ -347,22 +352,22 @@ paths:
               required:
                 - text
               properties:
-                text: &a3
+                text:
                   type: string
-                source: &a4
+                source:
                   type: string
                   enum:
                     - mobile
                     - web
-                  default: web
-      responses: &a5
+      responses:
         "201":
           description: Created
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/JournalResult"
-        "400": *a2
+        "400":
+          $ref: "#/components/responses/Error"
   /journal/voice:
     post:
       tags:
@@ -378,11 +383,24 @@ paths:
               required:
                 - transcript
               properties:
-                transcript: *a3
+                transcript:
+                  type: string
                 durationSec:
                   type: number
-                source: *a4
-      responses: *a5
+                source:
+                  type: string
+                  enum:
+                    - mobile
+                    - web
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalResult"
+        "400":
+          $ref: "#/components/responses/Error"
   /journal:
     get:
       tags:
@@ -408,12 +426,13 @@ paths:
       tags:
         - journal
       operationId: deleteJournal
-      parameters: &a9
+      parameters:
         - $ref: "#/components/parameters/Id"
-      responses: &a10
+      responses:
         "204":
           description: Deleted
-        "404": *a2
+        "404":
+          $ref: "#/components/responses/Error"
   /journal/{id}/audio:
     delete:
       tags:
@@ -445,8 +464,7 @@ paths:
         - games
       operationId: listGameSessions
       parameters:
-        - &a6
-          $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Id"
         - name: limit
           in: query
           schema:
@@ -464,8 +482,8 @@ paths:
       tags:
         - games
       operationId: createGameSession
-      parameters: &a8
-        - *a6
+      parameters:
+        - $ref: "#/components/parameters/Id"
       requestBody:
         required: true
         content:
@@ -479,9 +497,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GameSessionResult"
-        "400": &a7
+        "400":
           $ref: "#/components/responses/Error"
-        "404": *a7
+        "404":
+          $ref: "#/components/responses/Error"
   /chat/conversations:
     get:
       tags:
@@ -523,7 +542,8 @@ paths:
       tags:
         - chat
       operationId: getConversation
-      parameters: *a8
+      parameters:
+        - $ref: "#/components/parameters/Id"
       responses:
         "200":
           description: OK
@@ -531,14 +551,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Conversation"
-        "404": *a7
+        "404":
+          $ref: "#/components/responses/Error"
   /chat/conversations/{id}/messages:
     post:
       tags:
         - chat
       operationId: sendChatMessage
       description: Crisis pipeline (keywords + classifier) runs before any LLM call. Crisis → fixed safety message + emergency supportEvent. Rate-limited.
-      parameters: *a8
+      parameters:
+        - $ref: "#/components/parameters/Id"
       requestBody:
         required: true
         content:
@@ -558,8 +580,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatReply"
-        "404": *a7
-        "429": *a7
+        "404":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
   /risk/daily:
     get:
       tags:
@@ -681,8 +705,13 @@ paths:
       tags:
         - safebox
       operationId: deleteSafeboxMeta
-      parameters: *a9
-      responses: *a10
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/components/responses/Error"
   /medicine/suggestions:
     get:
       tags:
@@ -702,7 +731,8 @@ paths:
       tags:
         - medicine
       operationId: dismissMedicineSuggestion
-      parameters: *a9
+      parameters:
+        - $ref: "#/components/parameters/Id"
       responses:
         "204":
           description: Dismissed
@@ -737,13 +767,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Prescription"
-        "400": *a2
+        "400":
+          $ref: "#/components/responses/Error"
   /medicine/prescriptions/{id}:
     put:
       tags:
         - medicine
       operationId: updatePrescription
-      parameters: *a9
+      parameters:
+        - $ref: "#/components/parameters/Id"
       requestBody:
         required: true
         content:
@@ -757,19 +789,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Prescription"
-        "404": *a2
+        "404":
+          $ref: "#/components/responses/Error"
     delete:
       tags:
         - medicine
       operationId: deletePrescription
-      parameters: *a9
-      responses: *a10
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/components/responses/Error"
   /medicine/reminders/{id}:
     post:
       tags:
         - medicine
       operationId: respondReminder
-      parameters: *a9
+      parameters:
+        - $ref: "#/components/parameters/Id"
       requestBody:
         required: true
         content:
@@ -785,7 +824,11 @@ paths:
                     - taken
                     - skipped
                     - pending
-                source: *a4
+                source:
+                  type: string
+                  enum:
+                    - mobile
+                    - web
       responses:
         "200":
           description: OK
@@ -793,7 +836,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Dose"
-        "404": *a2
+        "404":
+          $ref: "#/components/responses/Error"
   /medicine/adherence:
     get:
       tags:
@@ -829,7 +873,8 @@ paths:
         - admin
       operationId: adminUpdateGameConfig
       description: Must keep every existing top-level key with the same JSON type; lists cannot be emptied.
-      parameters: *a8
+      parameters:
+        - $ref: "#/components/parameters/Id"
       requestBody:
         required: true
         content:
@@ -849,7 +894,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Game"
-        "400": *a7
+        "400":
+          $ref: "#/components/responses/Error"
   /admin/medicine-library:
     get:
       tags:
@@ -921,7 +967,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CrisisKeyword"
-        "409": *a7
+        "409":
+          $ref: "#/components/responses/Error"
   /admin/helplines:
     get:
       tags:
@@ -1032,7 +1079,8 @@ paths:
       tags:
         - admin
       operationId: adminUpdateCrisisKeyword
-      parameters: *a8
+      parameters:
+        - $ref: "#/components/parameters/Id"
       requestBody:
         required: true
         content:
@@ -1050,7 +1098,8 @@ paths:
       tags:
         - admin
       operationId: adminDeleteCrisisKeyword
-      parameters: *a8
+      parameters:
+        - $ref: "#/components/parameters/Id"
       responses:
         "204":
           description: Deleted
@@ -1059,7 +1108,8 @@ paths:
       tags:
         - admin
       operationId: adminUpdateHelpline
-      parameters: *a8
+      parameters:
+        - $ref: "#/components/parameters/Id"
       requestBody:
         required: true
         content:
@@ -1077,7 +1127,8 @@ paths:
       tags:
         - admin
       operationId: adminDeleteHelpline
-      parameters: *a8
+      parameters:
+        - $ref: "#/components/parameters/Id"
       responses:
         "204":
           description: Deleted
@@ -1129,7 +1180,8 @@ paths:
       parameters:
         - name: X-Filename
           in: header
-          schema: *a3
+          schema:
+            type: string
       requestBody:
         required: true
         content:
@@ -1144,14 +1196,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PrescriptionUpload"
-        "415": *a2
+        "415":
+          $ref: "#/components/responses/Error"
   /medicine/uploads/{id}:
     delete:
       tags:
         - medicine
       operationId: deletePrescriptionUpload
-      parameters: *a9
-      responses: *a10
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/components/responses/Error"
 components:
   securitySchemes:
     bearerAuth:
@@ -2067,13 +2125,16 @@ components:
         - due
         - set
       properties:
-        kind: *a1
+        kind:
+          type: string
+          enum:
+            - daily
+            - weekly
         due:
           type: boolean
         lastSubmittedAt:
           oneOf:
-            - &a12
-              type: string
+            - type: string
               format: date-time
             - type: "null"
         set:
@@ -2085,11 +2146,19 @@ components:
         - setId
         - answers
       properties:
-        kind: *a1
-        setId: &a11
+        kind:
+          type: string
+          enum:
+            - daily
+            - weekly
+        setId:
           type: string
           format: uuid
-        source: *a4
+        source:
+          type: string
+          enum:
+            - mobile
+            - web
         answers:
           type: array
           items:
@@ -2098,12 +2167,11 @@ components:
               - questionId
               - value
             properties:
-              questionId: *a11
+              questionId:
+                type: string
+                format: uuid
               value:
-                oneOf:
-                  - type: number
-                  - type: string
-                  - type: boolean
+                description: number (slider, faces, 0-3), "yes"|"some"|"no" (choice) or boolean (yes_no)
     CheckinResult:
       type: object
       required:
@@ -2117,9 +2185,14 @@ components:
             - kind
             - submittedAt
           properties:
-            id: *a11
-            kind: *a3
-            submittedAt: *a12
+            id:
+              type: string
+              format: uuid
+            kind:
+              type: string
+            submittedAt:
+              type: string
+              format: date-time
             trend:
               oneOf:
                 - type: string
@@ -2139,9 +2212,17 @@ components:
         - kind
         - submittedAt
       properties:
-        id: *a11
-        kind: *a1
-        submittedAt: *a12
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - daily
+            - weekly
+        submittedAt:
+          type: string
+          format: date-time
         totalScore:
           oneOf:
             - type: number
@@ -2149,13 +2230,14 @@ components:
             - type: "null"
         band:
           oneOf:
-            - *a3
+            - type: string
             - type: "null"
         trend:
           oneOf:
-            - *a3
+            - type: string
             - type: "null"
-        source: *a3
+        source:
+          type: string
     JournalEntry:
       type: object
       required:
@@ -2165,13 +2247,16 @@ components:
         - mood
         - createdAt
       properties:
-        id: *a11
+        id:
+          type: string
+          format: uuid
         type:
           type: string
           enum:
             - text
             - voice
-        text: *a3
+        text:
+          type: string
         mood:
           type: string
           enum:
@@ -2182,7 +2267,9 @@ components:
           type: boolean
         crisisFlag:
           type: boolean
-        createdAt: *a12
+        createdAt:
+          type: string
+          format: date-time
     JournalResult:
       type: object
       required:
@@ -2215,17 +2302,23 @@ components:
         - title
         - createdAt
       properties:
-        id: *a11
-        localItemId: *a3
-        kind: &a13
+        id:
+          type: string
+          format: uuid
+        localItemId:
+          type: string
+        kind:
           type: string
           enum:
             - photo
             - voice
             - playlist
             - note
-        title: *a3
-        createdAt: *a12
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
     SafeboxItemInput:
       type: object
       required:
@@ -2233,16 +2326,25 @@ components:
         - kind
         - title
       properties:
-        localItemId: *a3
-        kind: *a13
-        title: *a3
+        localItemId:
+          type: string
+        kind:
+          type: string
+          enum:
+            - photo
+            - voice
+            - playlist
+            - note
+        title:
+          type: string
     PrescriptionInput:
       type: object
       required:
         - name
         - times
       properties:
-        name: *a3
+        name:
+          type: string
         doseText:
           type: string
           description: Free text from the person; never computed.
@@ -2253,11 +2355,11 @@ components:
             pattern: ^([01]\d|2[0-3]):[0-5]\d$
         note:
           oneOf:
-            - *a3
+            - type: string
             - type: "null"
         prescribedByNote:
           oneOf:
-            - *a3
+            - type: string
             - type: "null"
     Prescription:
       type: object
@@ -2269,23 +2371,30 @@ components:
         - active
         - createdAt
       properties:
-        id: *a11
-        name: *a3
-        doseText: *a3
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        doseText:
+          type: string
         times:
           type: array
-          items: *a3
+          items:
+            type: string
         note:
           oneOf:
-            - *a3
+            - type: string
             - type: "null"
         prescribedByNote:
           oneOf:
-            - *a3
+            - type: string
             - type: "null"
         active:
           type: boolean
-        createdAt: *a12
+        createdAt:
+          type: string
+          format: date-time
     Dose:
       type: object
       required:
@@ -2297,18 +2406,26 @@ components:
         - scheduledFor
         - status
       properties:
-        id: *a11
-        prescriptionId: *a11
-        name: *a3
-        doseText: *a3
+        id:
+          type: string
+          format: uuid
+        prescriptionId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        doseText:
+          type: string
         note:
           oneOf:
-            - *a3
+            - type: string
             - type: "null"
         time:
           type: string
           description: Local HH:mm
-        scheduledFor: *a12
+        scheduledFor:
+          type: string
+          format: date-time
         status:
           type: string
           enum:
@@ -2318,7 +2435,8 @@ components:
             - missed
         respondedAt:
           oneOf:
-            - *a12
+            - type: string
+              format: date-time
             - type: "null"
     MedicineToday:
       type: object
@@ -2326,7 +2444,7 @@ components:
         - date
         - doses
       properties:
-        date: &a14
+        date:
           type: string
           format: date
         doses:
@@ -2342,7 +2460,9 @@ components:
         - daysWithDoses
         - lastMissed
       properties:
-        weekStart: *a14
+        weekStart:
+          type: string
+          format: date
         days:
           type: array
           items:
@@ -2353,7 +2473,9 @@ components:
               - total
               - taken
             properties:
-              date: *a14
+              date:
+                type: string
+                format: date
               status:
                 type: string
                 enum:
@@ -2382,16 +2504,23 @@ components:
         - sizeBytes
         - createdAt
       properties:
-        id: *a11
-        filename: *a3
-        mimeType: *a3
+        id:
+          type: string
+          format: uuid
+        filename:
+          type: string
+        mimeType:
+          type: string
         sizeBytes:
           type: integer
         reviewedAt:
           oneOf:
-            - *a12
+            - type: string
+              format: date-time
             - type: "null"
-        createdAt: *a12
+        createdAt:
+          type: string
+          format: date-time
     MedicineSuggestion:
       type: object
       required:
@@ -2401,8 +2530,14 @@ components:
         - description
         - disclaimer
       properties:
-        id: *a11
-        name: *a3
-        category: *a3
-        description: *a3
-        disclaimer: *a3
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        disclaimer:
+          type: string

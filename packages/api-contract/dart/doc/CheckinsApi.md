@@ -63,7 +63,7 @@ Name | Type | Description  | Notes
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **getNextCheckin**
-> getNextCheckin(kind)
+> CheckinNext getNextCheckin(kind)
 
 
 
@@ -81,7 +81,8 @@ final api_instance = CheckinsApi();
 final kind = kind_example; // String | 
 
 try {
-    api_instance.getNextCheckin(kind);
+    final result = api_instance.getNextCheckin(kind);
+    print(result);
 } catch (e) {
     print('Exception when calling CheckinsApi->getNextCheckin: $e\n');
 }
@@ -95,7 +96,7 @@ Name | Type | Description  | Notes
 
 ### Return type
 
-void (empty response body)
+[**CheckinNext**](CheckinNext.md)
 
 ### Authorization
 
@@ -104,12 +105,12 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **listCheckins**
-> listCheckins()
+> List<CheckinSummary> listCheckins(kind, days)
 
 
 
@@ -124,20 +125,27 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = CheckinsApi();
+final kind = kind_example; // String | 
+final days = 56; // int | 
 
 try {
-    api_instance.listCheckins();
+    final result = api_instance.listCheckins(kind, days);
+    print(result);
 } catch (e) {
     print('Exception when calling CheckinsApi->listCheckins: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **kind** | **String**|  | [optional] 
+ **days** | **int**|  | [optional] [default to 30]
 
 ### Return type
 
-void (empty response body)
+[**List<CheckinSummary>**](CheckinSummary.md)
 
 ### Authorization
 
@@ -146,12 +154,12 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **submitCheckin**
-> submitCheckin()
+> CheckinResult submitCheckin(checkinSubmit)
 
 
 
@@ -168,20 +176,25 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = CheckinsApi();
+final checkinSubmit = CheckinSubmit(); // CheckinSubmit | 
 
 try {
-    api_instance.submitCheckin();
+    final result = api_instance.submitCheckin(checkinSubmit);
+    print(result);
 } catch (e) {
     print('Exception when calling CheckinsApi->submitCheckin: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **checkinSubmit** | [**CheckinSubmit**](CheckinSubmit.md)|  | 
 
 ### Return type
 
-void (empty response body)
+[**CheckinResult**](CheckinResult.md)
 
 ### Authorization
 
@@ -189,8 +202,8 @@ void (empty response body)
 
 ### HTTP request headers
 
- - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Content-Type**: application/json
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

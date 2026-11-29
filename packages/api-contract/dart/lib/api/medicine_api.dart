@@ -17,18 +17,21 @@ class MedicineApi {
   final ApiClient apiClient;
 
   /// Performs an HTTP 'POST /medicine/prescriptions' operation and returns the [Response].
-  Future<Response> createPrescriptionWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  /// Parameters:
+  ///
+  /// * [PrescriptionInput] prescriptionInput (required):
+  Future<Response> createPrescriptionWithHttpInfo(PrescriptionInput prescriptionInput, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/medicine/prescriptions';
 
     // ignore: prefer_final_locals
-    Object? postBody;
+    Object? postBody = prescriptionInput;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
-    const contentTypes = <String>[];
+    const contentTypes = <String>['application/json'];
 
 
     return apiClient.invokeAPI(
@@ -43,11 +46,22 @@ class MedicineApi {
     );
   }
 
-  Future<void> createPrescription({ Future<void>? abortTrigger, }) async {
-    final response = await createPrescriptionWithHttpInfo(abortTrigger: abortTrigger,);
+  /// Parameters:
+  ///
+  /// * [PrescriptionInput] prescriptionInput (required):
+  Future<Prescription?> createPrescription(PrescriptionInput prescriptionInput, { Future<void>? abortTrigger, }) async {
+    final response = await createPrescriptionWithHttpInfo(prescriptionInput, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Prescription',) as Prescription;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'DELETE /medicine/prescriptions/{id}' operation and returns the [Response].
@@ -86,6 +100,47 @@ class MedicineApi {
   /// * [String] id (required):
   Future<void> deletePrescription(String id, { Future<void>? abortTrigger, }) async {
     final response = await deletePrescriptionWithHttpInfo(id, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+  }
+
+  /// Performs an HTTP 'DELETE /medicine/uploads/{id}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<Response> deletePrescriptionUploadWithHttpInfo(String id, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/medicine/uploads/{id}'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'DELETE',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<void> deletePrescriptionUpload(String id, { Future<void>? abortTrigger, }) async {
+    final response = await deletePrescriptionUploadWithHttpInfo(id, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
@@ -159,11 +214,61 @@ class MedicineApi {
     );
   }
 
-  Future<void> getAdherence({ Future<void>? abortTrigger, }) async {
+  Future<Adherence?> getAdherence({ Future<void>? abortTrigger, }) async {
     final response = await getAdherenceWithHttpInfo(abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Adherence',) as Adherence;
+    
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /medicine/today' operation and returns the [Response].
+  Future<Response> getTodayDosesWithHttpInfo({ Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/medicine/today';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<MedicineToday?> getTodayDoses({ Future<void>? abortTrigger, }) async {
+    final response = await getTodayDosesWithHttpInfo(abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'MedicineToday',) as MedicineToday;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /medicine/suggestions' operation and returns the [Response].
@@ -193,11 +298,67 @@ class MedicineApi {
     );
   }
 
-  Future<void> listMedicineSuggestions({ Future<void>? abortTrigger, }) async {
+  Future<List<MedicineSuggestion>?> listMedicineSuggestions({ Future<void>? abortTrigger, }) async {
     final response = await listMedicineSuggestionsWithHttpInfo(abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<MedicineSuggestion>') as List)
+        .cast<MedicineSuggestion>()
+        .toList(growable: false);
+
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /medicine/uploads' operation and returns the [Response].
+  Future<Response> listPrescriptionUploadsWithHttpInfo({ Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/medicine/uploads';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<List<PrescriptionUpload>?> listPrescriptionUploads({ Future<void>? abortTrigger, }) async {
+    final response = await listPrescriptionUploadsWithHttpInfo(abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<PrescriptionUpload>') as List)
+        .cast<PrescriptionUpload>()
+        .toList(growable: false);
+
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /medicine/prescriptions' operation and returns the [Response].
@@ -227,30 +388,43 @@ class MedicineApi {
     );
   }
 
-  Future<void> listPrescriptions({ Future<void>? abortTrigger, }) async {
+  Future<List<Prescription>?> listPrescriptions({ Future<void>? abortTrigger, }) async {
     final response = await listPrescriptionsWithHttpInfo(abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<Prescription>') as List)
+        .cast<Prescription>()
+        .toList(growable: false);
+
+    }
+    return null;
   }
 
   /// Performs an HTTP 'POST /medicine/reminders/{id}' operation and returns the [Response].
   /// Parameters:
   ///
   /// * [String] id (required):
-  Future<Response> respondReminderWithHttpInfo(String id, { Future<void>? abortTrigger, }) async {
+  ///
+  /// * [RespondReminderRequest] respondReminderRequest (required):
+  Future<Response> respondReminderWithHttpInfo(String id, RespondReminderRequest respondReminderRequest, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/medicine/reminders/{id}'
       .replaceAll('{id}', id);
 
     // ignore: prefer_final_locals
-    Object? postBody;
+    Object? postBody = respondReminderRequest;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
-    const contentTypes = <String>[];
+    const contentTypes = <String>['application/json'];
 
 
     return apiClient.invokeAPI(
@@ -268,30 +442,42 @@ class MedicineApi {
   /// Parameters:
   ///
   /// * [String] id (required):
-  Future<void> respondReminder(String id, { Future<void>? abortTrigger, }) async {
-    final response = await respondReminderWithHttpInfo(id, abortTrigger: abortTrigger,);
+  ///
+  /// * [RespondReminderRequest] respondReminderRequest (required):
+  Future<Dose?> respondReminder(String id, RespondReminderRequest respondReminderRequest, { Future<void>? abortTrigger, }) async {
+    final response = await respondReminderWithHttpInfo(id, respondReminderRequest, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Dose',) as Dose;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'PUT /medicine/prescriptions/{id}' operation and returns the [Response].
   /// Parameters:
   ///
   /// * [String] id (required):
-  Future<Response> updatePrescriptionWithHttpInfo(String id, { Future<void>? abortTrigger, }) async {
+  ///
+  /// * [PrescriptionInput] prescriptionInput (required):
+  Future<Response> updatePrescriptionWithHttpInfo(String id, PrescriptionInput prescriptionInput, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/medicine/prescriptions/{id}'
       .replaceAll('{id}', id);
 
     // ignore: prefer_final_locals
-    Object? postBody;
+    Object? postBody = prescriptionInput;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
-    const contentTypes = <String>[];
+    const contentTypes = <String>['application/json'];
 
 
     return apiClient.invokeAPI(
@@ -309,10 +495,81 @@ class MedicineApi {
   /// Parameters:
   ///
   /// * [String] id (required):
-  Future<void> updatePrescription(String id, { Future<void>? abortTrigger, }) async {
-    final response = await updatePrescriptionWithHttpInfo(id, abortTrigger: abortTrigger,);
+  ///
+  /// * [PrescriptionInput] prescriptionInput (required):
+  Future<Prescription?> updatePrescription(String id, PrescriptionInput prescriptionInput, { Future<void>? abortTrigger, }) async {
+    final response = await updatePrescriptionWithHttpInfo(id, prescriptionInput, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Prescription',) as Prescription;
+    
+    }
+    return null;
+  }
+
+  /// Raw body (image/jpeg, image/png, image/webp, image/heic or application/pdf, up to 5 MB). File name in the X-Filename header.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [MultipartFile] body (required):
+  ///
+  /// * [String] xFilename:
+  Future<Response> uploadPrescriptionWithHttpInfo(MultipartFile body, { String? xFilename, Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/medicine/uploads';
+
+    // ignore: prefer_final_locals
+    Object? postBody = body;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    if (xFilename != null) {
+      headerParams[r'X-Filename'] = parameterToString(xFilename);
+    }
+
+    const contentTypes = <String>['application/octet-stream'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Raw body (image/jpeg, image/png, image/webp, image/heic or application/pdf, up to 5 MB). File name in the X-Filename header.
+  ///
+  /// Parameters:
+  ///
+  /// * [MultipartFile] body (required):
+  ///
+  /// * [String] xFilename:
+  Future<PrescriptionUpload?> uploadPrescription(MultipartFile body, { String? xFilename, Future<void>? abortTrigger, }) async {
+    final response = await uploadPrescriptionWithHttpInfo(body, xFilename: xFilename, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'PrescriptionUpload',) as PrescriptionUpload;
+    
+    }
+    return null;
   }
 }

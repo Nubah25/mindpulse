@@ -40,10 +40,10 @@ Both clients go through the same REST API (`/api/v1`). Firebase is used only for
 | Phase | Scope | State |
 | --- | --- | --- |
 | 1 (wk 1–2) | Monorepo, Docker, Prisma schema + migration, seed, auth, OpenAPI skeleton | **done** |
-| 2 (wk 3–4) | React patient + admin shells, Flutter app shell, onboarding end to end on both, Emergency Support | **done** (mobile written, not yet run on a device) |
-| 3a (wk 5–6) | Gemini companion + crisis pipeline, rule-based risk index + nightly job, game-session logging, admin crisis/helpline/game-content editors | **done** (mobile written, not yet run on a device) |
-| 3b (wk 5–6) | The 10 Flame games (packages/games) + web embed | next |
-| 4 (wk 7–8) | Voice journal, Safe Box, check-ins with escalation | planned |
+| 2 (wk 3–4) | React patient + admin shells, Flutter app shell, onboarding end to end on both, Emergency Support | **done** (mobile analyzed and widget-tested; not yet run on a phone) |
+| 3a (wk 5–6) | Gemini companion + crisis pipeline, rule-based risk index + nightly job, game-session logging, admin crisis/helpline/game-content editors | **done** (mobile analyzed and widget-tested; not yet run on a phone) |
+| 3b (wk 5–6) | The 10 Flame games (packages/games) + web embed | **done** (web embed tested in Chrome; mobile not yet run on a phone) |
+| 4 (wk 7–8) | Voice journal, Safe Box, check-ins with escalation | **web done** (Core Screens); mobile next |
 | 5 (wk 9–10) | Medicine workflow, reminders, monthly assessments, reports/PDF | planned |
 | 6 (wk 11–12) | ML risk v2, analytics, realtime, full test suite, security pass | planned |
 
@@ -73,6 +73,15 @@ npm run dev                          # API on http://localhost:4000, docs at /ap
 
 Web portal (second terminal): `npm run dev -w apps/web` → http://localhost:5173
 (patients at `/app`, staff at `/admin`; `/api` is proxied to the API).
+
+Games (Flutter + Flame, `packages/games`): the web portal plays them from a Flutter web build in
+`apps/web/public/games/` (not committed). Build it once, and again after changing a game:
+
+```bash
+npm run build:games -w apps/web       # needs Flutter on PATH; ~2 min
+```
+
+The sounds are synthesised by `node packages/games/tool/gen_sounds.mjs` (no third-party recordings).
 
 Mobile: see [apps/mobile/README.md](apps/mobile/README.md).
 
@@ -115,6 +124,7 @@ npx playwright install chromium   # once
 npm run test:e2e    # browser tests; needs the API running on :4000 with the seed loaded
 
 cd apps/mobile && flutter test     # widget tests
+cd packages/games && flutter test  # plays each game to the end and checks its metrics
 ```
 
 ## Safety design

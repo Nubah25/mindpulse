@@ -17,7 +17,7 @@ Method | HTTP request | Description
 
 
 # **createTextJournal**
-> createTextJournal()
+> JournalResult createTextJournal(createTextJournalRequest)
 
 
 
@@ -32,20 +32,25 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = JournalApi();
+final createTextJournalRequest = CreateTextJournalRequest(); // CreateTextJournalRequest | 
 
 try {
-    api_instance.createTextJournal();
+    final result = api_instance.createTextJournal(createTextJournalRequest);
+    print(result);
 } catch (e) {
     print('Exception when calling JournalApi->createTextJournal: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **createTextJournalRequest** | [**CreateTextJournalRequest**](CreateTextJournalRequest.md)|  | 
 
 ### Return type
 
-void (empty response body)
+[**JournalResult**](JournalResult.md)
 
 ### Authorization
 
@@ -53,17 +58,17 @@ void (empty response body)
 
 ### HTTP request headers
 
- - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Content-Type**: application/json
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **createVoiceJournal**
-> createVoiceJournal()
+> JournalResult createVoiceJournal(createVoiceJournalRequest)
 
 
 
-Multipart, audio ≤ 60 s. Returns transcript and a gentle summary.
+The web portal transcribes on the device and sends only the transcript (audio is not uploaded).
 
 ### Example
 ```dart
@@ -76,20 +81,25 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = JournalApi();
+final createVoiceJournalRequest = CreateVoiceJournalRequest(); // CreateVoiceJournalRequest | 
 
 try {
-    api_instance.createVoiceJournal();
+    final result = api_instance.createVoiceJournal(createVoiceJournalRequest);
+    print(result);
 } catch (e) {
     print('Exception when calling JournalApi->createVoiceJournal: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **createVoiceJournalRequest** | [**CreateVoiceJournalRequest**](CreateVoiceJournalRequest.md)|  | 
 
 ### Return type
 
-void (empty response body)
+[**JournalResult**](JournalResult.md)
 
 ### Authorization
 
@@ -97,8 +107,8 @@ void (empty response body)
 
 ### HTTP request headers
 
- - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Content-Type**: application/json
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -144,7 +154,7 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -195,7 +205,7 @@ void (empty response body)
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **listJournal**
-> listJournal()
+> List<JournalEntry> listJournal(limit)
 
 
 
@@ -210,20 +220,25 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = JournalApi();
+final limit = 56; // int | 
 
 try {
-    api_instance.listJournal();
+    final result = api_instance.listJournal(limit);
+    print(result);
 } catch (e) {
     print('Exception when calling JournalApi->listJournal: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **limit** | **int**|  | [optional] [default to 20]
 
 ### Return type
 
-void (empty response body)
+[**List<JournalEntry>**](JournalEntry.md)
 
 ### Authorization
 
@@ -232,7 +247,7 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

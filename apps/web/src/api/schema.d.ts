@@ -1215,15 +1215,13 @@ export interface components {
             kind: "daily" | "weekly";
             /** Format: uuid */
             setId: string;
-            /**
-             * @default web
-             * @enum {string}
-             */
-            source: "mobile" | "web";
+            /** @enum {string} */
+            source?: "mobile" | "web";
             answers: {
                 /** Format: uuid */
                 questionId: string;
-                value: number | string | boolean;
+                /** @description number (slider, faces, 0-3), "yes"|"some"|"no" (choice) or boolean (yes_no) */
+                value: unknown;
             }[];
         };
         CheckinResult: {
@@ -1737,10 +1735,7 @@ export interface operations {
             content: {
                 "application/json": {
                     text: string;
-                    /**
-                     * @default web
-                     * @enum {string}
-                     */
+                    /** @enum {string} */
                     source?: "mobile" | "web";
                 };
             };
@@ -1770,10 +1765,7 @@ export interface operations {
                 "application/json": {
                     transcript: string;
                     durationSec?: number;
-                    /**
-                     * @default web
-                     * @enum {string}
-                     */
+                    /** @enum {string} */
                     source?: "mobile" | "web";
                 };
             };
@@ -2360,10 +2352,7 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     status: "taken" | "skipped" | "pending";
-                    /**
-                     * @default web
-                     * @enum {string}
-                     */
+                    /** @enum {string} */
                     source?: "mobile" | "web";
                 };
             };

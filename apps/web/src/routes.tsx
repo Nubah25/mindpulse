@@ -8,6 +8,7 @@ import { AuthPage } from './pages/AuthPage';
 import { Placeholder } from './pages/Placeholder';
 import { Chat } from './pages/patient/Chat';
 import { CheckIn } from './pages/patient/CheckIn';
+import { Games } from './pages/patient/Games';
 import { Journal } from './pages/patient/Journal';
 import { Medicine } from './pages/patient/Medicine';
 import { SafeBox } from './pages/patient/SafeBox';
@@ -76,7 +77,7 @@ export const router = createBrowserRouter([
           { path: 'journal', element: <Journal /> },
           { path: 'safebox', element: <SafeBox /> },
           { path: 'chat', element: <Chat /> },
-          { path: 'games', element: P('Games', 3) },
+          { path: 'games', element: <Games /> },
           { path: 'medicine', element: <Medicine /> },
           { path: 'reports', element: P('Progress', 5) },
           { path: 'settings', element: <Settings /> },
