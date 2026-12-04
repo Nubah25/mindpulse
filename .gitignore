@@ -16,3 +16,9 @@ playwright-report/
 apps/web/public/games/
 .flutter-plugins
 .flutter-plugins-dependencies
+
+# Vercel CLI link + pulled env files (secrets)
+.vercel
+.env*
+!.env.example
+!**/.env.example

@@ -100,9 +100,32 @@ message gets a kind fallback reply with support options.
 Generate an encryption key with:
 `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
 
+## Deploying (live site)
+
+Live at **https://mindpulse-care.vercel.app** — one Vercel project (`code-and-co1/mindpulse-care`):
+
+- the web portal is served as static files (`apps/web/dist`);
+- the API runs as a serverless function (`api/index.ts` → the same Express app), reached at `/api/v1/*`;
+- the database is **Neon Postgres** via Vercel's integration (its variables are prefixed `DATABASE_URL_…`;
+  `api/db-env.ts` maps them to `DATABASE_URL`).
+
+Deploy from this folder (Flutter is needed once to build the games, which Vercel can't build):
+
+```bash
+npm run build:games -w apps/web       # only after changing a game
+npx vercel@latest deploy --prod
+```
+
+`.vercelignore` keeps `.env` files, the local database and other private files out of the upload.
+During the production build `apps/api/scripts/deploy-db.ts` applies migrations, loads the demo seed **only if the
+database is empty** (redeploys never wipe data), and sets the staff passwords from `STAFF_ADMIN_PASSWORD` /
+`STAFF_REVIEWER_PASSWORD`. Production secrets (`JWT_SECRET`, `JWT_REFRESH_SECRET`, `ENCRYPTION_KEY`, staff
+passwords) live only in Vercel's environment variables. The nightly risk job doesn't run on Vercel; the risk
+index is still recomputed whenever a patient checks in, journals or plays.
+
 ## Demo accounts
 
-All use the password **`MindPulse!2026`** (dev seed only).
+All use the password **`MindPulse!2026`** (dev seed only). On the live site the two staff accounts have private passwords.
 
 | Email | Role | Six-week story |
 | --- | --- | --- |

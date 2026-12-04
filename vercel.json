@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "npx prisma generate --schema apps/api/prisma/schema.prisma && npx tsx apps/api/scripts/deploy-db.ts && npm run build -w apps/web",
+  "outputDirectory": "apps/web/dist",
+  "functions": {
+    "api/index.ts": {
+      "maxDuration": 60,
+      "includeFiles": "packages/api-contract/openapi.yaml"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/v1/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/((?!api/|games/|assets/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

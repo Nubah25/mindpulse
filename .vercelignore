@@ -1,0 +1,30 @@
+# Never upload secrets, local data or build caches to Vercel.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+.pgdata/
+.pgdata-test/
+uploads/
+node_modules/
+**/node_modules/
+**/dist/
+**/build/
+**/.dart_tool/
+**/test-results/
+**/playwright-report/
+*.log
+*.bundle
+.git/
+
+# Not needed for the web/API deploy
+apps/mobile/
+apps/ai/
+infra/
+packages/games/
+packages/api-contract/dart/
+
+# Note: apps/web/public/games/ (the prebuilt Flutter games) IS uploaded on purpose —
+# Vercel has no Flutter, so the embed is built locally with `npm run build:games -w apps/web`.
