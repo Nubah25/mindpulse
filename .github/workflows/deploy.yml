@@ -1,0 +1,37 @@
+name: deploy
+# Redeploys https://mindpulse-care.vercel.app after CI passes on main — whoever pushed or merged.
+# Teammates need no Vercel account. Needs repository secrets:
+#   VERCEL_TOKEN       (Vercel → Account Settings → Tokens, scoped to the code-and-co1 team)
+#   VERCEL_ORG_ID      (team id)      VERCEL_PROJECT_ID  (project id)   — from .vercel/project.json
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  vercel:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Deploy exactly the commit CI tested.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      # Vercel can't run Flutter, so the games are built here and uploaded with the source.
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - run: flutter build web --release --base-href /games/ --no-web-resources-cdn --no-wasm-dry-run -o ../../../apps/web/public/games
+        working-directory: packages/games/embed
+      - name: Deploy to Vercel (production)
+        run: npx --yes vercel@latest deploy --prod --yes --token "${{ secrets.VERCEL_TOKEN }}"
