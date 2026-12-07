@@ -10,13 +10,13 @@ class HomeShell extends ConsumerWidget {
   final String location;
   final Widget child;
 
+  // Bottom bar from the Core Screens mockup. Journal, Games (and Medicines later) open from Home.
   static const _tabs = [
-    ('/today', 'nav.today', Icons.wb_sunny_outlined),
+    ('/today', 'nav.home', Icons.home_outlined),
     ('/checkin', 'nav.checkin', Icons.check_circle_outline),
-    ('/journal', 'nav.journal', Icons.edit_note),
     ('/chat', 'nav.chat', Icons.chat_bubble_outline),
-    ('/games', 'nav.games', Icons.spa_outlined),
-    ('/settings', 'nav.settings', Icons.tune),
+    ('/safebox', 'nav.safebox', Icons.lock_outline),
+    ('/settings', 'nav.profile', Icons.person_outline),
   ];
 
   @override
@@ -39,22 +39,6 @@ class HomeShell extends ConsumerWidget {
         destinations: [for (final tab in _tabs) NavigationDestination(icon: Icon(tab.$3), label: t(tab.$2))],
       ),
     );
-  }
-}
-
-class ComingSoon extends ConsumerWidget {
-  const ComingSoon({super.key, required this.titleKey, required this.phase});
-  final String titleKey;
-  final int phase;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(tProvider);
-    return ListView(padding: const EdgeInsets.all(20), children: [
-      Text(t(titleKey), style: Theme.of(context).textTheme.headlineSmall),
-      const SizedBox(height: 16),
-      Card(child: Padding(padding: const EdgeInsets.all(20), child: Text('${t('dashboard.comingSoon')} (Phase $phase).'))),
-    ]);
   }
 }
 

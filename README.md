@@ -43,7 +43,7 @@ Both clients go through the same REST API (`/api/v1`). Firebase is used only for
 | 2 (wk 3–4) | React patient + admin shells, Flutter app shell, onboarding end to end on both, Emergency Support | **done** (mobile analyzed and widget-tested; not yet run on a phone) |
 | 3a (wk 5–6) | Gemini companion + crisis pipeline, rule-based risk index + nightly job, game-session logging, admin crisis/helpline/game-content editors | **done** (mobile analyzed and widget-tested; not yet run on a phone) |
 | 3b (wk 5–6) | The 10 Flame games (packages/games) + web embed | **done** (web embed tested in Chrome; mobile not yet run on a phone) |
-| 4 (wk 7–8) | Voice journal, Safe Box, check-ins with escalation | **web done** (Core Screens); mobile next |
+| 4 (wk 7–8) | Voice journal, Safe Box, check-ins with escalation | **done** (web + mobile; mobile tested with widget tests and in a browser preview, not yet on a phone) |
 | 5 (wk 9–10) | Medicine workflow, reminders, monthly assessments, reports/PDF | planned |
 | 6 (wk 11–12) | ML risk v2, analytics, realtime, full test suite, security pass | planned |
 

@@ -265,7 +265,8 @@
     "nothingHeard": "We could not hear anything — try again or use Text.",
     "deleteEntry": "Delete entry",
     "yesterday": "Yesterday",
-    "onlyText": "Only the words are saved — the recording never leaves this device."
+    "onlyText": "Only the words are saved — the recording never leaves this device.",
+    "phoneSpeech": "Your phone's speech service turns your voice into text. MindPulse saves only the words — never the recording."
   },
   "safebox": {
     "title": "Your Safe Box",

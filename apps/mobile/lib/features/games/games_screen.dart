@@ -43,7 +43,7 @@ class GamesScreen extends ConsumerWidget {
       error: (e, _) => Center(child: Text(t('common.error'))),
       data: (list) {
         return ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
           children: [
             Text(t('games.title'), style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 4),

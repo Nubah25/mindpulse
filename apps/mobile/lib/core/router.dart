@@ -6,6 +6,9 @@ import 'package:mindpulse_api/api.dart';
 import '../features/auth/auth_screen.dart';
 import '../features/auth/signup_screen.dart';
 import '../features/chat/chat_screen.dart';
+import '../features/checkin/checkin_screen.dart';
+import '../features/journal/journal_screen.dart';
+import '../features/safebox/safebox_screen.dart';
 import '../features/games/games_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/home/today_screen.dart';
@@ -52,8 +55,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state, child) => HomeShell(location: state.matchedLocation, child: child),
         routes: [
           GoRoute(path: '/today', builder: (_, __) => const TodayScreen()),
-          GoRoute(path: '/checkin', builder: (_, __) => const ComingSoon(titleKey: 'nav.checkin', phase: 4)),
-          GoRoute(path: '/journal', builder: (_, __) => const ComingSoon(titleKey: 'nav.journal', phase: 4)),
+          GoRoute(path: '/checkin', builder: (_, state) => CheckinScreen(key: ValueKey(state.uri.query), initialKind: state.uri.queryParameters['kind'] ?? 'daily')),
+          GoRoute(path: '/journal', builder: (_, __) => const JournalScreen()),
+          GoRoute(path: '/safebox', builder: (_, __) => const SafeBoxScreen()),
           GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),
           GoRoute(path: '/games', builder: (_, __) => const GamesScreen()),
           GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),

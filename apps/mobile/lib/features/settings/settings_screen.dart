@@ -20,7 +20,7 @@ class SettingsScreen extends ConsumerWidget {
     final lang = ref.watch(localeProvider);
     final mode = ref.watch(themeModeProvider);
 
-    return ListView(padding: const EdgeInsets.all(20), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 100), children: [
       Text(t('settings.title'), style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 20),
       Text(t('settings.language'), style: Theme.of(context).textTheme.titleMedium),

@@ -41,6 +41,8 @@ class Api {
     support = SupportApi(client);
     chat = ChatApi(client);
     risk = RiskApi(client);
+    journal = JournalApi(client);
+    safebox = SafeboxApi(client);
   }
 
   final TokenStore _store;
@@ -53,6 +55,8 @@ class Api {
   late final SupportApi support;
   late final ChatApi chat;
   late final RiskApi risk;
+  late final JournalApi journal;
+  late final SafeboxApi safebox;
 
   String? _accessToken;
   Future<bool>? _refreshing;
