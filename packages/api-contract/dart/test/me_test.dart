@@ -31,13 +31,9 @@ void main() {
       // TODO
     });
 
-    // Object profile
+    // Absent/null for staff accounts.
+    // PatientProfile profile
     test('to test the property `profile`', () async {
-      // TODO
-    });
-
-    // List<MeAllergiesInner> allergies (default value: const [])
-    test('to test the property `allergies`', () async {
       // TODO
     });
 

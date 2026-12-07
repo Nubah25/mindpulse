@@ -31,12 +31,6 @@ enum Occupation {
   other
 }
 
-enum PriorDiagnosis {
-  yes
-  no
-  prefer_not
-}
-
 enum Platform {
   android
   ios
@@ -160,7 +154,6 @@ model User {
   deletedAt    DateTime?  @map("deleted_at")
 
   profile           PatientProfile?
-  allergies         Allergy[]
   currentMedicines  CurrentMedicine[]
   emergencyContacts EmergencyContact[]
   devices           Device[]
@@ -201,42 +194,23 @@ model RefreshToken {
 }
 
 model PatientProfile {
-  userId              String          @id @map("user_id") @db.Uuid
-  displayName         String          @map("display_name")
-  age                 Int?
-  occupation          Occupation?
-  usualSleepHours     Float?          @map("usual_sleep_hours")
-  supportPersonNote   String?         @map("support_person_note")
-  priorDiagnosis      PriorDiagnosis? @map("prior_diagnosis")
-  helpGoals           String[]        @map("help_goals")
-  preferredGames      String[]        @map("preferred_games")
-  reminderTime        String?         @map("reminder_time") // "HH:mm" local
-  timezone            String          @default("Asia/Dhaka")
-  country             String          @default("BD")
-  language            Language        @default(en)
-  consentStoreVoice   Boolean         @default(false) @map("consent_store_voice_audio")
-  consentShareCounsel Boolean         @default(false) @map("consent_share_with_counselor")
-  consentAnalytics    Boolean         @default(false) @map("consent_analytics_opt_in")
-  onboardedAt         DateTime?       @map("onboarded_at")
-  createdAt           DateTime        @default(now()) @map("created_at")
-  updatedAt           DateTime        @updatedAt @map("updated_at")
+  userId          String      @id @map("user_id") @db.Uuid
+  displayName     String      @map("display_name") // full name
+  age             Int?
+  occupation      Occupation? // "Profession" in the sign-up form (optional)
+  bedtime         String?     // "HH:mm" local (optional)
+  wakeTime        String?     @map("wake_time") // "HH:mm" local (optional)
+  usualSleepHours Float?      @map("usual_sleep_hours") // derived from bedtime → wake time
+  timezone        String      @default("Asia/Dhaka")
+  country         String      @default("BD")
+  language        Language    @default(en)
+  onboardedAt     DateTime?   @map("onboarded_at") // set when the short screening is done
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("patient_profiles")
-}
-
-model Allergy {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  name      String
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, createdAt])
-  @@map("allergies")
 }
 
 model CurrentMedicine {

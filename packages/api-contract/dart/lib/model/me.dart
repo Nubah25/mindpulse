@@ -17,7 +17,6 @@ class Me {
     required this.email,
     required this.role,
     this.profile,
-    this.allergies = const [],
     this.currentMedicines = const [],
     this.emergencyContacts = const [],
     required this.onboarded,
@@ -38,8 +37,6 @@ class Me {
   ///
   PatientProfile? profile;
 
-  List<MeAllergiesInner> allergies;
-
   List<MeCurrentMedicinesInner> currentMedicines;
 
   List<MeEmergencyContactsInner> emergencyContacts;
@@ -52,7 +49,6 @@ class Me {
     other.email == email &&
     other.role == role &&
     other.profile == profile &&
-    _deepEquality.equals(other.allergies, allergies) &&
     _deepEquality.equals(other.currentMedicines, currentMedicines) &&
     _deepEquality.equals(other.emergencyContacts, emergencyContacts) &&
     other.onboarded == onboarded;
@@ -64,13 +60,12 @@ class Me {
     (email.hashCode) +
     (role.hashCode) +
     (profile == null ? 0 : profile!.hashCode) +
-    (allergies.hashCode) +
     (currentMedicines.hashCode) +
     (emergencyContacts.hashCode) +
     (onboarded.hashCode);
 
   @override
-  String toString() => 'Me[id=$id, email=$email, role=$role, profile=$profile, allergies=$allergies, currentMedicines=$currentMedicines, emergencyContacts=$emergencyContacts, onboarded=$onboarded]';
+  String toString() => 'Me[id=$id, email=$email, role=$role, profile=$profile, currentMedicines=$currentMedicines, emergencyContacts=$emergencyContacts, onboarded=$onboarded]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -82,7 +77,6 @@ class Me {
     } else {
       json[r'profile'] = null;
     }
-      json[r'allergies'] = this.allergies;
       json[r'currentMedicines'] = this.currentMedicines;
       json[r'emergencyContacts'] = this.emergencyContacts;
       json[r'onboarded'] = this.onboarded;
@@ -106,8 +100,6 @@ class Me {
         assert(json[r'email'] != null, 'Required key "Me[email]" has a null value in JSON.');
         assert(json.containsKey(r'role'), 'Required key "Me[role]" is missing from JSON.');
         assert(json[r'role'] != null, 'Required key "Me[role]" has a null value in JSON.');
-        assert(json.containsKey(r'allergies'), 'Required key "Me[allergies]" is missing from JSON.');
-        assert(json[r'allergies'] != null, 'Required key "Me[allergies]" has a null value in JSON.');
         assert(json.containsKey(r'currentMedicines'), 'Required key "Me[currentMedicines]" is missing from JSON.');
         assert(json[r'currentMedicines'] != null, 'Required key "Me[currentMedicines]" has a null value in JSON.');
         assert(json.containsKey(r'emergencyContacts'), 'Required key "Me[emergencyContacts]" is missing from JSON.');
@@ -122,7 +114,6 @@ class Me {
         email: mapValueOfType<String>(json, r'email')!,
         role: mapValueOfType<String>(json, r'role')!,
         profile: PatientProfile.fromJson(json[r'profile']),
-        allergies: MeAllergiesInner.listFromJson(json[r'allergies']),
         currentMedicines: MeCurrentMedicinesInner.listFromJson(json[r'currentMedicines']),
         emergencyContacts: MeEmergencyContactsInner.listFromJson(json[r'emergencyContacts']),
         onboarded: mapValueOfType<bool>(json, r'onboarded')!,
@@ -176,7 +167,6 @@ class Me {
     'id',
     'email',
     'role',
-    'allergies',
     'currentMedicines',
     'emergencyContacts',
     'onboarded',

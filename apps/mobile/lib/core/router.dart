@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 
 import '../features/auth/auth_screen.dart';
+import '../features/auth/signup_screen.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/games/games_screen.dart';
 import '../features/home/home_shell.dart';
@@ -38,8 +39,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) => redirectFor(ref.read(sessionProvider), state.matchedLocation),
     routes: [
       GoRoute(path: '/splash', builder: (_, __) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
-      GoRoute(path: '/login', builder: (_, __) => const AuthScreen(register: false)),
-      GoRoute(path: '/register', builder: (_, __) => const AuthScreen(register: true)),
+      GoRoute(path: '/login', builder: (_, __) => const AuthScreen()),
+      GoRoute(path: '/register', builder: (_, __) => const SignupScreen()),
       GoRoute(path: '/onboarding', builder: (_, __) => const OnboardingScreen()),
       GoRoute(path: '/staff', builder: (_, __) => const StaffNotice()),
       GoRoute(

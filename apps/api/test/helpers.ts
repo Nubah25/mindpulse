@@ -14,10 +14,25 @@ export async function resetDb() {
 }
 
 let n = 0;
-export async function registerPatient() {
-  const email = `p${Date.now()}${n++}@test.dev`;
-  const res = await api().post('/api/v1/auth/register').send({ email, password: 'Passw0rd!x', displayName: 'Test' });
-  return { email, ...res.body } as { email: string; accessToken: string; refreshToken: string; user: { id: string } };
+
+/** A valid sign-up form; override any field. */
+export function signupBody(over: Record<string, unknown> = {}) {
+  return {
+    email: `p${Date.now()}${n++}@test.dev`,
+    password: 'Passw0rd!x',
+    fullName: 'Test Patient',
+    age: 21,
+    emergencyContacts: [{ name: 'Sister', relation: 'Sister', phone: '+8801711111111' }],
+    acceptedDisclaimer: true,
+    ...over,
+  };
+}
+
+export async function registerPatient(over: Record<string, unknown> = {}) {
+  const body = signupBody(over);
+  const res = await api().post('/api/v1/auth/register').send(body);
+  if (res.status !== 201) throw new Error(`register failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return { email: body.email, ...res.body } as { email: string; accessToken: string; refreshToken: string; user: { id: string } };
 }
 
 export async function createStaff(role: 'admin' | 'pharmacist_reviewer') {

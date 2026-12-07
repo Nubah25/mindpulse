@@ -14,49 +14,31 @@ class OnboardingRequest {
   /// Returns a new [OnboardingRequest] instance.
   OnboardingRequest({
     required this.source_,
-    required this.about,
     required this.baseline,
-    required this.personalize,
-    required this.consent,
   });
 
   OnboardingRequestSource_Enum source_;
 
-  OnboardingRequestAbout about;
-
   OnboardingRequestBaseline baseline;
-
-  OnboardingRequestPersonalize personalize;
-
-  OnboardingRequestConsent consent;
 
   @override
   bool operator ==(Object other) => identical(this, other) || other is OnboardingRequest &&
     other.source_ == source_ &&
-    other.about == about &&
-    other.baseline == baseline &&
-    other.personalize == personalize &&
-    other.consent == consent;
+    other.baseline == baseline;
 
   @override
   int get hashCode =>
     // ignore: unnecessary_parenthesis
     (source_.hashCode) +
-    (about.hashCode) +
-    (baseline.hashCode) +
-    (personalize.hashCode) +
-    (consent.hashCode);
+    (baseline.hashCode);
 
   @override
-  String toString() => 'OnboardingRequest[source_=$source_, about=$about, baseline=$baseline, personalize=$personalize, consent=$consent]';
+  String toString() => 'OnboardingRequest[source_=$source_, baseline=$baseline]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
       json[r'source'] = this.source_;
-      json[r'about'] = this.about;
       json[r'baseline'] = this.baseline;
-      json[r'personalize'] = this.personalize;
-      json[r'consent'] = this.consent;
     return json;
   }
 
@@ -73,23 +55,14 @@ class OnboardingRequest {
       assert(() {
         assert(json.containsKey(r'source'), 'Required key "OnboardingRequest[source]" is missing from JSON.');
         assert(json[r'source'] != null, 'Required key "OnboardingRequest[source]" has a null value in JSON.');
-        assert(json.containsKey(r'about'), 'Required key "OnboardingRequest[about]" is missing from JSON.');
-        assert(json[r'about'] != null, 'Required key "OnboardingRequest[about]" has a null value in JSON.');
         assert(json.containsKey(r'baseline'), 'Required key "OnboardingRequest[baseline]" is missing from JSON.');
         assert(json[r'baseline'] != null, 'Required key "OnboardingRequest[baseline]" has a null value in JSON.');
-        assert(json.containsKey(r'personalize'), 'Required key "OnboardingRequest[personalize]" is missing from JSON.');
-        assert(json[r'personalize'] != null, 'Required key "OnboardingRequest[personalize]" has a null value in JSON.');
-        assert(json.containsKey(r'consent'), 'Required key "OnboardingRequest[consent]" is missing from JSON.');
-        assert(json[r'consent'] != null, 'Required key "OnboardingRequest[consent]" has a null value in JSON.');
         return true;
       }());
 
       return OnboardingRequest(
         source_: OnboardingRequestSource_Enum.fromJson(json[r'source'])!,
-        about: OnboardingRequestAbout.fromJson(json[r'about'])!,
         baseline: OnboardingRequestBaseline.fromJson(json[r'baseline'])!,
-        personalize: OnboardingRequestPersonalize.fromJson(json[r'personalize'])!,
-        consent: OnboardingRequestConsent.fromJson(json[r'consent'])!,
       );
     }
     return null;
@@ -138,10 +111,7 @@ class OnboardingRequest {
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
     'source',
-    'about',
     'baseline',
-    'personalize',
-    'consent',
   };
 }
 

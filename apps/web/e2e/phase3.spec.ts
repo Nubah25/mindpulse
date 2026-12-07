@@ -1,15 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
-import { freshPatient } from './helpers';
+import { freshPatient, signUp } from './helpers';
 
 // Runs against the dev API with GEMINI_API_KEY unset, so ordinary chat replies use the
 // fallback path; crisis handling never calls the LLM anyway.
 const shots = process.env.E2E_SHOTS;
 const snap = async (page: Page, name: string) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true }); };
 
+// Staff passwords differ once rotated (e.g. after making the app public); the seed default otherwise.
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? 'MindPulse!2026';
+const passwordFor = (email: string) => (email === 'admin@mindpulse.dev' ? ADMIN_PASSWORD : 'MindPulse!2026');
+
 async function login(page: Page, email: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('MindPulse!2026');
+  await page.getByLabel('Password').fill(passwordFor(email));
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/(app|admin)$/);
 }
@@ -75,7 +79,7 @@ test('admin: add a crisis keyword in the console and it is caught in chat', asyn
     await ctx.close();
   } finally {
     // Always remove the test keyword (even if a step above failed) so it can't cause false alerts later.
-    const auth = await request.post('/api/v1/auth/login', { data: { email: 'admin@mindpulse.dev', password: 'MindPulse!2026' } });
+    const auth = await request.post('/api/v1/auth/login', { data: { email: 'admin@mindpulse.dev', password: ADMIN_PASSWORD } });
     const headers = { Authorization: `Bearer ${(await auth.json()).accessToken}` };
     const rows = (await (await request.get('/api/v1/admin/crisis-keywords', { headers })).json()) as { id: string; phrase: string }[];
     for (const r of rows.filter((k) => k.phrase === phrase)) await request.delete(`/api/v1/admin/crisis-keywords/${r.id}`, { headers });
@@ -96,17 +100,11 @@ test('admin: game content editor rejects edits that would break a game', async (
 });
 
 test('onboarding: rapid repeated taps on an answer never skip a question or blank the screen', async ({ page }) => {
-  await page.goto('/register');
-  await page.getByLabel('Email').fill(`tap-${Date.now()}@test.dev`);
-  await page.getByLabel('Password').fill('Passw0rd!x');
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await page.getByLabel('Age', { exact: true }).fill('22');
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Continue' }).click(); // medicines are optional
-  for (let i = 1; i <= 16; i++) {
-    await expect(page.getByText(`Question ${i} of 16`)).toBeAttached();
-    await page.getByRole('radio', { name: 'Several days', exact: true }).click({ clickCount: 3, delay: 20 });
+  await signUp(page, { prefix: 'tap' });
+  for (let i = 1; i <= 5; i++) {
+    await expect(page.getByText(`Question ${i} of 5`)).toBeVisible();
+    await page.getByRole('radio', { name: 'Not at all', exact: true }).click({ clickCount: 3, delay: 20 });
   }
-  await expect(page.getByText('Question 16 of 16')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled();
+  await expect(page.getByText('Question 5 of 5')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Finish' })).toBeEnabled();
 });

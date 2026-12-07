@@ -12,7 +12,6 @@ Name | Type | Description | Notes
 **email** | **String** |  | 
 **role** | **String** |  | 
 **profile** | [**PatientProfile**](PatientProfile.md) | Absent/null for staff accounts. | [optional] 
-**allergies** | [**List<MeAllergiesInner>**](MeAllergiesInner.md) |  | [default to const []]
 **currentMedicines** | [**List<MeCurrentMedicinesInner>**](MeCurrentMedicinesInner.md) |  | [default to const []]
 **emergencyContacts** | [**List<MeEmergencyContactsInner>**](MeEmergencyContactsInner.md) |  | [default to const []]
 **onboarded** | **bool** |  | 

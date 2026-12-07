@@ -153,10 +153,33 @@ export function monthlyVerdict(
   return { verdict, phq9, gad7 };
 }
 
-/** Baseline rule: PHQ-9 ≥ 20 (severe) or item 9 > 0 → Emergency Support before home. */
-export function baselineEscalation(phq9Total: number, item9: number): Escalation | null {
+// ───────────── Sign-up screening: PHQ-4 (PHQ-2 + GAD-2) + PHQ-9 item 9 ─────────────
+
+export type Phq4Band = 'normal' | 'mild' | 'moderate' | 'severe';
+
+/** PHQ-4 total 0–12: 0–2 normal, 3–5 mild, 6–8 moderate, 9–12 severe (Kroenke et al., 2009). */
+export function phq4Band(total: number): Phq4Band {
+  if (total <= 2) return 'normal';
+  if (total <= 5) return 'mild';
+  if (total <= 8) return 'moderate';
+  return 'severe';
+}
+
+/** items: PHQ-9 #1, #2, GAD-7 #1, #2 and PHQ-9 #9 (each 0–3). */
+export function scoreBaseline(a: { phq1: number; phq2: number; gad1: number; gad2: number; item9: number }) {
+  const all = [a.phq1, a.phq2, a.gad1, a.gad2, a.item9];
+  if (all.some((v) => !Number.isInteger(v) || v < 0 || v > 3)) throw new Error('Screening needs 5 answers, each 0–3');
+  const phq2 = a.phq1 + a.phq2;
+  const gad2 = a.gad1 + a.gad2;
+  const total = phq2 + gad2;
+  // A PHQ-2 or GAD-2 score of 3+ is the usual "screen positive" cut-off.
+  return { phq2, gad2, total, band: phq4Band(total), item9: a.item9, depressionPositive: phq2 >= 3, anxietyPositive: gad2 >= 3 };
+}
+
+/** Baseline rule: item 9 > 0, or a severe PHQ-4 (≥ 9) → Emergency Support before home. */
+export function baselineEscalation(phq4Total: number, item9: number): Escalation | null {
   if (item9 > 0) return { level: 'emergency', trigger: 'phq9_item9' };
-  if (phq9Total >= 20) return { level: 'emergency', trigger: 'severe_baseline' };
+  if (phq4Total >= 9) return { level: 'emergency', trigger: 'severe_baseline' };
   return null;
 }
 

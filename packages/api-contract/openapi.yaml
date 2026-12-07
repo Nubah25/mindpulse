@@ -41,20 +41,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - email
-                - password
-              properties:
-                email:
-                  type: string
-                  format: email
-                password:
-                  type: string
-                  minLength: 8
-                displayName:
-                  type: string
-                  maxLength: 60
+              $ref: "#/components/schemas/SignupRequest"
       responses:
         "201":
           description: Created
@@ -1291,43 +1278,25 @@ components:
       properties:
         displayName:
           type: string
+          maxLength: 80
         age:
           type: integer
           minimum: 13
+          maximum: 120
         occupation:
           type: string
           enum:
             - student
             - work
             - other
-        usualSleepHours:
-          type: number
-        supportPersonNote:
-          type:
-            - string
-            - "null"
-        priorDiagnosis:
-          type: string
-          enum:
-            - yes
-            - no
-            - prefer_not
-        helpGoals:
-          type: array
-          items:
-            type: string
-            enum:
-              - stress
-              - low_mood
-              - sleep
-              - worry
-        preferredGames:
-          type: array
-          items:
-            type: string
-        reminderTime:
+        bedtime:
           type: string
           pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Local time HH:mm
+        wakeTime:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Local time HH:mm
         timezone:
           type: string
         country:
@@ -1339,12 +1308,6 @@ components:
           enum:
             - en
             - bn
-        consentStoreVoice:
-          type: boolean
-        consentShareCounsel:
-          type: boolean
-        consentAnalytics:
-          type: boolean
     Me:
       type: object
       properties:
@@ -1358,15 +1321,6 @@ components:
         profile:
           $ref: "#/components/schemas/PatientProfile"
           description: Absent/null for staff accounts.
-        allergies:
-          type: array
-          items:
-            type: object
-            properties:
-              id:
-                type: string
-              name:
-                type: string
         currentMedicines:
           type: array
           items:
@@ -1402,7 +1356,6 @@ components:
         - email
         - role
         - onboarded
-        - allergies
         - currentMedicines
         - emergencyContacts
     SupportEvent:
@@ -1494,64 +1447,16 @@ components:
             $ref: "#/components/schemas/Question"
     OnboardingRequest:
       type: object
+      description: "Step 2 of sign-up: the 5-question screening (PHQ-4 + PHQ-9 item 9). Item 9 > 0 or PHQ-4 ≥ 9 returns an emergency supportEvent."
       required:
         - source
-        - about
         - baseline
-        - personalize
-        - consent
       properties:
         source:
           type: string
           enum:
             - mobile
             - web
-        about:
-          type: object
-          required:
-            - age
-            - occupation
-            - usualSleepHours
-            - priorDiagnosis
-          properties:
-            displayName:
-              type: string
-            age:
-              type: integer
-              minimum: 13
-            occupation:
-              type: string
-              enum:
-                - student
-                - work
-                - other
-            usualSleepHours:
-              type: number
-            supportPersonNote:
-              type:
-                - string
-                - "null"
-            priorDiagnosis:
-              type: string
-              enum:
-                - yes
-                - no
-                - prefer_not
-            allergies:
-              type: array
-              items:
-                type: string
-            currentMedicines:
-              type: array
-              items:
-                type: object
-                required:
-                  - name
-                properties:
-                  name:
-                    type: string
-                  notes:
-                    type: string
         baseline:
           type: object
           required:
@@ -1563,8 +1468,6 @@ components:
               format: uuid
             answers:
               type: array
-              minItems: 16
-              maxItems: 16
               items:
                 type: object
                 required:
@@ -1578,64 +1481,6 @@ components:
                     type: integer
                     minimum: 0
                     maximum: 3
-        personalize:
-          type: object
-          required:
-            - helpGoals
-            - preferredGames
-            - reminderTime
-            - emergencyContact
-          properties:
-            helpGoals:
-              type: array
-              items:
-                type: string
-                enum:
-                  - stress
-                  - low_mood
-                  - sleep
-                  - worry
-            preferredGames:
-              type: array
-              items:
-                type: string
-            reminderTime:
-              type: string
-            timezone:
-              type: string
-            country:
-              type: string
-            language:
-              type: string
-              enum:
-                - en
-                - bn
-            emergencyContact:
-              type: object
-              required:
-                - name
-                - phone
-              properties:
-                name:
-                  type: string
-                phone:
-                  type: string
-                relation:
-                  type: string
-        consent:
-          type: object
-          required:
-            - acceptedDisclaimer
-          properties:
-            acceptedDisclaimer:
-              type: boolean
-              description: Must be true; the server rejects anything else.
-            storeVoiceAudio:
-              type: boolean
-            shareWithCounselor:
-              type: boolean
-            analyticsOptIn:
-              type: boolean
     EmergencySupport:
       type: object
       required:
@@ -1724,62 +1569,37 @@ components:
       required:
         - userId
         - displayName
-        - helpGoals
-        - preferredGames
         - timezone
         - country
         - language
-        - consentStoreVoice
-        - consentShareCounsel
-        - consentAnalytics
       properties:
         userId:
           type: string
           format: uuid
         displayName:
           type: string
+          description: Full name
         age:
-          type:
-            - integer
-            - "null"
+          oneOf:
+            - type: integer
+            - type: "null"
         occupation:
-          type:
-            - string
-            - "null"
-          enum:
-            - student
-            - work
-            - other
-            - null
+          oneOf:
+            - type: string
+            - type: "null"
+        bedtime:
+          oneOf:
+            - type: string
+            - type: "null"
+        wakeTime:
+          oneOf:
+            - type: string
+            - type: "null"
         usualSleepHours:
-          type:
-            - number
-            - "null"
-        supportPersonNote:
-          type:
-            - string
-            - "null"
-        priorDiagnosis:
-          type:
-            - string
-            - "null"
-          enum:
-            - yes
-            - no
-            - prefer_not
-            - null
-        helpGoals:
-          type: array
-          items:
-            type: string
-        preferredGames:
-          type: array
-          items:
-            type: string
-        reminderTime:
-          type:
-            - string
-            - "null"
+          oneOf:
+            - type: number
+              description: Derived from bedtime → wake time
+            - type: "null"
         timezone:
           type: string
         country:
@@ -1789,17 +1609,11 @@ components:
           enum:
             - en
             - bn
-        consentStoreVoice:
-          type: boolean
-        consentShareCounsel:
-          type: boolean
-        consentAnalytics:
-          type: boolean
         onboardedAt:
-          type:
-            - string
-            - "null"
-          format: date-time
+          oneOf:
+            - type: string
+              format: date-time
+            - type: "null"
     ChatMessage:
       type: object
       required:
@@ -2540,4 +2354,79 @@ components:
         description:
           type: string
         disclaimer:
+          type: string
+    EmergencyContactInput:
+      type: object
+      required:
+        - name
+        - relation
+        - phone
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        relation:
+          type: string
+          maxLength: 40
+        phone:
+          type: string
+          pattern: ^\+?[0-9 ()-]{6,20}$
+    SignupRequest:
+      type: object
+      description: The whole sign-up form. Prescription files are uploaded right after with POST /medicine/uploads; the short screening follows with POST /me/onboarding.
+      required:
+        - email
+        - password
+        - fullName
+        - age
+        - emergencyContacts
+        - acceptedDisclaimer
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        fullName:
+          type: string
+          maxLength: 80
+        age:
+          type: integer
+          minimum: 13
+          maximum: 120
+        occupation:
+          type: string
+          enum:
+            - student
+            - work
+            - other
+        bedtime:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Local time HH:mm
+        wakeTime:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Local time HH:mm
+        emergencyContacts:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/EmergencyContactInput"
+        medications:
+          type: array
+          maxItems: 30
+          items:
+            type: string
+        acceptedDisclaimer:
+          type: boolean
+          description: Must be true
+        language:
+          type: string
+          enum:
+            - en
+            - bn
+        timezone:
           type: string

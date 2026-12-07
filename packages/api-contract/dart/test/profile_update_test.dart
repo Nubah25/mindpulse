@@ -31,33 +31,15 @@ void main() {
       // TODO
     });
 
-    // num usualSleepHours
-    test('to test the property `usualSleepHours`', () async {
+    // Local time HH:mm
+    // String bedtime
+    test('to test the property `bedtime`', () async {
       // TODO
     });
 
-    // String supportPersonNote
-    test('to test the property `supportPersonNote`', () async {
-      // TODO
-    });
-
-    // String priorDiagnosis
-    test('to test the property `priorDiagnosis`', () async {
-      // TODO
-    });
-
-    // List<String> helpGoals (default value: const [])
-    test('to test the property `helpGoals`', () async {
-      // TODO
-    });
-
-    // List<String> preferredGames (default value: const [])
-    test('to test the property `preferredGames`', () async {
-      // TODO
-    });
-
-    // String reminderTime
-    test('to test the property `reminderTime`', () async {
+    // Local time HH:mm
+    // String wakeTime
+    test('to test the property `wakeTime`', () async {
       // TODO
     });
 
@@ -73,21 +55,6 @@ void main() {
 
     // String language
     test('to test the property `language`', () async {
-      // TODO
-    });
-
-    // bool consentStoreVoice
-    test('to test the property `consentStoreVoice`', () async {
-      // TODO
-    });
-
-    // bool consentShareCounsel
-    test('to test the property `consentShareCounsel`', () async {
-      // TODO
-    });
-
-    // bool consentAnalytics
-    test('to test the property `consentAnalytics`', () async {
       // TODO
     });
 

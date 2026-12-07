@@ -24,12 +24,11 @@ afterAll(async () => {
 });
 
 async function patientWithConversation(opts: { language?: 'en' | 'bn'; safebox?: boolean } = {}) {
-  const p = await registerPatient();
+  const p = await registerPatient({ emergencyContacts: [{ name: 'Rahim Uddin', relation: 'Brother', phone: '+8801799999999' }] });
   await prisma.patientProfile.update({
     where: { userId: p.user.id },
-    data: { displayName: 'Ayesha', helpGoals: ['stress'], language: opts.language ?? 'en' },
+    data: { displayName: 'Ayesha Rahman', language: opts.language ?? 'en' },
   });
-  await prisma.emergencyContact.create({ data: { userId: p.user.id, name: 'Rahim Uddin', phone: '+8801799999999' } });
   if (opts.safebox) {
     await prisma.safeboxItemMeta.createMany({
       data: [
@@ -76,6 +75,7 @@ describe('chat: normal replies', () => {
     expect(call.history.map((t) => t.content)).toEqual(['first message', 'I hear you. That sounds really hard.']);
     expect(call.message).toBe('second message');
     expect(call.system).toContain('Ayesha');
+    expect(call.system).not.toContain('Rahman'); // first name only
     const everything = JSON.stringify(llm.replyCalls) + JSON.stringify(llm.classifyCalls);
     expect(everything).not.toContain(p.email);
     expect(everything).not.toContain('+8801799999999');

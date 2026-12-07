@@ -904,20 +904,14 @@ export interface components {
             age?: number;
             /** @enum {string} */
             occupation?: "student" | "work" | "other";
-            usualSleepHours?: number;
-            supportPersonNote?: string | null;
-            /** @enum {string} */
-            priorDiagnosis?: "yes" | "no" | "prefer_not";
-            helpGoals?: ("stress" | "low_mood" | "sleep" | "worry")[];
-            preferredGames?: string[];
-            reminderTime?: string;
+            /** @description Local time HH:mm */
+            bedtime?: string;
+            /** @description Local time HH:mm */
+            wakeTime?: string;
             timezone?: string;
             country?: string;
             /** @enum {string} */
             language?: "en" | "bn";
-            consentStoreVoice?: boolean;
-            consentShareCounsel?: boolean;
-            consentAnalytics?: boolean;
         };
         Me: {
             /** Format: uuid */
@@ -926,10 +920,6 @@ export interface components {
             role: string;
             /** @description Absent/null for staff accounts. */
             profile?: components["schemas"]["PatientProfile"];
-            allergies: {
-                id?: string;
-                name?: string;
-            }[];
             currentMedicines: {
                 id?: string;
                 name?: string;
@@ -974,24 +964,10 @@ export interface components {
             version: number;
             questions: components["schemas"]["Question"][];
         };
+        /** @description Step 2 of sign-up: the 5-question screening (PHQ-4 + PHQ-9 item 9). Item 9 > 0 or PHQ-4 ≥ 9 returns an emergency supportEvent. */
         OnboardingRequest: {
             /** @enum {string} */
             source: "mobile" | "web";
-            about: {
-                displayName?: string;
-                age: number;
-                /** @enum {string} */
-                occupation: "student" | "work" | "other";
-                usualSleepHours: number;
-                supportPersonNote?: string | null;
-                /** @enum {string} */
-                priorDiagnosis: "yes" | "no" | "prefer_not";
-                allergies?: string[];
-                currentMedicines?: {
-                    name: string;
-                    notes?: string;
-                }[];
-            };
             baseline: {
                 /** Format: uuid */
                 setId: string;
@@ -1000,27 +976,6 @@ export interface components {
                     questionId: string;
                     value: number;
                 }[];
-            };
-            personalize: {
-                helpGoals: ("stress" | "low_mood" | "sleep" | "worry")[];
-                preferredGames: string[];
-                reminderTime: string;
-                timezone?: string;
-                country?: string;
-                /** @enum {string} */
-                language?: "en" | "bn";
-                emergencyContact: {
-                    name: string;
-                    phone: string;
-                    relation?: string;
-                };
-            };
-            consent: {
-                /** @description Must be true; the server rejects anything else. */
-                acceptedDisclaimer: boolean;
-                storeVoiceAudio?: boolean;
-                shareWithCounselor?: boolean;
-                analyticsOptIn?: boolean;
             };
         };
         EmergencySupport: {
@@ -1055,25 +1010,17 @@ export interface components {
         PatientProfile: {
             /** Format: uuid */
             userId: string;
+            /** @description Full name */
             displayName: string;
             age?: number | null;
-            /** @enum {string|null} */
-            occupation?: "student" | "work" | "other" | null;
+            occupation?: string | null;
+            bedtime?: string | null;
+            wakeTime?: string | null;
             usualSleepHours?: number | null;
-            supportPersonNote?: string | null;
-            /** @enum {string|null} */
-            priorDiagnosis?: "yes" | "no" | "prefer_not" | null;
-            helpGoals: string[];
-            preferredGames: string[];
-            reminderTime?: string | null;
             timezone: string;
             country: string;
             /** @enum {string} */
             language: "en" | "bn";
-            consentStoreVoice: boolean;
-            consentShareCounsel: boolean;
-            consentAnalytics: boolean;
-            /** Format: date-time */
             onboardedAt?: string | null;
         };
         ChatMessage: {
@@ -1357,6 +1304,32 @@ export interface components {
             description: string;
             disclaimer: string;
         };
+        EmergencyContactInput: {
+            name: string;
+            relation: string;
+            phone: string;
+        };
+        /** @description The whole sign-up form. Prescription files are uploaded right after with POST /medicine/uploads; the short screening follows with POST /me/onboarding. */
+        SignupRequest: {
+            /** Format: email */
+            email: string;
+            password: string;
+            fullName: string;
+            age: number;
+            /** @enum {string} */
+            occupation?: "student" | "work" | "other";
+            /** @description Local time HH:mm */
+            bedtime?: string;
+            /** @description Local time HH:mm */
+            wakeTime?: string;
+            emergencyContacts: components["schemas"]["EmergencyContactInput"][];
+            medications?: string[];
+            /** @description Must be true */
+            acceptedDisclaimer: boolean;
+            /** @enum {string} */
+            language?: "en" | "bn";
+            timezone?: string;
+        };
     };
     responses: {
         /** @description Error */
@@ -1393,12 +1366,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** Format: email */
-                    email: string;
-                    password: string;
-                    displayName?: string;
-                };
+                "application/json": components["schemas"]["SignupRequest"];
             };
         };
         responses: {

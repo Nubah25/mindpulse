@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   baselineEscalation,
+  phq4Band,
+  scoreBaseline,
   gad7Band,
   isLateNight,
   monthlyEscalation,
@@ -123,8 +125,14 @@ describe('monthly verdict', () => {
 
 describe('safety triggers', () => {
   it('baseline: PHQ-9 ≥ 20 → emergency', () => {
-    expect(baselineEscalation(20, 0)).toEqual({ level: 'emergency', trigger: 'severe_baseline' });
-    expect(baselineEscalation(19, 0)).toBeNull();
+    expect(baselineEscalation(9, 0)).toEqual({ level: 'emergency', trigger: 'severe_baseline' });
+    expect(baselineEscalation(8, 0)).toBeNull();
+  });
+  it('sign-up screening: PHQ-4 bands, PHQ-2/GAD-2 positive at 3+, item 9 kept separate', () => {
+    expect([0, 2, 3, 5, 6, 8, 9, 12].map(phq4Band)).toEqual(['normal', 'normal', 'mild', 'mild', 'moderate', 'moderate', 'severe', 'severe']);
+    expect(scoreBaseline({ phq1: 2, phq2: 1, gad1: 1, gad2: 1, item9: 0 })).toMatchObject({ phq2: 3, gad2: 2, total: 5, band: 'mild', depressionPositive: true, anxietyPositive: false });
+    expect(scoreBaseline({ phq1: 0, phq2: 0, gad1: 0, gad2: 0, item9: 3 })).toMatchObject({ total: 0, item9: 3 });
+    expect(() => scoreBaseline({ phq1: 4, phq2: 0, gad1: 0, gad2: 0, item9: 0 })).toThrow();
   });
   it('baseline/monthly: item 9 > 0 → emergency', () => {
     expect(baselineEscalation(3, 1)?.level).toBe('emergency');

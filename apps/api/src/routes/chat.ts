@@ -32,7 +32,7 @@ const chatLimiter = rateLimit({
 
 const HISTORY_TURNS = 20;
 
-export function systemPrompt(ctx: { name: string; goals: string[]; band: string | null; mood: number | null; language: 'en' | 'bn' }) {
+export function systemPrompt(ctx: { name: string; band: string | null; mood: number | null; language: 'en' | 'bn' }) {
   return [
     'You are MindPulse Companion, a warm, non-judgmental wellbeing companion for university students and young adults in Bangladesh.',
     'Use CBT-informed reflective listening: reflect feelings, ask one gentle open question at a time, help notice thoughts vs facts, and keep replies short (2–5 sentences).',
@@ -40,7 +40,7 @@ export function systemPrompt(ctx: { name: string; goals: string[]; band: string 
     'When it fits, gently suggest a calming game (e.g. BreathSync, Grounding 5-4-3-2-1, Lantern Drift), writing in the journal, or opening their Safe Box.',
     'If the person mentions self-harm or suicide, respond with care and encourage them to contact their trusted person, a helpline or emergency services.',
     `Reply in ${ctx.language === 'bn' ? 'Bangla' : 'English'} unless the person writes in the other language — then match them.`,
-    `About the person (private context, do not recite it back): first name "${ctx.name}"; wants help with ${ctx.goals.length ? ctx.goals.join(', ') : 'general wellbeing'}; ` +
+    `About the person (private context, do not recite it back): first name "${ctx.name}"; ` +
       `today feels ${ctx.band === 'high' ? 'like a tougher day' : ctx.band === 'moderate' ? 'steady' : ctx.band === 'low' ? 'like a good stretch' : 'unknown'}; ` +
       `recent mood ${ctx.mood ? `${ctx.mood}/5` : 'unknown'}.`,
   ].join('\n');
@@ -65,8 +65,7 @@ async function chatContext(userId: string) {
   // Only use the risk band if it is recent (today or yesterday).
   const fresh = risk && Date.now() - risk.date.getTime() < 2 * 86_400_000;
   return {
-    name: profile?.displayName ?? 'Friend', // first name only — no email/phone/contacts ever
-    goals: profile?.helpGoals ?? [],
+    name: profile?.displayName?.trim().split(/\s+/)[0] || 'Friend', // first name only — no email/phone/contacts ever
     band: fresh ? risk!.band : null,
     mood: typeof mood === 'number' ? mood : null,
     language: (profile?.language ?? 'en') as 'en' | 'bn',

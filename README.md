@@ -132,7 +132,7 @@ All use the password **`MindPulse!2026`** (dev seed only). On the live site the 
 | `admin@mindpulse.dev` | admin | |
 | `reviewer@mindpulse.dev` | pharmacist_reviewer | |
 | `ayesha@demo.mindpulse.dev` | patient | improving (PHQ-9 14 → 8) |
-| `rafi@demo.mindpulse.dev` | patient | stable (allergic to fish) |
+| `rafi@demo.mindpulse.dev` | patient | stable (takes Vitamin D3) |
 | `nadia@demo.mindpulse.dev` | patient | worsening (PHQ-9 6 → 12) |
 
 ## Tests

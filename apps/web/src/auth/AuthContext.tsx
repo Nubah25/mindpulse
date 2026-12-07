@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, call, tokens, type Me } from '../api/client';
+import { api, call, tokens, type Me, type Schemas } from '../api/client';
 
 interface AuthState {
   me: Me | null;
   loading: boolean;
   signIn(email: string, password: string): Promise<Me>;
-  signUp(email: string, password: string, displayName?: string): Promise<Me>;
+  signUp(form: Schemas['SignupRequest']): Promise<Me>;
   signOut(): Promise<void>;
   refreshMe(): Promise<void>;
 }
@@ -44,8 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     me: hasSession ? meQuery.data ?? null : null,
     loading: hasSession && meQuery.isPending,
     signIn: async (email, password) => afterAuth(await call(api.POST('/auth/login', { body: { email, password } }))),
-    signUp: async (email, password, displayName) =>
-      afterAuth(await call(api.POST('/auth/register', { body: { email, password, displayName } }))),
+    signUp: async (form) => afterAuth(await call(api.POST('/auth/register', { body: form }))),
     signOut: async () => {
       const rt = tokens.refreshToken();
       if (rt) await api.POST('/auth/logout', { body: { refreshToken: rt } }).catch(() => undefined);

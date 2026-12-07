@@ -141,7 +141,7 @@ No authorization required
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **register**
-> AuthResponse register(registerRequest)
+> AuthResponse register(signupRequest)
 
 
 
@@ -150,10 +150,10 @@ No authorization required
 import 'package:mindpulse_api/api.dart';
 
 final api_instance = AuthApi();
-final registerRequest = RegisterRequest(); // RegisterRequest | 
+final signupRequest = SignupRequest(); // SignupRequest | 
 
 try {
-    final result = api_instance.register(registerRequest);
+    final result = api_instance.register(signupRequest);
     print(result);
 } catch (e) {
     print('Exception when calling AuthApi->register: $e\n');
@@ -164,7 +164,7 @@ try {
 
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
- **registerRequest** | [**RegisterRequest**](RegisterRequest.md)|  | 
+ **signupRequest** | [**SignupRequest**](SignupRequest.md)|  | 
 
 ### Return type
 

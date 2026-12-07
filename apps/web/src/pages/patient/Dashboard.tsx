@@ -96,14 +96,6 @@ export function Dashboard() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="md:col-span-2">
-          <h2 className="font-semibold">{t('dashboard.goals')}</h2>
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {me?.profile?.helpGoals?.map((g) => (
-              <li key={g} className="rounded-full bg-sage-100 px-3 py-1 text-sm text-sage-900 dark:bg-sage-900 dark:text-sage-50">{t(`onboarding.goalOptions.${g}`)}</li>
-            ))}
-          </ul>
-        </Card>
-        <Card className="md:col-span-2">
           <h2 className="mb-3 font-semibold">{t('risk.title')}</h2>
           {trend.data && trend.data.length >= 3 ? <Suspense fallback={<div className="h-56" />}><RiskTrend days={trend.data} /></Suspense> : <p className="text-ink-500">{t('risk.noData')}</p>}
         </Card>

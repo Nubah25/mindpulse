@@ -11,18 +11,23 @@
 import 'package:mindpulse_api/api.dart';
 import 'package:test/test.dart';
 
-// tests for OnboardingRequestAboutCurrentMedicinesInner
+// tests for EmergencyContactInput
 void main() {
-  // final instance = OnboardingRequestAboutCurrentMedicinesInner();
+  // final instance = EmergencyContactInput();
 
-  group('test OnboardingRequestAboutCurrentMedicinesInner', () {
+  group('test EmergencyContactInput', () {
     // String name
     test('to test the property `name`', () async {
       // TODO
     });
 
-    // String notes
-    test('to test the property `notes`', () async {
+    // String relation
+    test('to test the property `relation`', () async {
+      // TODO
+    });
+
+    // String phone
+    test('to test the property `phone`', () async {
       // TODO
     });
 

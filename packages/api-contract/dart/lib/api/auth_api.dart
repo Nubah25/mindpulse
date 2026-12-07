@@ -160,13 +160,13 @@ class AuthApi {
   /// Performs an HTTP 'POST /auth/register' operation and returns the [Response].
   /// Parameters:
   ///
-  /// * [RegisterRequest] registerRequest (required):
-  Future<Response> registerWithHttpInfo(RegisterRequest registerRequest, { Future<void>? abortTrigger, }) async {
+  /// * [SignupRequest] signupRequest (required):
+  Future<Response> registerWithHttpInfo(SignupRequest signupRequest, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/auth/register';
 
     // ignore: prefer_final_locals
-    Object? postBody = registerRequest;
+    Object? postBody = signupRequest;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
@@ -189,9 +189,9 @@ class AuthApi {
 
   /// Parameters:
   ///
-  /// * [RegisterRequest] registerRequest (required):
-  Future<AuthResponse?> register(RegisterRequest registerRequest, { Future<void>? abortTrigger, }) async {
-    final response = await registerWithHttpInfo(registerRequest, abortTrigger: abortTrigger,);
+  /// * [SignupRequest] signupRequest (required):
+  Future<AuthResponse?> register(SignupRequest signupRequest, { Future<void>? abortTrigger, }) async {
+    final response = await registerWithHttpInfo(signupRequest, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }

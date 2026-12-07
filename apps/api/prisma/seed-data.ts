@@ -74,10 +74,14 @@ export const MONTHLY_EXTRA: SeedQuestion[] = [
   { key: 'extra_energy', text: 'How has your energy been this month?', answerType: 'faces', options: { min: 1, max: 5 } },
 ];
 
+/** The 5 baseline questions shown right after sign-up (keys match the full PHQ-9/GAD-7). */
+export const BASELINE: SeedQuestion[] = [PHQ9[0], PHQ9[1], GAD7[0], GAD7[1], PHQ9[8]];
+
 export const QUESTION_SETS = [
   { type: 'daily', questions: DAILY },
   { type: 'weekly', questions: WEEKLY },
-  { type: 'baseline', questions: [...PHQ9, ...GAD7] },
+  // Sign-up screening: PHQ-4 (PHQ-2 + GAD-2) plus the PHQ-9 self-harm item, asked last.
+  { type: 'baseline', questions: BASELINE },
   { type: 'monthly_phq9', questions: PHQ9 },
   { type: 'monthly_gad7', questions: GAD7 },
   { type: 'monthly_extra', questions: MONTHLY_EXTRA },

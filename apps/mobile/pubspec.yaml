@@ -24,6 +24,7 @@ dependencies:
   # The ten calming games (Flutter + Flame), shared with the web portal's embed.
   mindpulse_games:
     path: ../../packages/games
+  file_picker: ^11.0.3
 
 dev_dependencies:
   flutter_test:

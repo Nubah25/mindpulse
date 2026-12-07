@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, call, type Schemas } from '../../api/client';
-import { useAuth } from '../../auth/AuthContext';
 import { ErrorText, Spinner } from '../../components/ui';
 
 type Game = Schemas['Game'];
@@ -16,7 +15,6 @@ const ICON: Record<string, string> = {
 /** Catalogue of the ten games; one opens full screen in the Flutter embed (/games/). */
 export function Games() {
   const { t, i18n } = useTranslation();
-  const { me } = useAuth();
   const [params, setParams] = useSearchParams();
   const [notice, setNotice] = useState<string | null>(null);
   const games = useQuery({ queryKey: ['games'], queryFn: () => call(api.GET('/games')) });
@@ -25,9 +23,6 @@ export function Games() {
 
   if (games.isPending) return <Spinner />;
   if (games.error) return <ErrorText error={games.error} />;
-  const picks = new Set(me?.profile?.preferredGames ?? []);
-  const mine = games.data.filter((g) => picks.has(g.id));
-  const rest = games.data.filter((g) => !picks.has(g.id));
 
   const open = (id: string) => { setNotice(null); setParams({ play: id }); };
   const close = (msg?: string) => { setParams({}, { replace: true }); if (msg) setNotice(msg); };
@@ -60,16 +55,7 @@ export function Games() {
         <p className="mt-1 text-ink-500 dark:text-sand-200">{t('games.subtitle')}</p>
       </header>
       {notice && <p role="status" className="rounded-2xl bg-sage-50 px-4 py-3 text-sage-900 ring-1 ring-sage-100 dark:bg-sage-900 dark:text-sage-50">{notice}</p>}
-      {mine.length > 0 && (
-        <section aria-labelledby="g-mine" className="space-y-3">
-          <h2 id="g-mine" className="font-semibold text-ink-500 dark:text-sand-200">{t('games.forYou')}</h2>
-          {grid(mine)}
-        </section>
-      )}
-      <section aria-labelledby="g-more" className="space-y-3">
-        {mine.length > 0 && <h2 id="g-more" className="font-semibold text-ink-500 dark:text-sand-200">{t('games.more')}</h2>}
-        {grid(rest)}
-      </section>
+      <section aria-label={t('games.title')}>{grid(games.data)}</section>
     </div>
     {/* Outside the spaced column: a margin on a fixed overlay would push it down. */}
     {playing && <Player game={playing} lang={bn ? 'bn' : 'en'} onClose={close} />}

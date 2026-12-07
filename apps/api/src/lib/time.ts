@@ -18,3 +18,10 @@ export const dateOnly = (ymd: string) => new Date(`${ymd}T00:00:00.000Z`);
 export const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 
 export const ymd = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Hours from bedtime to wake-up (both "HH:mm", local), crossing midnight: 23:30 → 07:00 = 7.5. */
+export function sleepHoursBetween(bedtime: string, wakeTime: string) {
+  const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const diff = (mins(wakeTime) - mins(bedtime) + 24 * 60) % (24 * 60);
+  return Math.round((diff / 60) * 2) / 2; // nearest half hour
+}

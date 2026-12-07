@@ -25,7 +25,6 @@
     "signUp": "Create account",
     "email": "Email",
     "password": "Password",
-    "displayName": "What should we call you?",
     "noAccount": "New here?",
     "haveAccount": "Already have an account?",
     "passwordHint": "At least 8 characters"
@@ -45,79 +44,23 @@
     "profile": "Profile"
   },
   "onboarding": {
-    "title": "Let's set things up",
-    "subtitle": "About 5 minutes. You can change most of this later.",
-    "steps": {
-      "about": "About you",
-      "baseline": "How you've been",
-      "personal": "Make it yours",
-      "consent": "Your privacy",
-      "medicinesStep": "Your medicines"
-    },
     "age": "Age",
-    "occupation": "What do you do?",
     "occupations": {
       "student": "Student",
       "work": "Working",
       "other": "Other"
     },
-    "sleep": "Usual hours of sleep",
-    "hours": "hours",
-    "supportPerson": "Who can you talk to when you feel low?",
-    "priorDiagnosis": "Have you ever been diagnosed with depression or anxiety?",
-    "diagnosis": {
-      "yes": "Yes",
-      "no": "No",
-      "prefer_not": "Prefer not to say"
-    },
-    "allergies": "Allergies",
-    "allergyPlaceholder": "None",
-    "medicines": "Medicines you take regularly",
     "medicinePlaceholder": "e.g. Sertraline 50mg",
-    "baselineIntro": "Over the last 2 weeks, how often have you been bothered by the following? There are no right or wrong answers.",
     "baselineProgress": "Question {{n}} of {{total}}",
-    "goals": "What would you like help with?",
-    "goalOptions": {
-      "stress": "Stress",
-      "low_mood": "Low mood",
-      "sleep": "Sleep",
-      "worry": "Worry"
-    },
-    "games": "Which of these sound calming?",
-    "reminder": "When should we remind you to check in?",
-    "contact": "One trusted person we can help you reach",
     "contactName": "Name",
     "contactPhone": "Phone",
-    "contactRelation": "Relationship",
-    "consentIntro": "You are in control of your data.",
-    "consentVoice": "Keep the audio of my voice journals (otherwise only the text is kept)",
-    "consentCounselor": "Let me share reports with a counselor when I choose",
-    "consentAnalytics": "Help improve MindPulse with anonymous, grouped statistics",
     "acceptDisclaimer": "I understand that MindPulse does not diagnose and does not replace a doctor.",
     "finish": "Finish",
-    "answerAll": "Please answer every question.",
-    "stepOf": "Step {{n}} of {{total}} · {{name}}",
-    "aboutTitle": "Let's get to know you",
-    "aboutSubtitle": "Takes about a minute. This never leaves your personal baseline.",
-    "fullName": "Full name",
     "fullNamePlaceholder": "e.g. Nubah Islam",
-    "decreaseAge": "Decrease age",
-    "increaseAge": "Increase age",
-    "supportPlaceholder": "e.g. my sister",
-    "medsTitle": "Anything you're taking now?",
-    "medsSubtitle": "So reminders and suggestions stay safe for you. You can skip this.",
-    "addMedicine": "Add medicine",
-    "removeMedicine": "Remove medicine",
-    "uploadTitle": "Upload a prescription",
     "uploadBody": "Optional — helps a pharmacist confirm doses and reminders for the medicines above.",
-    "uploadButton": "Upload photo or PDF",
     "removeFile": "Remove file",
     "uploadTooBig": "Please choose a photo or PDF under 5 MB.",
-    "allergyHint": "Separate several with commas.",
-    "baselineHeader": "{{scale}} · Question {{n}} of {{total}}",
-    "baselinePrompt": "Over the last 2 weeks, how often have you been bothered by:",
-    "personalTitle": "Make it yours",
-    "consentTitle": "Your privacy"
+    "baselinePrompt": "Over the last 2 weeks, how often have you been bothered by:"
   },
   "emergency": {
     "title": "You're not alone right now",
@@ -145,7 +88,6 @@
       "stable": "● Stable",
       "worsening": "▲ Harder week"
     },
-    "goals": "Your goals",
     "morning": "Good morning",
     "afternoon": "Good afternoon",
     "evening": "Good evening",
@@ -178,7 +120,6 @@
     "light": "Light",
     "dark": "Dark",
     "system": "System",
-    "consent": "Privacy & consent",
     "deleteAccount": "Delete my data"
   },
   "admin": {
@@ -417,8 +358,6 @@
     "title": "Calming games",
     "subtitle": "Short, gentle games for when you need a moment. Nothing to win or lose.",
     "play": "Play",
-    "forYou": "Your picks",
-    "more": "More to try",
     "close": "Close game",
     "saved": "Saved. Nicely done.",
     "notSaved": "Your session could not be saved, but that is okay.",
@@ -435,5 +374,33 @@
       "echo_dialogue": "Hear the kinder voice in everyday moments.",
       "soundscape_weaver": "Weave rain, birds and waves into your own calm mix."
     }
+  },
+  "signup": {
+    "fullName": "Full name",
+    "age": "Age",
+    "profession": "Profession",
+    "sleep": "Usual sleeping hours",
+    "bedtime": "Bedtime",
+    "wakeTime": "Wake-up time",
+    "contacts": "Emergency contact",
+    "contactsHint": "Someone we can help you reach when things feel hard. You can add more than one.",
+    "contactN": "Emergency contact {{n}}",
+    "relationship": "Relationship",
+    "relationshipPlaceholder": "e.g. Sister",
+    "addContact": "Add another contact",
+    "removeContact": "Remove contact {{n}}",
+    "medications": "Regular medications",
+    "medicationN": "Medication {{n}}",
+    "addMedication": "Add medication",
+    "removeMedication": "Remove medication {{n}}",
+    "prescriptions": "Prescriptions",
+    "addPrescription": "Add prescription (photo or PDF)",
+    "create": "Create Account",
+    "prescriptionsHint": "Helps a pharmacist confirm doses and reminders for your medicines. You can add more than one."
+  },
+  "screening": {
+    "step": "Last step · 5 quick questions",
+    "title": "How have you been lately?",
+    "subtitle": "This helps MindPulse support you safely. There are no right or wrong answers."
   }
 }

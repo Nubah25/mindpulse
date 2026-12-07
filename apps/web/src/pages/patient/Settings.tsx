@@ -8,9 +8,8 @@ import { applyTheme, getTheme, type Theme } from '../../components/theme';
 
 export function Settings() {
   const { t, i18n } = useTranslation();
-  const { me, refreshMe } = useAuth();
+  const { refreshMe } = useAuth();
   const [theme, setTheme] = useState<Theme>(getTheme());
-  const p = me?.profile as Record<string, unknown> | null;
 
   const save = useMutation({
     mutationFn: (body: Record<string, unknown>) => call(api.PUT('/me/profile', { body })),
@@ -38,16 +37,7 @@ export function Settings() {
           ))}
         </div>
       </Card>
-      <Card className="space-y-2">
-        <h2 className="font-semibold">{t('settings.consent')}</h2>
-        {([['consentStoreVoice', 'consentVoice'], ['consentShareCounsel', 'consentCounselor'], ['consentAnalytics', 'consentAnalytics']] as const).map(([field, label]) => (
-          <label key={field} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl p-2 hover:bg-sand-50 dark:hover:bg-ink-950">
-            <input type="checkbox" className="mt-1 h-5 w-5 accent-sage-600" checked={!!p?.[field]} onChange={(e) => save.mutate({ [field]: e.target.checked })} />
-            <span>{t(`onboarding.${label}`)}</span>
-          </label>
-        ))}
-        <ErrorText error={save.error} />
-      </Card>
+      <ErrorText error={save.error} />
       <Disclaimer />
     </div>
   );

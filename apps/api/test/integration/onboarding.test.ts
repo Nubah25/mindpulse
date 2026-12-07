@@ -3,9 +3,9 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../../src/lib/prisma';
 import { sentPushes } from '../../src/lib/push';
 import { HELPLINES, QUESTION_SETS } from '../../prisma/seed-data';
-import { api, createStaff, registerPatient, resetDb } from '../helpers';
+import { api, createStaff, registerPatient, resetDb, signupBody } from '../helpers';
 
-let baseline: { id: string; questions: { id: string; key: string }[] };
+type BaselineSet = { id: string; questions: { id: string; key: string }[] };
 
 beforeAll(async () => {
   await resetDb();
@@ -26,44 +26,85 @@ beforeAll(async () => {
 });
 afterAll(() => prisma.$disconnect());
 
-async function fetchBaseline(token: string) {
+async function fetchBaseline(token: string): Promise<BaselineSet> {
   const res = await api().get('/api/v1/question-sets/baseline/active').set('Authorization', `Bearer ${token}`);
   expect(res.status).toBe(200);
-  baseline = res.body;
-  return baseline;
+  return res.body;
 }
 
-/** phq: 9 values, gad: 7 values, in question order. */
-function payload(set: typeof baseline, phq: number[], gad: number[]) {
-  const phqQs = set.questions.filter((q) => q.key.startsWith('phq9_'));
-  const gadQs = set.questions.filter((q) => q.key.startsWith('gad7_'));
-  return {
-    source: 'web',
-    about: {
-      age: 21, occupation: 'student', usualSleepHours: 7.5, supportPersonNote: 'My sister',
-      priorDiagnosis: 'prefer_not', allergies: ['fish'], currentMedicines: [{ name: 'Vitamin D' }],
-    },
-    baseline: {
-      setId: set.id,
-      answers: [...phqQs.map((q, i) => ({ questionId: q.id, value: phq[i] })), ...gadQs.map((q, i) => ({ questionId: q.id, value: gad[i] }))],
-    },
-    personalize: {
-      helpGoals: ['stress', 'sleep'], preferredGames: ['breathsync'], reminderTime: '21:00',
-      emergencyContact: { name: 'Sister', phone: '+8801711111111', relation: 'sibling' },
-    },
-    consent: { acceptedDisclaimer: true, storeVoiceAudio: false, shareWithCounselor: false, analyticsOptIn: true },
-  };
+/** Screening answers by key: PHQ-9 #1, #2, GAD-7 #1, #2, PHQ-9 #9. */
+function screening(set: BaselineSet, a: { phq1?: number; phq2?: number; gad1?: number; gad2?: number; item9?: number } = {}) {
+  const v: Record<string, number> = { phq9_1: a.phq1 ?? 1, phq9_2: a.phq2 ?? 0, gad7_1: a.gad1 ?? 1, gad7_2: a.gad2 ?? 0, phq9_9: a.item9 ?? 0 };
+  return { source: 'web', baseline: { setId: set.id, answers: set.questions.map((q) => ({ questionId: q.id, value: v[q.key] })) } };
 }
 
-const MILD_PHQ = [1, 1, 1, 1, 1, 0, 0, 0, 0];
-const MILD_GAD = [1, 1, 1, 0, 0, 0, 0];
+const onboard = (token: string, body: object) => api().post('/api/v1/me/onboarding').set('Authorization', `Bearer ${token}`).send(body);
+
+describe('POST /auth/register (the sign-up form)', () => {
+  it('saves exactly the sign-up fields: several contacts and medications, sleep from bedtime → wake time', async () => {
+    const body = signupBody({
+      occupation: 'student', bedtime: '23:30', wakeTime: '07:00',
+      emergencyContacts: [
+        { name: 'Sister', relation: 'Sister', phone: '+8801711111111' },
+        { name: 'Rahim', relation: 'Friend', phone: '+8801722222222' },
+      ],
+      medications: ['Sertraline 50mg', 'Vitamin D3'],
+    });
+    const res = await api().post('/api/v1/auth/register').send(body);
+    expect(res.status).toBe(201);
+    expect(res.body.user.onboarded).toBe(false); // the screening is still to come
+
+    const me = await api().get('/api/v1/me/profile').set('Authorization', `Bearer ${res.body.accessToken}`);
+    expect(me.body.profile).toMatchObject({ displayName: 'Test Patient', age: 21, occupation: 'student', bedtime: '23:30', wakeTime: '07:00', usualSleepHours: 7.5 });
+    expect(me.body.emergencyContacts.map((c: { name: string }) => c.name).sort()).toEqual(['Rahim', 'Sister']);
+    expect(me.body.currentMedicines.map((m: { name: string }) => m.name).sort()).toEqual(['Sertraline 50mg', 'Vitamin D3']);
+  });
+
+  it('keeps the optional fields optional', async () => {
+    const res = await api().post('/api/v1/auth/register').send(signupBody());
+    expect(res.status).toBe(201);
+    const me = await api().get('/api/v1/me/profile').set('Authorization', `Bearer ${res.body.accessToken}`);
+    expect(me.body.profile).toMatchObject({ occupation: null, bedtime: null, wakeTime: null, usualSleepHours: null });
+    expect(me.body.currentMedicines).toEqual([]);
+  });
+
+  it('requires name, age, a valid email and at least one emergency contact', async () => {
+    const bad = async (over: Record<string, unknown>) => (await api().post('/api/v1/auth/register').send(signupBody(over))).status;
+    expect(await bad({ fullName: '' })).toBe(400);
+    expect(await bad({ age: undefined })).toBe(400);
+    expect(await bad({ age: -5 })).toBe(400);
+    expect(await bad({ age: 0 })).toBe(400);
+    expect(await bad({ age: 20.5 })).toBe(400);
+    expect(await bad({ email: 'not-an-email' })).toBe(400);
+    expect(await bad({ emergencyContacts: [] })).toBe(400);
+    expect(await bad({ emergencyContacts: [{ name: 'Sister', relation: 'Sister', phone: 'abc' }] })).toBe(400);
+    expect(await bad({ emergencyContacts: [{ name: 'Sister', phone: '+8801711111111' }] })).toBe(400); // relationship required
+    expect(await bad({ acceptedDisclaimer: false })).toBe(400);
+    expect(await bad({ bedtime: '23:00' })).toBe(400); // bedtime without wake-up time
+    expect(await bad({ bedtime: '25:00', wakeTime: '07:00' })).toBe(400);
+  });
+
+  it('accepts the generated Dart client\'s nulls for unset optional fields', async () => {
+    const res = await api().post('/api/v1/auth/register').send(signupBody({ occupation: null, bedtime: null, wakeTime: null, medications: null, language: null, timezone: null }));
+    expect(res.status).toBe(201);
+  });
+
+  it('has no allergy or other removed fields anywhere in the profile', async () => {
+    const p = await registerPatient({ allergies: ['fish'], helpGoals: ['sleep'], priorDiagnosis: 'yes' }); // ignored extras
+    const me = await api().get('/api/v1/me/profile').set('Authorization', `Bearer ${p.accessToken}`);
+    expect(me.body).not.toHaveProperty('allergies');
+    for (const removed of ['supportPersonNote', 'priorDiagnosis', 'helpGoals', 'preferredGames', 'reminderTime', 'consentStoreVoice', 'consentShareCounsel', 'consentAnalytics']) {
+      expect(me.body.profile).not.toHaveProperty(removed);
+    }
+  });
+});
 
 describe('GET /question-sets/:type/active', () => {
-  it('returns the 16 baseline questions in order with PHQ-9 item 9 marked as safety', async () => {
+  it('returns the 5 screening questions with the self-harm item last and marked as safety', async () => {
     const p = await registerPatient();
     const set = await fetchBaseline(p.accessToken);
-    expect(set.questions).toHaveLength(16);
-    expect(set.questions[8]).toMatchObject({ key: 'phq9_9', isSafetyItem: true });
+    expect(set.questions.map((q) => q.key)).toEqual(['phq9_1', 'phq9_2', 'gad7_1', 'gad7_2', 'phq9_9']);
+    expect(set.questions[4]).toMatchObject({ key: 'phq9_9', isSafetyItem: true });
   });
   it('returns the daily set exactly as specified', async () => {
     const p = await registerPatient();
@@ -72,23 +113,20 @@ describe('GET /question-sets/:type/active', () => {
   });
 });
 
-describe('POST /me/onboarding', () => {
-  it('saves all three sections in one go and creates the baseline assessment', async () => {
+describe('POST /me/onboarding (the screening)', () => {
+  it('scores PHQ-4, stores the baseline, and finishes onboarding', async () => {
     const p = await registerPatient();
     const set = await fetchBaseline(p.accessToken);
-    const res = await api().post('/api/v1/me/onboarding').set('Authorization', `Bearer ${p.accessToken}`).send(payload(set, MILD_PHQ, MILD_GAD));
+    const res = await onboard(p.accessToken, screening(set, { phq1: 1, phq2: 1, gad1: 2, gad2: 0 }));
     expect(res.status).toBe(201);
     expect(res.body.supportEvent).toBeNull();
     expect(res.body.me.onboarded).toBe(true);
-    expect(res.body.me.profile).toMatchObject({ age: 21, helpGoals: ['stress', 'sleep'], reminderTime: '21:00', consentAnalytics: true, consentStoreVoice: false });
-    expect(res.body.me.allergies.map((a: { name: string }) => a.name)).toEqual(['fish']);
-    expect(res.body.me.emergencyContacts).toHaveLength(1);
     // Patients never get raw scores back.
-    expect(JSON.stringify(res.body.assessment)).not.toMatch(/phq9|gad7|score/i);
+    expect(JSON.stringify(res.body.assessment)).not.toMatch(/phq|gad|score/i);
 
     const a = await prisma.assessment.findFirstOrThrow({ where: { userId: p.user.id }, include: { answers: true } });
-    expect(a).toMatchObject({ kind: 'baseline', phq9Score: 5, gad7Score: 3, phq9Item9: 0, severityBand: 'mild/minimal', source: 'web' });
-    expect(a.answers).toHaveLength(16);
+    expect(a).toMatchObject({ kind: 'baseline', phq9Score: 2, gad7Score: 2, phq9Item9: 0, severityBand: 'phq4_mild', source: 'web' });
+    expect(a.answers).toHaveLength(5);
 
     const login = await api().post('/api/v1/auth/login').send({ email: p.email, password: 'Passw0rd!x' });
     expect(login.body.user.onboarded).toBe(true);
@@ -97,20 +135,16 @@ describe('POST /me/onboarding', () => {
   it('cannot be submitted twice', async () => {
     const p = await registerPatient();
     const set = await fetchBaseline(p.accessToken);
-    const body = payload(set, MILD_PHQ, MILD_GAD);
-    expect((await api().post('/api/v1/me/onboarding').set('Authorization', `Bearer ${p.accessToken}`).send(body)).status).toBe(201);
-    const again = await api().post('/api/v1/me/onboarding').set('Authorization', `Bearer ${p.accessToken}`).send(body);
-    expect(again.status).toBe(409);
+    expect((await onboard(p.accessToken, screening(set))).status).toBe(201);
+    expect((await onboard(p.accessToken, screening(set))).status).toBe(409);
     expect(await prisma.assessment.count({ where: { userId: p.user.id } })).toBe(1);
   });
 
-  it('PHQ-9 item 9 > 0 opens Emergency Support straight away (server-side)', async () => {
+  it('a self-harm answer > 0 opens Emergency Support straight away (server-side)', async () => {
     const p = await registerPatient();
     const set = await fetchBaseline(p.accessToken);
     const before = sentPushes.length;
-    const res = await api()
-      .post('/api/v1/me/onboarding').set('Authorization', `Bearer ${p.accessToken}`)
-      .send(payload(set, [0, 0, 0, 0, 0, 0, 0, 0, 1], MILD_GAD));
+    const res = await onboard(p.accessToken, screening(set, { phq1: 0, gad1: 0, item9: 1 }));
     expect(res.status).toBe(201);
     expect(res.body.supportEvent).toMatchObject({ level: 'emergency', trigger: 'phq9_item9' });
     // The backup push is sent after the response (it must never delay it), so wait for it.
@@ -118,34 +152,26 @@ describe('POST /me/onboarding', () => {
     expect(await prisma.supportEvent.count({ where: { userId: p.user.id, level: 'emergency' } })).toBe(1);
   });
 
-  it('PHQ-9 total ≥ 20 (severe) opens Emergency Support', async () => {
+  it('a severe PHQ-4 (≥ 9) opens Emergency Support', async () => {
     const p = await registerPatient();
     const set = await fetchBaseline(p.accessToken);
-    const res = await api()
-      .post('/api/v1/me/onboarding').set('Authorization', `Bearer ${p.accessToken}`)
-      .send(payload(set, [3, 3, 3, 3, 3, 3, 2, 0, 0], MILD_GAD));
+    const res = await onboard(p.accessToken, screening(set, { phq1: 3, phq2: 3, gad1: 2, gad2: 1 }));
     expect(res.body.supportEvent).toMatchObject({ level: 'emergency', trigger: 'severe_baseline' });
   });
 
-  it('requires the disclaimer, every answer, and the current question set', async () => {
+  it('requires every answer, valid values and the current question set', async () => {
     const p = await registerPatient();
     const set = await fetchBaseline(p.accessToken);
-    const auth = { Authorization: `Bearer ${p.accessToken}` };
 
-    const noDisclaimer = payload(set, MILD_PHQ, MILD_GAD);
-    (noDisclaimer.consent as { acceptedDisclaimer: boolean }).acceptedDisclaimer = false;
-    expect((await api().post('/api/v1/me/onboarding').set(auth).send(noDisclaimer)).status).toBe(400);
-
-    const partial = payload(set, MILD_PHQ, MILD_GAD);
+    const partial = screening(set);
     partial.baseline.answers.pop();
-    expect((await api().post('/api/v1/me/onboarding').set(auth).send(partial)).status).toBe(400);
+    expect((await onboard(p.accessToken, partial)).status).toBe(400);
 
-    const outOfRange = payload(set, [4, 0, 0, 0, 0, 0, 0, 0, 0], MILD_GAD);
-    expect((await api().post('/api/v1/me/onboarding').set(auth).send(outOfRange)).status).toBe(400);
+    expect((await onboard(p.accessToken, screening(set, { phq1: 4 }))).status).toBe(400);
 
-    const stale = payload(set, MILD_PHQ, MILD_GAD);
+    const stale = screening(set);
     stale.baseline.setId = '00000000-0000-4000-8000-000000000000';
-    expect((await api().post('/api/v1/me/onboarding').set(auth).send(stale)).status).toBe(409);
+    expect((await onboard(p.accessToken, stale)).status).toBe(409);
 
     expect(await prisma.assessment.count({ where: { userId: p.user.id } })).toBe(0);
   });
@@ -153,23 +179,26 @@ describe('POST /me/onboarding', () => {
   it('is patient-only', async () => {
     const admin = await createStaff('admin');
     const set = await fetchBaseline(admin.accessToken);
-    const res = await api().post('/api/v1/me/onboarding').set('Authorization', `Bearer ${admin.accessToken}`).send(payload(set, MILD_PHQ, MILD_GAD));
-    expect(res.status).toBe(403);
+    expect((await onboard(admin.accessToken, screening(set))).status).toBe(403);
   });
 });
 
 describe('Emergency Support', () => {
-  it('lists helplines + trusted contact, logs opening and acknowledging', async () => {
-    const p = await registerPatient();
+  it('lists helplines + every emergency contact, logs opening and acknowledging', async () => {
+    const p = await registerPatient({
+      emergencyContacts: [
+        { name: 'Sister', relation: 'Sister', phone: '+8801711111111' },
+        { name: 'Rahim', relation: 'Friend', phone: '+8801722222222' },
+      ],
+    });
     const set = await fetchBaseline(p.accessToken);
-    const ob = await api()
-      .post('/api/v1/me/onboarding').set('Authorization', `Bearer ${p.accessToken}`)
-      .send(payload(set, [0, 0, 0, 0, 0, 0, 0, 0, 2], MILD_GAD));
+    const ob = await onboard(p.accessToken, screening(set, { item9: 2 }));
     const eventId = ob.body.supportEvent.id;
 
     const em = await api().get(`/api/v1/support/emergency?eventId=${eventId}`).set('Authorization', `Bearer ${p.accessToken}`);
     expect(em.status).toBe(200);
     expect(em.body.helplines.length).toBe(HELPLINES.length);
+    expect(em.body.emergencyContacts).toHaveLength(2);
     expect(em.body.emergencyContacts[0]).toMatchObject({ name: 'Sister', phone: '+8801711111111' });
     expect(em.body.emergencyNumber).toBe('999');
     expect(em.body.disclaimer).toMatch(/does not diagnose/);
@@ -190,30 +219,12 @@ describe('Emergency Support', () => {
   });
 });
 
-describe('generated Dart client payloads (unset fields serialised as null)', () => {
-  it('onboarding accepts a body with nulls for optional fields', async () => {
-    const p = await registerPatient();
-    const set = await fetchBaseline(p.accessToken);
-    const body = payload(set, MILD_PHQ, MILD_GAD) as Record<string, any>;
-    body.source = 'mobile';
-    Object.assign(body.about, { displayName: null, supportPersonNote: null });
-    body.about.currentMedicines = [{ name: 'Vitamin D', notes: null }];
-    Object.assign(body.personalize, { timezone: null, country: null, language: null });
-    body.personalize.emergencyContact.relation = null;
-    Object.assign(body.consent, { storeVoiceAudio: null });
-    const res = await api().post('/api/v1/me/onboarding').set('Authorization', `Bearer ${p.accessToken}`).send(body);
-    expect(res.status).toBe(201);
-    expect(res.body.me.profile).toMatchObject({ displayName: 'Test', timezone: 'Asia/Dhaka', country: 'BD', consentStoreVoice: false });
-  });
-
-  it('profile update ignores nulls instead of wiping data; "" clears the support note', async () => {
-    const p = await registerPatient();
+describe('PUT /me/profile', () => {
+  it('updates only sign-up fields, re-derives sleep hours, and ignores nulls instead of wiping data', async () => {
+    const p = await registerPatient({ bedtime: '23:00', wakeTime: '07:00' });
     const auth = { Authorization: `Bearer ${p.accessToken}` };
-    await api().put('/api/v1/me/profile').set(auth).send({ helpGoals: ['sleep'], supportPersonNote: 'Mum', age: 30 });
-    const res = await api().put('/api/v1/me/profile').set(auth).send({ consentAnalytics: true, age: null, displayName: null, supportPersonNote: null });
+    const res = await api().put('/api/v1/me/profile').set(auth).send({ wakeTime: '06:00', age: null, displayName: null });
     expect(res.status).toBe(200);
-    expect(res.body.profile).toMatchObject({ consentAnalytics: true, age: 30, helpGoals: ['sleep'], supportPersonNote: 'Mum', displayName: 'Test' });
-    const cleared = await api().put('/api/v1/me/profile').set(auth).send({ supportPersonNote: '' });
-    expect(cleared.body.profile.supportPersonNote).toBeNull();
+    expect(res.body.profile).toMatchObject({ bedtime: '23:00', wakeTime: '06:00', usualSleepHours: 7, age: 21, displayName: 'Test Patient' });
   });
 });

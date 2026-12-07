@@ -16,18 +16,11 @@ class ProfileUpdate {
     this.displayName,
     this.age,
     this.occupation,
-    this.usualSleepHours,
-    this.supportPersonNote,
-    this.priorDiagnosis,
-    this.helpGoals = const [],
-    this.preferredGames = const [],
-    this.reminderTime,
+    this.bedtime,
+    this.wakeTime,
     this.timezone,
     this.country,
     this.language,
-    this.consentStoreVoice,
-    this.consentShareCounsel,
-    this.consentAnalytics,
   });
 
   ///
@@ -39,6 +32,7 @@ class ProfileUpdate {
   String? displayName;
 
   /// Minimum value: 13
+  /// Maximum value: 120
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
   /// does not include a default value (using the "default:" property), however, the generated
@@ -49,29 +43,23 @@ class ProfileUpdate {
 
   ProfileUpdateOccupationEnum? occupation;
 
+  /// Local time HH:mm
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
   /// does not include a default value (using the "default:" property), however, the generated
   /// source code must fall back to having a nullable type.
   /// Consider adding a "default:" property in the specification file to hide this note.
   ///
-  num? usualSleepHours;
+  String? bedtime;
 
-  String? supportPersonNote;
-
-  ProfileUpdatePriorDiagnosisEnum? priorDiagnosis;
-
-  List<ProfileUpdateHelpGoalsEnum> helpGoals;
-
-  List<String> preferredGames;
-
+  /// Local time HH:mm
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
   /// does not include a default value (using the "default:" property), however, the generated
   /// source code must fall back to having a nullable type.
   /// Consider adding a "default:" property in the specification file to hide this note.
   ///
-  String? reminderTime;
+  String? wakeTime;
 
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
@@ -91,47 +79,16 @@ class ProfileUpdate {
 
   ProfileUpdateLanguageEnum? language;
 
-  ///
-  /// Please note: This property should have been non-nullable! Since the specification file
-  /// does not include a default value (using the "default:" property), however, the generated
-  /// source code must fall back to having a nullable type.
-  /// Consider adding a "default:" property in the specification file to hide this note.
-  ///
-  bool? consentStoreVoice;
-
-  ///
-  /// Please note: This property should have been non-nullable! Since the specification file
-  /// does not include a default value (using the "default:" property), however, the generated
-  /// source code must fall back to having a nullable type.
-  /// Consider adding a "default:" property in the specification file to hide this note.
-  ///
-  bool? consentShareCounsel;
-
-  ///
-  /// Please note: This property should have been non-nullable! Since the specification file
-  /// does not include a default value (using the "default:" property), however, the generated
-  /// source code must fall back to having a nullable type.
-  /// Consider adding a "default:" property in the specification file to hide this note.
-  ///
-  bool? consentAnalytics;
-
   @override
   bool operator ==(Object other) => identical(this, other) || other is ProfileUpdate &&
     other.displayName == displayName &&
     other.age == age &&
     other.occupation == occupation &&
-    other.usualSleepHours == usualSleepHours &&
-    other.supportPersonNote == supportPersonNote &&
-    other.priorDiagnosis == priorDiagnosis &&
-    _deepEquality.equals(other.helpGoals, helpGoals) &&
-    _deepEquality.equals(other.preferredGames, preferredGames) &&
-    other.reminderTime == reminderTime &&
+    other.bedtime == bedtime &&
+    other.wakeTime == wakeTime &&
     other.timezone == timezone &&
     other.country == country &&
-    other.language == language &&
-    other.consentStoreVoice == consentStoreVoice &&
-    other.consentShareCounsel == consentShareCounsel &&
-    other.consentAnalytics == consentAnalytics;
+    other.language == language;
 
   @override
   int get hashCode =>
@@ -139,21 +96,14 @@ class ProfileUpdate {
     (displayName == null ? 0 : displayName!.hashCode) +
     (age == null ? 0 : age!.hashCode) +
     (occupation == null ? 0 : occupation!.hashCode) +
-    (usualSleepHours == null ? 0 : usualSleepHours!.hashCode) +
-    (supportPersonNote == null ? 0 : supportPersonNote!.hashCode) +
-    (priorDiagnosis == null ? 0 : priorDiagnosis!.hashCode) +
-    (helpGoals.hashCode) +
-    (preferredGames.hashCode) +
-    (reminderTime == null ? 0 : reminderTime!.hashCode) +
+    (bedtime == null ? 0 : bedtime!.hashCode) +
+    (wakeTime == null ? 0 : wakeTime!.hashCode) +
     (timezone == null ? 0 : timezone!.hashCode) +
     (country == null ? 0 : country!.hashCode) +
-    (language == null ? 0 : language!.hashCode) +
-    (consentStoreVoice == null ? 0 : consentStoreVoice!.hashCode) +
-    (consentShareCounsel == null ? 0 : consentShareCounsel!.hashCode) +
-    (consentAnalytics == null ? 0 : consentAnalytics!.hashCode);
+    (language == null ? 0 : language!.hashCode);
 
   @override
-  String toString() => 'ProfileUpdate[displayName=$displayName, age=$age, occupation=$occupation, usualSleepHours=$usualSleepHours, supportPersonNote=$supportPersonNote, priorDiagnosis=$priorDiagnosis, helpGoals=$helpGoals, preferredGames=$preferredGames, reminderTime=$reminderTime, timezone=$timezone, country=$country, language=$language, consentStoreVoice=$consentStoreVoice, consentShareCounsel=$consentShareCounsel, consentAnalytics=$consentAnalytics]';
+  String toString() => 'ProfileUpdate[displayName=$displayName, age=$age, occupation=$occupation, bedtime=$bedtime, wakeTime=$wakeTime, timezone=$timezone, country=$country, language=$language]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -172,27 +122,15 @@ class ProfileUpdate {
     } else {
       json[r'occupation'] = null;
     }
-    if (this.usualSleepHours != null) {
-      json[r'usualSleepHours'] = this.usualSleepHours;
+    if (this.bedtime != null) {
+      json[r'bedtime'] = this.bedtime;
     } else {
-      json[r'usualSleepHours'] = null;
+      json[r'bedtime'] = null;
     }
-    if (this.supportPersonNote != null) {
-      json[r'supportPersonNote'] = this.supportPersonNote;
+    if (this.wakeTime != null) {
+      json[r'wakeTime'] = this.wakeTime;
     } else {
-      json[r'supportPersonNote'] = null;
-    }
-    if (this.priorDiagnosis != null) {
-      json[r'priorDiagnosis'] = this.priorDiagnosis;
-    } else {
-      json[r'priorDiagnosis'] = null;
-    }
-      json[r'helpGoals'] = this.helpGoals;
-      json[r'preferredGames'] = this.preferredGames;
-    if (this.reminderTime != null) {
-      json[r'reminderTime'] = this.reminderTime;
-    } else {
-      json[r'reminderTime'] = null;
+      json[r'wakeTime'] = null;
     }
     if (this.timezone != null) {
       json[r'timezone'] = this.timezone;
@@ -208,21 +146,6 @@ class ProfileUpdate {
       json[r'language'] = this.language;
     } else {
       json[r'language'] = null;
-    }
-    if (this.consentStoreVoice != null) {
-      json[r'consentStoreVoice'] = this.consentStoreVoice;
-    } else {
-      json[r'consentStoreVoice'] = null;
-    }
-    if (this.consentShareCounsel != null) {
-      json[r'consentShareCounsel'] = this.consentShareCounsel;
-    } else {
-      json[r'consentShareCounsel'] = null;
-    }
-    if (this.consentAnalytics != null) {
-      json[r'consentAnalytics'] = this.consentAnalytics;
-    } else {
-      json[r'consentAnalytics'] = null;
     }
     return json;
   }
@@ -245,22 +168,11 @@ class ProfileUpdate {
         displayName: mapValueOfType<String>(json, r'displayName'),
         age: mapValueOfType<int>(json, r'age'),
         occupation: ProfileUpdateOccupationEnum.fromJson(json[r'occupation']),
-        usualSleepHours: json[r'usualSleepHours'] == null
-            ? null
-            : num.parse('${json[r'usualSleepHours']}'),
-        supportPersonNote: mapValueOfType<String>(json, r'supportPersonNote'),
-        priorDiagnosis: ProfileUpdatePriorDiagnosisEnum.fromJson(json[r'priorDiagnosis']),
-        helpGoals: ProfileUpdateHelpGoalsEnum.listFromJson(json[r'helpGoals']),
-        preferredGames: json[r'preferredGames'] is Iterable
-            ? (json[r'preferredGames'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-        reminderTime: mapValueOfType<String>(json, r'reminderTime'),
+        bedtime: mapValueOfType<String>(json, r'bedtime'),
+        wakeTime: mapValueOfType<String>(json, r'wakeTime'),
         timezone: mapValueOfType<String>(json, r'timezone'),
         country: mapValueOfType<String>(json, r'country'),
         language: ProfileUpdateLanguageEnum.fromJson(json[r'language']),
-        consentStoreVoice: mapValueOfType<bool>(json, r'consentStoreVoice'),
-        consentShareCounsel: mapValueOfType<bool>(json, r'consentShareCounsel'),
-        consentAnalytics: mapValueOfType<bool>(json, r'consentAnalytics'),
       );
     }
     return null;
@@ -388,168 +300,6 @@ class ProfileUpdateOccupationEnumTypeTransformer {
 
   /// The singleton instance of this transformer.
   static ProfileUpdateOccupationEnumTypeTransformer? _instance;
-}
-
-
-
-enum ProfileUpdatePriorDiagnosisEnum {
-  true_._(r'true'),
-  false_._(r'false'),
-  preferNot._(r'prefer_not'),
-  ;
-
-  /// Instantiate a new enum with the provided value.
-  const ProfileUpdatePriorDiagnosisEnum._(this._value);
-
-  /// The underlying value of this enum member.
-  final String _value;
-
-  @override
-  String toString() => _value;
-
-  /// Encodes this enum as a value suitable for JSON.
-  String toJson() => _value;
-
-  /// Returns the instance of [ProfileUpdatePriorDiagnosisEnum] that was successfully decoded
-  /// from the passed [value] on success, null otherwise.
-  static ProfileUpdatePriorDiagnosisEnum? fromJson(dynamic value) => ProfileUpdatePriorDiagnosisEnumTypeTransformer().decode(value);
-
-  /// Returns a [List] containing instances of [ProfileUpdatePriorDiagnosisEnum]
-  /// that were successfully decoded from the passed [JSON][json].
-  static List<ProfileUpdatePriorDiagnosisEnum> listFromJson(dynamic json, {bool growable = false,}) {
-    final result = <ProfileUpdatePriorDiagnosisEnum>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ProfileUpdatePriorDiagnosisEnum.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
-}
-
-/// Transformation class that can [encode] an instance of [ProfileUpdatePriorDiagnosisEnum] to String,
-/// and [decode] dynamic data back to [ProfileUpdatePriorDiagnosisEnum].
-class ProfileUpdatePriorDiagnosisEnumTypeTransformer {
-  factory ProfileUpdatePriorDiagnosisEnumTypeTransformer() => _instance ??= const ProfileUpdatePriorDiagnosisEnumTypeTransformer._();
-
-  const ProfileUpdatePriorDiagnosisEnumTypeTransformer._();
-
-  String encode(ProfileUpdatePriorDiagnosisEnum data) => data._value;
-
-  /// Returns the instance of [ProfileUpdatePriorDiagnosisEnum] that was successfully decoded
-  /// from the passed [data] value on success, null otherwise.
-  ///
-  /// If [allowNull] is true and the [dynamic value][data] cannot be decoded successfully,
-  /// then null is returned. However, if [allowNull] is false and the [dynamic value][data]
-  /// cannot be decoded successfully, then an [UnimplementedError] is thrown.
-  ///
-  /// The [allowNull] is very handy when an API changes and a new enum value is added or removed,
-  /// and users are still using an old app with the old code.
-  ProfileUpdatePriorDiagnosisEnum? decode(dynamic data, {bool allowNull = true}) {
-    if (data is ProfileUpdatePriorDiagnosisEnum) {
-      return data;
-    }
-    if (data != null) {
-      switch (data) {
-        case r'true': return ProfileUpdatePriorDiagnosisEnum.true_;
-        case r'false': return ProfileUpdatePriorDiagnosisEnum.false_;
-        case r'prefer_not': return ProfileUpdatePriorDiagnosisEnum.preferNot;
-        default:
-          if (!allowNull) {
-            throw ArgumentError('Unknown enum value to decode: $data');
-          }
-      }
-    }
-    return null;
-  }
-
-  /// The singleton instance of this transformer.
-  static ProfileUpdatePriorDiagnosisEnumTypeTransformer? _instance;
-}
-
-
-
-enum ProfileUpdateHelpGoalsEnum {
-  stress._(r'stress'),
-  lowMood._(r'low_mood'),
-  sleep._(r'sleep'),
-  worry._(r'worry'),
-  ;
-
-  /// Instantiate a new enum with the provided value.
-  const ProfileUpdateHelpGoalsEnum._(this._value);
-
-  /// The underlying value of this enum member.
-  final String _value;
-
-  @override
-  String toString() => _value;
-
-  /// Encodes this enum as a value suitable for JSON.
-  String toJson() => _value;
-
-  /// Returns the instance of [ProfileUpdateHelpGoalsEnum] that was successfully decoded
-  /// from the passed [value] on success, null otherwise.
-  static ProfileUpdateHelpGoalsEnum? fromJson(dynamic value) => ProfileUpdateHelpGoalsEnumTypeTransformer().decode(value);
-
-  /// Returns a [List] containing instances of [ProfileUpdateHelpGoalsEnum]
-  /// that were successfully decoded from the passed [JSON][json].
-  static List<ProfileUpdateHelpGoalsEnum> listFromJson(dynamic json, {bool growable = false,}) {
-    final result = <ProfileUpdateHelpGoalsEnum>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ProfileUpdateHelpGoalsEnum.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
-}
-
-/// Transformation class that can [encode] an instance of [ProfileUpdateHelpGoalsEnum] to String,
-/// and [decode] dynamic data back to [ProfileUpdateHelpGoalsEnum].
-class ProfileUpdateHelpGoalsEnumTypeTransformer {
-  factory ProfileUpdateHelpGoalsEnumTypeTransformer() => _instance ??= const ProfileUpdateHelpGoalsEnumTypeTransformer._();
-
-  const ProfileUpdateHelpGoalsEnumTypeTransformer._();
-
-  String encode(ProfileUpdateHelpGoalsEnum data) => data._value;
-
-  /// Returns the instance of [ProfileUpdateHelpGoalsEnum] that was successfully decoded
-  /// from the passed [data] value on success, null otherwise.
-  ///
-  /// If [allowNull] is true and the [dynamic value][data] cannot be decoded successfully,
-  /// then null is returned. However, if [allowNull] is false and the [dynamic value][data]
-  /// cannot be decoded successfully, then an [UnimplementedError] is thrown.
-  ///
-  /// The [allowNull] is very handy when an API changes and a new enum value is added or removed,
-  /// and users are still using an old app with the old code.
-  ProfileUpdateHelpGoalsEnum? decode(dynamic data, {bool allowNull = true}) {
-    if (data is ProfileUpdateHelpGoalsEnum) {
-      return data;
-    }
-    if (data != null) {
-      switch (data) {
-        case r'stress': return ProfileUpdateHelpGoalsEnum.stress;
-        case r'low_mood': return ProfileUpdateHelpGoalsEnum.lowMood;
-        case r'sleep': return ProfileUpdateHelpGoalsEnum.sleep;
-        case r'worry': return ProfileUpdateHelpGoalsEnum.worry;
-        default:
-          if (!allowNull) {
-            throw ArgumentError('Unknown enum value to decode: $data');
-          }
-      }
-    }
-    return null;
-  }
-
-  /// The singleton instance of this transformer.
-  static ProfileUpdateHelpGoalsEnumTypeTransformer? _instance;
 }
 
 

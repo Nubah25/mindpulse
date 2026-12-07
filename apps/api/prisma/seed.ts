@@ -7,7 +7,7 @@ import { randomUUID } from 'crypto';
 import bcrypt from 'bcryptjs';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { encrypt } from '../src/lib/crypto';
-import { routineScore, scoreWeekly, weeklyTrend, phq9Band, gad7Band, monthlyVerdict, type YesSomeNo } from '../src/scoring';
+import { routineScore, scoreWeekly, weeklyTrend, phq9Band, gad7Band, monthlyVerdict, scoreBaseline, type YesSomeNo } from '../src/scoring';
 import { computeDailyRisk } from '../src/risk/engine';
 import { CRISIS_KEYWORDS, GAMES, HELPLINES, MEDICINES, QUESTION_SETS } from './seed-data';
 
@@ -70,16 +70,17 @@ async function seedStatic() {
 }
 
 interface Persona {
-  email: string; name: string; age: number; occupation: 'student' | 'work';
-  sleep: number; goals: string[]; games: string[];
+  email: string; fullName: string; age: number; occupation: 'student' | 'work';
+  bedtime: string; wakeTime: string; sleep: number; medicines: string[];
+  plays: string[]; // games this persona tends to play (seed history only — not a profile field)
   wellStart: number; wellEnd: number; // 0 = struggling … 1 = well
   baseline: [number, number]; monthly: [number, number];
 }
 
 const PERSONAS: Persona[] = [
-  { email: 'ayesha@demo.mindpulse.dev', name: 'Ayesha', age: 21, occupation: 'student', sleep: 7.5, goals: ['stress', 'sleep'], games: ['breathsync', 'lantern_drift'], wellStart: 0.35, wellEnd: 0.75, baseline: [14, 12], monthly: [8, 7] },
-  { email: 'rafi@demo.mindpulse.dev', name: 'Rafi', age: 27, occupation: 'work', sleep: 7, goals: ['worry'], games: ['grounding_54321', 'soundscape_weaver'], wellStart: 0.6, wellEnd: 0.62, baseline: [7, 8], monthly: [8, 7] },
-  { email: 'nadia@demo.mindpulse.dev', name: 'Nadia', age: 23, occupation: 'student', sleep: 8, goals: ['low_mood', 'sleep'], games: ['tiny_steps_garden', 'gratitude_constellation'], wellStart: 0.72, wellEnd: 0.4, baseline: [6, 5], monthly: [12, 10] },
+  { email: 'ayesha@demo.mindpulse.dev', fullName: 'Ayesha Rahman', age: 21, occupation: 'student', bedtime: '23:30', wakeTime: '07:00', sleep: 7.5, medicines: [], plays: ['breathsync', 'lantern_drift'], wellStart: 0.35, wellEnd: 0.75, baseline: [14, 12], monthly: [8, 7] },
+  { email: 'rafi@demo.mindpulse.dev', fullName: 'Rafi Hasan', age: 27, occupation: 'work', bedtime: '00:00', wakeTime: '07:00', sleep: 7, medicines: ['Vitamin D3'], plays: ['grounding_54321', 'soundscape_weaver'], wellStart: 0.6, wellEnd: 0.62, baseline: [7, 8], monthly: [8, 7] },
+  { email: 'nadia@demo.mindpulse.dev', fullName: 'Nadia Karim', age: 23, occupation: 'student', bedtime: '23:00', wakeTime: '07:00', sleep: 8, medicines: ['Sertraline 50mg'], plays: ['tiny_steps_garden', 'gratitude_constellation'], wellStart: 0.72, wellEnd: 0.4, baseline: [6, 5], monthly: [12, 10] },
 ];
 
 const JOURNAL_GOOD = ['Had a calm walk after class and felt lighter.', 'Talked to my sister today, it helped a lot.', 'Finished my assignment early and rested.'];
@@ -110,33 +111,58 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
       id: userId, email: p.email, passwordHash, role: 'patient', createdAt: signup,
       profile: {
         create: {
-          displayName: p.name, age: p.age, occupation: p.occupation, usualSleepHours: p.sleep,
-          supportPersonNote: 'My older sibling', priorDiagnosis: 'prefer_not', helpGoals: p.goals,
-          preferredGames: p.games, reminderTime: '21:00', timezone: 'Asia/Dhaka', country: 'BD',
-          consentAnalytics: true, onboardedAt: signup,
+          displayName: p.fullName, age: p.age, occupation: p.occupation,
+          bedtime: p.bedtime, wakeTime: p.wakeTime, usualSleepHours: p.sleep,
+          timezone: 'Asia/Dhaka', country: 'BD', onboardedAt: signup,
         },
       },
-      emergencyContacts: { create: { name: 'Trusted person', phone: '+8801700000000', relation: 'sibling' } },
-      allergies: p.name === 'Rafi' ? { create: { name: 'fish' } } : undefined,
+      emergencyContacts: {
+        create: [
+          { name: 'Trusted person', phone: '+8801700000000', relation: 'Sibling' },
+          { name: 'Second contact', phone: '+8801700000001', relation: 'Friend' },
+        ],
+      },
+      currentMedicines: p.medicines.length ? { create: p.medicines.map((name) => ({ name })) } : undefined,
     },
   });
 
-  // Baseline + one monthly assessment.
-  const assessQs = sets.baseline.questions;
-  const mkAssessment = async (kind: 'baseline' | 'monthly', [phq, gad]: [number, number], at: Date, verdict: string | null) => {
-    const phqItems = distribute(phq, 9, true);
-    const gadItems = distribute(gad, 7);
-    await prisma.assessment.create({
-      data: {
-        userId, kind, phq9Score: phq, gad7Score: gad, phq9Item9: 0, severityBand: `${phq9Band(phq)}/${gad7Band(gad)}`,
-        verdict: verdict as never, createdAt: at,
-        answers: { create: [...phqItems, ...gadItems].map((value, i) => ({ questionId: assessQs[i].id, value })) },
+  // Sign-up screening (PHQ-4 + item 9). The persona story numbers are full PHQ-9/GAD-7 scores;
+  // scale them to the 0–6 PHQ-2 / GAD-2 range for the baseline.
+  const [phqStory, gadStory] = p.baseline;
+  const phq2 = Math.round((phqStory / 27) * 6);
+  const gad2 = Math.round((gadStory / 21) * 6);
+  const b = scoreBaseline({ phq1: Math.ceil(phq2 / 2), phq2: Math.floor(phq2 / 2), gad1: Math.ceil(gad2 / 2), gad2: Math.floor(gad2 / 2), item9: 0 });
+  const byKey = (k: string) => sets.baseline.questions.find((q) => q.key === k)!.id;
+  await prisma.assessment.create({
+    data: {
+      userId, kind: 'baseline', phq9Score: b.phq2, gad7Score: b.gad2, phq9Item9: 0, severityBand: `phq4_${b.band}`, createdAt: signup,
+      answers: {
+        create: [
+          { questionId: byKey('phq9_1'), value: Math.ceil(phq2 / 2) }, { questionId: byKey('phq9_2'), value: Math.floor(phq2 / 2) },
+          { questionId: byKey('gad7_1'), value: Math.ceil(gad2 / 2) }, { questionId: byKey('gad7_2'), value: Math.floor(gad2 / 2) },
+          { questionId: byKey('phq9_9'), value: 0 },
+        ],
       },
-    });
-  };
-  await mkAssessment('baseline', p.baseline, signup, null);
-  const mv = monthlyVerdict({ phq9: p.monthly[0], gad7: p.monthly[1] }, { phq9: p.baseline[0], gad7: p.baseline[1] });
-  await mkAssessment('monthly', p.monthly, daysAgo(DAYS - 30), mv.verdict);
+    },
+  });
+
+  // One monthly full PHQ-9 + GAD-7 (verdict against the persona's starting story scores).
+  const [mPhq, mGad] = p.monthly;
+  const phqItems = distribute(mPhq, 9, true);
+  const gadItems = distribute(mGad, 7);
+  const mv = monthlyVerdict({ phq9: mPhq, gad7: mGad }, { phq9: phqStory, gad7: gadStory });
+  await prisma.assessment.create({
+    data: {
+      userId, kind: 'monthly', phq9Score: mPhq, gad7Score: mGad, phq9Item9: 0, severityBand: `${phq9Band(mPhq)}/${gad7Band(mGad)}`,
+      verdict: mv.verdict as never, createdAt: daysAgo(DAYS - 30),
+      answers: {
+        create: [
+          ...phqItems.map((value, i) => ({ questionId: sets.monthly_phq9.questions[i].id, value })),
+          ...gadItems.map((value, i) => ({ questionId: sets.monthly_gad7.questions[i].id, value })),
+        ],
+      },
+    },
+  });
 
   const checkins: Prisma.CheckinCreateManyInput[] = [];
   const answers: Prisma.CheckinAnswerCreateManyInput[] = [];
@@ -186,7 +212,7 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
 
     const nGames = rand() < 0.55 ? 1 : 0;
     for (let g = 0; g < nGames; g++) {
-      const gameId = rand() < 0.6 ? pick(p.games) : pick(GAMES).id;
+      const gameId = rand() < 0.6 ? pick(p.plays) : pick(GAMES).id;
       const hour = rand() < 0.08 * (1 - w) ? 2 : 18 + Math.floor(rand() * 4);
       const start = daysAgo(d, hour);
       sessions.push({

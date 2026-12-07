@@ -68,18 +68,6 @@ class TodayScreen extends ConsumerWidget {
             ),
           ),
         Card(child: ListTile(title: Text(t('dashboard.todayCheckin')), subtitle: Text(t('dashboard.comingSoon')))),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t('dashboard.goals'), style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final g in me?.profile?.helpGoals ?? const <String>[]) Chip(label: Text(t('onboarding.goalOptions.$g'))),
-              ]),
-            ]),
-          ),
-        ),
         Card(child: ListTile(title: Text(t('dashboard.trend')), subtitle: Text(t('dashboard.comingSoon')))),
       ]),
     );

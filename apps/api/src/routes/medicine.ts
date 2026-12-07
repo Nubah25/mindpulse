@@ -266,22 +266,21 @@ medicineRouter.get(
   '/medicine/suggestions',
   asyncHandler(async (req, res) => {
     const userId = req.user!.id;
-    const [profile, allergies, current, rx, dismissed, library] = await Promise.all([
+    // Allergies are no longer collected, so suggestions are filtered by age, current medicines and
+    // interactions only — every item is still pharmacist-approved before anyone sees it.
+    const [profile, current, rx, dismissed, library] = await Promise.all([
       prisma.patientProfile.findUnique({ where: { userId }, select: { age: true } }),
-      prisma.allergy.findMany({ where: { userId }, select: { name: true } }),
       prisma.currentMedicine.findMany({ where: { userId }, select: { name: true } }),
       prisma.userPrescription.findMany({ where: { userId, active: true }, select: { name: true } }),
       prisma.medicineSuggestion.findMany({ where: { userId, dismissed: true }, select: { medicineId: true } }),
       prisma.medicineLibrary.findMany({ where: { status: 'approved', deletedAt: null, isPrescriptionOnly: false } }),
     ]);
-    const myAllergies = allergies.map((a) => norm(a.name));
     const myMeds = [...current, ...rx].map((m) => norm(m.name));
     const hidden = new Set(dismissed.map((d) => d.medicineId));
     const safe = library.filter(
       (m) =>
         !hidden.has(m.id) &&
         (profile?.age ?? 0) >= m.minAge &&
-        !m.contraindicatedAllergies.some((a) => myAllergies.some((x) => x.includes(norm(a)) || norm(a).includes(x))) &&
         !m.interactsWith.some((i) => myMeds.some((x) => x.includes(norm(i)))) &&
         !myMeds.some((x) => x.includes(norm(m.name))),
     );

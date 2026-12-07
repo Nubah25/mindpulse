@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/lib/prisma';
-import { api, registerPatient, resetDb } from '../helpers';
+import { api, registerPatient, resetDb, signupBody } from '../helpers';
 
 beforeAll(resetDb);
 afterAll(() => prisma.$disconnect());
@@ -9,7 +9,7 @@ describe('auth', () => {
   it('registers a patient (never another role) and returns tokens', async () => {
     const res = await api()
       .post('/api/v1/auth/register')
-      .send({ email: 'New@Test.dev', password: 'Passw0rd!x', role: 'admin' });
+      .send(signupBody({ email: 'New@Test.dev', role: 'admin' }));
     expect(res.status).toBe(201);
     expect(res.body.user).toMatchObject({ email: 'new@test.dev', role: 'patient', onboarded: false });
     expect(res.body.accessToken).toBeTruthy();
@@ -19,8 +19,8 @@ describe('auth', () => {
   });
 
   it('rejects duplicate emails and weak input', async () => {
-    expect((await api().post('/api/v1/auth/register').send({ email: 'new@test.dev', password: 'Passw0rd!x' })).status).toBe(409);
-    expect((await api().post('/api/v1/auth/register').send({ email: 'bad', password: 'x' })).status).toBe(400);
+    expect((await api().post('/api/v1/auth/register').send(signupBody({ email: 'new@test.dev' }))).status).toBe(409);
+    expect((await api().post('/api/v1/auth/register').send(signupBody({ email: 'bad', password: 'x' }))).status).toBe(400);
   });
 
   it('logs in and rejects a wrong password with a generic message', async () => {
@@ -66,13 +66,13 @@ describe('profile & devices', () => {
     const upd = await api()
       .put('/api/v1/me/profile')
       .set('Authorization', `Bearer ${a.accessToken}`)
-      .send({ displayName: 'Ayesha', usualSleepHours: 7.5, helpGoals: ['stress', 'sleep'], reminderTime: '21:00' });
+      .send({ displayName: 'Ayesha Rahman', bedtime: '23:30', wakeTime: '07:00', occupation: 'work' });
     expect(upd.status).toBe(200);
-    expect(upd.body.profile).toMatchObject({ displayName: 'Ayesha', usualSleepHours: 7.5, helpGoals: ['stress', 'sleep'] });
+    expect(upd.body.profile).toMatchObject({ displayName: 'Ayesha Rahman', usualSleepHours: 7.5, occupation: 'work' });
 
     const other = await api().get('/api/v1/me/profile').set('Authorization', `Bearer ${b.accessToken}`);
     expect(other.body.id).toBe(b.user.id);
-    expect(other.body.profile.displayName).toBe('Test');
+    expect(other.body.profile.displayName).toBe('Test Patient');
   });
 
   it('validates profile fields', async () => {
@@ -80,7 +80,7 @@ describe('profile & devices', () => {
     const res = await api()
       .put('/api/v1/me/profile')
       .set('Authorization', `Bearer ${a.accessToken}`)
-      .send({ reminderTime: '25:99', helpGoals: ['flying'] });
+      .send({ bedtime: '25:99', age: -3 });
     expect(res.status).toBe(400);
   });
 

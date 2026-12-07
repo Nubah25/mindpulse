@@ -5,6 +5,7 @@ import { useAuth } from './auth/AuthContext';
 import { AdminLayout, PatientLayout } from './components/Layouts';
 import { Spinner } from './components/ui';
 import { AuthPage } from './pages/AuthPage';
+import { SignupPage } from './pages/SignupPage';
 import { Placeholder } from './pages/Placeholder';
 import { Chat } from './pages/patient/Chat';
 import { CheckIn } from './pages/patient/CheckIn';
@@ -59,8 +60,8 @@ export const router = createBrowserRouter([
   {
     element: <PublicOnly />,
     children: [
-      { path: '/login', element: <AuthPage mode="login" /> },
-      { path: '/register', element: <AuthPage mode="register" /> },
+      { path: '/login', element: <AuthPage /> },
+      { path: '/register', element: <SignupPage /> },
     ],
   },
   { element: <Guard roles={['patient']} onboarding="pending" />, children: [{ path: '/onboarding', element: <Onboarding /> }] },

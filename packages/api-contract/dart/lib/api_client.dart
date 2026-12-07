@@ -225,6 +225,8 @@ class ApiClient {
           return CrisisKeywordInput.fromJson(value);
         case 'Dose':
           return Dose.fromJson(value);
+        case 'EmergencyContactInput':
+          return EmergencyContactInput.fromJson(value);
         case 'EmergencySupport':
           return EmergencySupport.fromJson(value);
         case 'EmergencySupportEmergencyContactsInner':
@@ -257,8 +259,6 @@ class ApiClient {
           return LoginRequest.fromJson(value);
         case 'Me':
           return Me.fromJson(value);
-        case 'MeAllergiesInner':
-          return MeAllergiesInner.fromJson(value);
         case 'MeCurrentMedicinesInner':
           return MeCurrentMedicinesInner.fromJson(value);
         case 'MeEmergencyContactsInner':
@@ -269,20 +269,10 @@ class ApiClient {
           return MedicineToday.fromJson(value);
         case 'OnboardingRequest':
           return OnboardingRequest.fromJson(value);
-        case 'OnboardingRequestAbout':
-          return OnboardingRequestAbout.fromJson(value);
-        case 'OnboardingRequestAboutCurrentMedicinesInner':
-          return OnboardingRequestAboutCurrentMedicinesInner.fromJson(value);
         case 'OnboardingRequestBaseline':
           return OnboardingRequestBaseline.fromJson(value);
         case 'OnboardingRequestBaselineAnswersInner':
           return OnboardingRequestBaselineAnswersInner.fromJson(value);
-        case 'OnboardingRequestConsent':
-          return OnboardingRequestConsent.fromJson(value);
-        case 'OnboardingRequestPersonalize':
-          return OnboardingRequestPersonalize.fromJson(value);
-        case 'OnboardingRequestPersonalizeEmergencyContact':
-          return OnboardingRequestPersonalizeEmergencyContact.fromJson(value);
         case 'PatientProfile':
           return PatientProfile.fromJson(value);
         case 'Prescription':
@@ -303,8 +293,6 @@ class ApiClient {
           return RefreshRequest.fromJson(value);
         case 'RegisterDeviceRequest':
           return RegisterDeviceRequest.fromJson(value);
-        case 'RegisterRequest':
-          return RegisterRequest.fromJson(value);
         case 'RespondReminderRequest':
           return RespondReminderRequest.fromJson(value);
         case 'RiskDay':
@@ -319,6 +307,8 @@ class ApiClient {
           return SafeboxSuggestion.fromJson(value);
         case 'SendChatMessageRequest':
           return SendChatMessageRequest.fromJson(value);
+        case 'SignupRequest':
+          return SignupRequest.fromJson(value);
         case 'SubmitOnboarding201Response':
           return SubmitOnboarding201Response.fromJson(value);
         case 'SubmitOnboarding201ResponseAssessment':

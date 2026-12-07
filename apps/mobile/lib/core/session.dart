@@ -56,6 +56,17 @@ class Api {
 
   String? _accessToken;
   Future<bool>? _refreshing;
+
+  /// Upload one prescription photo/PDF for a pharmacist (POST /medicine/uploads, raw body).
+  Future<void> uploadPrescription(String filename, List<int> bytes, String mimeType) async {
+    final req = http.Request('POST', Uri.parse('${client.basePath}/medicine/uploads'))
+      ..headers['content-type'] = mimeType
+      ..headers['x-filename'] = Uri.encodeComponent(filename)
+      ..bodyBytes = bytes;
+    if (_accessToken != null) req.headers['authorization'] = 'Bearer $_accessToken';
+    final res = await client.client.send(req);
+    if (res.statusCode >= 300) throw ApiException(res.statusCode, await res.stream.bytesToString());
+  }
   void Function()? onSignedOut;
 
   Future<void> setTokens(String access, String refresh) async {
@@ -159,8 +170,9 @@ class SessionNotifier extends AsyncNotifier<Me?> {
     return _afterAuth(res!.accessToken, res.refreshToken);
   }
 
-  Future<Me> signUp(String email, String password, String? displayName) async {
-    final res = await _api.auth.register(RegisterRequest(email: email, password: password, displayName: displayName));
+  /// The whole sign-up form in one request; the short screening follows on its own screen.
+  Future<Me> signUp(SignupRequest form) async {
+    final res = await _api.auth.register(form);
     return _afterAuth(res!.accessToken, res.refreshToken);
   }
 

@@ -24,12 +24,10 @@ async function openGame(page: Page, id: string) {
 
 test.describe.configure({ timeout: 120_000 });
 
-test('the catalogue lists all ten games with the patient\'s picks first', async ({ page }) => {
+test('the catalogue lists all ten games', async ({ page }) => {
   await login(page, 'ayesha@demo.mindpulse.dev');
   await page.goto('/app/games');
-  const picks = page.getByRole('region', { name: 'Your picks' });
-  await expect(picks.getByRole('button', { name: /BreathSync/ })).toBeVisible();
-  await expect(picks.getByRole('button', { name: /Lantern Drift/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /BreathSync/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Play$/ })).toHaveCount(10);
   await snap(page, 'g-catalogue');
 });

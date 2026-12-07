@@ -6,6 +6,8 @@ import { prisma } from '../lib/prisma';
 import { asyncHandler, HttpError } from '../lib/errors';
 import { issueRefreshToken, revokeRefreshToken, rotateRefreshToken, signAccessToken } from '../lib/tokens';
 import { requireAuth } from '../middleware/auth';
+import { stripNulls } from '../lib/body';
+import { sleepHoursBetween } from '../lib/time';
 
 export const authRouter = Router();
 
@@ -30,11 +32,45 @@ const userDto = (u: { id: string; email: string; role: string }, onboarded: bool
   onboarded,
 });
 
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * The whole sign-up form. Required: full name, age, email, password, ≥ 1 emergency contact and the
+ * disclaimer. Optional: profession, bedtime + wake-up time, regular medications (prescription files
+ * are uploaded right after, with the new session). The short screening follows on its own screen.
+ */
+export const signupSchema = credentials.extend({
+  fullName: z.string().trim().min(1, 'Add your full name').max(80),
+  age: z
+    .number({ invalid_type_error: 'Age must be a number' })
+    .int('Age must be a whole number')
+    .positive('Age must be a positive number')
+    .min(13, 'You must be at least 13')
+    .max(120, 'Enter a real age'),
+  occupation: z.enum(['student', 'work', 'other']).nullish(),
+  bedtime: z.string().regex(HHMM, 'Use HH:mm').nullish(),
+  wakeTime: z.string().regex(HHMM, 'Use HH:mm').nullish(),
+  emergencyContacts: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1, 'Add a name').max(80),
+        relation: z.string().trim().min(1, 'Add the relationship').max(40),
+        phone: z.string().trim().regex(/^\+?[0-9 ()-]{6,20}$/, 'Enter a valid phone number'),
+      }),
+    )
+    .min(1, 'Add at least one emergency contact')
+    .max(5),
+  medications: z.array(z.string().trim().min(1).max(120)).max(30).default([]),
+  acceptedDisclaimer: z.literal(true, { errorMap: () => ({ message: 'Please read and accept the disclaimer' }) }),
+  language: z.enum(['en', 'bn']).default('en'),
+  timezone: z.string().max(64).default('Asia/Dhaka'),
+}).refine((b) => !b.bedtime === !b.wakeTime, { message: 'Add both bedtime and wake-up time, or neither', path: ['wakeTime'] });
+
 authRouter.post(
   '/auth/register',
   authLimiter,
   asyncHandler(async (req, res) => {
-    const body = credentials.extend({ displayName: z.string().trim().min(1).max(60).optional() }).parse(req.body);
+    const body = signupSchema.parse(stripNulls(req.body));
     const exists = await prisma.user.findUnique({ where: { email: body.email } });
     if (exists) throw new HttpError(409, 'An account with this email already exists', 'email_taken');
     const user = await prisma.user.create({
@@ -42,10 +78,24 @@ authRouter.post(
         email: body.email,
         passwordHash: await bcrypt.hash(body.password, 12),
         role: 'patient', // public registration can only ever create patients
-        profile: { create: { displayName: body.displayName ?? body.email.split('@')[0] } },
+        profile: {
+          create: {
+            displayName: body.fullName,
+            age: body.age,
+            occupation: body.occupation ?? null,
+            bedtime: body.bedtime ?? null,
+            wakeTime: body.wakeTime ?? null,
+            usualSleepHours: body.bedtime && body.wakeTime ? sleepHoursBetween(body.bedtime, body.wakeTime) : null,
+            language: body.language,
+            timezone: body.timezone,
+          },
+        },
+        emergencyContacts: { create: body.emergencyContacts },
+        currentMedicines: body.medications.length ? { create: [...new Set(body.medications)].map((name) => ({ name })) } : undefined,
       },
     });
     const { raw } = await issueRefreshToken(user.id);
+    // Not "onboarded" until the short screening is done (POST /me/onboarding).
     res.status(201).json({ user: userDto(user, false), accessToken: signAccessToken(user), refreshToken: raw });
   }),
 );

@@ -16,7 +16,7 @@ const _icons = <String, IconData>{
   'soundscape_weaver': Icons.graphic_eq_rounded,
 };
 
-/// The ten calming games. Picks from onboarding come first.
+/// The ten calming games.
 class GamesScreen extends ConsumerWidget {
   const GamesScreen({super.key});
 
@@ -25,7 +25,6 @@ class GamesScreen extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final lang = ref.watch(localeProvider);
     final games = ref.watch(gameCatalogueProvider);
-    final picks = ref.watch(sessionProvider).valueOrNull?.profile?.preferredGames.toSet() ?? const <String>{};
 
     Widget tile(Game g) => Card(
           margin: const EdgeInsets.only(bottom: 10),
@@ -43,8 +42,6 @@ class GamesScreen extends ConsumerWidget {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text(t('common.error'))),
       data: (list) {
-        final mine = list.where((g) => picks.contains(g.id)).toList();
-        final rest = list.where((g) => !picks.contains(g.id)).toList();
         return ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -52,15 +49,7 @@ class GamesScreen extends ConsumerWidget {
             const SizedBox(height: 4),
             Text(t('games.subtitle')),
             const SizedBox(height: 16),
-            if (mine.isNotEmpty) ...[
-              Text(t('games.forYou'), style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              ...mine.map(tile),
-              const SizedBox(height: 8),
-              Text(t('games.more'), style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-            ],
-            ...rest.map(tile),
+            ...list.map(tile),
           ],
         );
       },

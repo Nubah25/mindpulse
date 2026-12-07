@@ -1,26 +1,37 @@
 import { expect, type Page } from '@playwright/test';
 
-/** Registers a new patient and completes onboarding with a safe baseline. */
-export async function freshPatient(page: Page, prefix = 'p3') {
-  const email = `${prefix}-${Date.now()}${Math.floor(Math.random() * 1e4)}@test.dev`;
+/** Fills the sign-up form (required fields + one emergency contact) and presses Create Account. */
+export async function signUp(page: Page, opts: { prefix?: string; name?: string; contact?: { name: string; relation: string; phone: string } } = {}) {
+  const email = `${opts.prefix ?? 'p3'}-${Date.now()}${Math.floor(Math.random() * 1e4)}@test.dev`;
+  const c = opts.contact ?? { name: 'Sister', relation: 'Sister', phone: '+8801700000001' };
   await page.goto('/register');
-  await page.getByLabel('What should we call you?').fill('Tania');
+  await page.getByLabel('Full name').fill(opts.name ?? 'Tania Akter');
+  await page.getByLabel('Age').fill('22');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('Passw0rd!x');
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/onboarding$/);
-  await page.getByLabel('Age', { exact: true }).fill('22');
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Continue' }).click(); // medicines are optional
-  for (let i = 1; i <= 16; i++) {
-    await expect(page.getByText(`Question ${i} of 16`)).toBeAttached();
-    await page.getByRole('radio', { name: 'Not at all', exact: true }).click();
-  }
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Sister');
-  await page.getByLabel('Phone').fill('+8801700000001');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(c.name);
+  await page.getByLabel('Relationship').fill(c.relation);
+  await page.getByLabel('Phone').fill(c.phone);
   await page.getByLabel('I understand that MindPulse does not diagnose').check();
+  await page.getByRole('button', { name: 'Create Account' }).click();
+  await expect(page).toHaveURL(/\/onboarding$/);
+  return email;
+}
+
+/** Answers the 5-question screening; `item9` is the self-harm question (asked last). */
+export async function screening(page: Page, { item9 = 0 }: { item9?: 0 | 1 } = {}) {
+  for (let i = 1; i <= 5; i++) {
+    await expect(page.getByText(`Question ${i} of 5`)).toBeVisible();
+    await page.getByRole('radio', { name: i === 5 && item9 ? 'Several days' : 'Not at all', exact: true }).click();
+  }
   await page.getByRole('button', { name: 'Finish' }).click();
-  await expect(page).toHaveURL(/\/app$/);
+}
+
+/** Registers a new patient and completes the screening with safe answers. */
+export async function freshPatient(page: Page, prefix = 'p3') {
+  const email = await signUp(page, { prefix });
+  await screening(page);
+  // Saving the screening can take a few seconds when several browsers run at once.
+  await expect(page).toHaveURL(/\/app$/, { timeout: 15_000 });
+  return email;
 }
