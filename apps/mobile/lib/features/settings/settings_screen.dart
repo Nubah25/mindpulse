@@ -19,7 +19,6 @@ class SettingsScreen extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final lang = ref.watch(localeProvider);
     final mode = ref.watch(themeModeProvider);
-    final p = ref.watch(sessionProvider).valueOrNull?.profile;
 
     return ListView(padding: const EdgeInsets.all(20), children: [
       Text(t('settings.title'), style: Theme.of(context).textTheme.headlineSmall),
