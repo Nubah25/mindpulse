@@ -578,8 +578,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Every version of every question set, newest first within each type. */
         get: operations["adminListQuestionSets"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/question-sets/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description New version of the ACTIVE set with edited wording (question text, Bangla text, option labels). Keys, answer types, option values, order and safety items cannot change. The new version becomes active; past answers keep pointing at the old one. Audit-logged. */
         post: operations["adminCreateQuestionSetVersion"];
         delete?: never;
         options?: never;
@@ -695,7 +713,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Anonymised aggregates; groups under 10 users are hidden. */
+        /** @description Anonymised aggregates. Any figure resting on fewer than 10 people is null. */
         get: operations["adminAnalytics"];
         put?: never;
         post?: never;
@@ -712,9 +730,43 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Flagged content. Never includes the text; patients appear only as a pseudonym. */
         get: operations["adminModeration"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/moderation/{id}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Shows one flagged item's text. Requires a reason; audit-logged. */
+        post: operations["adminRevealFlag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/moderation/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminResolveFlag"];
         delete?: never;
         options?: never;
         head?: never;
@@ -737,6 +789,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/model-reports/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Re-evaluate the ML risk model against this database's weekly check-ins (last 90 days). */
+        post: operations["adminEvaluateModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/audit-logs": {
         parameters: {
             query?: never;
@@ -745,6 +814,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["adminAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/realtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whether the server offers Socket.IO realtime sync (false on serverless hosts). If enabled, connect to `path` with `auth: { token: <access token> }`; the server emits `event` ({ topic, at }) to the room user:{id} after any write by that user. */
+        get: operations["getRealtimeInfo"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1020,6 +1106,144 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Null when fewer than 10 people are behind the number. */
+        NullableCount: number | null;
+        Analytics: {
+            period: {
+                days: number;
+                /** Format: date-time */
+                from: string;
+                /** Format: date-time */
+                to: string;
+            };
+            minGroupSize: number;
+            patients: components["schemas"]["NullableCount"];
+            activeUsers: components["schemas"]["NullableCount"];
+            /** @description Share (0–1) of possible daily check-ins that were done */
+            checkinCompletion: number | null;
+            riskBands: components["schemas"]["RiskBandCounts"] | null;
+            games: components["schemas"]["GameUsage"][];
+            chatbot: components["schemas"]["ChatbotVolume"] | null;
+            weeks: components["schemas"]["AnalyticsWeek"][];
+        };
+        /** @description Each person's latest band in the period */
+        RiskBandCounts: {
+            low: components["schemas"]["NullableCount"];
+            moderate: components["schemas"]["NullableCount"];
+            high: components["schemas"]["NullableCount"];
+            total: number;
+        };
+        GameUsage: {
+            gameId: string;
+            title: string;
+            players: components["schemas"]["NullableCount"];
+            sessions: components["schemas"]["NullableCount"];
+            completionRate: number | null;
+        };
+        ChatbotVolume: {
+            messages: number;
+            conversations: number;
+            users: number;
+            flagged: number;
+        };
+        AnalyticsWeek: {
+            /** Format: date */
+            weekStart: string;
+            activeUsers: components["schemas"]["NullableCount"];
+            checkins: components["schemas"]["NullableCount"];
+        };
+        ModerationFlag: {
+            /** Format: uuid */
+            id: string;
+            /** @description Pseudonym (P-XXXXXX), never a name or email */
+            subject: string | null;
+            /** @enum {string} */
+            sourceType: "journal" | "chat" | "game";
+            reason: string;
+            /** @enum {string} */
+            status: "open" | "reviewed" | "dismissed";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            resolvedAt: string | null;
+        };
+        ModelReport: {
+            /** Format: uuid */
+            id: string;
+            modelName: string;
+            version: string;
+            /** Format: date-time */
+            trainedAt: string;
+            metrics: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ModelReports: {
+            active: string;
+            usage: {
+                modelVersion: string;
+                days: number;
+            }[];
+            reports: components["schemas"]["ModelReport"][];
+        };
+        AuditLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Staff email, or a pseudonym for a patient */
+            actor: string | null;
+            actorRole: string | null;
+            action: string;
+            entityType: string;
+            entityId: string | null;
+            details?: unknown;
+        };
+        AuditLogPage: {
+            items: components["schemas"]["AuditLogEntry"][];
+            nextBefore: string | null;
+            entityTypes: string[];
+            actions: string[];
+        };
+        AdminQuestion: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            order: number;
+            text: string;
+            textBn: string | null;
+            answerType: string;
+            options?: unknown;
+            isSafetyItem: boolean;
+        };
+        AdminQuestionSet: {
+            /** Format: uuid */
+            id: string;
+            type: string;
+            version: number;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Submissions that used this version */
+            uses: number;
+            questions: components["schemas"]["AdminQuestion"][];
+        };
+        QuestionSetVersionRequest: {
+            /** @description Every question of the set, matched by key */
+            questions: {
+                key: string;
+                text: string;
+                textBn?: string | null;
+                /** @description Same values in the same order; only labels may change */
+                options?: {
+                    value: unknown;
+                    label: string;
+                    labelBn?: string;
+                }[];
+            }[];
+        };
         RefreshRequest: {
             refreshToken: string;
         };
@@ -2665,7 +2889,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AdminQuestionSet"][];
+                };
             };
         };
     };
@@ -2673,18 +2899,34 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionSetVersionRequest"];
+            };
+        };
         responses: {
-            /** @description Created */
+            /** @description Created and activated */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        type: string;
+                        version: number;
+                        isActive: boolean;
+                    };
+                };
             };
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     adminUpdateGameConfig: {
@@ -2905,7 +3147,9 @@ export interface operations {
     };
     adminAnalytics: {
         parameters: {
-            query?: never;
+            query?: {
+                days?: 7 | 30 | 90;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2917,13 +3161,17 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Analytics"];
+                };
             };
         };
     };
     adminModeration: {
         parameters: {
-            query?: never;
+            query?: {
+                status?: "open" | "reviewed" | "dismissed";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2935,8 +3183,74 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ModerationFlag"][];
+                };
             };
+        };
+    };
+    adminRevealFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        text?: string | null;
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    adminResolveFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "reviewed" | "dismissed";
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationFlag"];
+                };
+            };
+            409: components["responses"]["Error"];
         };
     };
     adminModelReports: {
@@ -2948,16 +3262,64 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description The active risk model, how many recent days each model scored, and all reports */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ModelReports"];
+                };
+            };
+        };
+    };
+    adminEvaluateModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelReport"];
+                };
             };
         };
     };
     adminAuditLogs: {
+        parameters: {
+            query?: {
+                entityType?: string;
+                action?: string;
+                /** @description Page cursor (nextBefore from the previous page) */
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogPage"];
+                };
+            };
+        };
+    };
+    getRealtimeInfo: {
         parameters: {
             query?: never;
             header?: never;
@@ -2971,7 +3333,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        path: string;
+                        event: string;
+                    };
+                };
             };
         };
     };

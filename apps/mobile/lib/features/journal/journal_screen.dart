@@ -7,11 +7,15 @@ import 'package:mindpulse_api/api.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../core/i18n.dart';
+import '../../core/realtime.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
-final journalProvider = FutureProvider.autoDispose<List<JournalEntry>>((ref) async => (await ref.read(apiProvider).journal.listJournal(limit: 20)) ?? []);
+final journalProvider = FutureProvider.autoDispose<List<JournalEntry>>((ref) async {
+  ref.watch(dataVersionProvider);
+  return (await ref.read(apiProvider).journal.listJournal(limit: 20)) ?? [];
+});
 
 /// Voice & text journaling (spec §7.2). Voice is turned into text by the phone's speech
 /// service; MindPulse sends and keeps only the words. Every entry passes the crisis check.

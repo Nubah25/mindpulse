@@ -1,6 +1,7 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import rateLimit from 'express-rate-limit';
 import fs from 'fs';
 import path from 'path';
 import YAML from 'yaml';
@@ -22,6 +23,8 @@ import { medicineRouter } from './routes/medicine';
 import { staffRouter } from './routes/staff';
 import { assessmentsRouter } from './routes/assessments';
 import { reportsRouter } from './routes/reports';
+import { insightsRouter } from './routes/insights';
+import { notifyOnWrite, realtimeEnabled } from './lib/realtime';
 
 export function createApp() {
   const app = express();
@@ -40,6 +43,19 @@ export function createApp() {
   }
 
   const v1 = express.Router();
+  // A broad per-IP ceiling for everything (auth and chat have their own, tighter limits).
+  v1.use(
+    rateLimit({
+      windowMs: 60_000,
+      limit: process.env.NODE_ENV === 'test' ? 100_000 : Number(process.env.API_RATE_LIMIT ?? 600),
+      standardHeaders: 'draft-7',
+      legacyHeaders: false,
+      message: { error: { code: 'rate_limited', message: 'Too many requests. Please slow down a little.' } },
+    }),
+  );
+  v1.use(notifyOnWrite);
+  // Lets clients know whether to open a socket (false on serverless hosts such as Vercel).
+  v1.get('/realtime', (_req, res) => res.json({ enabled: realtimeEnabled(), path: '/socket.io', event: 'data.changed' }));
   v1.use(authRouter);
   v1.use(meRouter);
   v1.use(onboardingRouter);
@@ -55,6 +71,7 @@ export function createApp() {
   v1.use(reportsRouter);
   // Before adminRouter: its /admin guard is admin-only, but the medicine workflow is shared with reviewers.
   v1.use(staffRouter);
+  v1.use(insightsRouter);
   v1.use(adminRouter);
   app.use('/api/v1', v1);
 

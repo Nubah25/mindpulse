@@ -43,6 +43,8 @@ class Api {
     risk = RiskApi(client);
     journal = JournalApi(client);
     safebox = SafeboxApi(client);
+    assessments = AssessmentsApi(client);
+    realtime = RealtimeApi(client);
   }
 
   final TokenStore _store;
@@ -57,6 +59,24 @@ class Api {
   late final RiskApi risk;
   late final JournalApi journal;
   late final SafeboxApi safebox;
+  late final AssessmentsApi assessments;
+  late final RealtimeApi realtime;
+
+  /// A current access token (refreshing first if needed) — for the realtime socket handshake.
+  Future<String?> accessToken() async {
+    if (_accessToken == null && await hasSession()) await refresh();
+    return _accessToken;
+  }
+
+  /// The progress report as a PDF (GET /reports/export.pdf), with the same refresh-and-retry.
+  Future<List<int>> reportPdf(String period) async {
+    final req = http.Request('GET', Uri.parse('${client.basePath}/reports/export.pdf?period=$period'));
+    if (_accessToken != null) req.headers['authorization'] = 'Bearer $_accessToken';
+    final res = await client.client.send(req);
+    final bytes = await res.stream.toBytes();
+    if (res.statusCode >= 300) throw ApiException(res.statusCode, String.fromCharCodes(bytes));
+    return bytes;
+  }
 
   String? _accessToken;
   Future<bool>? _refreshing;

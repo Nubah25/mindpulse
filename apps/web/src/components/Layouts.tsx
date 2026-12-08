@@ -1,5 +1,6 @@
 import { NavLink, Outlet, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useRealtime } from '../api/realtime';
 import { useAuth } from '../auth/AuthContext';
 import { cx } from './ui';
 
@@ -21,7 +22,8 @@ function Brand({ to }: { to: string }) {
 
 export function PatientLayout() {
   const { t } = useTranslation();
-  const { signOut } = useAuth();
+  const { signOut, me } = useAuth();
+  useRealtime(me?.id);
   const items = [
     ['/app', 'today'], ['/app/checkin', 'checkin'], ['/app/journal', 'journal'], ['/app/chat', 'chat'], ['/app/safebox', 'safebox'],
     ['/app/games', 'games'], ['/app/medicine', 'medicine'], ['/app/reports', 'reports'], ['/app/settings', 'settings'],

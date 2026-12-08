@@ -53,7 +53,7 @@ async function daily(userId: string, daysAgo: number, routine: number, mood: num
   return day;
 }
 
-describe('daily risk index (rules-v1)', () => {
+describe('daily risk index (rules-v1 + ML v2)', () => {
   it('a steady fortnight then a much harder day → high band, explained components, one extra-support event', async () => {
     const p = await onboardedPatient();
     for (let d = 14; d >= 1; d--) await daily(p.user.id, d, d % 2 ? 72 : 68, 4);
@@ -67,7 +67,8 @@ describe('daily risk index (rules-v1)', () => {
     const comps = row.components as Record<string, { basis: string; z: number }>;
     expect(Object.keys(comps)).toEqual(expect.arrayContaining(['routine', 'mood', 'sleep']));
     expect(comps.routine.basis).toBe('personal');
-    expect(row.modelVersion).toBe('rules-v1');
+    expect(row.modelVersion).toMatch(/^ml-v2/);
+    expect(row.components).toMatchObject({ rulesV1: { band: 'high' }, ml: { version: row.modelVersion } });
 
     // Recomputing the same day doesn't create a second event.
     const again = await computeDailyRisk(p.user.id);
@@ -86,6 +87,32 @@ describe('daily risk index (rules-v1)', () => {
     const trend = await api().get('/api/v1/risk/daily').set(p.auth);
     expect(trend.status).toBe(200);
     expect(trend.body.at(-1)).toMatchObject({ band: 'low', label: 'a good stretch' });
+  });
+
+  it('slow drift: a steadily hard fortnight looks "typical" to rules-v1, but ML v2 raises the band', async () => {
+    const p = await onboardedPatient();
+    for (let d = 14; d >= 0; d--) await daily(p.user.id, d, d % 2 ? 22 : 18, 1, 3);
+    const r = await computeDailyRisk(p.user.id, undefined, { createEvents: false });
+    const row = await prisma.dailyRiskIndex.findFirstOrThrow({ where: { userId: p.user.id, date: dateOnly(r!.date) } });
+    const c = row.components as { rulesV1: { band: string; score: number }; ml: { score: number } };
+    expect(c.rulesV1.band).toBe('low'); // same as their own last 14 days
+    expect(c.ml.score).toBeGreaterThan(c.rulesV1.score);
+    expect(r!.band).not.toBe('low');
+    expect(row.score).toBe(c.ml.score);
+  });
+
+  it('RISK_MODEL=rules-v1 switches the ML model off', async () => {
+    process.env.RISK_MODEL = 'rules-v1';
+    try {
+      const p = await onboardedPatient();
+      for (let d = 14; d >= 0; d--) await daily(p.user.id, d, d % 2 ? 22 : 18, 1, 3);
+      const r = await computeDailyRisk(p.user.id, undefined, { createEvents: false });
+      const row = await prisma.dailyRiskIndex.findFirstOrThrow({ where: { userId: p.user.id, date: dateOnly(r!.date) } });
+      expect(row.modelVersion).toBe('rules-v1');
+      expect(r!.band).toBe('low');
+    } finally {
+      delete process.env.RISK_MODEL;
+    }
   });
 
   it('nightly job computes yesterday only for users at 02:xx local time', async () => {

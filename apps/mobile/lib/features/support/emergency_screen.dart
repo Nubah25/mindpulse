@@ -5,6 +5,7 @@ import 'package:mindpulse_api/api.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/i18n.dart';
+import '../../core/realtime.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -16,7 +17,10 @@ final emergencyProvider = FutureProvider.autoDispose.family<EmergencySupport, St
 
 /// Pending support events for Today's banner / auto-open safety net.
 final pendingSupportProvider = FutureProvider.autoDispose<List<SupportEvent>>(
-  (ref) async => (await ref.read(apiProvider).support.getEmergencySupport())?.pendingEvents ?? const [],
+  (ref) async {
+    ref.watch(dataVersionProvider); // e.g. weekly Q5 > 0 answered on the web opens support here at once
+    return (await ref.read(apiProvider).support.getEmergencySupport())?.pendingEvents ?? const [];
+  },
 );
 
 Future<void> _call(String phone) => launchUrl(Uri(scheme: 'tel', path: phone.replaceAll(RegExp(r'[^+\d]'), '')));

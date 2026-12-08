@@ -8,6 +8,7 @@ import { addDays, dateOnly, localParts, ymd } from '../lib/time';
 import { isLateNight } from '../scoring';
 import { createSupportEvent, pushSupportBackup, type SupportEventDto } from '../lib/support';
 import { computeRisk, gameStrain, journalStrain, MODEL_VERSION, voiceStrain, type DayFeatures } from './rules';
+import { scoreMl } from './ml';
 
 const BASELINE_DAYS = 14;
 
@@ -120,22 +121,37 @@ export async function computeDailyRisk(
   const history = [...feats.entries()].filter(([d]) => d !== day).map(([, v]) => v.features);
   // Only count a missed check-in once the person has been onboarded for that day.
   const onboardedDay = profile.onboardedAt ? localParts(tz, profile.onboardedAt).date : day;
-  const result = computeRisk(today.features, history, { missedCheckin: !today.checkedIn && day > onboardedDay });
-  if (!result) return null;
+  const missedCheckin = !today.checkedIn && day > onboardedDay;
+  const v1 = computeRisk(today.features, history, { missedCheckin });
+  if (!v1) return null;
+  // v2 (ML) can only raise the band the transparent rules gave, never lower it (safety first).
+  const ml = scoreMl(today.features, history, missedCheckin);
+  const useMl = ml !== null && ml.score > v1.score;
+  const result = {
+    score: useMl ? ml.score : v1.score,
+    band: useMl ? ml.band : v1.band,
+    components: { ...v1.components, rulesV1: { score: v1.score, band: v1.band }, ...(ml && { ml }) },
+  };
+  const modelVersion = ml ? ml.version : MODEL_VERSION;
 
   let supportEvent: SupportEventDto | null = null;
   await prisma.$transaction(async (tx) => {
     await tx.dailyRiskIndex.upsert({
       where: { userId_date: { userId, date: dateOnly(day) } },
-      create: { userId, date: dateOnly(day), score: result.score, band: result.band, components: result.components as Prisma.InputJsonValue, baselineDelta: result.combinedZ, modelVersion: MODEL_VERSION },
-      update: { score: result.score, band: result.band, components: result.components as Prisma.InputJsonValue, baselineDelta: result.combinedZ, modelVersion: MODEL_VERSION },
+      create: { userId, date: dateOnly(day), score: result.score, band: result.band, components: result.components as unknown as Prisma.InputJsonValue, baselineDelta: v1.combinedZ, modelVersion },
+      update: { score: result.score, band: result.band, components: result.components as unknown as Prisma.InputJsonValue, baselineDelta: v1.combinedZ, modelVersion },
     });
     if (result.band === 'high' && createEvents) {
+      // Rules-driven spikes: at most one prompt per day. ML-only highs (a steady, slow drift): at most
+      // one per 7 days, so someone who is struggling steadily isn't nudged every single day.
+      const mlOnly = v1.band !== 'high';
       const existing = await tx.supportEvent.findFirst({
-        where: { userId, trigger: 'high_daily_risk', context: { path: ['date'], equals: day } },
+        where: mlOnly
+          ? { userId, trigger: 'high_daily_risk', createdAt: { gte: addDays(new Date(), -7) } }
+          : { userId, trigger: 'high_daily_risk', context: { path: ['date'], equals: day } },
       });
       if (!existing) {
-        supportEvent = await createSupportEvent(tx, userId, { level: 'extra_support', trigger: 'high_daily_risk' }, { date: day });
+        supportEvent = await createSupportEvent(tx, userId, { level: 'extra_support', trigger: 'high_daily_risk' }, { date: day, model: mlOnly ? modelVersion : 'rules-v1' });
       }
     }
   });

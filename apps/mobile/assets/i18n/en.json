@@ -132,7 +132,8 @@
       "analytics": "Analytics",
       "moderation": "Moderation",
       "models": "Model reports",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "prescriptions": "Prescriptions"
     },
     "privacy": "Admins see aggregated, anonymised data only. No screen shows an individual's journal, chat or answers."
   },
@@ -353,7 +354,8 @@
     "uploads": "Prescriptions you uploaded",
     "upload": "Upload a prescription",
     "waiting": "Waiting for a pharmacist",
-    "reviewed": "Reviewed"
+    "reviewed": "Reviewed",
+    "pharmacistNote": "Pharmacist: “{{note}}”"
   },
   "games": {
     "title": "Calming games",
@@ -403,5 +405,75 @@
     "step": "Last step · 5 quick questions",
     "title": "How have you been lately?",
     "subtitle": "This helps MindPulse support you safely. There are no right or wrong answers."
+  },
+  "monthly": {
+    "title": "Monthly check",
+    "subtitle": "A slightly longer look at the last two weeks — 16 quick questions. It helps you and MindPulse see how things are changing.",
+    "prompt": "Over the last 2 weeks, how often have you been bothered by:",
+    "progress": "Question {{n}} of {{total}}",
+    "notDue": "Your next monthly check is on {{date}}. Daily and weekly check-ins keep things up to date until then.",
+    "start": "Start",
+    "finish": "Finish",
+    "homeTitle": "Your monthly check is ready",
+    "homeBody": "About 3 minutes · 16 questions",
+    "result": {
+      "title": "Thank you for taking the time",
+      "null": "This is your starting point. Next month we can show you how things are changing.",
+      "improving": "Compared with last month, things look like they’re improving. Keep doing what helps.",
+      "stable": "Things look about the same as last month. Small steady steps still count.",
+      "worsening": "This month looks harder than the last one. That’s worth noticing — be gentle with yourself, and support is here if you want it."
+    },
+    "openSupport": "Open support",
+    "backHome": "Back to Today"
+  },
+  "progress": {
+    "title": "Progress",
+    "subtitle": "How things have been — in everyday words, never clinical scores.",
+    "week": "Last 7 days",
+    "month": "Last 30 days",
+    "download": "Download PDF",
+    "downloading": "Preparing…",
+    "routine": "Daily routine",
+    "checkins": "{{n}} check-ins in {{days}} days",
+    "routineTrend": {
+      "improving": "Steadier than the period before",
+      "stable": "About the same as the period before",
+      "worsening": "Less steady than the period before",
+      "none": "Check in on a few more days to see a trend"
+    },
+    "chart": "Routine each day — taller is steadier",
+    "noCheckin": "no check-in",
+    "sleep": "Average sleep: {{n}} hours",
+    "mood": "Usual mood: {{mood}}",
+    "moods": {
+      "very low": "very low",
+      "low": "low",
+      "okay": "okay",
+      "good": "good",
+      "very good": "very good"
+    },
+    "days": "How days felt",
+    "goodStretch": "A good stretch",
+    "steady": "Steady",
+    "tougher": "A tougher day",
+    "daysN": "{{n}} days",
+    "journal": "Journal",
+    "journalN": "{{n}} entries",
+    "games": "Calming games",
+    "gamesN": "{{n}} sessions",
+    "favourite": "Most often: {{name}}",
+    "medicine": "Medicines",
+    "medicineN": "All doses taken on {{taken}} of {{total}} days",
+    "noMedicine": "No reminders set",
+    "monthlyCheck": "Monthly check",
+    "lastResult": "Last result: {{label}}",
+    "verdict": {
+      "improving": "improving",
+      "stable": "steady",
+      "worsening": "a harder month"
+    },
+    "noComparison": "No comparison yet",
+    "nextDue": "Next one: {{date}}",
+    "share": "You can download this summary and choose to share it with a doctor or counsellor."
   }
 }

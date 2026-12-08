@@ -4,13 +4,21 @@ import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 
 import '../../core/i18n.dart';
+import '../../core/realtime.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../checkin/checkin_screen.dart';
+import '../progress/monthly_screen.dart';
 import '../support/emergency_screen.dart';
 
-final riskTodayProvider = FutureProvider.autoDispose<RiskToday?>((ref) => ref.read(apiProvider).risk.getRiskToday());
-final recentDailyProvider = FutureProvider.autoDispose<List<CheckinSummary>>((ref) async => (await ref.read(apiProvider).checkins.listCheckins(kind: 'daily', days: 14)) ?? []);
+final riskTodayProvider = FutureProvider.autoDispose<RiskToday?>((ref) {
+  ref.watch(dataVersionProvider);
+  return ref.read(apiProvider).risk.getRiskToday();
+});
+final recentDailyProvider = FutureProvider.autoDispose<List<CheckinSummary>>((ref) async {
+  ref.watch(dataVersionProvider);
+  return (await ref.read(apiProvider).checkins.listCheckins(kind: 'daily', days: 14)) ?? [];
+});
 
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
@@ -22,6 +30,7 @@ class TodayScreen extends ConsumerWidget {
     final pending = ref.watch(pendingSupportProvider).valueOrNull ?? const [];
     final band = ref.watch(riskTodayProvider).valueOrNull?.band;
     final dailyDone = ref.watch(nextCheckinProvider('daily')).valueOrNull?.due == false;
+    final monthlyDue = ref.watch(assessmentsDueProvider).valueOrNull?.due == true;
     final hour = DateTime.now().hour;
     final greeting = hour < 12 ? t('dashboard.morning') : hour < 17 ? t('dashboard.afternoon') : t('dashboard.evening');
 
@@ -40,6 +49,7 @@ class TodayScreen extends ConsumerWidget {
         ref.invalidate(riskTodayProvider);
         ref.invalidate(nextCheckinProvider);
         ref.invalidate(recentDailyProvider);
+        ref.invalidate(assessmentsDueProvider);
       },
       child: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 100), children: [
         Text(greeting, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
@@ -88,6 +98,20 @@ class TodayScreen extends ConsumerWidget {
             ),
           ),
         ),
+        if (monthlyDue)
+          Card(
+            color: MpColors.sageLight,
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              title: Text(t('monthly.homeTitle'), style: const TextStyle(fontWeight: FontWeight.w600, color: MpColors.sage)),
+              subtitle: Text(t('monthly.homeBody')),
+              trailing: FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 18)),
+                onPressed: () => context.push('/monthly'),
+                child: Text(t('monthly.start')),
+              ),
+            ),
+          ),
         const SizedBox(height: 8),
         Text(t('dashboard.quick'), style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
@@ -103,6 +127,8 @@ class TodayScreen extends ConsumerWidget {
             _QuickTile(icon: Icons.spa_outlined, tint: const Color(0xFFEAF5F1), label: t('dashboard.quickItems.games'), onTap: () => context.go('/games')),
             _QuickTile(icon: Icons.lock_outline, tint: MpColors.roseLight, label: t('dashboard.quickItems.safebox'), onTap: () => context.go('/safebox')),
             _QuickTile(icon: Icons.check_circle_outline, tint: const Color(0xFFF4EFE6), label: t('checkin.weeklyTitle'), onTap: () => context.go('/checkin?kind=weekly')),
+            _QuickTile(icon: Icons.insights_outlined, tint: MpColors.sageLight, label: t('progress.title'), onTap: () => context.push('/progress')),
+            _QuickTile(icon: Icons.event_note_outlined, tint: const Color(0xFFEAF5F1), label: t('monthly.title'), onTap: () => context.push('/monthly')),
           ],
         ),
       ]),

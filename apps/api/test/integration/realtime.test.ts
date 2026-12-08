@@ -1,0 +1,72 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import http from 'http';
+import type { AddressInfo } from 'net';
+import type { Prisma } from '@prisma/client';
+import { io as connect, type Socket } from 'socket.io-client';
+import { prisma } from '../../src/lib/prisma';
+import { attachRealtime } from '../../src/lib/realtime';
+import { QUESTION_SETS } from '../../prisma/seed-data';
+import { app, registerPatient, resetDb } from '../helpers';
+import request from 'supertest';
+
+let server: http.Server;
+let url: string;
+const sockets: Socket[] = [];
+
+beforeAll(async () => {
+  await resetDb();
+  for (const s of QUESTION_SETS.filter((q) => q.type === 'daily')) {
+    await prisma.questionSet.create({
+      data: {
+        type: s.type, version: 1, isActive: true,
+        questions: { create: s.questions.map((q, i) => ({ order: i + 1, key: q.key, text: q.text, answerType: q.answerType, options: (q.options ?? undefined) as Prisma.InputJsonValue | undefined })) },
+      },
+    });
+  }
+  server = http.createServer(app);
+  attachRealtime(server);
+  await new Promise<void>((r) => server.listen(0, r));
+  url = `http://localhost:${(server.address() as AddressInfo).port}`;
+});
+afterAll(async () => {
+  sockets.forEach((s) => s.close());
+  await new Promise((r) => server.close(r));
+  await prisma.$disconnect();
+});
+
+function open(token: string) {
+  const s = connect(url, { path: '/socket.io', auth: { token }, transports: ['websocket'], reconnection: false });
+  sockets.push(s);
+  return s;
+}
+
+describe('realtime sync (Socket.IO, room user:{id})', () => {
+  it('a check-in saved from one client reaches the same user’s other client — and nobody else', async () => {
+    const a = await registerPatient();
+    const b = await registerPatient();
+    await prisma.patientProfile.updateMany({ where: { userId: { in: [a.user.id, b.user.id] } }, data: { onboardedAt: new Date() } });
+    const phone = open(a.accessToken);
+    const other = open(b.accessToken);
+    await Promise.all([phone, other].map((s) => new Promise<void>((r) => s.on('connect', () => r()))));
+    const otherEvents: unknown[] = [];
+    other.on('data.changed', (e) => otherEvents.push(e));
+
+    const got = new Promise<{ topic: string }>((r) => phone.on('data.changed', r));
+    // "Web" client writes over plain HTTP.
+    const set = (await request(url).get('/api/v1/question-sets/daily/active').set('Authorization', `Bearer ${a.accessToken}`)).body;
+    const values: Record<string, unknown> = { sleep_hours: 7, mood: 4, meals: 'yes', activity: 'some', contact: true };
+    const res = await request(url).post('/api/v1/checkins').set('Authorization', `Bearer ${a.accessToken}`)
+      .send({ kind: 'daily', source: 'web', setId: set.id, answers: set.questions.map((q: { id: string; key: string }) => ({ questionId: q.id, value: values[q.key] })) });
+    expect(res.status).toBe(201);
+    expect((await got).topic).toBe('checkins');
+    await new Promise((r) => setTimeout(r, 200));
+    expect(otherEvents).toHaveLength(0);
+  });
+
+  it('refuses a socket without a valid token; /realtime reports it enabled', async () => {
+    const bad = open('not-a-token');
+    const err = await new Promise<Error>((r) => bad.on('connect_error', r));
+    expect(err.message).toBe('unauthorized');
+    expect((await request(url).get('/api/v1/realtime')).body).toMatchObject({ enabled: true, event: 'data.changed' });
+  });
+});

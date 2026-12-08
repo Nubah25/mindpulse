@@ -8,12 +8,13 @@ import { HttpError } from './errors';
 
 export function signAccessToken(user: { id: string; role: Role }) {
   return jwt.sign({ sub: user.id, role: user.role }, env.JWT_SECRET, {
+    algorithm: 'HS256',
     expiresIn: env.ACCESS_TOKEN_TTL as jwt.SignOptions['expiresIn'],
   });
 }
 
 export function verifyAccessToken(token: string) {
-  const p = jwt.verify(token, env.JWT_SECRET) as jwt.JwtPayload;
+  const p = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as jwt.JwtPayload;
   return { id: p.sub as string, role: p.role as Role };
 }
 

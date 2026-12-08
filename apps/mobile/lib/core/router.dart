@@ -13,6 +13,8 @@ import '../features/games/games_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/home/today_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
+import '../features/progress/monthly_screen.dart';
+import '../features/progress/progress_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/support/emergency_screen.dart';
 import 'session.dart';
@@ -50,6 +52,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/support',
         pageBuilder: (_, state) => MaterialPage(fullscreenDialog: true, child: EmergencyScreen(eventId: state.uri.queryParameters['event'])),
       ),
+      GoRoute(path: '/progress', builder: (_, __) => const ProgressScreen()),
+      GoRoute(path: '/monthly', builder: (_, __) => const MonthlyScreen()),
       GoRoute(path: '/games/:id', pageBuilder: (_, state) => MaterialPage(fullscreenDialog: true, child: PlayGameScreen(gameId: state.pathParameters['id']!))),
       ShellRoute(
         builder: (_, state, child) => HomeShell(location: state.matchedLocation, child: child),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/i18n.dart';
+import '../../core/realtime.dart';
 import '../../core/session.dart';
 
 class HomeShell extends ConsumerWidget {
@@ -22,6 +23,7 @@ class HomeShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
+    ref.watch(realtimeProvider); // keeps this user's socket open while the app shell is showing
     final index = _tabs.indexWhere((tab) => location.startsWith(tab.$1)).clamp(0, _tabs.length - 1);
     return Scaffold(
       body: SafeArea(child: child),

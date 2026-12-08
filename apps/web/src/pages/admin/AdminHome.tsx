@@ -4,14 +4,14 @@ import { useAuth } from '../../auth/AuthContext';
 import { Card } from '../../components/ui';
 
 const SECTIONS = [
-  ['questions', 'Versioned editor — edits create a new version and never change past answers.', 5],
+  ['questions', 'Versioned editor — edits create a new version and never change past answers.', 0],
   ['games', 'Thought clouds, cue cards, quests, stories and scenarios for the 10 games.', 0],
   ['medicine', 'Draft → in review → approved. Only a pharmacist reviewer can approve.', 0],
   ['crisis', 'English and Bangla crisis phrases; helplines per country (verify numbers).', 0],
-  ['analytics', 'Active users, check-in completion, risk bands, game and chat usage (k ≥ 10).', 6],
-  ['moderation', 'Flagged content, redacted by default; every reveal is audit-logged.', 6],
-  ['models', 'Risk model versions and validation metrics.', 6],
-  ['audit', 'Who changed what, and every access to sensitive data.', 6],
+  ['analytics', 'Active users, check-in completion, risk bands, game and chat usage (k ≥ 10).', 0],
+  ['moderation', 'Flagged content, redacted by default; every reveal is audit-logged.', 0],
+  ['models', 'Risk model versions and validation metrics.', 0],
+  ['audit', 'Who changed what, and every access to sensitive data.', 0],
 ] as const;
 
 const REVIEWER_SECTIONS = [

@@ -187,8 +187,26 @@ class ApiClient {
           return Adherence.fromJson(value);
         case 'AdherenceDaysInner':
           return AdherenceDaysInner.fromJson(value);
+        case 'AdminCreateQuestionSetVersion201Response':
+          return AdminCreateQuestionSetVersion201Response.fromJson(value);
+        case 'AdminQuestion':
+          return AdminQuestion.fromJson(value);
+        case 'AdminQuestionSet':
+          return AdminQuestionSet.fromJson(value);
+        case 'AdminResolveFlagRequest':
+          return AdminResolveFlagRequest.fromJson(value);
+        case 'AdminRevealFlag200Response':
+          return AdminRevealFlag200Response.fromJson(value);
+        case 'AdminRevealFlagRequest':
+          return AdminRevealFlagRequest.fromJson(value);
         case 'AdminUpdateGameConfigRequest':
           return AdminUpdateGameConfigRequest.fromJson(value);
+        case 'Analytics':
+          return Analytics.fromJson(value);
+        case 'AnalyticsPeriod':
+          return AnalyticsPeriod.fromJson(value);
+        case 'AnalyticsWeek':
+          return AnalyticsWeek.fromJson(value);
         case 'AssessmentPart':
           return AssessmentPart.fromJson(value);
         case 'AssessmentResult':
@@ -199,6 +217,10 @@ class ApiClient {
           return AssessmentSummary.fromJson(value);
         case 'AssessmentsDue':
           return AssessmentsDue.fromJson(value);
+        case 'AuditLogEntry':
+          return AuditLogEntry.fromJson(value);
+        case 'AuditLogPage':
+          return AuditLogPage.fromJson(value);
         case 'AuthResponse':
           return AuthResponse.fromJson(value);
         case 'AuthResponseUser':
@@ -207,6 +229,8 @@ class ApiClient {
           return ChatMessage.fromJson(value);
         case 'ChatReply':
           return ChatReply.fromJson(value);
+        case 'ChatbotVolume':
+          return ChatbotVolume.fromJson(value);
         case 'CheckinNext':
           return CheckinNext.fromJson(value);
         case 'CheckinResult':
@@ -253,6 +277,10 @@ class ApiClient {
           return GameSessionResult.fromJson(value);
         case 'GameSessionResultSession':
           return GameSessionResultSession.fromJson(value);
+        case 'GameUsage':
+          return GameUsage.fromJson(value);
+        case 'GetRealtimeInfo200Response':
+          return GetRealtimeInfo200Response.fromJson(value);
         case 'Helpline':
           return Helpline.fromJson(value);
         case 'HelplineInput':
@@ -281,6 +309,14 @@ class ApiClient {
           return MedicineSuggestion.fromJson(value);
         case 'MedicineToday':
           return MedicineToday.fromJson(value);
+        case 'ModelReport':
+          return ModelReport.fromJson(value);
+        case 'ModelReports':
+          return ModelReports.fromJson(value);
+        case 'ModelReportsUsageInner':
+          return ModelReportsUsageInner.fromJson(value);
+        case 'ModerationFlag':
+          return ModerationFlag.fromJson(value);
         case 'OnboardingRequest':
           return OnboardingRequest.fromJson(value);
         case 'OnboardingRequestBaseline':
@@ -307,6 +343,12 @@ class ApiClient {
           return Question.fromJson(value);
         case 'QuestionSet':
           return QuestionSet.fromJson(value);
+        case 'QuestionSetVersionRequest':
+          return QuestionSetVersionRequest.fromJson(value);
+        case 'QuestionSetVersionRequestQuestionsInner':
+          return QuestionSetVersionRequestQuestionsInner.fromJson(value);
+        case 'QuestionSetVersionRequestQuestionsInnerOptionsInner':
+          return QuestionSetVersionRequestQuestionsInnerOptionsInner.fromJson(value);
         case 'Refresh200Response':
           return Refresh200Response.fromJson(value);
         case 'RefreshRequest':
@@ -339,6 +381,8 @@ class ApiClient {
           return ReviewPrescription200Response.fromJson(value);
         case 'ReviewPrescriptionRequest':
           return ReviewPrescriptionRequest.fromJson(value);
+        case 'RiskBandCounts':
+          return RiskBandCounts.fromJson(value);
         case 'RiskDay':
           return RiskDay.fromJson(value);
         case 'RiskToday':
