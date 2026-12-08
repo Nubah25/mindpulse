@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/i18n.dart';
 import '../../core/realtime.dart';
+import '../medicine/medicine_screen.dart';
 import '../../core/session.dart';
 
 class HomeShell extends ConsumerWidget {
@@ -24,6 +25,7 @@ class HomeShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     ref.watch(realtimeProvider); // keeps this user's socket open while the app shell is showing
+    ref.watch(doseReminderSyncProvider); // phone-side dose reminders follow the person's medicines
     final index = _tabs.indexWhere((tab) => location.startsWith(tab.$1)).clamp(0, _tabs.length - 1);
     return Scaffold(
       body: SafeArea(child: child),

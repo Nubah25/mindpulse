@@ -50,8 +50,11 @@ export function zonedTime(day: string, hhmm: string, tz: string) {
   return new Date(Date.UTC(Y, M - 1, D, h, m) - offset);
 }
 
-/** Make sure a reminder row exists for every active dose between two local dates; mark past pending ones missed. */
-async function ensureReminders(userId: string, tz: string, fromYmd: string, toYmd: string) {
+/** A dose not answered within this long after its time counts as missed (spec §10). */
+export const MISSED_AFTER_MS = 2 * 3_600_000;
+
+/** Make sure a reminder row exists for every active dose between two local dates; mark old pending ones missed. */
+export async function ensureReminders(userId: string, tz: string, fromYmd: string, toYmd: string) {
   const rx = await prisma.userPrescription.findMany({ where: { userId, active: true } });
   const rows: Prisma.MedicineReminderCreateManyInput[] = [];
   for (const p of rx) {
@@ -61,9 +64,8 @@ async function ensureReminders(userId: string, tz: string, fromYmd: string, toYm
     }
   }
   if (rows.length) await prisma.medicineReminder.createMany({ data: rows, skipDuplicates: true });
-  const today = localParts(tz).date;
   await prisma.medicineReminder.updateMany({
-    where: { status: 'pending', scheduledFor: { lt: zonedTime(today, '00:00', tz) }, prescription: { userId } },
+    where: { status: 'pending', scheduledFor: { lt: new Date(Date.now() - MISSED_AFTER_MS) }, prescription: { userId } },
     data: { status: 'missed' },
   });
 }

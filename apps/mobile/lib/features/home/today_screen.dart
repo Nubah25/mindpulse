@@ -127,6 +127,7 @@ class TodayScreen extends ConsumerWidget {
             _QuickTile(icon: Icons.spa_outlined, tint: const Color(0xFFEAF5F1), label: t('dashboard.quickItems.games'), onTap: () => context.go('/games')),
             _QuickTile(icon: Icons.lock_outline, tint: MpColors.roseLight, label: t('dashboard.quickItems.safebox'), onTap: () => context.go('/safebox')),
             _QuickTile(icon: Icons.check_circle_outline, tint: const Color(0xFFF4EFE6), label: t('checkin.weeklyTitle'), onTap: () => context.go('/checkin?kind=weekly')),
+            _QuickTile(icon: Icons.medication_outlined, tint: MpColors.roseLight, label: t('medicine.title'), onTap: () => context.push('/medicine')),
             _QuickTile(icon: Icons.insights_outlined, tint: MpColors.sageLight, label: t('progress.title'), onTap: () => context.push('/progress')),
             _QuickTile(icon: Icons.event_note_outlined, tint: const Color(0xFFEAF5F1), label: t('monthly.title'), onTap: () => context.push('/monthly')),
           ],

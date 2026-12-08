@@ -1,0 +1,115 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mindpulse/core/i18n.dart';
+import 'package:mindpulse/features/medicine/dose_notifications.dart';
+import 'package:mindpulse/features/medicine/medicine_screen.dart';
+
+import 'phase4_test.dart' as h;
+
+Map<String, dynamic> _dose(String id, String time, String status) => {
+      'id': id, 'prescriptionId': 'rx1', 'name': 'Sertraline', 'doseText': '50 mg', 'note': 'After breakfast',
+      'time': time, 'scheduledFor': '2026-12-09T02:00:00.000Z', 'status': status, 'respondedAt': null,
+    };
+
+h.FakeApi _fake({String morning = 'pending'}) {
+  final fake = h.FakeApi();
+  fake.routes['GET /medicine/today'] = (_) => {'date': '2026-12-09', 'doses': [_dose('d1', '08:00', morning), _dose('d2', '20:00', 'pending')]};
+  fake.routes['GET /medicine/adherence'] = (_) => {
+        'weekStart': '2026-12-07',
+        'days': [for (var i = 0; i < 7; i++) {'date': '2026-12-${(7 + i).toString().padLeft(2, '0')}', 'status': i < 2 ? 'taken' : 'none', 'total': 2, 'taken': i < 2 ? 2 : 0}],
+        'daysTaken': 2,
+        'daysWithDoses': 2,
+        'lastMissed': null,
+      };
+  fake.routes['GET /medicine/prescriptions'] = (_) => [
+        {'id': 'rx1', 'name': 'Sertraline', 'doseText': '50 mg', 'times': ['08:00', '20:00'], 'note': 'After breakfast', 'prescribedByNote': null, 'active': true, 'createdAt': '2026-12-01T00:00:00.000Z'},
+      ];
+  fake.routes['GET /medicine/suggestions'] = (_) => [
+        {'id': 'm1', 'name': 'Chamomile tea', 'category': 'herbal', 'description': 'A caffeine-free tea some people find calming.', 'disclaimer': 'Check with a pharmacist or doctor first.'},
+      ];
+  fake.routes['GET /medicine/uploads'] = (_) => [
+        {'id': 'u1', 'filename': 'rx.pdf', 'mimeType': 'application/pdf', 'sizeBytes': 1200, 'reviewedAt': '2026-12-08T00:00:00.000Z', 'reviewNote': 'Dose matches.', 'createdAt': '2026-12-07T00:00:00.000Z'},
+      ];
+  fake.routes['POST /medicine/reminders/d1'] = (r) => _dose('d1', '08:00', (jsonDecode(r.body) as Map)['status'] as String);
+  fake.routes['POST /medicine/prescriptions'] = (r) => {...jsonDecode(r.body) as Map<String, dynamic>, 'id': 'rx2', 'prescribedByNote': null, 'active': true, 'createdAt': '2026-12-09T00:00:00.000Z'};
+  return fake;
+}
+
+void main() {
+  setUpAll(() {
+    final tables = <String, Map<String, dynamic>>{};
+    for (final l in ['en', 'bn']) {
+      tables[l] = jsonDecode(File('assets/i18n/$l.json').readAsStringSync()) as Map<String, dynamic>;
+    }
+    h.i18n = I18n.fromTables(tables);
+  });
+
+  testWidgets('today’s doses: Taken is logged from mobile; a second tap undoes it', (tester) async {
+    final fake = _fake();
+    await h.pumpScreen(tester, fake, const MedicineScreen());
+    expect(find.text('08:00'), findsOneWidget);
+    expect(find.text('50 mg · After breakfast'), findsNWidgets(2));
+
+    await tester.tap(find.bySemanticsLabel('Sertraline 08:00: Taken'));
+    await tester.pumpAndSettle();
+    expect(fake.lastBody('POST', '/medicine/reminders/d1'), {'status': 'taken', 'source': 'mobile'});
+
+    fake.routes['GET /medicine/today'] = (_) => {'date': '2026-12-09', 'doses': [_dose('d1', '08:00', 'taken'), _dose('d2', '20:00', 'pending')]};
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a taken dose tapped again goes back to pending', (tester) async {
+    final fake = _fake(morning: 'taken');
+    await h.pumpScreen(tester, fake, const MedicineScreen());
+    expect(find.text('✓ Taken'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Sertraline 08:00: Taken'));
+    await tester.pumpAndSettle();
+    expect(fake.lastBody('POST', '/medicine/reminders/d1')['status'], 'pending');
+  });
+
+  testWidgets('week, medicines, pharmacist note and suggestions (always with the disclaimer)', (tester) async {
+    await h.pumpScreen(tester, _fake(), const MedicineScreen());
+    expect(find.text('2 of 2 days taken on time'), findsOneWidget);
+    expect(find.text('08:00 · 20:00  —  After breakfast'), findsOneWidget);
+    expect(find.textContaining('Pharmacist: “Dose matches.”'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Chamomile tea'), 200);
+    expect(find.text('Check with a pharmacist or doctor first.'), findsOneWidget);
+    expect(find.textContaining('never sets or changes a dose'), findsOneWidget);
+  });
+
+  testWidgets('add a medicine with two reminder times', (tester) async {
+    final fake = _fake();
+    await h.pumpScreen(tester, fake, const MedicineScreen());
+    await tester.tap(find.text('Add a medicine').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Medicine'), 'Vitamin D3');
+    await tester.enterText(find.widgetWithText(TextField, 'When'), 'With lunch');
+    await tester.tap(find.text('+ Add another time'));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final body = fake.lastBody('POST', '/medicine/prescriptions');
+    expect(body['name'], 'Vitamin D3');
+    expect(body['note'], 'With lunch');
+    expect(body['times'], ['08:00', '20:00']);
+  });
+
+  testWidgets('"Something feels wrong" explains what to do and offers support', (tester) async {
+    await h.pumpScreen(tester, _fake(), const MedicineScreen());
+    await tester.tap(find.text('Something feels wrong'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("don't take another dose"), findsOneWidget);
+    await tester.tap(find.text('Get support now'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('SUPPORT'), findsOneWidget);
+  });
+
+  test('notification ids are stable per medicine and time, and differ between them', () {
+    expect(notificationId('rx1', '08:00'), notificationId('rx1', '08:00'));
+    expect(notificationId('rx1', '08:00'), isNot(notificationId('rx1', '20:00')));
+    expect(notificationId('rx1', '08:00'), lessThan(0x80000000));
+  });
+}

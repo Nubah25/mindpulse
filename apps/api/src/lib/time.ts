@@ -3,13 +3,13 @@ export function localParts(tz: string, at: Date = new Date()) {
   let parts: Intl.DateTimeFormatPart[];
   try {
     parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+      timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
     }).formatToParts(at);
   } catch {
     return localParts('Asia/Dhaka', at);
   }
   const get = (t: string) => parts.find((p) => p.type === t)!.value;
-  return { hour: Number(get('hour')), date: `${get('year')}-${get('month')}-${get('day')}` };
+  return { hour: Number(get('hour')), minute: Number(get('minute')), date: `${get('year')}-${get('month')}-${get('day')}` };
 }
 
 /** A YYYY-MM-DD string as a UTC-midnight Date (how @db.Date columns are stored). */
