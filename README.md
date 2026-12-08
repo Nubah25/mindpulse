@@ -50,6 +50,7 @@ on focus).
 | 4 (wk 7–8) | Voice journal, Safe Box, check-ins with escalation | **done** (web + mobile; mobile tested with widget tests and in a browser preview, not yet on a phone) |
 | 5 (wk 9–10) | Medicine workflow, reminders, monthly assessments, reports/PDF | **done** (two-person medicine approval, pharmacist prescription queue, monthly PHQ-9/GAD-7, Progress + PDF on web and mobile) |
 | 6 (wk 11–12) | ML risk v2, analytics, realtime, full test suite, security pass | **done** (scikit-learn risk model v2 with rules-v1 fallback, admin analytics/moderation/model reports/audit log/question-set editor, Socket.IO sync between phone and web, cross-platform + security tests) |
+| 7 (wrap-up) | Definition of done: medicine on mobile, reminder jobs, push | **done** (mobile Medicine screen with Taken/Skipped, phone-side dose reminders with action buttons, 15-minute reminder jobs, FCM HTTP v1 sender — needs your Firebase keys to deliver) |
 
 ## Setup
 
@@ -94,6 +95,20 @@ Mobile: see [apps/mobile/README.md](apps/mobile/README.md).
 `npm run gen:api` regenerates the TypeScript types (web) and the Dart client
 (`packages/api-contract/dart`, used by mobile) from `packages/api-contract/openapi.yaml`.
 Shared strings: edit `apps/web/src/i18n/*.json`, then `npm run sync:i18n`.
+
+### Reminders and push notifications
+
+- **On the phone (always on).** Each medicine's reminder times are scheduled as local notifications on the
+  device, with **Taken** and **Skipped** buttons that are logged to the API (`source: mobile`). They work
+  offline and with any hosting, and follow edits made on the web.
+- **From the server (spec §10).** The long-running API (`npm run dev` / `start` / Docker) runs a job every
+  15 minutes: it pushes each medicine dose when it's due and marks it *missed* if nobody answers within 2
+  hours; nudges a daily check-in at 20:00 local if it isn't done; and announces the weekly / monthly check at
+  10:00 local on the day it becomes due (then weekly while it's open — never daily). Vercel can't run these
+  timers, so on the hosted demo the phone's own reminders do the work.
+- **FCM delivery** needs a Firebase project: set `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` and `FCM_PRIVATE_KEY`
+  (from *Project settings → Service accounts → Generate new private key*). Without them pushes are a dry run.
+  The app registers its token with `POST /devices` once Firebase is added to the mobile app.
 
 ### Gemini (AI companion)
 

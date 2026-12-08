@@ -12,6 +12,7 @@ import '../features/safebox/safebox_screen.dart';
 import '../features/games/games_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/home/today_screen.dart';
+import '../features/medicine/medicine_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/progress/monthly_screen.dart';
 import '../features/progress/progress_screen.dart';
@@ -52,6 +53,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/support',
         pageBuilder: (_, state) => MaterialPage(fullscreenDialog: true, child: EmergencyScreen(eventId: state.uri.queryParameters['event'])),
       ),
+      GoRoute(path: '/medicine', builder: (_, __) => const MedicineScreen()),
       GoRoute(path: '/progress', builder: (_, __) => const ProgressScreen()),
       GoRoute(path: '/monthly', builder: (_, __) => const MonthlyScreen()),
       GoRoute(path: '/games/:id', pageBuilder: (_, state) => MaterialPage(fullscreenDialog: true, child: PlayGameScreen(gameId: state.pathParameters['id']!))),

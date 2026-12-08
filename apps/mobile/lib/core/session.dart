@@ -44,6 +44,7 @@ class Api {
     journal = JournalApi(client);
     safebox = SafeboxApi(client);
     assessments = AssessmentsApi(client);
+    medicine = MedicineApi(client);
     realtime = RealtimeApi(client);
   }
 
@@ -60,6 +61,7 @@ class Api {
   late final JournalApi journal;
   late final SafeboxApi safebox;
   late final AssessmentsApi assessments;
+  late final MedicineApi medicine;
   late final RealtimeApi realtime;
 
   /// A current access token (refreshing first if needed) — for the realtime socket handshake.
