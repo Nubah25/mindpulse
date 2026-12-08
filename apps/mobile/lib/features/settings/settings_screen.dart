@@ -5,6 +5,8 @@ import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../medicine/dose_notifications.dart';
+import '../safebox/safebox_store.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -54,6 +56,84 @@ class SettingsScreen extends ConsumerWidget {
         onPressed: () => ref.read(sessionProvider.notifier).signOut(),
         child: Text(t('common.signOut')),
       ),
+      const SizedBox(height: 24),
+      const _DeleteAccount(),
     ]);
+  }
+}
+
+/// "Delete my data" (spec §9.5): password + typed confirmation. Removes everything on the server,
+/// then the Safe Box and dose reminders on this phone.
+class _DeleteAccount extends ConsumerStatefulWidget {
+  const _DeleteAccount();
+
+  @override
+  ConsumerState<_DeleteAccount> createState() => _DeleteAccountState();
+}
+
+class _DeleteAccountState extends ConsumerState<_DeleteAccount> {
+  final _password = TextEditingController();
+  final _typed = TextEditingController();
+  bool _open = false, _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _typed.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    final t = ref.read(tProvider);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(sessionProvider.notifier).deleteAccount(_password.text);
+      // Server data is gone; now this device's private copies.
+      await ref.read(safeboxStoreProvider).clear();
+      await ref.read(doseNotifierProvider).clear();
+    } catch (e) {
+      if (mounted) setState(() => _error = friendlyError(e, t('common.error')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    final ready = _password.text.isNotEmpty && _typed.text.trim() == t('settings.deleteWord');
+    return Card(
+      color: MpColors.roseLight,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(t('settings.deleteAccount'), style: const TextStyle(color: MpColors.rose, fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 6),
+          Text(t('settings.deleteBody')),
+          const SizedBox(height: 4),
+          Text(t('settings.deletePhoneNote'), style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 12),
+          if (!_open)
+            OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: MpColors.rose), onPressed: () => setState(() => _open = true), child: Text('${t('settings.deleteAccount')}…'))
+          else ...[
+            TextField(controller: _password, obscureText: true, decoration: InputDecoration(labelText: t('settings.deletePassword')), onChanged: (_) => setState(() {})),
+            const SizedBox(height: 8),
+            TextField(controller: _typed, autocorrect: false, decoration: InputDecoration(labelText: t('settings.deleteType')), onChanged: (_) => setState(() {})),
+            if (_error != null) ...[const SizedBox(height: 8), ErrorBanner(_error!)],
+            const SizedBox(height: 12),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: MpColors.rose),
+              onPressed: ready && !_busy ? _delete : null,
+              child: Text(_busy ? t('settings.deleting') : t('settings.deleteButton')),
+            ),
+            TextButton(onPressed: _busy ? null : () => setState(() => _open = false), child: Text(t('common.cancel'))),
+          ],
+        ]),
+      ),
+    );
   }
 }

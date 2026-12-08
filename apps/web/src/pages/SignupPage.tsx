@@ -17,7 +17,7 @@ const schema = z
     age: z.preprocess(
       (v) => (v === '' || v == null ? undefined : Number(v)),
       z
-        .number({ required_error: 'Enter your age as a number', invalid_type_error: 'Enter your age as a number' })
+        .number({ error: 'Enter your age as a number' })
         .int('Age must be a whole number')
         .positive('Age must be a positive number')
         .min(13, 'You must be at least 13')
@@ -38,7 +38,7 @@ const schema = z
       )
       .min(1, 'Add at least one emergency contact'),
     medications: z.array(z.object({ name: z.string().trim().max(120) })),
-    acceptedDisclaimer: z.literal(true, { errorMap: () => ({ message: 'Please read and accept this to continue' }) }),
+    acceptedDisclaimer: z.literal(true, { error: 'Please read and accept this to continue' }),
   })
   .refine((v) => !v.bedtime === !v.wakeTime, { message: 'Add both bedtime and wake-up time, or leave both empty', path: ['wakeTime'] });
 type FormIn = z.input<typeof schema>;

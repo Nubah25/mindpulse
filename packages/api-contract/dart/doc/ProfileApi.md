@@ -9,10 +9,59 @@ All URIs are relative to *http://localhost:4000/api/v1*
 
 Method | HTTP request | Description
 ------------- | ------------- | -------------
+[**deleteMyAccount**](ProfileApi.md#deletemyaccount) | **DELETE** /me/account | 
 [**getProfile**](ProfileApi.md#getprofile) | **GET** /me/profile | 
 [**submitOnboarding**](ProfileApi.md#submitonboarding) | **POST** /me/onboarding | 
 [**updateProfile**](ProfileApi.md#updateprofile) | **PUT** /me/profile | 
 
+
+# **deleteMyAccount**
+> deleteMyAccount(deleteMyAccountRequest)
+
+
+
+\"Delete my data\" (spec §9.5). Patients only; needs the password again. Permanently removes the account and every row about the person in one transaction. The audit log records only that an account was deleted, under a one-way pseudonym.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = ProfileApi();
+final deleteMyAccountRequest = DeleteMyAccountRequest(); // DeleteMyAccountRequest | 
+
+try {
+    api_instance.deleteMyAccount(deleteMyAccountRequest);
+} catch (e) {
+    print('Exception when calling ProfileApi->deleteMyAccount: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **deleteMyAccountRequest** | [**DeleteMyAccountRequest**](DeleteMyAccountRequest.md)|  | 
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **getProfile**
 > Me getProfile()

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { api, call } from '../../api/client';
+import { useNavigate } from 'react-router-dom';
+import { api, call, tokens } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
-import { Card, Choice, Disclaimer, ErrorText } from '../../components/ui';
+import { Button, Card, Choice, Disclaimer, ErrorText, Field, Input } from '../../components/ui';
 import { applyTheme, getTheme, type Theme } from '../../components/theme';
 
 export function Settings() {
@@ -38,7 +39,49 @@ export function Settings() {
         </div>
       </Card>
       <ErrorText error={save.error} />
+      <DeleteAccount />
       <Disclaimer />
     </div>
+  );
+}
+
+/** "Delete my data" (spec §9.5): password + typed confirmation, then everything is removed. */
+function DeleteAccount() {
+  const { t } = useTranslation();
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [typed, setTyped] = useState('');
+  const del = useMutation({
+    mutationFn: () => call(api.DELETE('/me/account', { body: { password } })),
+    onSuccess: () => {
+      // The sign-in guard redirects as soon as the session ends, so leave the note where it can't be lost.
+      sessionStorage.setItem('mp.accountDeleted', '1');
+      tokens.clear();
+      nav('/login', { replace: true });
+    },
+  });
+  return (
+    <Card className="space-y-3 ring-rose-100">
+      <h2 className="font-semibold text-rose-700">{t('settings.deleteAccount')}</h2>
+      <p className="text-sm text-ink-700 dark:text-sand-200">{t('settings.deleteBody')}</p>
+      <p className="text-sm text-ink-500">{t('settings.deletePhoneNote')}</p>
+      {!open ? (
+        <Button variant="secondary" onClick={() => setOpen(true)}>{t('settings.deleteAccount')}…</Button>
+      ) : (
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); del.mutate(); }}>
+          <Field label={t('settings.deletePassword')} htmlFor="del-pw"><Input id="del-pw" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+          <Field label={t('settings.deleteType')} htmlFor="del-type"><Input id="del-type" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} /></Field>
+          <ErrorText error={del.error} />
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={!password || typed.trim() !== t('settings.deleteWord') || del.isPending}
+              className="min-h-12 rounded-2xl bg-rose-700 px-5 font-medium text-white disabled:opacity-50">
+              {del.isPending ? t('settings.deleting') : t('settings.deleteButton')}
+            </button>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
+          </div>
+        </form>
+      )}
+    </Card>
   );
 }

@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mindpulse/core/i18n.dart';
 import 'package:mindpulse/features/medicine/dose_notifications.dart';
 import 'package:mindpulse/features/medicine/medicine_screen.dart';
+import 'package:mindpulse/features/safebox/safebox_store.dart';
+import 'package:mindpulse/features/settings/settings_screen.dart';
 
 import 'phase4_test.dart' as h;
 
@@ -111,5 +113,30 @@ void main() {
     expect(notificationId('rx1', '08:00'), notificationId('rx1', '08:00'));
     expect(notificationId('rx1', '08:00'), isNot(notificationId('rx1', '20:00')));
     expect(notificationId('rx1', '08:00'), lessThan(0x80000000));
+  });
+
+  testWidgets('delete my data: needs password + DELETE, then clears the phone’s Safe Box', (tester) async {
+    final fake = h.FakeApi();
+    fake.routes['DELETE /me/account'] = (_) => null;
+    final store = MemorySafeboxStore();
+    await store.put(SafeboxEntry(id: 's1', kind: 'note', title: 'A good day', createdAt: DateTime(2026, 12, 1), text: 'private'));
+    await h.pumpScreen(tester, fake, const SettingsScreen(), store: store);
+
+    await tester.scrollUntilVisible(find.text('Delete my data…'), 200);
+    await tester.tap(find.text('Delete my data…'));
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(FilledButton, 'Delete my data permanently');
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, 'Your password'), 'Passw0rd!x');
+    await tester.enterText(find.widgetWithText(TextField, 'Type DELETE to confirm'), 'delete');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(button).onPressed, isNull); // must be exactly DELETE
+    await tester.enterText(find.widgetWithText(TextField, 'Type DELETE to confirm'), 'DELETE');
+    await tester.pump();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(fake.lastBody('DELETE', '/me/account'), {'password': 'Passw0rd!x'});
+    expect(await store.list(), isEmpty);
   });
 }

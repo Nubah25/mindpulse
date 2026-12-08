@@ -62,6 +62,12 @@ docker compose -f infra/docker-compose.yml up --build
 docker compose -f infra/docker-compose.yml exec api npx tsx prisma/seed.ts
 ```
 
+That starts Postgres, Redis, the AI service (`:8000`), the API (`:4000`, with the reminder jobs and realtime
+sync) and the web portal on **http://localhost:5173** (nginx serves the build and proxies `/api` and the
+realtime socket, so it's all one origin). Generate `ENCRYPTION_KEY` with
+`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. CI builds and starts this whole
+stack on every push. Point the phone at it with `--dart-define=API_BASE_URL=http://<your-pc-ip>:4000/api/v1`.
+
 ### Without Docker (Windows/macOS/Linux)
 
 `embedded-postgres` runs a real PostgreSQL server from npm:
@@ -143,6 +149,31 @@ anything). Production secrets (`JWT_SECRET`, `JWT_REFRESH_SECRET`, `ENCRYPTION_K
 passwords) live only in Vercel's environment variables. The nightly risk job doesn't run on Vercel; the risk
 index is still recomputed whenever a patient checks in, journals or plays.
 
+## Demo walkthrough
+
+About ten minutes, on the live site or a local stack. Use the demo accounts below.
+
+1. **Sign up on the phone** (or `/register` on the web): name, age, email, an emergency contact, the
+   disclaimer, then the 5-question screening. Answering the self-harm question above *Not at all* opens
+   Emergency Support straight away — try it once to see the helplines and the *Call my trusted person* button.
+2. **Daily check-in** on the phone (*Check-in* tab), then **play a game** (*Home → Calming games*),
+   **record a voice journal** (*Home → Journal*, mic button) and **chat** with the companion.
+3. **Log in on the web** with the same account: Today shows the check-in, *This week*, the soft risk label;
+   *Journal*, *Chat* and *Progress* show what you did on the phone. With a local stack, keep both open:
+   changes on one appear on the other within a second (realtime sync).
+4. **Weekly check-in, question 5 above 0** on either device → Emergency Support opens on that device, and
+   the other device shows it as soon as it refreshes.
+5. **Medicines:** on the phone, *Home → Medicines → Add a medicine* with a reminder a minute from now. The
+   notification arrives with **Taken / Skipped**; the answer shows on the web's Medicines page.
+6. **Admin (web, `admin@mindpulse.dev`):** *Medicine library → New medicine → Submit for review*. Then sign
+   in as `reviewer@mindpulse.dev` and **Approve** it. A patient of the right age, not on an interacting
+   medicine, now sees it under *Reviewed suggestions* with the disclaimer.
+7. **Admin insights:** *Analytics* (groups under 10 hidden), *Moderation* (flagged text hidden until you
+   give a reason), *Model reports* (ML v2 vs rules v1), *Audit log* (every one of the steps above),
+   *Question sets* (edit wording → new version).
+8. **Delete my data:** *Settings → Delete my data* (password + type DELETE) removes the account and every
+   row about it; on the phone it also clears the Safe Box.
+
 ## Demo accounts
 
 All use the password **`MindPulse!2026`** (dev seed only). On the live site the two staff accounts have private passwords.
@@ -217,6 +248,9 @@ CI runs all of these, including the cross-platform test against a seeded Postgre
   endpoint in the OpenAPI spec: without a token each answers 401, and every `/admin` route refuses a patient
   (403); forged and `alg: none` tokens are rejected. `npm audit` (production): the remaining advisories are in
   zod 3 (needs the zod 4 rewrite; mitigated by the 1 MB body limit) and in Prisma's CLI-only build tools.
+- **Delete my data.** `DELETE /me/account` (password required) removes the account and every row about
+  the person in one transaction — moderation flags included, which have no foreign key. The audit log keeps
+  only a one-way pseudonym. The phone also wipes its Safe Box (files and key) and its reminders.
 - **Medicine.** Every library row starts as `draft`; only `approved` rows (set by a
   `pharmacist_reviewer`) can be suggested. No dose is ever stored or computed.
 - **Helplines are placeholders** and marked `verified=false` until an admin checks the real numbers.

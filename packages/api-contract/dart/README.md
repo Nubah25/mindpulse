@@ -139,6 +139,7 @@ Class | Method | HTTP request | Description
 *MedicineApi* | [**respondReminder**](doc//MedicineApi.md#respondreminder) | **POST** /medicine/reminders/{id} | 
 *MedicineApi* | [**updatePrescription**](doc//MedicineApi.md#updateprescription) | **PUT** /medicine/prescriptions/{id} | 
 *MedicineApi* | [**uploadPrescription**](doc//MedicineApi.md#uploadprescription) | **POST** /medicine/uploads | 
+*ProfileApi* | [**deleteMyAccount**](doc//ProfileApi.md#deletemyaccount) | **DELETE** /me/account | 
 *ProfileApi* | [**getProfile**](doc//ProfileApi.md#getprofile) | **GET** /me/profile | 
 *ProfileApi* | [**submitOnboarding**](doc//ProfileApi.md#submitonboarding) | **POST** /me/onboarding | 
 *ProfileApi* | [**updateProfile**](doc//ProfileApi.md#updateprofile) | **PUT** /me/profile | 
@@ -195,6 +196,7 @@ Class | Method | HTTP request | Description
  - [CreateVoiceJournalRequest](doc//CreateVoiceJournalRequest.md)
  - [CrisisKeyword](doc//CrisisKeyword.md)
  - [CrisisKeywordInput](doc//CrisisKeywordInput.md)
+ - [DeleteMyAccountRequest](doc//DeleteMyAccountRequest.md)
  - [Dose](doc//Dose.md)
  - [EmergencyContactInput](doc//EmergencyContactInput.md)
  - [EmergencySupport](doc//EmergencySupport.md)

@@ -120,7 +120,15 @@
     "light": "Light",
     "dark": "Dark",
     "system": "System",
-    "deleteAccount": "Delete my data"
+    "deleteAccount": "Delete my data",
+    "deleteBody": "This permanently removes your account and everything in it: check-ins, journal, chats, games, medicines, prescription files and your emergency contacts. It cannot be undone.",
+    "deletePhoneNote": "Your Safe Box lives only on your phone — deleting from the app also clears it there.",
+    "deletePassword": "Your password",
+    "deleteType": "Type DELETE to confirm",
+    "deleteWord": "DELETE",
+    "deleteButton": "Delete my data permanently",
+    "deleting": "Deleting…",
+    "deleted": "Your account and data have been deleted."
   },
   "admin": {
     "title": "Admin console",

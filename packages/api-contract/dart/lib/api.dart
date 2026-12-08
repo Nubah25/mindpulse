@@ -79,6 +79,7 @@ part 'model/create_text_journal_request.dart';
 part 'model/create_voice_journal_request.dart';
 part 'model/crisis_keyword.dart';
 part 'model/crisis_keyword_input.dart';
+part 'model/delete_my_account_request.dart';
 part 'model/dose.dart';
 part 'model/emergency_contact_input.dart';
 part 'model/emergency_support.dart';

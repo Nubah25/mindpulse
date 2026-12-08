@@ -1,0 +1,17 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/dist
+**/build
+**/.dart_tool
+**/test-results
+**/playwright-report
+.pgdata
+.pgdata-test
+.git
+.vercel
+**/.env
+**/.env.*
+!**/.env.example
+apps/mobile
+packages/games/build

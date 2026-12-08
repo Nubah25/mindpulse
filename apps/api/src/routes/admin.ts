@@ -146,7 +146,7 @@ adminRouter.put(
   asyncHandler(async (req, res) => {
     const game = await prisma.game.findUnique({ where: { id: req.params.id } });
     if (!game) throw new HttpError(404, 'Game not found', 'not_found');
-    const { config } = z.object({ config: z.record(z.unknown()) }).parse(req.body);
+    const { config } = z.object({ config: z.record(z.string(), z.unknown()) }).parse(req.body);
     const typeOf = (v: unknown) => (Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v);
     const current = game.config as Record<string, unknown>;
     for (const [k, v] of Object.entries(current)) {

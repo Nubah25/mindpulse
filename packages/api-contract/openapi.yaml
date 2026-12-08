@@ -187,6 +187,33 @@ paths:
                 $ref: "#/components/schemas/Me"
         "400":
           $ref: "#/components/responses/Error"
+  /me/account:
+    delete:
+      tags:
+        - profile
+      operationId: deleteMyAccount
+      description: >-
+        "Delete my data" (spec §9.5). Patients only; needs the password again. Permanently removes the
+        account and every row about the person in one transaction. The audit log records only that an
+        account was deleted, under a one-way pseudonym.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - password
+              properties:
+                password:
+                  type: string
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
   /me/onboarding:
     post:
       tags:

@@ -214,6 +214,14 @@ class SessionNotifier extends AsyncNotifier<Me?> {
 
   Future<void> reload() async => state = AsyncData(await _api.profile.getProfile());
 
+  /// "Delete my data" (spec §9.5): the server removes everything, then this device forgets the session.
+  Future<void> deleteAccount(String password) async {
+    final res = await _api.client.invokeAPI('/me/account', 'DELETE', const [], {'password': password}, {}, {}, 'application/json');
+    if (res.statusCode >= 300) throw ApiException(res.statusCode, res.body);
+    await _api.clearTokens();
+    state = const AsyncData(null);
+  }
+
   Future<void> signOut() async {
     final rt = await _api.refreshToken();
     if (rt != null) {

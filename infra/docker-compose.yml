@@ -36,16 +36,23 @@ services:
       REDIS_URL: redis://redis:6379
       AI_SERVICE_URL: http://ai:8000
     ports: ["4000:4000"]
+    healthcheck: # ready once migrations ran and the server listens
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health || exit 1"]
+      interval: 5s
+      retries: 30
+      start_period: 20s
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }
       ai: { condition: service_started }
 
   web:
-    profiles: ["web"] # enabled once apps/web lands (Phase 2)
-    build: ../apps/web
-    ports: ["5173:80"]
-    depends_on: [api]
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    ports: ["5173:80"] # http://localhost:5173 — patients at /app, staff at /admin
+    depends_on:
+      api: { condition: service_healthy }
 
 volumes:
   pgdata:
