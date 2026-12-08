@@ -5,7 +5,6 @@
  */
 import { Router, type Response } from 'express';
 import { z } from 'zod';
-import PDFDocument from 'pdfkit';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth, requireRole } from '../middleware/auth';
@@ -125,7 +124,7 @@ reportsRouter.get(
   asyncHandler(async (req, res) => {
     const { period } = periodSchema.parse(req.query);
     const r = await buildReport(req.user!.id, period);
-    writePdf(res, r);
+    await writePdf(res, r);
   }),
 );
 
@@ -135,7 +134,10 @@ const SAGE = '#2F6F6A';
 const INK = '#1D2329';
 const MUTED = '#5B6670';
 
-function writePdf(res: Response, r: Report) {
+async function writePdf(res: Response, r: Report) {
+  // Loaded only when a PDF is requested, so a problem in the PDF library can never stop the API
+  // from starting (pdfkit 0.18+ pulls in an ESM-only fontkit that serverless Node can't require()).
+  const { default: PDFDocument } = await import('pdfkit');
   const doc = new PDFDocument({ size: 'A4', margin: 50, info: { Title: `MindPulse progress report ${r.from} – ${r.to}`, Author: 'MindPulse' } });
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="mindpulse-report-${r.to}.pdf"`, 'Cache-Control': 'no-store' });
   doc.pipe(res);

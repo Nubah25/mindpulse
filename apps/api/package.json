@@ -31,7 +31,7 @@
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
     "node-cron": "^4.6.0",
-    "pdfkit": "^0.21.0",
+    "pdfkit": "0.17.2",
     "swagger-ui-express": "^5.0.1",
     "yaml": "^2.9.1",
     "zod": "^3.25.76"

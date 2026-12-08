@@ -7,7 +7,7 @@
   "functions": {
     "api/index.ts": {
       "maxDuration": 60,
-      "includeFiles": "{packages/api-contract/openapi.yaml,node_modules/pdfkit/js/**}"
+      "includeFiles": "{packages/api-contract/openapi.yaml,apps/api/node_modules/pdfkit/js/data/**}"
     }
   },
   "rewrites": [
