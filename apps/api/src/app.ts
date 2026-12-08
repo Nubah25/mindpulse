@@ -19,6 +19,9 @@ import { checkinsRouter } from './routes/checkins';
 import { journalRouter } from './routes/journal';
 import { safeboxRouter } from './routes/safebox';
 import { medicineRouter } from './routes/medicine';
+import { staffRouter } from './routes/staff';
+import { assessmentsRouter } from './routes/assessments';
+import { reportsRouter } from './routes/reports';
 
 export function createApp() {
   const app = express();
@@ -48,6 +51,10 @@ export function createApp() {
   v1.use(journalRouter);
   v1.use(safeboxRouter);
   v1.use(medicineRouter);
+  v1.use(assessmentsRouter);
+  v1.use(reportsRouter);
+  // Before adminRouter: its /admin guard is admin-only, but the medicine workflow is shared with reviewers.
+  v1.use(staffRouter);
   v1.use(adminRouter);
   app.use('/api/v1', v1);
 

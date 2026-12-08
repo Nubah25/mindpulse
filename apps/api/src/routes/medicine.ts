@@ -228,7 +228,7 @@ medicineRouter.post(
     const filename = z.string().trim().min(1).max(160).catch('prescription').parse(decodeURIComponent(req.header('x-filename') ?? ''));
     const row = await prisma.prescriptionUpload.create({
       data: { userId: req.user!.id, filename, mimeType, sizeBytes: buf.length, data: encrypt(buf.toString('base64')) },
-      select: { id: true, filename: true, mimeType: true, sizeBytes: true, reviewedAt: true, createdAt: true },
+      select: { id: true, filename: true, mimeType: true, sizeBytes: true, reviewedAt: true, reviewNote: true, createdAt: true },
     });
     res.status(201).json(row);
   }),
@@ -241,7 +241,7 @@ medicineRouter.get(
       await prisma.prescriptionUpload.findMany({
         where: { userId: req.user!.id },
         orderBy: { createdAt: 'desc' },
-        select: { id: true, filename: true, mimeType: true, sizeBytes: true, reviewedAt: true, createdAt: true },
+        select: { id: true, filename: true, mimeType: true, sizeBytes: true, reviewedAt: true, reviewNote: true, createdAt: true },
       }),
     );
   }),

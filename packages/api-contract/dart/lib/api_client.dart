@@ -189,6 +189,16 @@ class ApiClient {
           return AdherenceDaysInner.fromJson(value);
         case 'AdminUpdateGameConfigRequest':
           return AdminUpdateGameConfigRequest.fromJson(value);
+        case 'AssessmentPart':
+          return AssessmentPart.fromJson(value);
+        case 'AssessmentResult':
+          return AssessmentResult.fromJson(value);
+        case 'AssessmentSubmit':
+          return AssessmentSubmit.fromJson(value);
+        case 'AssessmentSummary':
+          return AssessmentSummary.fromJson(value);
+        case 'AssessmentsDue':
+          return AssessmentsDue.fromJson(value);
         case 'AuthResponse':
           return AuthResponse.fromJson(value);
         case 'AuthResponseUser':
@@ -263,6 +273,10 @@ class ApiClient {
           return MeCurrentMedicinesInner.fromJson(value);
         case 'MeEmergencyContactsInner':
           return MeEmergencyContactsInner.fromJson(value);
+        case 'MedicineLibraryInput':
+          return MedicineLibraryInput.fromJson(value);
+        case 'MedicineLibraryItem':
+          return MedicineLibraryItem.fromJson(value);
         case 'MedicineSuggestion':
           return MedicineSuggestion.fromJson(value);
         case 'MedicineToday':
@@ -279,6 +293,12 @@ class ApiClient {
           return Prescription.fromJson(value);
         case 'PrescriptionInput':
           return PrescriptionInput.fromJson(value);
+        case 'PrescriptionReview':
+          return PrescriptionReview.fromJson(value);
+        case 'PrescriptionReviewPatient':
+          return PrescriptionReviewPatient.fromJson(value);
+        case 'PrescriptionReviewPatientRemindersInner':
+          return PrescriptionReviewPatientRemindersInner.fromJson(value);
         case 'PrescriptionUpload':
           return PrescriptionUpload.fromJson(value);
         case 'ProfileUpdate':
@@ -293,8 +313,32 @@ class ApiClient {
           return RefreshRequest.fromJson(value);
         case 'RegisterDeviceRequest':
           return RegisterDeviceRequest.fromJson(value);
+        case 'ReportSummary':
+          return ReportSummary.fromJson(value);
+        case 'ReportSummaryCheckins':
+          return ReportSummaryCheckins.fromJson(value);
+        case 'ReportSummaryDayLabels':
+          return ReportSummaryDayLabels.fromJson(value);
+        case 'ReportSummaryGames':
+          return ReportSummaryGames.fromJson(value);
+        case 'ReportSummaryJournal':
+          return ReportSummaryJournal.fromJson(value);
+        case 'ReportSummaryMedicine':
+          return ReportSummaryMedicine.fromJson(value);
+        case 'ReportSummaryMonthlyCheck':
+          return ReportSummaryMonthlyCheck.fromJson(value);
+        case 'ReportSummaryRoutine':
+          return ReportSummaryRoutine.fromJson(value);
+        case 'ReportSummaryRoutineDaysInner':
+          return ReportSummaryRoutineDaysInner.fromJson(value);
         case 'RespondReminderRequest':
           return RespondReminderRequest.fromJson(value);
+        case 'ReturnMedicineRequest':
+          return ReturnMedicineRequest.fromJson(value);
+        case 'ReviewPrescription200Response':
+          return ReviewPrescription200Response.fromJson(value);
+        case 'ReviewPrescriptionRequest':
+          return ReviewPrescriptionRequest.fromJson(value);
         case 'RiskDay':
           return RiskDay.fromJson(value);
         case 'RiskToday':

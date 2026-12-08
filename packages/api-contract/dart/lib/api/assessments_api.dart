@@ -43,11 +43,19 @@ class AssessmentsApi {
     );
   }
 
-  Future<void> getDueAssessments({ Future<void>? abortTrigger, }) async {
+  Future<AssessmentsDue?> getDueAssessments({ Future<void>? abortTrigger, }) async {
     final response = await getDueAssessmentsWithHttpInfo(abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'AssessmentsDue',) as AssessmentsDue;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /assessments' operation and returns the [Response].
@@ -77,26 +85,43 @@ class AssessmentsApi {
     );
   }
 
-  Future<void> listAssessments({ Future<void>? abortTrigger, }) async {
+  Future<List<AssessmentSummary>?> listAssessments({ Future<void>? abortTrigger, }) async {
     final response = await listAssessmentsWithHttpInfo(abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<AssessmentSummary>') as List)
+        .cast<AssessmentSummary>()
+        .toList(growable: false);
+
+    }
+    return null;
   }
 
-  /// Performs an HTTP 'POST /assessments' operation and returns the [Response].
-  Future<Response> submitAssessmentWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  /// Monthly PHQ-9 + GAD-7. Item 9 > 0 returns an emergency supportEvent; \"worsening\" returns extra support.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [AssessmentSubmit] assessmentSubmit (required):
+  Future<Response> submitAssessmentWithHttpInfo(AssessmentSubmit assessmentSubmit, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/assessments';
 
     // ignore: prefer_final_locals
-    Object? postBody;
+    Object? postBody = assessmentSubmit;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
-    const contentTypes = <String>[];
+    const contentTypes = <String>['application/json'];
 
 
     return apiClient.invokeAPI(
@@ -111,10 +136,23 @@ class AssessmentsApi {
     );
   }
 
-  Future<void> submitAssessment({ Future<void>? abortTrigger, }) async {
-    final response = await submitAssessmentWithHttpInfo(abortTrigger: abortTrigger,);
+  /// Monthly PHQ-9 + GAD-7. Item 9 > 0 returns an emergency supportEvent; \"worsening\" returns extra support.
+  ///
+  /// Parameters:
+  ///
+  /// * [AssessmentSubmit] assessmentSubmit (required):
+  Future<AssessmentResult?> submitAssessment(AssessmentSubmit assessmentSubmit, { Future<void>? abortTrigger, }) async {
+    final response = await submitAssessmentWithHttpInfo(assessmentSubmit, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'AssessmentResult',) as AssessmentResult;
+    
+    }
+    return null;
   }
 }

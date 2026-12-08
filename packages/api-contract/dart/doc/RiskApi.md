@@ -12,12 +12,13 @@ Method | HTTP request | Description
 [**exportReportPdf**](RiskApi.md#exportreportpdf) | **GET** /reports/export.pdf | 
 [**getDailyRisk**](RiskApi.md#getdailyrisk) | **GET** /risk/daily | 
 [**getMonthlyReport**](RiskApi.md#getmonthlyreport) | **GET** /reports/monthly | 
+[**getReportSummary**](RiskApi.md#getreportsummary) | **GET** /reports/summary | 
 [**getRiskToday**](RiskApi.md#getrisktoday) | **GET** /risk/today | 
 [**getWeeklyReport**](RiskApi.md#getweeklyreport) | **GET** /reports/weekly | 
 
 
 # **exportReportPdf**
-> exportReportPdf()
+> MultipartFile exportReportPdf(period)
 
 
 
@@ -32,20 +33,25 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = RiskApi();
+final period = period_example; // String | 
 
 try {
-    api_instance.exportReportPdf();
+    final result = api_instance.exportReportPdf(period);
+    print(result);
 } catch (e) {
     print('Exception when calling RiskApi->exportReportPdf: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **period** | **String**|  | [optional] 
 
 ### Return type
 
-void (empty response body)
+[**MultipartFile**](MultipartFile.md)
 
 ### Authorization
 
@@ -108,7 +114,7 @@ Name | Type | Description  | Notes
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **getMonthlyReport**
-> getMonthlyReport()
+> ReportSummary getMonthlyReport()
 
 
 
@@ -125,7 +131,8 @@ import 'package:mindpulse_api/api.dart';
 final api_instance = RiskApi();
 
 try {
-    api_instance.getMonthlyReport();
+    final result = api_instance.getMonthlyReport();
+    print(result);
 } catch (e) {
     print('Exception when calling RiskApi->getMonthlyReport: $e\n');
 }
@@ -136,7 +143,7 @@ This endpoint does not need any parameter.
 
 ### Return type
 
-void (empty response body)
+[**ReportSummary**](ReportSummary.md)
 
 ### Authorization
 
@@ -145,7 +152,54 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getReportSummary**
+> ReportSummary getReportSummary(period)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = RiskApi();
+final period = period_example; // String | 
+
+try {
+    final result = api_instance.getReportSummary(period);
+    print(result);
+} catch (e) {
+    print('Exception when calling RiskApi->getReportSummary: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **period** | **String**|  | [optional] 
+
+### Return type
+
+[**ReportSummary**](ReportSummary.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -193,7 +247,7 @@ This endpoint does not need any parameter.
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **getWeeklyReport**
-> getWeeklyReport()
+> ReportSummary getWeeklyReport()
 
 
 
@@ -210,7 +264,8 @@ import 'package:mindpulse_api/api.dart';
 final api_instance = RiskApi();
 
 try {
-    api_instance.getWeeklyReport();
+    final result = api_instance.getWeeklyReport();
+    print(result);
 } catch (e) {
     print('Exception when calling RiskApi->getWeeklyReport: $e\n');
 }
@@ -221,7 +276,7 @@ This endpoint does not need any parameter.
 
 ### Return type
 
-void (empty response body)
+[**ReportSummary**](ReportSummary.md)
 
 ### Authorization
 
@@ -230,7 +285,7 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

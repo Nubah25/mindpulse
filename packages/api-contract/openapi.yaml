@@ -304,27 +304,49 @@ paths:
       tags:
         - assessments
       operationId: getDueAssessments
-      x-status: planned
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssessmentsDue"
   /assessments:
     get:
       tags:
         - assessments
       operationId: listAssessments
-      x-status: planned
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssessmentSummary"
     post:
       tags:
         - assessments
       operationId: submitAssessment
-      x-status: planned
+      description: Monthly PHQ-9 + GAD-7. Item 9 > 0 returns an emergency supportEvent; "worsening" returns extra support.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssessmentSubmit"
       responses:
         "201":
           description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssessmentResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
   /journal/text:
     post:
       tags:
@@ -601,30 +623,46 @@ paths:
       tags:
         - risk
       operationId: getWeeklyReport
-      x-status: planned
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSummary"
   /reports/monthly:
     get:
       tags:
         - risk
       operationId: getMonthlyReport
-      x-status: planned
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSummary"
   /reports/export.pdf:
     get:
       tags:
         - risk
       operationId: exportReportPdf
-      x-status: planned
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum:
+              - week
+              - month
       responses:
         "200":
           description: PDF
           content:
-            application/pdf: {}
+            application/pdf:
+              schema:
+                type: string
+                format: binary
   /support/emergency:
     get:
       tags:
@@ -887,42 +925,87 @@ paths:
     get:
       tags:
         - admin
-      operationId: adminListMedicine
-      x-status: planned
+      operationId: listMedicineLibrary
+      description: Admins and pharmacist reviewers.
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - draft
+              - in_review
+              - approved
+              - retired
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MedicineLibraryItem"
     post:
       tags:
         - admin
-      operationId: adminCreateMedicine
-      x-status: planned
+      operationId: createMedicine
+      description: Admin only; creates a draft.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MedicineLibraryInput"
       responses:
         "201":
           description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicineLibraryItem"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
   /admin/medicine-library/{id}/submit-review:
     post:
       tags:
         - admin
-      operationId: adminSubmitMedicineReview
-      x-status: planned
+      operationId: submitMedicineForReview
+      description: "Admin only: draft → in_review."
       parameters:
         - $ref: "#/components/parameters/Id"
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicineLibraryItem"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
   /admin/medicine-library/{id}/approve:
     post:
       tags:
         - admin
-      operationId: reviewerApproveMedicine
-      x-status: planned
-      description: Requires role pharmacist_reviewer.
+      operationId: approveMedicine
+      description: "Pharmacist reviewer only: in_review → approved. Prescription-only items are refused."
       parameters:
         - $ref: "#/components/parameters/Id"
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicineLibraryItem"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
   /admin/crisis-keywords:
     get:
       tags:
@@ -1197,6 +1280,196 @@ paths:
           description: Deleted
         "404":
           $ref: "#/components/responses/Error"
+  /admin/medicine-library/{id}:
+    put:
+      tags:
+        - admin
+      operationId: updateMedicine
+      description: Admin only; drafts only.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MedicineLibraryInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicineLibraryItem"
+        "409":
+          $ref: "#/components/responses/Error"
+  /admin/medicine-library/{id}/return:
+    post:
+      tags:
+        - admin
+      operationId: returnMedicine
+      description: "Pharmacist reviewer only: in_review → draft, with a note."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - note
+              properties:
+                note:
+                  type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicineLibraryItem"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /admin/medicine-library/{id}/retire:
+    post:
+      tags:
+        - admin
+      operationId: retireMedicine
+      description: "Admin or reviewer: hides the item from patients."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicineLibraryItem"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /admin/medicine-library/{id}/redraft:
+    post:
+      tags:
+        - admin
+      operationId: redraftMedicine
+      description: "Admin only: retired → draft."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicineLibraryItem"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /admin/prescription-reviews:
+    get:
+      tags:
+        - admin
+      operationId: listPrescriptionReviews
+      description: Pharmacist reviewer only. First name, age, listed medicines and reminders — nothing else.
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - pending
+              - reviewed
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PrescriptionReview"
+  /admin/prescription-reviews/{id}:
+    post:
+      tags:
+        - admin
+      operationId: reviewPrescription
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: []
+              properties:
+                note:
+                  type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  reviewedAt:
+                    type: string
+                    format: date-time
+                  reviewNote:
+                    oneOf:
+                      - type: string
+                      - type: "null"
+        "404":
+          $ref: "#/components/responses/Error"
+  /admin/prescription-reviews/{id}/file:
+    get:
+      tags:
+        - admin
+      operationId: getPrescriptionFile
+      description: Audit-logged.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The uploaded file
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/Error"
+  /reports/summary:
+    get:
+      tags:
+        - risk
+      operationId: getReportSummary
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum:
+              - week
+              - month
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSummary"
 components:
   securitySchemes:
     bearerAuth:
@@ -2335,6 +2608,10 @@ components:
         createdAt:
           type: string
           format: date-time
+        reviewNote:
+          oneOf:
+            - type: string
+            - type: "null"
     MedicineSuggestion:
       type: object
       required:
@@ -2430,3 +2707,399 @@ components:
             - bn
         timezone:
           type: string
+    MedicineLibraryInput:
+      type: object
+      required:
+        - name
+        - category
+        - description
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        minAge:
+          type: integer
+        interactsWith:
+          type: array
+          items:
+            type: string
+        contraindicatedAllergies:
+          type: array
+          items:
+            type: string
+        isPrescriptionOnly:
+          type: boolean
+        disclaimer:
+          type: string
+    MedicineLibraryItem:
+      type: object
+      required:
+        - id
+        - name
+        - category
+        - description
+        - minAge
+        - interactsWith
+        - contraindicatedAllergies
+        - isPrescriptionOnly
+        - disclaimer
+        - status
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        minAge:
+          type: integer
+        interactsWith:
+          type: array
+          items:
+            type: string
+        contraindicatedAllergies:
+          type: array
+          items:
+            type: string
+        isPrescriptionOnly:
+          type: boolean
+        disclaimer:
+          type: string
+        status:
+          type: string
+          enum:
+            - draft
+            - in_review
+            - approved
+            - retired
+        reviewedAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        reviewedBy:
+          oneOf:
+            - type: string
+            - type: "null"
+        reviewNote:
+          oneOf:
+            - type: string
+            - type: "null"
+        updatedAt:
+          type: string
+          format: date-time
+    PrescriptionReview:
+      type: object
+      required:
+        - id
+        - filename
+        - mimeType
+        - sizeBytes
+        - createdAt
+        - patient
+      properties:
+        id:
+          type: string
+          format: uuid
+        filename:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        reviewedAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        reviewNote:
+          oneOf:
+            - type: string
+            - type: "null"
+        patient:
+          type: object
+          required:
+            - firstName
+            - medicines
+            - reminders
+          properties:
+            firstName:
+              type: string
+            age:
+              oneOf:
+                - type: integer
+                - type: "null"
+            medicines:
+              type: array
+              items:
+                type: string
+            reminders:
+              type: array
+              items:
+                type: object
+                required:
+                  - name
+                  - doseText
+                  - times
+                properties:
+                  name:
+                    type: string
+                  doseText:
+                    type: string
+                  times:
+                    type: array
+                    items:
+                      type: string
+    AssessmentsDue:
+      type: object
+      required:
+        - due
+        - nextDueAt
+        - phq9
+        - gad7
+      properties:
+        due:
+          type: boolean
+        nextDueAt:
+          type: string
+          format: date-time
+        lastAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        phq9:
+          $ref: "#/components/schemas/QuestionSet"
+        gad7:
+          $ref: "#/components/schemas/QuestionSet"
+    AssessmentPart:
+      type: object
+      required:
+        - setId
+        - answers
+      properties:
+        setId:
+          type: string
+          format: uuid
+        answers:
+          type: array
+          items:
+            type: object
+            required:
+              - questionId
+              - value
+            properties:
+              questionId:
+                type: string
+                format: uuid
+              value:
+                type: integer
+                minimum: 0
+                maximum: 3
+    AssessmentSubmit:
+      type: object
+      required:
+        - phq9
+        - gad7
+      properties:
+        source:
+          type: string
+          enum:
+            - mobile
+            - web
+        phq9:
+          $ref: "#/components/schemas/AssessmentPart"
+        gad7:
+          $ref: "#/components/schemas/AssessmentPart"
+    AssessmentSummary:
+      type: object
+      required:
+        - id
+        - kind
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - baseline
+            - monthly
+        createdAt:
+          type: string
+          format: date-time
+        verdict:
+          oneOf:
+            - type: string
+            - type: "null"
+    AssessmentResult:
+      type: object
+      required:
+        - assessment
+        - supportEvent
+      properties:
+        assessment:
+          $ref: "#/components/schemas/AssessmentSummary"
+        supportEvent:
+          oneOf:
+            - $ref: "#/components/schemas/SupportEvent"
+            - type: "null"
+    ReportSummary:
+      type: object
+      required:
+        - period
+        - from
+        - to
+        - name
+        - checkins
+        - routine
+        - dayLabels
+        - journal
+        - games
+        - monthlyCheck
+      properties:
+        period:
+          type: string
+          enum:
+            - week
+            - month
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        name:
+          type: string
+        checkins:
+          type: object
+          required:
+            - daily
+            - days
+            - weekly
+          properties:
+            daily:
+              type: integer
+            days:
+              type: integer
+            weekly:
+              type: integer
+            weeklyTrend:
+              oneOf:
+                - type: string
+                - type: "null"
+        routine:
+          type: object
+          required:
+            - days
+          properties:
+            trend:
+              oneOf:
+                - type: string
+                - type: "null"
+            days:
+              type: array
+              items:
+                type: object
+                required:
+                  - date
+                properties:
+                  date:
+                    type: string
+                    format: date
+                  routine:
+                    oneOf:
+                      - type: integer
+                      - type: "null"
+        mood:
+          oneOf:
+            - type: string
+            - type: "null"
+        sleepHours:
+          oneOf:
+            - type: number
+            - type: "null"
+        dayLabels:
+          type: object
+          required:
+            - goodStretch
+            - steady
+            - tougher
+          properties:
+            goodStretch:
+              type: integer
+            steady:
+              type: integer
+            tougher:
+              type: integer
+        journal:
+          type: object
+          required:
+            - entries
+            - calm
+            - okay
+            - low
+          properties:
+            entries:
+              type: integer
+            calm:
+              type: integer
+            okay:
+              type: integer
+            low:
+              type: integer
+        games:
+          type: object
+          required:
+            - sessions
+            - completed
+          properties:
+            sessions:
+              type: integer
+            completed:
+              type: integer
+            favourite:
+              oneOf:
+                - type: string
+                - type: "null"
+        medicine:
+          oneOf:
+            - type: object
+              required:
+                - daysWithDoses
+                - daysAllTaken
+              properties:
+                daysWithDoses:
+                  type: integer
+                daysAllTaken:
+                  type: integer
+            - type: "null"
+        monthlyCheck:
+          type: object
+          required: []
+          properties:
+            lastVerdict:
+              oneOf:
+                - type: string
+                - type: "null"
+            lastAt:
+              oneOf:
+                - type: string
+                  format: date-time
+                - type: "null"
+            nextDueAt:
+              oneOf:
+                - type: string
+                  format: date-time
+                - type: "null"

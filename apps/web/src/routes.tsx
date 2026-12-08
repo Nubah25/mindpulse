@@ -12,6 +12,8 @@ import { CheckIn } from './pages/patient/CheckIn';
 import { Games } from './pages/patient/Games';
 import { Journal } from './pages/patient/Journal';
 import { Medicine } from './pages/patient/Medicine';
+import { MonthlyCheck } from './pages/patient/MonthlyCheck';
+import { Progress } from './pages/patient/Progress';
 import { SafeBox } from './pages/patient/SafeBox';
 import { Dashboard } from './pages/patient/Dashboard';
 import { Emergency } from './pages/patient/Emergency';
@@ -22,6 +24,8 @@ import { Settings } from './pages/patient/Settings';
 const AdminHome = lazy(() => import('./pages/admin/AdminHome').then((m) => ({ default: m.AdminHome })));
 const CrisisAdmin = lazy(() => import('./pages/admin/CrisisAdmin').then((m) => ({ default: m.CrisisAdmin })));
 const GamesAdmin = lazy(() => import('./pages/admin/GamesAdmin').then((m) => ({ default: m.GamesAdmin })));
+const MedicineAdmin = lazy(() => import('./pages/admin/MedicineAdmin').then((m) => ({ default: m.MedicineAdmin })));
+const PrescriptionReviews = lazy(() => import('./pages/admin/PrescriptionReviews').then((m) => ({ default: m.PrescriptionReviews })));
 const L = (el: ReactNode) => <Suspense fallback={<Spinner />}>{el}</Suspense>;
 
 export function homeFor(me: Me) {
@@ -39,6 +43,12 @@ function Guard({ roles, onboarding }: { roles: Me['role'][]; onboarding?: 'requi
   if (onboarding === 'required' && !me.onboarded) return <Navigate to="/onboarding" replace />;
   if (onboarding === 'pending' && me.onboarded) return <Navigate to="/app" replace />;
   return <Outlet />;
+}
+
+/** Staff pages only one staff role may use; the other is sent back to the console home. */
+function RoleOnly({ role }: { role: Me['role'] }) {
+  const { me } = useAuth();
+  return me?.role === role ? <Outlet /> : <Navigate to="/admin" replace />;
 }
 
 function PublicOnly() {
@@ -80,7 +90,8 @@ export const router = createBrowserRouter([
           { path: 'chat', element: <Chat /> },
           { path: 'games', element: <Games /> },
           { path: 'medicine', element: <Medicine /> },
-          { path: 'reports', element: P('Progress', 5) },
+          { path: 'reports', element: <Progress /> },
+          { path: 'monthly', element: <MonthlyCheck /> },
           { path: 'settings', element: <Settings /> },
         ],
       },
@@ -94,12 +105,19 @@ export const router = createBrowserRouter([
         element: <AdminLayout />,
         children: [
           { index: true, element: L(<AdminHome />) },
-          { path: 'crisis', element: L(<CrisisAdmin />) },
-          { path: 'games', element: L(<GamesAdmin />) },
-          ...['questions', 'medicine', 'analytics', 'moderation', 'models', 'audit'].map((s) => ({
-            path: s,
-            element: P(s[0].toUpperCase() + s.slice(1), ['questions', 'medicine'].includes(s) ? 5 : 6),
-          })),
+          { path: 'medicine', element: L(<MedicineAdmin />) },
+          { element: <RoleOnly role="pharmacist_reviewer" />, children: [{ path: 'prescriptions', element: L(<PrescriptionReviews />) }] },
+          {
+            element: <RoleOnly role="admin" />,
+            children: [
+              { path: 'crisis', element: L(<CrisisAdmin />) },
+              { path: 'games', element: L(<GamesAdmin />) },
+              ...['questions', 'analytics', 'moderation', 'models', 'audit'].map((s) => ({
+                path: s,
+                element: P(s[0].toUpperCase() + s.slice(1), s === 'questions' ? 5 : 6),
+              })),
+            ],
+          },
         ],
       },
     ],

@@ -19,6 +19,7 @@ class PrescriptionUpload {
     required this.sizeBytes,
     this.reviewedAt,
     required this.createdAt,
+    this.reviewNote,
   });
 
   String id;
@@ -33,6 +34,8 @@ class PrescriptionUpload {
 
   DateTime createdAt;
 
+  String? reviewNote;
+
   @override
   bool operator ==(Object other) => identical(this, other) || other is PrescriptionUpload &&
     other.id == id &&
@@ -40,7 +43,8 @@ class PrescriptionUpload {
     other.mimeType == mimeType &&
     other.sizeBytes == sizeBytes &&
     other.reviewedAt == reviewedAt &&
-    other.createdAt == createdAt;
+    other.createdAt == createdAt &&
+    other.reviewNote == reviewNote;
 
   @override
   int get hashCode =>
@@ -50,10 +54,11 @@ class PrescriptionUpload {
     (mimeType.hashCode) +
     (sizeBytes.hashCode) +
     (reviewedAt == null ? 0 : reviewedAt!.hashCode) +
-    (createdAt.hashCode);
+    (createdAt.hashCode) +
+    (reviewNote == null ? 0 : reviewNote!.hashCode);
 
   @override
-  String toString() => 'PrescriptionUpload[id=$id, filename=$filename, mimeType=$mimeType, sizeBytes=$sizeBytes, reviewedAt=$reviewedAt, createdAt=$createdAt]';
+  String toString() => 'PrescriptionUpload[id=$id, filename=$filename, mimeType=$mimeType, sizeBytes=$sizeBytes, reviewedAt=$reviewedAt, createdAt=$createdAt, reviewNote=$reviewNote]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -67,6 +72,11 @@ class PrescriptionUpload {
       json[r'reviewedAt'] = null;
     }
       json[r'createdAt'] = this.createdAt.toUtc().toIso8601String();
+    if (this.reviewNote != null) {
+      json[r'reviewNote'] = this.reviewNote;
+    } else {
+      json[r'reviewNote'] = null;
+    }
     return json;
   }
 
@@ -101,6 +111,7 @@ class PrescriptionUpload {
         sizeBytes: mapValueOfType<int>(json, r'sizeBytes')!,
         reviewedAt: mapDateTime(json, r'reviewedAt', r''),
         createdAt: mapDateTime(json, r'createdAt', r'')!,
+        reviewNote: mapValueOfType<String>(json, r'reviewNote'),
       );
     }
     return null;

@@ -77,7 +77,10 @@ function TabBar() {
 export function AdminLayout() {
   const { t } = useTranslation();
   const { signOut, me } = useAuth();
-  const items = ['questions', 'games', 'medicine', 'crisis', 'analytics', 'moderation', 'models', 'audit'] as const;
+  // Each staff role sees only what it can use.
+  const items = me?.role === 'pharmacist_reviewer'
+    ? (['medicine', 'prescriptions'] as const)
+    : (['questions', 'games', 'medicine', 'crisis', 'analytics', 'moderation', 'models', 'audit'] as const);
   return (
     <div className="flex min-h-screen">
       <aside className="w-64 border-r border-sand-200 bg-white p-4 dark:border-ink-700 dark:bg-ink-950">

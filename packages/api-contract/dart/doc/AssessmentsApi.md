@@ -15,7 +15,7 @@ Method | HTTP request | Description
 
 
 # **getDueAssessments**
-> getDueAssessments()
+> AssessmentsDue getDueAssessments()
 
 
 
@@ -32,7 +32,8 @@ import 'package:mindpulse_api/api.dart';
 final api_instance = AssessmentsApi();
 
 try {
-    api_instance.getDueAssessments();
+    final result = api_instance.getDueAssessments();
+    print(result);
 } catch (e) {
     print('Exception when calling AssessmentsApi->getDueAssessments: $e\n');
 }
@@ -43,7 +44,7 @@ This endpoint does not need any parameter.
 
 ### Return type
 
-void (empty response body)
+[**AssessmentsDue**](AssessmentsDue.md)
 
 ### Authorization
 
@@ -52,12 +53,12 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **listAssessments**
-> listAssessments()
+> List<AssessmentSummary> listAssessments()
 
 
 
@@ -74,7 +75,8 @@ import 'package:mindpulse_api/api.dart';
 final api_instance = AssessmentsApi();
 
 try {
-    api_instance.listAssessments();
+    final result = api_instance.listAssessments();
+    print(result);
 } catch (e) {
     print('Exception when calling AssessmentsApi->listAssessments: $e\n');
 }
@@ -85,7 +87,7 @@ This endpoint does not need any parameter.
 
 ### Return type
 
-void (empty response body)
+[**List<AssessmentSummary>**](AssessmentSummary.md)
 
 ### Authorization
 
@@ -94,14 +96,16 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **submitAssessment**
-> submitAssessment()
+> AssessmentResult submitAssessment(assessmentSubmit)
 
 
+
+Monthly PHQ-9 + GAD-7. Item 9 > 0 returns an emergency supportEvent; \"worsening\" returns extra support.
 
 ### Example
 ```dart
@@ -114,20 +118,25 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = AssessmentsApi();
+final assessmentSubmit = AssessmentSubmit(); // AssessmentSubmit | 
 
 try {
-    api_instance.submitAssessment();
+    final result = api_instance.submitAssessment(assessmentSubmit);
+    print(result);
 } catch (e) {
     print('Exception when calling AssessmentsApi->submitAssessment: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **assessmentSubmit** | [**AssessmentSubmit**](AssessmentSubmit.md)|  | 
 
 ### Return type
 
-void (empty response body)
+[**AssessmentResult**](AssessmentResult.md)
 
 ### Authorization
 
@@ -135,8 +144,8 @@ void (empty response body)
 
 ### HTTP request headers
 
- - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Content-Type**: application/json
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

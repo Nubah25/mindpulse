@@ -24,6 +24,7 @@ export function Dashboard() {
   const trend = useQuery({ queryKey: ['risk', 'daily'], queryFn: () => call(api.GET('/risk/daily', { params: { query: {} } })) });
   const daily = useQuery({ queryKey: ['checkins', 'daily', 14], queryFn: () => call(api.GET('/checkins', { params: { query: { kind: 'daily', days: 14 } } })) });
   const next = useQuery({ queryKey: ['checkin', 'next', 'daily'], queryFn: () => call(api.GET('/checkins/next', { params: { query: { kind: 'daily' } } })) });
+  const monthly = useQuery({ queryKey: ['assessments', 'due'], queryFn: () => call(api.GET('/assessments/due')) });
   const pending = support.data?.pendingEvents ?? [];
   // Safety net (§7.8): an emergency event that was never shown — e.g. weekly Q5 > 0 answered on the
   // phone — opens Emergency Support straight away. Once seen, it stays as a banner until acknowledged.
@@ -72,6 +73,15 @@ export function Dashboard() {
               {doneToday ? t('dashboard.again') : t('dashboard.start')}
             </Link>
           </Card>
+          {monthly.data?.due && (
+            <Card className="flex items-center gap-3 !p-5 ring-2 !ring-sage-300">
+              <div className="flex-1">
+                <h2 className="font-semibold">{t('monthly.homeTitle')}</h2>
+                <p className="mt-0.5 text-sm text-ink-500 dark:text-sand-200">{t('monthly.homeBody')}</p>
+              </div>
+              <Link to="/app/monthly" className="inline-flex min-h-11 items-center rounded-full bg-sage-600 px-5 font-medium text-white hover:bg-sage-700">{t('dashboard.start')}</Link>
+            </Card>
+          )}
           {band && (
             <Card className="bg-sage-50 !p-5 dark:bg-sage-900/60">
               <p className="text-sm text-ink-500 dark:text-sand-200">{t('risk.today')}</p>

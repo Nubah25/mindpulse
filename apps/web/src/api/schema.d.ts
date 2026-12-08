@@ -176,6 +176,7 @@ export interface paths {
         };
         get: operations["listAssessments"];
         put?: never;
+        /** @description Monthly PHQ-9 + GAD-7. Item 9 > 0 returns an emergency supportEvent; "worsening" returns extra support. */
         post: operations["submitAssessment"];
         delete?: never;
         options?: never;
@@ -610,9 +611,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["adminListMedicine"];
+        /** @description Admins and pharmacist reviewers. */
+        get: operations["listMedicineLibrary"];
         put?: never;
-        post: operations["adminCreateMedicine"];
+        /** @description Admin only; creates a draft. */
+        post: operations["createMedicine"];
         delete?: never;
         options?: never;
         head?: never;
@@ -628,7 +631,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["adminSubmitMedicineReview"];
+        /** @description Admin only: draft → in_review. */
+        post: operations["submitMedicineForReview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -644,8 +648,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires role pharmacist_reviewer. */
-        post: operations["reviewerApproveMedicine"];
+        /** @description Pharmacist reviewer only: in_review → approved. Prescription-only items are refused. */
+        post: operations["approveMedicine"];
         delete?: never;
         options?: never;
         head?: never;
@@ -873,6 +877,140 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["deletePrescriptionUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/medicine-library/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Admin only; drafts only. */
+        put: operations["updateMedicine"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/medicine-library/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Pharmacist reviewer only: in_review → draft, with a note. */
+        post: operations["returnMedicine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/medicine-library/{id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Admin or reviewer: hides the item from patients. */
+        post: operations["retireMedicine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/medicine-library/{id}/redraft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Admin only: retired → draft. */
+        post: operations["redraftMedicine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/prescription-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Pharmacist reviewer only. First name, age, listed medicines and reminders — nothing else. */
+        get: operations["listPrescriptionReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/prescription-reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewPrescription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/prescription-reviews/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Audit-logged. */
+        get: operations["getPrescriptionFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReportSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1295,6 +1433,7 @@ export interface components {
             reviewedAt?: string | null;
             /** Format: date-time */
             createdAt: string;
+            reviewNote?: string | null;
         };
         MedicineSuggestion: {
             /** Format: uuid */
@@ -1329,6 +1468,142 @@ export interface components {
             /** @enum {string} */
             language?: "en" | "bn";
             timezone?: string;
+        };
+        MedicineLibraryInput: {
+            name: string;
+            category: string;
+            description: string;
+            minAge?: number;
+            interactsWith?: string[];
+            contraindicatedAllergies?: string[];
+            isPrescriptionOnly?: boolean;
+            disclaimer?: string;
+        };
+        MedicineLibraryItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            category: string;
+            description: string;
+            minAge: number;
+            interactsWith: string[];
+            contraindicatedAllergies: string[];
+            isPrescriptionOnly: boolean;
+            disclaimer: string;
+            /** @enum {string} */
+            status: "draft" | "in_review" | "approved" | "retired";
+            reviewedAt?: string | null;
+            reviewedBy?: string | null;
+            reviewNote?: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PrescriptionReview: {
+            /** Format: uuid */
+            id: string;
+            filename: string;
+            mimeType: string;
+            sizeBytes: number;
+            /** Format: date-time */
+            createdAt: string;
+            reviewedAt?: string | null;
+            reviewNote?: string | null;
+            patient: {
+                firstName: string;
+                age?: number | null;
+                medicines: string[];
+                reminders: {
+                    name: string;
+                    doseText: string;
+                    times: string[];
+                }[];
+            };
+        };
+        AssessmentsDue: {
+            due: boolean;
+            /** Format: date-time */
+            nextDueAt: string;
+            lastAt?: string | null;
+            phq9: components["schemas"]["QuestionSet"];
+            gad7: components["schemas"]["QuestionSet"];
+        };
+        AssessmentPart: {
+            /** Format: uuid */
+            setId: string;
+            answers: {
+                /** Format: uuid */
+                questionId: string;
+                value: number;
+            }[];
+        };
+        AssessmentSubmit: {
+            /** @enum {string} */
+            source?: "mobile" | "web";
+            phq9: components["schemas"]["AssessmentPart"];
+            gad7: components["schemas"]["AssessmentPart"];
+        };
+        AssessmentSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "baseline" | "monthly";
+            /** Format: date-time */
+            createdAt: string;
+            verdict?: string | null;
+        };
+        AssessmentResult: {
+            assessment: components["schemas"]["AssessmentSummary"];
+            supportEvent: components["schemas"]["SupportEvent"] | null;
+        };
+        ReportSummary: {
+            /** @enum {string} */
+            period: "week" | "month";
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            name: string;
+            checkins: {
+                daily: number;
+                days: number;
+                weekly: number;
+                weeklyTrend?: string | null;
+            };
+            routine: {
+                trend?: string | null;
+                days: {
+                    /** Format: date */
+                    date: string;
+                    routine?: number | null;
+                }[];
+            };
+            mood?: string | null;
+            sleepHours?: number | null;
+            dayLabels: {
+                goodStretch: number;
+                steady: number;
+                tougher: number;
+            };
+            journal: {
+                entries: number;
+                calm: number;
+                okay: number;
+                low: number;
+            };
+            games: {
+                sessions: number;
+                completed: number;
+                favourite?: string | null;
+            };
+            medicine?: {
+                daysWithDoses: number;
+                daysAllTaken: number;
+            } | null;
+            monthlyCheck: {
+                lastVerdict?: string | null;
+                lastAt?: string | null;
+                nextDueAt?: string | null;
+            };
         };
     };
     responses: {
@@ -1652,7 +1927,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AssessmentsDue"];
+                };
             };
         };
     };
@@ -1670,7 +1947,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AssessmentSummary"][];
+                };
             };
         };
     };
@@ -1681,15 +1960,23 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentSubmit"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AssessmentResult"];
+                };
             };
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     createTextJournal: {
@@ -2023,7 +2310,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ReportSummary"];
+                };
             };
         };
     };
@@ -2041,13 +2330,17 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ReportSummary"];
+                };
             };
         };
     };
     exportReportPdf: {
         parameters: {
-            query?: never;
+            query?: {
+                period?: "week" | "month";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2060,7 +2353,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/pdf": unknown;
+                    "application/pdf": string;
                 };
             };
         };
@@ -2425,9 +2718,11 @@ export interface operations {
             400: components["responses"]["Error"];
         };
     };
-    adminListMedicine: {
+    listMedicineLibrary: {
         parameters: {
-            query?: never;
+            query?: {
+                status?: "draft" | "in_review" | "approved" | "retired";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2439,29 +2734,39 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MedicineLibraryItem"][];
+                };
             };
         };
     };
-    adminCreateMedicine: {
+    createMedicine: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicineLibraryInput"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MedicineLibraryItem"];
+                };
             };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
-    adminSubmitMedicineReview: {
+    submitMedicineForReview: {
         parameters: {
             query?: never;
             header?: never;
@@ -2477,11 +2782,15 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MedicineLibraryItem"];
+                };
             };
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
-    reviewerApproveMedicine: {
+    approveMedicine: {
         parameters: {
             query?: never;
             header?: never;
@@ -2497,8 +2806,12 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MedicineLibraryItem"];
+                };
             };
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     adminListCrisisKeywords: {
@@ -2902,6 +3215,213 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
+        };
+    };
+    updateMedicine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicineLibraryInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineLibraryItem"];
+                };
+            };
+            409: components["responses"]["Error"];
+        };
+    };
+    returnMedicine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineLibraryItem"];
+                };
+            };
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    retireMedicine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineLibraryItem"];
+                };
+            };
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    redraftMedicine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineLibraryItem"];
+                };
+            };
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listPrescriptionReviews: {
+        parameters: {
+            query?: {
+                status?: "pending" | "reviewed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionReview"][];
+                };
+            };
+        };
+    };
+    reviewPrescription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: date-time */
+                        reviewedAt?: string;
+                        reviewNote?: string | null;
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    getPrescriptionFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The uploaded file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    getReportSummary: {
+        parameters: {
+            query?: {
+                period?: "week" | "month";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSummary"];
+                };
+            };
         };
     };
 }

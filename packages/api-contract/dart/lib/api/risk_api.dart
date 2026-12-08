@@ -17,7 +17,10 @@ class RiskApi {
   final ApiClient apiClient;
 
   /// Performs an HTTP 'GET /reports/export.pdf' operation and returns the [Response].
-  Future<Response> exportReportPdfWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  /// Parameters:
+  ///
+  /// * [String] period:
+  Future<Response> exportReportPdfWithHttpInfo({ String? period, Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/reports/export.pdf';
 
@@ -27,6 +30,10 @@ class RiskApi {
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
+
+    if (period != null) {
+      queryParams.addAll(_queryParams('', 'period', period));
+    }
 
     const contentTypes = <String>[];
 
@@ -43,11 +50,22 @@ class RiskApi {
     );
   }
 
-  Future<void> exportReportPdf({ Future<void>? abortTrigger, }) async {
-    final response = await exportReportPdfWithHttpInfo(abortTrigger: abortTrigger,);
+  /// Parameters:
+  ///
+  /// * [String] period:
+  Future<MultipartFile?> exportReportPdf({ String? period, Future<void>? abortTrigger, }) async {
+    final response = await exportReportPdfWithHttpInfo(period: period, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'MultipartFile',) as MultipartFile;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /risk/daily' operation and returns the [Response].
@@ -139,11 +157,71 @@ class RiskApi {
     );
   }
 
-  Future<void> getMonthlyReport({ Future<void>? abortTrigger, }) async {
+  Future<ReportSummary?> getMonthlyReport({ Future<void>? abortTrigger, }) async {
     final response = await getMonthlyReportWithHttpInfo(abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'ReportSummary',) as ReportSummary;
+    
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /reports/summary' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] period:
+  Future<Response> getReportSummaryWithHttpInfo({ String? period, Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/reports/summary';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    if (period != null) {
+      queryParams.addAll(_queryParams('', 'period', period));
+    }
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] period:
+  Future<ReportSummary?> getReportSummary({ String? period, Future<void>? abortTrigger, }) async {
+    final response = await getReportSummaryWithHttpInfo(period: period, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'ReportSummary',) as ReportSummary;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /risk/today' operation and returns the [Response].
@@ -215,10 +293,18 @@ class RiskApi {
     );
   }
 
-  Future<void> getWeeklyReport({ Future<void>? abortTrigger, }) async {
+  Future<ReportSummary?> getWeeklyReport({ Future<void>? abortTrigger, }) async {
     final response = await getWeeklyReportWithHttpInfo(abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'ReportSummary',) as ReportSummary;
+    
+    }
+    return null;
   }
 }

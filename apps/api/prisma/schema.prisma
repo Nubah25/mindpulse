@@ -169,8 +169,8 @@ model User {
   medSuggestions    MedicineSuggestion[]
   prescriptions     UserPrescription[]
   prescriptionFiles PrescriptionUpload[]
-  reviewedMedicines MedicineLibrary[]  @relation("ReviewedBy")
-  auditLogs         AuditLog[]         @relation("AuditActor")
+  reviewedMedicines MedicineLibrary[]    @relation("ReviewedBy")
+  auditLogs         AuditLog[]           @relation("AuditActor")
 
   @@map("users")
 }
@@ -198,7 +198,7 @@ model PatientProfile {
   displayName     String      @map("display_name") // full name
   age             Int?
   occupation      Occupation? // "Profession" in the sign-up form (optional)
-  bedtime         String?     // "HH:mm" local (optional)
+  bedtime         String? // "HH:mm" local (optional)
   wakeTime        String?     @map("wake_time") // "HH:mm" local (optional)
   usualSleepHours Float?      @map("usual_sleep_hours") // derived from bedtime → wake time
   timezone        String      @default("Asia/Dhaka")
@@ -532,6 +532,7 @@ model MedicineLibrary {
   status                   MedicineStatus @default(draft)
   reviewedById             String?        @map("reviewed_by") @db.Uuid
   reviewedAt               DateTime?      @map("reviewed_at")
+  reviewNote               String?        @map("review_note") // reviewer's note when sending back to draft
   disclaimer               String         @default("Check with a pharmacist or doctor first.")
   createdAt                DateTime       @default(now()) @map("created_at")
   updatedAt                DateTime       @updatedAt @map("updated_at")
@@ -600,15 +601,17 @@ model MedicineReminder {
 /// A photo or PDF of a prescription the patient uploaded so a pharmacist can confirm
 /// doses and reminders. Bytes are AES-GCM encrypted (base64 inside the cipher text).
 model PrescriptionUpload {
-  id         String    @id @default(uuid()) @db.Uuid
-  userId     String    @map("user_id") @db.Uuid
-  filename   String
-  mimeType   String    @map("mime_type")
-  sizeBytes  Int       @map("size_bytes")
-  data       String // encrypted base64
-  reviewedAt DateTime? @map("reviewed_at")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  updatedAt  DateTime  @updatedAt @map("updated_at")
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  filename     String
+  mimeType     String    @map("mime_type")
+  sizeBytes    Int       @map("size_bytes")
+  data         String // encrypted base64
+  reviewedAt   DateTime? @map("reviewed_at")
+  reviewedById String?   @map("reviewed_by") @db.Uuid
+  reviewNote   String?   @map("review_note") // shown to the patient
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -645,15 +648,15 @@ model Helpline {
 }
 
 model ModerationFlag {
-  id          String           @id @default(uuid()) @db.Uuid
-  userId      String?          @map("user_id") @db.Uuid
-  sourceType  String           @map("source_type") // journal | chat | game
-  sourceId    String           @map("source_id") @db.Uuid
-  reason      String
-  status      ModerationStatus @default(open)
-  reviewedBy  String?          @map("reviewed_by") @db.Uuid
-  createdAt   DateTime         @default(now()) @map("created_at")
-  updatedAt   DateTime         @updatedAt @map("updated_at")
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String?          @map("user_id") @db.Uuid
+  sourceType String           @map("source_type") // journal | chat | game
+  sourceId   String           @map("source_id") @db.Uuid
+  reason     String
+  status     ModerationStatus @default(open)
+  reviewedBy String?          @map("reviewed_by") @db.Uuid
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
 
   @@index([status, createdAt])
   @@map("moderation_flags")

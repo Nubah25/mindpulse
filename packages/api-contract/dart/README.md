@@ -75,22 +75,29 @@ Class | Method | HTTP request | Description
 *AdminApi* | [**adminAuditLogs**](doc//AdminApi.md#adminauditlogs) | **GET** /admin/audit-logs | 
 *AdminApi* | [**adminCreateCrisisKeyword**](doc//AdminApi.md#admincreatecrisiskeyword) | **POST** /admin/crisis-keywords | 
 *AdminApi* | [**adminCreateHelpline**](doc//AdminApi.md#admincreatehelpline) | **POST** /admin/helplines | 
-*AdminApi* | [**adminCreateMedicine**](doc//AdminApi.md#admincreatemedicine) | **POST** /admin/medicine-library | 
 *AdminApi* | [**adminCreateQuestionSetVersion**](doc//AdminApi.md#admincreatequestionsetversion) | **POST** /admin/question-sets | 
 *AdminApi* | [**adminDeleteCrisisKeyword**](doc//AdminApi.md#admindeletecrisiskeyword) | **DELETE** /admin/crisis-keywords/{id} | 
 *AdminApi* | [**adminDeleteHelpline**](doc//AdminApi.md#admindeletehelpline) | **DELETE** /admin/helplines/{id} | 
 *AdminApi* | [**adminListCrisisKeywords**](doc//AdminApi.md#adminlistcrisiskeywords) | **GET** /admin/crisis-keywords | 
 *AdminApi* | [**adminListGames**](doc//AdminApi.md#adminlistgames) | **GET** /admin/games | 
 *AdminApi* | [**adminListHelplines**](doc//AdminApi.md#adminlisthelplines) | **GET** /admin/helplines | 
-*AdminApi* | [**adminListMedicine**](doc//AdminApi.md#adminlistmedicine) | **GET** /admin/medicine-library | 
 *AdminApi* | [**adminListQuestionSets**](doc//AdminApi.md#adminlistquestionsets) | **GET** /admin/question-sets | 
 *AdminApi* | [**adminModelReports**](doc//AdminApi.md#adminmodelreports) | **GET** /admin/model-reports | 
 *AdminApi* | [**adminModeration**](doc//AdminApi.md#adminmoderation) | **GET** /admin/moderation | 
-*AdminApi* | [**adminSubmitMedicineReview**](doc//AdminApi.md#adminsubmitmedicinereview) | **POST** /admin/medicine-library/{id}/submit-review | 
 *AdminApi* | [**adminUpdateCrisisKeyword**](doc//AdminApi.md#adminupdatecrisiskeyword) | **PUT** /admin/crisis-keywords/{id} | 
 *AdminApi* | [**adminUpdateGameConfig**](doc//AdminApi.md#adminupdategameconfig) | **PUT** /admin/games/{id}/config | 
 *AdminApi* | [**adminUpdateHelpline**](doc//AdminApi.md#adminupdatehelpline) | **PUT** /admin/helplines/{id} | 
-*AdminApi* | [**reviewerApproveMedicine**](doc//AdminApi.md#reviewerapprovemedicine) | **POST** /admin/medicine-library/{id}/approve | 
+*AdminApi* | [**approveMedicine**](doc//AdminApi.md#approvemedicine) | **POST** /admin/medicine-library/{id}/approve | 
+*AdminApi* | [**createMedicine**](doc//AdminApi.md#createmedicine) | **POST** /admin/medicine-library | 
+*AdminApi* | [**getPrescriptionFile**](doc//AdminApi.md#getprescriptionfile) | **GET** /admin/prescription-reviews/{id}/file | 
+*AdminApi* | [**listMedicineLibrary**](doc//AdminApi.md#listmedicinelibrary) | **GET** /admin/medicine-library | 
+*AdminApi* | [**listPrescriptionReviews**](doc//AdminApi.md#listprescriptionreviews) | **GET** /admin/prescription-reviews | 
+*AdminApi* | [**redraftMedicine**](doc//AdminApi.md#redraftmedicine) | **POST** /admin/medicine-library/{id}/redraft | 
+*AdminApi* | [**retireMedicine**](doc//AdminApi.md#retiremedicine) | **POST** /admin/medicine-library/{id}/retire | 
+*AdminApi* | [**returnMedicine**](doc//AdminApi.md#returnmedicine) | **POST** /admin/medicine-library/{id}/return | 
+*AdminApi* | [**reviewPrescription**](doc//AdminApi.md#reviewprescription) | **POST** /admin/prescription-reviews/{id} | 
+*AdminApi* | [**submitMedicineForReview**](doc//AdminApi.md#submitmedicineforreview) | **POST** /admin/medicine-library/{id}/submit-review | 
+*AdminApi* | [**updateMedicine**](doc//AdminApi.md#updatemedicine) | **PUT** /admin/medicine-library/{id} | 
 *AssessmentsApi* | [**getDueAssessments**](doc//AssessmentsApi.md#getdueassessments) | **GET** /assessments/due | 
 *AssessmentsApi* | [**listAssessments**](doc//AssessmentsApi.md#listassessments) | **GET** /assessments | 
 *AssessmentsApi* | [**submitAssessment**](doc//AssessmentsApi.md#submitassessment) | **POST** /assessments | 
@@ -133,6 +140,7 @@ Class | Method | HTTP request | Description
 *RiskApi* | [**exportReportPdf**](doc//RiskApi.md#exportreportpdf) | **GET** /reports/export.pdf | 
 *RiskApi* | [**getDailyRisk**](doc//RiskApi.md#getdailyrisk) | **GET** /risk/daily | 
 *RiskApi* | [**getMonthlyReport**](doc//RiskApi.md#getmonthlyreport) | **GET** /reports/monthly | 
+*RiskApi* | [**getReportSummary**](doc//RiskApi.md#getreportsummary) | **GET** /reports/summary | 
 *RiskApi* | [**getRiskToday**](doc//RiskApi.md#getrisktoday) | **GET** /risk/today | 
 *RiskApi* | [**getWeeklyReport**](doc//RiskApi.md#getweeklyreport) | **GET** /reports/weekly | 
 *SafeboxApi* | [**createSafeboxMeta**](doc//SafeboxApi.md#createsafeboxmeta) | **POST** /safebox/meta | 
@@ -147,6 +155,11 @@ Class | Method | HTTP request | Description
  - [Adherence](doc//Adherence.md)
  - [AdherenceDaysInner](doc//AdherenceDaysInner.md)
  - [AdminUpdateGameConfigRequest](doc//AdminUpdateGameConfigRequest.md)
+ - [AssessmentPart](doc//AssessmentPart.md)
+ - [AssessmentResult](doc//AssessmentResult.md)
+ - [AssessmentSubmit](doc//AssessmentSubmit.md)
+ - [AssessmentSummary](doc//AssessmentSummary.md)
+ - [AssessmentsDue](doc//AssessmentsDue.md)
  - [AuthResponse](doc//AuthResponse.md)
  - [AuthResponseUser](doc//AuthResponseUser.md)
  - [ChatMessage](doc//ChatMessage.md)
@@ -184,6 +197,8 @@ Class | Method | HTTP request | Description
  - [Me](doc//Me.md)
  - [MeCurrentMedicinesInner](doc//MeCurrentMedicinesInner.md)
  - [MeEmergencyContactsInner](doc//MeEmergencyContactsInner.md)
+ - [MedicineLibraryInput](doc//MedicineLibraryInput.md)
+ - [MedicineLibraryItem](doc//MedicineLibraryItem.md)
  - [MedicineSuggestion](doc//MedicineSuggestion.md)
  - [MedicineToday](doc//MedicineToday.md)
  - [OnboardingRequest](doc//OnboardingRequest.md)
@@ -192,6 +207,9 @@ Class | Method | HTTP request | Description
  - [PatientProfile](doc//PatientProfile.md)
  - [Prescription](doc//Prescription.md)
  - [PrescriptionInput](doc//PrescriptionInput.md)
+ - [PrescriptionReview](doc//PrescriptionReview.md)
+ - [PrescriptionReviewPatient](doc//PrescriptionReviewPatient.md)
+ - [PrescriptionReviewPatientRemindersInner](doc//PrescriptionReviewPatientRemindersInner.md)
  - [PrescriptionUpload](doc//PrescriptionUpload.md)
  - [ProfileUpdate](doc//ProfileUpdate.md)
  - [Question](doc//Question.md)
@@ -199,7 +217,19 @@ Class | Method | HTTP request | Description
  - [Refresh200Response](doc//Refresh200Response.md)
  - [RefreshRequest](doc//RefreshRequest.md)
  - [RegisterDeviceRequest](doc//RegisterDeviceRequest.md)
+ - [ReportSummary](doc//ReportSummary.md)
+ - [ReportSummaryCheckins](doc//ReportSummaryCheckins.md)
+ - [ReportSummaryDayLabels](doc//ReportSummaryDayLabels.md)
+ - [ReportSummaryGames](doc//ReportSummaryGames.md)
+ - [ReportSummaryJournal](doc//ReportSummaryJournal.md)
+ - [ReportSummaryMedicine](doc//ReportSummaryMedicine.md)
+ - [ReportSummaryMonthlyCheck](doc//ReportSummaryMonthlyCheck.md)
+ - [ReportSummaryRoutine](doc//ReportSummaryRoutine.md)
+ - [ReportSummaryRoutineDaysInner](doc//ReportSummaryRoutineDaysInner.md)
  - [RespondReminderRequest](doc//RespondReminderRequest.md)
+ - [ReturnMedicineRequest](doc//ReturnMedicineRequest.md)
+ - [ReviewPrescription200Response](doc//ReviewPrescription200Response.md)
+ - [ReviewPrescriptionRequest](doc//ReviewPrescriptionRequest.md)
  - [RiskDay](doc//RiskDay.md)
  - [RiskToday](doc//RiskToday.md)
  - [SafeboxItem](doc//SafeboxItem.md)

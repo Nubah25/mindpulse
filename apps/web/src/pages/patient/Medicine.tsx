@@ -134,6 +134,9 @@ export function Medicine() {
             <span className="text-ink-500 dark:text-sand-200">{u.reviewedAt ? t('medicine.reviewed') : t('medicine.waiting')}</span>
           </div>
         ))}
+        {uploads.data?.filter((u) => u.reviewNote).map((u) => (
+          <p key={`${u.id}-note`} className="px-4 text-sm text-sage-800 dark:text-sage-100">{u.filename}: {t('medicine.pharmacistNote', { note: u.reviewNote })}</p>
+        ))}
       </section>
 
       <div className="grid gap-3 sm:grid-cols-2">
