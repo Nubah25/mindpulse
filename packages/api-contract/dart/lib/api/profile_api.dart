@@ -16,6 +16,51 @@ class ProfileApi {
 
   final ApiClient apiClient;
 
+  /// \"Delete my data\" (spec §9.5). Patients only; needs the password again. Permanently removes the account and every row about the person in one transaction. The audit log records only that an account was deleted, under a one-way pseudonym.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [DeleteMyAccountRequest] deleteMyAccountRequest (required):
+  Future<Response> deleteMyAccountWithHttpInfo(DeleteMyAccountRequest deleteMyAccountRequest, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/me/account';
+
+    // ignore: prefer_final_locals
+    Object? postBody = deleteMyAccountRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'DELETE',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// \"Delete my data\" (spec §9.5). Patients only; needs the password again. Permanently removes the account and every row about the person in one transaction. The audit log records only that an account was deleted, under a one-way pseudonym.
+  ///
+  /// Parameters:
+  ///
+  /// * [DeleteMyAccountRequest] deleteMyAccountRequest (required):
+  Future<void> deleteMyAccount(DeleteMyAccountRequest deleteMyAccountRequest, { Future<void>? abortTrigger, }) async {
+    final response = await deleteMyAccountWithHttpInfo(deleteMyAccountRequest, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+  }
+
   /// Performs an HTTP 'GET /me/profile' operation and returns the [Response].
   Future<Response> getProfileWithHttpInfo({ Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations

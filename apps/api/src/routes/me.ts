@@ -1,5 +1,8 @@
 import { Router } from 'express';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
+import { audit } from '../lib/audit';
+import { sha256 } from '../lib/crypto';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth } from '../middleware/auth';
@@ -63,5 +66,33 @@ meRouter.put(
       update: { ...data, usualSleepHours },
     });
     res.json(await loadProfile(userId));
+  }),
+);
+
+/**
+ * "Delete my data" (spec §9.5). Needs the password again. Removes the person's account and every
+ * row about them — profile, contacts, check-ins, assessments, journal, chat, games, risk, support
+ * events, medicines, prescription files, devices, sessions — in one transaction. Nothing is kept in
+ * files (voice is transcribed on the device; prescription files live encrypted in the database).
+ * The audit log keeps only that *an* account was deleted, under a one-way pseudonym.
+ */
+meRouter.delete(
+  '/me/account',
+  asyncHandler(async (req, res) => {
+    const { password } = z.object({ password: z.string().min(1).max(200) }).parse(req.body);
+    const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
+    if (!user) throw new HttpError(404, 'User not found', 'not_found');
+    if (user.role !== 'patient') throw new HttpError(403, 'Staff accounts are removed by an administrator', 'forbidden');
+    if (!(await bcrypt.compare(password, user.passwordHash))) throw new HttpError(401, 'That password is not right', 'wrong_password');
+
+    const counts = await prisma.$transaction(async (tx) => {
+      // Moderation flags store the user id without a foreign key, so they don't cascade.
+      const flags = await tx.moderationFlag.deleteMany({ where: { userId: user.id } });
+      await tx.user.delete({ where: { id: user.id } }); // every other table cascades from users
+      return { moderationFlags: flags.count };
+    });
+    req.user = undefined; // the audit row must not point at the deleted account
+    await audit(req, 'delete_account', 'user', null, { subject: `P-${sha256(user.id).slice(0, 6).toUpperCase()}`, ...counts });
+    res.status(204).end();
   }),
 );

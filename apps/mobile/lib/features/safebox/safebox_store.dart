@@ -34,6 +34,8 @@ abstract class SafeboxStore {
   Future<List<SafeboxEntry>> list();
   Future<void> put(SafeboxEntry e);
   Future<void> delete(String id);
+  /// Removes every item and the device key ("Delete my data").
+  Future<void> clear();
   bool get persistent;
 }
 
@@ -119,6 +121,15 @@ class EncryptedFileStore implements SafeboxStore {
     final f = _file(await _folder(), id);
     if (await f.exists()) await f.delete();
   }
+
+  @override
+  Future<void> clear() async {
+    final d = await _folder();
+    if (await d.exists()) await d.delete(recursive: true);
+    _dir = null;
+    _key = null;
+    await _keys.delete(key: _keyName);
+  }
 }
 
 /// Browser preview and tests: same behaviour, kept in memory only.
@@ -136,6 +147,9 @@ class MemorySafeboxStore implements SafeboxStore {
 
   @override
   Future<void> delete(String id) async => _items.remove(id);
+
+  @override
+  Future<void> clear() async => _items.clear();
 }
 
 final safeboxStoreProvider = Provider<SafeboxStore>((_) => kIsWeb ? MemorySafeboxStore() : EncryptedFileStore());

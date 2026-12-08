@@ -35,8 +35,11 @@ export function createApp() {
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
 
-  const specPath = path.resolve(__dirname, '../../../packages/api-contract/openapi.yaml');
-  if (fs.existsSync(specPath)) {
+  // From src/ (tsx, Vercel) or dist/src/ (compiled, Docker).
+  const specPath = ['../../../packages/api-contract/openapi.yaml', '../../../../packages/api-contract/openapi.yaml']
+    .map((p) => path.resolve(__dirname, p))
+    .find((p) => fs.existsSync(p));
+  if (specPath) {
     const spec = YAML.parse(fs.readFileSync(specPath, 'utf8'));
     app.get('/api/v1/openapi.json', (_req, res) => res.json(spec));
     app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(spec));

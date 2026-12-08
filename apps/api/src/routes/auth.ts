@@ -42,7 +42,7 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const signupSchema = credentials.extend({
   fullName: z.string().trim().min(1, 'Add your full name').max(80),
   age: z
-    .number({ invalid_type_error: 'Age must be a number' })
+    .number({ error: 'Age must be a number' })
     .int('Age must be a whole number')
     .positive('Age must be a positive number')
     .min(13, 'You must be at least 13')
@@ -61,7 +61,7 @@ export const signupSchema = credentials.extend({
     .min(1, 'Add at least one emergency contact')
     .max(5),
   medications: z.array(z.string().trim().min(1).max(120)).max(30).default([]),
-  acceptedDisclaimer: z.literal(true, { errorMap: () => ({ message: 'Please read and accept the disclaimer' }) }),
+  acceptedDisclaimer: z.literal(true, { error: 'Please read and accept the disclaimer' }),
   language: z.enum(['en', 'bn']).default('en'),
   timezone: z.string().max(64).default('Asia/Dhaka'),
 }).refine((b) => !b.bedtime === !b.wakeTime, { message: 'Add both bedtime and wake-up time, or neither', path: ['wakeTime'] });

@@ -257,6 +257,8 @@ class ApiClient {
           return CrisisKeyword.fromJson(value);
         case 'CrisisKeywordInput':
           return CrisisKeywordInput.fromJson(value);
+        case 'DeleteMyAccountRequest':
+          return DeleteMyAccountRequest.fromJson(value);
         case 'Dose':
           return Dose.fromJson(value);
         case 'EmergencyContactInput':

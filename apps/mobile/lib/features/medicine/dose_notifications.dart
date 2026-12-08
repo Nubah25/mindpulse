@@ -15,6 +15,8 @@ abstract class DoseNotifier {
   Future<void> init(DoseAction onAction);
   /// Replace every scheduled reminder with these prescriptions' times, in the person's time zone.
   Future<void> sync(List<Prescription> prescriptions, String timezone, {required String takenLabel, required String skipLabel});
+  /// Cancel every scheduled reminder (sign-out / delete my data).
+  Future<void> clear();
 }
 
 /// Used on the web and in tests.
@@ -25,6 +27,9 @@ class NoopDoseNotifier implements DoseNotifier {
   @override
   Future<void> sync(List<Prescription> prescriptions, String timezone, {required String takenLabel, required String skipLabel}) async =>
       synced.add(prescriptions);
+  bool cleared = false;
+  @override
+  Future<void> clear() async => cleared = true;
 }
 
 class LocalDoseNotifier implements DoseNotifier {
@@ -103,6 +108,11 @@ class LocalDoseNotifier implements DoseNotifier {
         );
       }
     }
+  }
+
+  @override
+  Future<void> clear() async {
+    if (_ready) await _plugin.cancelAll();
   }
 
   tz.Location _location(String name) {

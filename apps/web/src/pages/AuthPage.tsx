@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,6 +16,9 @@ type Form = z.infer<typeof schema>;
 
 /** Sign in. (Creating an account is the separate sign-up page: SignupPage.) */
 export function AuthPage() {
+  // Shown once, right after "Delete my data".
+  const [deleted] = useState(() => sessionStorage.getItem('mp.accountDeleted') === '1');
+  useEffect(() => sessionStorage.removeItem('mp.accountDeleted'), []);
   const { t } = useTranslation();
   const { signIn } = useAuth();
   const nav = useNavigate();
@@ -39,6 +42,7 @@ export function AuthPage() {
         <h1 className="text-3xl font-semibold text-sage-800 dark:text-sage-100">{t('app.name')}</h1>
         <p className="mt-1 text-ink-500">{t('app.tagline')}</p>
       </header>
+      {deleted && <p role="status" className="rounded-2xl bg-sage-50 px-4 py-3 text-center text-sage-800 dark:bg-sage-900 dark:text-sage-50">{t('settings.deleted')}</p>}
       <Card>
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
           <h2 className="text-xl font-semibold">{t('auth.signIn')}</h2>
