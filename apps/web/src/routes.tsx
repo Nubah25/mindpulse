@@ -6,7 +6,6 @@ import { AdminLayout, PatientLayout } from './components/Layouts';
 import { Spinner } from './components/ui';
 import { AuthPage } from './pages/AuthPage';
 import { SignupPage } from './pages/SignupPage';
-import { Placeholder } from './pages/Placeholder';
 import { Chat } from './pages/patient/Chat';
 import { CheckIn } from './pages/patient/CheckIn';
 import { Games } from './pages/patient/Games';
@@ -25,6 +24,11 @@ const AdminHome = lazy(() => import('./pages/admin/AdminHome').then((m) => ({ de
 const CrisisAdmin = lazy(() => import('./pages/admin/CrisisAdmin').then((m) => ({ default: m.CrisisAdmin })));
 const GamesAdmin = lazy(() => import('./pages/admin/GamesAdmin').then((m) => ({ default: m.GamesAdmin })));
 const MedicineAdmin = lazy(() => import('./pages/admin/MedicineAdmin').then((m) => ({ default: m.MedicineAdmin })));
+const Analytics = lazy(() => import('./pages/admin/Analytics').then((m) => ({ default: m.Analytics })));
+const Moderation = lazy(() => import('./pages/admin/Moderation').then((m) => ({ default: m.Moderation })));
+const ModelReports = lazy(() => import('./pages/admin/ModelReports').then((m) => ({ default: m.ModelReports })));
+const AuditLog = lazy(() => import('./pages/admin/AuditLog').then((m) => ({ default: m.AuditLog })));
+const QuestionSets = lazy(() => import('./pages/admin/QuestionSets').then((m) => ({ default: m.QuestionSets })));
 const PrescriptionReviews = lazy(() => import('./pages/admin/PrescriptionReviews').then((m) => ({ default: m.PrescriptionReviews })));
 const L = (el: ReactNode) => <Suspense fallback={<Spinner />}>{el}</Suspense>;
 
@@ -63,7 +67,6 @@ function RootRedirect() {
   return <Navigate to={me ? homeFor(me) : '/login'} replace />;
 }
 
-const P = (title: string, phase: number) => <Placeholder title={title} phase={phase} />;
 
 export const router = createBrowserRouter([
   { path: '/', element: <RootRedirect /> },
@@ -112,10 +115,11 @@ export const router = createBrowserRouter([
             children: [
               { path: 'crisis', element: L(<CrisisAdmin />) },
               { path: 'games', element: L(<GamesAdmin />) },
-              ...['questions', 'analytics', 'moderation', 'models', 'audit'].map((s) => ({
-                path: s,
-                element: P(s[0].toUpperCase() + s.slice(1), s === 'questions' ? 5 : 6),
-              })),
+              { path: 'questions', element: L(<QuestionSets />) },
+              { path: 'analytics', element: L(<Analytics />) },
+              { path: 'moderation', element: L(<Moderation />) },
+              { path: 'models', element: L(<ModelReports />) },
+              { path: 'audit', element: L(<AuditLog />) },
             ],
           },
         ],

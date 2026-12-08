@@ -6,6 +6,7 @@ import cron from 'node-cron';
 import { prisma } from '../lib/prisma';
 import { addDays, dateOnly, localParts, ymd } from '../lib/time';
 import { computeDailyRisk } from '../risk/engine';
+import { ensureBundledModelReport, evaluateModel } from '../lib/modelReports';
 
 /** Nightly risk index at 02:30 in each user's own time zone, for the day that just ended. */
 export async function runNightlyRisk(now = new Date()) {
@@ -34,5 +35,12 @@ export function startJobs() {
       .then((n) => n && console.log(`[jobs] nightly risk computed for ${n} user(s)`))
       .catch((e) => console.error('[jobs] nightly risk', e));
   });
-  console.log('[jobs] scheduled: nightly risk index (02:30 local)');
+  // Weekly (spec §10): re-evaluate the risk model against real weekly scores → model_reports.
+  cron.schedule('0 4 * * 1', () => {
+    evaluateModel()
+      .then((r) => console.log(`[jobs] model re-evaluated (${r.version})`))
+      .catch((e) => console.error('[jobs] model evaluation', e));
+  });
+  ensureBundledModelReport().catch((e) => console.error('[jobs] model report', e));
+  console.log('[jobs] scheduled: nightly risk index (02:30 local), weekly model evaluation (Mon 04:00)');
 }

@@ -7,6 +7,6 @@ export default defineConfig({
     port: 5173,
     // Lets testers reach the dev server through a Cloudflare quick tunnel (cloudflared tunnel --url http://localhost:5173).
     allowedHosts: ['.trycloudflare.com'],
-    proxy: { '/api': 'http://localhost:4000' },
+    proxy: { '/api': 'http://localhost:4000', '/socket.io': { target: 'http://localhost:4000', ws: true } },
   },
 });

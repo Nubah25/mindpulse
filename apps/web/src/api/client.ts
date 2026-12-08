@@ -28,6 +28,11 @@ export const tokens = {
     listeners.forEach((l) => l());
   },
   hasSession: () => !!localStorage.getItem(RT_KEY),
+  /** A current access token (refreshing first if needed), for the realtime socket. */
+  async access(): Promise<string | null> {
+    if (!accessToken && localStorage.getItem(RT_KEY)) await refreshSession();
+    return accessToken;
+  },
   refreshToken: () => localStorage.getItem(RT_KEY),
   onSignedOut(fn: () => void) {
     listeners.add(fn);

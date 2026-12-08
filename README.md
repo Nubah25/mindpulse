@@ -23,7 +23,11 @@ Detect → Support → Check in → Suggest → Monitor.
    of truth)
 ```
 
-Both clients go through the same REST API (`/api/v1`). Firebase is used only for push.
+Both clients go through the same REST API (`/api/v1`). Firebase is used only for push. When the API runs as
+a long-lived server it also offers **realtime sync**: a Socket.IO room per user (`user:{id}`) gets a
+`data.changed` event after every write, so the phone and the web refresh each other at once (`GET /realtime`
+tells clients whether it's available — it isn't on serverless hosting such as Vercel, where they simply refetch
+on focus).
 
 | Path | What |
 | --- | --- |
@@ -44,8 +48,8 @@ Both clients go through the same REST API (`/api/v1`). Firebase is used only for
 | 3a (wk 5–6) | Gemini companion + crisis pipeline, rule-based risk index + nightly job, game-session logging, admin crisis/helpline/game-content editors | **done** (mobile analyzed and widget-tested; not yet run on a phone) |
 | 3b (wk 5–6) | The 10 Flame games (packages/games) + web embed | **done** (web embed tested in Chrome; mobile not yet run on a phone) |
 | 4 (wk 7–8) | Voice journal, Safe Box, check-ins with escalation | **done** (web + mobile; mobile tested with widget tests and in a browser preview, not yet on a phone) |
-| 5 (wk 9–10) | Medicine workflow, reminders, monthly assessments, reports/PDF | **web + API done** (two-person medicine approval, pharmacist prescription queue, monthly PHQ-9/GAD-7, Progress page + PDF); mobile screens next |
-| 6 (wk 11–12) | ML risk v2, analytics, realtime, full test suite, security pass | planned |
+| 5 (wk 9–10) | Medicine workflow, reminders, monthly assessments, reports/PDF | **done** (two-person medicine approval, pharmacist prescription queue, monthly PHQ-9/GAD-7, Progress + PDF on web and mobile) |
+| 6 (wk 11–12) | ML risk v2, analytics, realtime, full test suite, security pass | **done** (scikit-learn risk model v2 with rules-v1 fallback, admin analytics/moderation/model reports/audit log/question-set editor, Socket.IO sync between phone and web, cross-platform + security tests) |
 
 ## Setup
 
@@ -119,7 +123,8 @@ npx vercel@latest deploy --prod
 `.vercelignore` keeps `.env` files, the local database and other private files out of the upload.
 During the production build `apps/api/scripts/deploy-db.ts` applies migrations, loads the demo seed **only if the
 database is empty** (redeploys never wipe data), and sets the staff passwords from `STAFF_ADMIN_PASSWORD` /
-`STAFF_REVIEWER_PASSWORD`. Production secrets (`JWT_SECRET`, `JWT_REFRESH_SECRET`, `ENCRYPTION_KEY`, staff
+`STAFF_REVIEWER_PASSWORD`. It also adds the synthetic analytics cohort once (`seed.ts --cohort-only`, never wipes
+anything). Production secrets (`JWT_SECRET`, `JWT_REFRESH_SECRET`, `ENCRYPTION_KEY`, staff
 passwords) live only in Vercel's environment variables. The nightly risk job doesn't run on Vercel; the risk
 index is still recomputed whenever a patient checks in, journals or plays.
 
@@ -134,6 +139,7 @@ All use the password **`MindPulse!2026`** (dev seed only). On the live site the 
 | `ayesha@demo.mindpulse.dev` | patient | improving (PHQ-9 14 → 8) |
 | `rafi@demo.mindpulse.dev` | patient | stable (takes Vitamin D3) |
 | `nadia@demo.mindpulse.dev` | patient | worsening (PHQ-9 6 → 12) |
+| `member01…24@cohort.mindpulse.dev` | patient | synthetic cohort (random paths) so the admin analytics have groups of 10+ |
 
 ## Tests
 
@@ -148,7 +154,18 @@ npm run test:e2e    # browser tests; needs the API running on :4000 with the see
 
 cd apps/mobile && flutter test     # widget tests
 cd packages/games && flutter test  # plays each game to the end and checks its metrics
+
+# Cross-platform (spec §11): a check-in made with the mobile API client is returned by the web endpoints,
+# and weekly Q5 > 0 from the phone reaches the web as an emergency. Needs the API running:
+cd apps/mobile && flutter test test/cross_platform_test.dart --dart-define=CROSS_PLATFORM_API=http://localhost:4000/api/v1
+
+# AI service (risk model v2): trains/exports with scikit-learn, tests the endpoint against parity fixtures
+cd apps/ai && python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # (.venv/bin on macOS/Linux)
+.venv/Scripts/python -m app.train     # retrain → apps/api/src/risk/model-v2.json + test fixtures
+.venv/Scripts/python -m pytest -q tests
 ```
+
+CI runs all of these, including the cross-platform test against a seeded Postgres and a running API.
 
 ## Safety design
 
@@ -163,7 +180,13 @@ cd packages/games && flutter test  # plays each game to the end and checks its m
   and an emergency support event. If the classifier fails, the keyword result stands. Only first
   name, goals, today's soft band and recent mood are sent as context — never email, phone or contacts
   (tested). Conversation history is encrypted at rest and shared across devices.
-- **Daily risk index** — see [docs/risk-model.md](docs/risk-model.md).
+- **Daily risk index** — transparent rules (v1) plus an ML model (v2) that can only *raise* a day's band,
+  never lower it; see [docs/risk-model.md](docs/risk-model.md). Patients see only a soft label.
+- **Admin privacy.** Analytics are aggregates only and any figure resting on fewer than 10 people is
+  hidden (`null`). No admin screen shows a single patient's journal, chat or answers; the moderation queue
+  hides flagged text until an admin gives a reason, and every reveal is audit-logged. Patients appear only
+  as a pseudonym (`P-XXXXXX`). The question-set editor changes wording only — keys, option values and
+  safety items are fixed — and creates a new version, so past answers keep the wording they were given.
 - **Server-side crisis rules.** Crisis words (English + Bangla, normalised), PHQ-9 item 9 > 0,
   weekly Q5 > 0 and a severe baseline are evaluated in the API inside the write, never only in a client.
   Each write response carries any `supportEvent` it triggered.
@@ -171,9 +194,14 @@ cd packages/games && flutter test  # plays each game to the end and checks its m
   trend, PHQ-9/GAD-7 bands, monthly verdict, escalation triggers, risk bands.
 - **Encryption at rest.** Journal text, transcripts, chat content and game free text are stored as
   AES-256-GCM ciphertext (`src/lib/crypto.ts`).
-- **Auth.** bcrypt (cost 12), 15-minute JWT access tokens, rotating opaque refresh tokens stored as
-  SHA-256 hashes. Re-using a rotated token revokes the whole token family.
+- **Auth.** bcrypt (cost 12), 15-minute JWT access tokens (HS256 pinned), rotating opaque refresh tokens
+  stored as SHA-256 hashes. Re-using a rotated token revokes the whole token family.
   Public registration can only create patients.
+- **Security pass (Phase 6).** helmet headers, CORS limited to the web origin, rate limits on auth, chat and
+  (broadly) every API route, 1 MB body limit, no stack traces or SQL in errors. A test sweeps **every**
+  endpoint in the OpenAPI spec: without a token each answers 401, and every `/admin` route refuses a patient
+  (403); forged and `alg: none` tokens are rejected. `npm audit` (production): the remaining advisories are in
+  zod 3 (needs the zod 4 rewrite; mitigated by the 1 MB body limit) and in Prisma's CLI-only build tools.
 - **Medicine.** Every library row starts as `draft`; only `approved` rows (set by a
   `pharmacist_reviewer`) can be suggested. No dose is ever stored or computed.
 - **Helplines are placeholders** and marked `verified=false` until an admin checks the real numbers.

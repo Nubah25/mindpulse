@@ -13,15 +13,18 @@ Method | HTTP request | Description
 [**adminAuditLogs**](AdminApi.md#adminauditlogs) | **GET** /admin/audit-logs | 
 [**adminCreateCrisisKeyword**](AdminApi.md#admincreatecrisiskeyword) | **POST** /admin/crisis-keywords | 
 [**adminCreateHelpline**](AdminApi.md#admincreatehelpline) | **POST** /admin/helplines | 
-[**adminCreateQuestionSetVersion**](AdminApi.md#admincreatequestionsetversion) | **POST** /admin/question-sets | 
+[**adminCreateQuestionSetVersion**](AdminApi.md#admincreatequestionsetversion) | **POST** /admin/question-sets/{id}/versions | 
 [**adminDeleteCrisisKeyword**](AdminApi.md#admindeletecrisiskeyword) | **DELETE** /admin/crisis-keywords/{id} | 
 [**adminDeleteHelpline**](AdminApi.md#admindeletehelpline) | **DELETE** /admin/helplines/{id} | 
+[**adminEvaluateModel**](AdminApi.md#adminevaluatemodel) | **POST** /admin/model-reports/evaluate | 
 [**adminListCrisisKeywords**](AdminApi.md#adminlistcrisiskeywords) | **GET** /admin/crisis-keywords | 
 [**adminListGames**](AdminApi.md#adminlistgames) | **GET** /admin/games | 
 [**adminListHelplines**](AdminApi.md#adminlisthelplines) | **GET** /admin/helplines | 
 [**adminListQuestionSets**](AdminApi.md#adminlistquestionsets) | **GET** /admin/question-sets | 
 [**adminModelReports**](AdminApi.md#adminmodelreports) | **GET** /admin/model-reports | 
 [**adminModeration**](AdminApi.md#adminmoderation) | **GET** /admin/moderation | 
+[**adminResolveFlag**](AdminApi.md#adminresolveflag) | **POST** /admin/moderation/{id}/resolve | 
+[**adminRevealFlag**](AdminApi.md#adminrevealflag) | **POST** /admin/moderation/{id}/reveal | 
 [**adminUpdateCrisisKeyword**](AdminApi.md#adminupdatecrisiskeyword) | **PUT** /admin/crisis-keywords/{id} | 
 [**adminUpdateGameConfig**](AdminApi.md#adminupdategameconfig) | **PUT** /admin/games/{id}/config | 
 [**adminUpdateHelpline**](AdminApi.md#adminupdatehelpline) | **PUT** /admin/helplines/{id} | 
@@ -39,11 +42,11 @@ Method | HTTP request | Description
 
 
 # **adminAnalytics**
-> adminAnalytics()
+> Analytics adminAnalytics(days)
 
 
 
-Anonymised aggregates; groups under 10 users are hidden.
+Anonymised aggregates. Any figure resting on fewer than 10 people is null.
 
 ### Example
 ```dart
@@ -56,20 +59,25 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = AdminApi();
+final days = 56; // int | 
 
 try {
-    api_instance.adminAnalytics();
+    final result = api_instance.adminAnalytics(days);
+    print(result);
 } catch (e) {
     print('Exception when calling AdminApi->adminAnalytics: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **days** | **int**|  | [optional] 
 
 ### Return type
 
-void (empty response body)
+[**Analytics**](Analytics.md)
 
 ### Authorization
 
@@ -78,12 +86,12 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **adminAuditLogs**
-> adminAuditLogs()
+> AuditLogPage adminAuditLogs(entityType, action, before, limit)
 
 
 
@@ -98,20 +106,31 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = AdminApi();
+final entityType = entityType_example; // String | 
+final action = action_example; // String | 
+final before = 2013-10-20T19:20:30+01:00; // DateTime | Page cursor (nextBefore from the previous page)
+final limit = 56; // int | 
 
 try {
-    api_instance.adminAuditLogs();
+    final result = api_instance.adminAuditLogs(entityType, action, before, limit);
+    print(result);
 } catch (e) {
     print('Exception when calling AdminApi->adminAuditLogs: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **entityType** | **String**|  | [optional] 
+ **action** | **String**|  | [optional] 
+ **before** | **DateTime**| Page cursor (nextBefore from the previous page) | [optional] 
+ **limit** | **int**|  | [optional] 
 
 ### Return type
 
-void (empty response body)
+[**AuditLogPage**](AuditLogPage.md)
 
 ### Authorization
 
@@ -120,7 +139,7 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -219,9 +238,11 @@ Name | Type | Description  | Notes
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **adminCreateQuestionSetVersion**
-> adminCreateQuestionSetVersion()
+> AdminCreateQuestionSetVersion201Response adminCreateQuestionSetVersion(id, questionSetVersionRequest)
 
 
+
+New version of the ACTIVE set with edited wording (question text, Bangla text, option labels). Keys, answer types, option values, order and safety items cannot change. The new version becomes active; past answers keep pointing at the old one. Audit-logged.
 
 ### Example
 ```dart
@@ -234,20 +255,27 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = AdminApi();
+final id = id_example; // String | 
+final questionSetVersionRequest = QuestionSetVersionRequest(); // QuestionSetVersionRequest | 
 
 try {
-    api_instance.adminCreateQuestionSetVersion();
+    final result = api_instance.adminCreateQuestionSetVersion(id, questionSetVersionRequest);
+    print(result);
 } catch (e) {
     print('Exception when calling AdminApi->adminCreateQuestionSetVersion: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+ **questionSetVersionRequest** | [**QuestionSetVersionRequest**](QuestionSetVersionRequest.md)|  | 
 
 ### Return type
 
-void (empty response body)
+[**AdminCreateQuestionSetVersion201Response**](AdminCreateQuestionSetVersion201Response.md)
 
 ### Authorization
 
@@ -255,8 +283,8 @@ void (empty response body)
 
 ### HTTP request headers
 
- - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Content-Type**: application/json
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -349,6 +377,51 @@ void (empty response body)
 
  - **Content-Type**: Not defined
  - **Accept**: Not defined
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminEvaluateModel**
+> ModelReport adminEvaluateModel()
+
+
+
+Re-evaluate the ML risk model against this database's weekly check-ins (last 90 days).
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+
+try {
+    final result = api_instance.adminEvaluateModel();
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminEvaluateModel: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ModelReport**](ModelReport.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -482,9 +555,11 @@ This endpoint does not need any parameter.
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **adminListQuestionSets**
-> adminListQuestionSets()
+> List<AdminQuestionSet> adminListQuestionSets()
 
 
+
+Every version of every question set, newest first within each type.
 
 ### Example
 ```dart
@@ -499,7 +574,8 @@ import 'package:mindpulse_api/api.dart';
 final api_instance = AdminApi();
 
 try {
-    api_instance.adminListQuestionSets();
+    final result = api_instance.adminListQuestionSets();
+    print(result);
 } catch (e) {
     print('Exception when calling AdminApi->adminListQuestionSets: $e\n');
 }
@@ -510,7 +586,7 @@ This endpoint does not need any parameter.
 
 ### Return type
 
-void (empty response body)
+[**List<AdminQuestionSet>**](AdminQuestionSet.md)
 
 ### Authorization
 
@@ -519,12 +595,12 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **adminModelReports**
-> adminModelReports()
+> ModelReports adminModelReports()
 
 
 
@@ -541,7 +617,8 @@ import 'package:mindpulse_api/api.dart';
 final api_instance = AdminApi();
 
 try {
-    api_instance.adminModelReports();
+    final result = api_instance.adminModelReports();
+    print(result);
 } catch (e) {
     print('Exception when calling AdminApi->adminModelReports: $e\n');
 }
@@ -552,7 +629,7 @@ This endpoint does not need any parameter.
 
 ### Return type
 
-void (empty response body)
+[**ModelReports**](ModelReports.md)
 
 ### Authorization
 
@@ -561,12 +638,61 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **adminModeration**
-> adminModeration()
+> List<ModerationFlag> adminModeration(status)
+
+
+
+Flagged content. Never includes the text; patients appear only as a pseudonym.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final status = status_example; // String | 
+
+try {
+    final result = api_instance.adminModeration(status);
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminModeration: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **status** | **String**|  | [optional] 
+
+### Return type
+
+[**List<ModerationFlag>**](ModerationFlag.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminResolveFlag**
+> ModerationFlag adminResolveFlag(id, adminResolveFlagRequest)
 
 
 
@@ -581,20 +707,27 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = AdminApi();
+final id = id_example; // String | 
+final adminResolveFlagRequest = AdminResolveFlagRequest(); // AdminResolveFlagRequest | 
 
 try {
-    api_instance.adminModeration();
+    final result = api_instance.adminResolveFlag(id, adminResolveFlagRequest);
+    print(result);
 } catch (e) {
-    print('Exception when calling AdminApi->adminModeration: $e\n');
+    print('Exception when calling AdminApi->adminResolveFlag: $e\n');
 }
 ```
 
 ### Parameters
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+ **adminResolveFlagRequest** | [**AdminResolveFlagRequest**](AdminResolveFlagRequest.md)|  | 
 
 ### Return type
 
-void (empty response body)
+[**ModerationFlag**](ModerationFlag.md)
 
 ### Authorization
 
@@ -602,8 +735,59 @@ void (empty response body)
 
 ### HTTP request headers
 
- - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminRevealFlag**
+> AdminRevealFlag200Response adminRevealFlag(id, adminRevealFlagRequest)
+
+
+
+Shows one flagged item's text. Requires a reason; audit-logged.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final id = id_example; // String | 
+final adminRevealFlagRequest = AdminRevealFlagRequest(); // AdminRevealFlagRequest | 
+
+try {
+    final result = api_instance.adminRevealFlag(id, adminRevealFlagRequest);
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminRevealFlag: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+ **adminRevealFlagRequest** | [**AdminRevealFlagRequest**](AdminRevealFlagRequest.md)|  | 
+
+### Return type
+
+[**AdminRevealFlag200Response**](AdminRevealFlag200Response.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

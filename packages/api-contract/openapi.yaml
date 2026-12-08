@@ -17,6 +17,8 @@ servers:
 security:
   - bearerAuth: []
 tags:
+  - name: realtime
+    description: Socket.IO sync between a user's clients
   - name: auth
   - name: profile
   - name: checkins
@@ -880,18 +882,59 @@ paths:
       tags:
         - admin
       operationId: adminListQuestionSets
-      x-status: planned
+      description: Every version of every question set, newest first within each type.
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminQuestionSet"
+  /admin/question-sets/{id}/versions:
     post:
       tags:
         - admin
       operationId: adminCreateQuestionSetVersion
-      x-status: planned
+      description: >-
+        New version of the ACTIVE set with edited wording (question text, Bangla text, option labels).
+        Keys, answer types, option values, order and safety items cannot change. The new version
+        becomes active; past answers keep pointing at the old one. Audit-logged.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuestionSetVersionRequest"
       responses:
         "201":
-          description: Created
+          description: Created and activated
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - type
+                  - version
+                  - isActive
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  type:
+                    type: string
+                  version:
+                    type: integer
+                  isActive:
+                    type: boolean
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
   /admin/games/{id}/config:
     put:
       tags:
@@ -1075,38 +1118,206 @@ paths:
       tags:
         - admin
       operationId: adminAnalytics
-      x-status: planned
-      description: Anonymised aggregates; groups under 10 users are hidden.
+      description: Anonymised aggregates. Any figure resting on fewer than 10 people is null.
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            enum:
+              - 7
+              - 30
+              - 90
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Analytics"
   /admin/moderation:
     get:
       tags:
         - admin
       operationId: adminModeration
-      x-status: planned
+      description: Flagged content. Never includes the text; patients appear only as a pseudonym.
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - open
+              - reviewed
+              - dismissed
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ModerationFlag"
+  /admin/moderation/{id}/reveal:
+    post:
+      tags:
+        - admin
+      operationId: adminRevealFlag
+      description: Shows one flagged item's text. Requires a reason; audit-logged.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 5
+                  maxLength: 300
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  text:
+                    type:
+                      - string
+                      - "null"
+        "404":
+          $ref: "#/components/responses/Error"
+  /admin/moderation/{id}/resolve:
+    post:
+      tags:
+        - admin
+      operationId: adminResolveFlag
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - reviewed
+                    - dismissed
+                note:
+                  type: string
+                  maxLength: 300
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModerationFlag"
+        "409":
+          $ref: "#/components/responses/Error"
   /admin/model-reports:
     get:
       tags:
         - admin
       operationId: adminModelReports
-      x-status: planned
       responses:
         "200":
-          description: OK
+          description: The active risk model, how many recent days each model scored, and all reports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelReports"
+  /admin/model-reports/evaluate:
+    post:
+      tags:
+        - admin
+      operationId: adminEvaluateModel
+      description: Re-evaluate the ML risk model against this database's weekly check-ins (last 90 days).
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelReport"
   /admin/audit-logs:
     get:
       tags:
         - admin
       operationId: adminAuditLogs
-      x-status: planned
+      parameters:
+        - name: entityType
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: before
+          in: query
+          description: Page cursor (nextBefore from the previous page)
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+      responses:
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogPage"
+  /realtime:
+    get:
+      tags:
+        - realtime
+      operationId: getRealtimeInfo
+      security: []
+      description: >-
+        Whether the server offers Socket.IO realtime sync (false on serverless hosts). If enabled,
+        connect to `path` with `auth: { token: <access token> }`; the server emits `event`
+        ({ topic, at }) to the room user:{id} after any write by that user.
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - enabled
+                  - path
+                  - event
+                properties:
+                  enabled:
+                    type: boolean
+                  path:
+                    type: string
+                  event:
+                    type: string
   /question-sets/{type}/active:
     get:
       tags:
@@ -1505,6 +1716,382 @@ components:
                     type: array
                     items: {}
   schemas:
+    NullableCount:
+      type:
+        - integer
+        - "null"
+      description: Null when fewer than 10 people are behind the number.
+    Analytics:
+      type: object
+      required:
+        - period
+        - minGroupSize
+        - patients
+        - activeUsers
+        - checkinCompletion
+        - riskBands
+        - games
+        - chatbot
+        - weeks
+      properties:
+        period:
+          type: object
+          required:
+            - days
+            - from
+            - to
+          properties:
+            days:
+              type: integer
+            from:
+              type: string
+              format: date-time
+            to:
+              type: string
+              format: date-time
+        minGroupSize:
+          type: integer
+        patients:
+          $ref: "#/components/schemas/NullableCount"
+        activeUsers:
+          $ref: "#/components/schemas/NullableCount"
+        checkinCompletion:
+          type:
+            - number
+            - "null"
+          description: Share (0–1) of possible daily check-ins that were done
+        riskBands:
+          oneOf:
+            - $ref: "#/components/schemas/RiskBandCounts"
+            - type: "null"
+        games:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameUsage"
+        chatbot:
+          oneOf:
+            - $ref: "#/components/schemas/ChatbotVolume"
+            - type: "null"
+        weeks:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalyticsWeek"
+    RiskBandCounts:
+      type: object
+      required:
+        - low
+        - moderate
+        - high
+        - total
+      description: Each person's latest band in the period
+      properties:
+        low:
+          $ref: "#/components/schemas/NullableCount"
+        moderate:
+          $ref: "#/components/schemas/NullableCount"
+        high:
+          $ref: "#/components/schemas/NullableCount"
+        total:
+          type: integer
+    GameUsage:
+      type: object
+      required:
+        - gameId
+        - title
+        - players
+        - sessions
+        - completionRate
+      properties:
+        gameId:
+          type: string
+        title:
+          type: string
+        players:
+          $ref: "#/components/schemas/NullableCount"
+        sessions:
+          $ref: "#/components/schemas/NullableCount"
+        completionRate:
+          type:
+            - number
+            - "null"
+    ChatbotVolume:
+      type: object
+      required:
+        - messages
+        - conversations
+        - users
+        - flagged
+      properties:
+        messages:
+          type: integer
+        conversations:
+          type: integer
+        users:
+          type: integer
+        flagged:
+          type: integer
+    AnalyticsWeek:
+      type: object
+      required:
+        - weekStart
+        - activeUsers
+        - checkins
+      properties:
+        weekStart:
+          type: string
+          format: date
+        activeUsers:
+          $ref: "#/components/schemas/NullableCount"
+        checkins:
+          $ref: "#/components/schemas/NullableCount"
+    ModerationFlag:
+      type: object
+      required:
+        - id
+        - subject
+        - sourceType
+        - reason
+        - status
+        - createdAt
+        - resolvedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        subject:
+          type:
+            - string
+            - "null"
+          description: Pseudonym (P-XXXXXX), never a name or email
+        sourceType:
+          type: string
+          enum:
+            - journal
+            - chat
+            - game
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+            - open
+            - reviewed
+            - dismissed
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    ModelReport:
+      type: object
+      required:
+        - id
+        - modelName
+        - version
+        - trainedAt
+        - metrics
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        modelName:
+          type: string
+        version:
+          type: string
+        trainedAt:
+          type: string
+          format: date-time
+        metrics:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+    ModelReports:
+      type: object
+      required:
+        - active
+        - usage
+        - reports
+      properties:
+        active:
+          type: string
+        usage:
+          type: array
+          items:
+            type: object
+            required:
+              - modelVersion
+              - days
+            properties:
+              modelVersion:
+                type: string
+              days:
+                type: integer
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelReport"
+    AuditLogEntry:
+      type: object
+      required:
+        - id
+        - createdAt
+        - actor
+        - actorRole
+        - action
+        - entityType
+        - entityId
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        actor:
+          type:
+            - string
+            - "null"
+          description: Staff email, or a pseudonym for a patient
+        actorRole:
+          type:
+            - string
+            - "null"
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type:
+            - string
+            - "null"
+        details: {}
+    AuditLogPage:
+      type: object
+      required:
+        - items
+        - nextBefore
+        - entityTypes
+        - actions
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLogEntry"
+        nextBefore:
+          type:
+            - string
+            - "null"
+        entityTypes:
+          type: array
+          items:
+            type: string
+        actions:
+          type: array
+          items:
+            type: string
+    AdminQuestion:
+      type: object
+      required:
+        - id
+        - key
+        - order
+        - text
+        - textBn
+        - answerType
+        - isSafetyItem
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+        order:
+          type: integer
+        text:
+          type: string
+        textBn:
+          type:
+            - string
+            - "null"
+        answerType:
+          type: string
+        options: {}
+        isSafetyItem:
+          type: boolean
+    AdminQuestionSet:
+      type: object
+      required:
+        - id
+        - type
+        - version
+        - isActive
+        - createdAt
+        - uses
+        - questions
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        version:
+          type: integer
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        uses:
+          type: integer
+          description: Submissions that used this version
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminQuestion"
+    QuestionSetVersionRequest:
+      type: object
+      required:
+        - questions
+      properties:
+        questions:
+          type: array
+          description: Every question of the set, matched by key
+          items:
+            type: object
+            required:
+              - key
+              - text
+            properties:
+              key:
+                type: string
+              text:
+                type: string
+                minLength: 3
+                maxLength: 300
+              textBn:
+                type:
+                  - string
+                  - "null"
+              options:
+                type: array
+                description: Same values in the same order; only labels may change
+                items:
+                  type: object
+                  required:
+                    - value
+                    - label
+                  properties:
+                    value: {}
+                    label:
+                      type: string
+                    labelBn:
+                      type: string
     RefreshRequest:
       type: object
       required:

@@ -21,6 +21,10 @@ services:
   ai:
     build: ../apps/ai
     ports: ["8000:8000"]
+    environment:
+      MODEL_PATH: /app/model-v2.json
+    volumes:
+      - ../apps/api/src/risk/model-v2.json:/app/model-v2.json:ro
 
   api:
     build:

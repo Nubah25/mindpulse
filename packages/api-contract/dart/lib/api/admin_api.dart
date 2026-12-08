@@ -16,10 +16,14 @@ class AdminApi {
 
   final ApiClient apiClient;
 
-  /// Anonymised aggregates; groups under 10 users are hidden.
+  /// Anonymised aggregates. Any figure resting on fewer than 10 people is null.
   ///
   /// Note: This method returns the HTTP [Response].
-  Future<Response> adminAnalyticsWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  ///
+  /// Parameters:
+  ///
+  /// * [int] days:
+  Future<Response> adminAnalyticsWithHttpInfo({ int? days, Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/admin/analytics';
 
@@ -30,6 +34,10 @@ class AdminApi {
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
+    if (days != null) {
+      queryParams.addAll(_queryParams('', 'days', days));
+    }
+
     const contentTypes = <String>[];
 
 
@@ -45,16 +53,38 @@ class AdminApi {
     );
   }
 
-  /// Anonymised aggregates; groups under 10 users are hidden.
-  Future<void> adminAnalytics({ Future<void>? abortTrigger, }) async {
-    final response = await adminAnalyticsWithHttpInfo(abortTrigger: abortTrigger,);
+  /// Anonymised aggregates. Any figure resting on fewer than 10 people is null.
+  ///
+  /// Parameters:
+  ///
+  /// * [int] days:
+  Future<Analytics?> adminAnalytics({ int? days, Future<void>? abortTrigger, }) async {
+    final response = await adminAnalyticsWithHttpInfo(days: days, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Analytics',) as Analytics;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /admin/audit-logs' operation and returns the [Response].
-  Future<Response> adminAuditLogsWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  /// Parameters:
+  ///
+  /// * [String] entityType:
+  ///
+  /// * [String] action:
+  ///
+  /// * [DateTime] before:
+  ///   Page cursor (nextBefore from the previous page)
+  ///
+  /// * [int] limit:
+  Future<Response> adminAuditLogsWithHttpInfo({ String? entityType, String? action, DateTime? before, int? limit, Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/admin/audit-logs';
 
@@ -65,6 +95,19 @@ class AdminApi {
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
+    if (entityType != null) {
+      queryParams.addAll(_queryParams('', 'entityType', entityType));
+    }
+    if (action != null) {
+      queryParams.addAll(_queryParams('', 'action', action));
+    }
+    if (before != null) {
+      queryParams.addAll(_queryParams('', 'before', before));
+    }
+    if (limit != null) {
+      queryParams.addAll(_queryParams('', 'limit', limit));
+    }
+
     const contentTypes = <String>[];
 
 
@@ -80,11 +123,29 @@ class AdminApi {
     );
   }
 
-  Future<void> adminAuditLogs({ Future<void>? abortTrigger, }) async {
-    final response = await adminAuditLogsWithHttpInfo(abortTrigger: abortTrigger,);
+  /// Parameters:
+  ///
+  /// * [String] entityType:
+  ///
+  /// * [String] action:
+  ///
+  /// * [DateTime] before:
+  ///   Page cursor (nextBefore from the previous page)
+  ///
+  /// * [int] limit:
+  Future<AuditLogPage?> adminAuditLogs({ String? entityType, String? action, DateTime? before, int? limit, Future<void>? abortTrigger, }) async {
+    final response = await adminAuditLogsWithHttpInfo(entityType: entityType, action: action, before: before, limit: limit, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'AuditLogPage',) as AuditLogPage;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'POST /admin/crisis-keywords' operation and returns the [Response].
@@ -183,19 +244,28 @@ class AdminApi {
     return null;
   }
 
-  /// Performs an HTTP 'POST /admin/question-sets' operation and returns the [Response].
-  Future<Response> adminCreateQuestionSetVersionWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  /// New version of the ACTIVE set with edited wording (question text, Bangla text, option labels). Keys, answer types, option values, order and safety items cannot change. The new version becomes active; past answers keep pointing at the old one. Audit-logged.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [QuestionSetVersionRequest] questionSetVersionRequest (required):
+  Future<Response> adminCreateQuestionSetVersionWithHttpInfo(String id, QuestionSetVersionRequest questionSetVersionRequest, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
-    final path = r'/admin/question-sets';
+    final path = r'/admin/question-sets/{id}/versions'
+      .replaceAll('{id}', id);
 
     // ignore: prefer_final_locals
-    Object? postBody;
+    Object? postBody = questionSetVersionRequest;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
-    const contentTypes = <String>[];
+    const contentTypes = <String>['application/json'];
 
 
     return apiClient.invokeAPI(
@@ -210,11 +280,26 @@ class AdminApi {
     );
   }
 
-  Future<void> adminCreateQuestionSetVersion({ Future<void>? abortTrigger, }) async {
-    final response = await adminCreateQuestionSetVersionWithHttpInfo(abortTrigger: abortTrigger,);
+  /// New version of the ACTIVE set with edited wording (question text, Bangla text, option labels). Keys, answer types, option values, order and safety items cannot change. The new version becomes active; past answers keep pointing at the old one. Audit-logged.
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [QuestionSetVersionRequest] questionSetVersionRequest (required):
+  Future<AdminCreateQuestionSetVersion201Response?> adminCreateQuestionSetVersion(String id, QuestionSetVersionRequest questionSetVersionRequest, { Future<void>? abortTrigger, }) async {
+    final response = await adminCreateQuestionSetVersionWithHttpInfo(id, questionSetVersionRequest, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'AdminCreateQuestionSetVersion201Response',) as AdminCreateQuestionSetVersion201Response;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'DELETE /admin/crisis-keywords/{id}' operation and returns the [Response].
@@ -297,6 +382,51 @@ class AdminApi {
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+  }
+
+  /// Re-evaluate the ML risk model against this database's weekly check-ins (last 90 days).
+  ///
+  /// Note: This method returns the HTTP [Response].
+  Future<Response> adminEvaluateModelWithHttpInfo({ Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/model-reports/evaluate';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Re-evaluate the ML risk model against this database's weekly check-ins (last 90 days).
+  Future<ModelReport?> adminEvaluateModel({ Future<void>? abortTrigger, }) async {
+    final response = await adminEvaluateModelWithHttpInfo(abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'ModelReport',) as ModelReport;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /admin/crisis-keywords' operation and returns the [Response].
@@ -434,7 +564,9 @@ class AdminApi {
     return null;
   }
 
-  /// Performs an HTTP 'GET /admin/question-sets' operation and returns the [Response].
+  /// Every version of every question set, newest first within each type.
+  ///
+  /// Note: This method returns the HTTP [Response].
   Future<Response> adminListQuestionSetsWithHttpInfo({ Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/admin/question-sets';
@@ -461,11 +593,23 @@ class AdminApi {
     );
   }
 
-  Future<void> adminListQuestionSets({ Future<void>? abortTrigger, }) async {
+  /// Every version of every question set, newest first within each type.
+  Future<List<AdminQuestionSet>?> adminListQuestionSets({ Future<void>? abortTrigger, }) async {
     final response = await adminListQuestionSetsWithHttpInfo(abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<AdminQuestionSet>') as List)
+        .cast<AdminQuestionSet>()
+        .toList(growable: false);
+
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /admin/model-reports' operation and returns the [Response].
@@ -495,15 +639,29 @@ class AdminApi {
     );
   }
 
-  Future<void> adminModelReports({ Future<void>? abortTrigger, }) async {
+  Future<ModelReports?> adminModelReports({ Future<void>? abortTrigger, }) async {
     final response = await adminModelReportsWithHttpInfo(abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'ModelReports',) as ModelReports;
+    
+    }
+    return null;
   }
 
-  /// Performs an HTTP 'GET /admin/moderation' operation and returns the [Response].
-  Future<Response> adminModerationWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  /// Flagged content. Never includes the text; patients appear only as a pseudonym.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] status:
+  Future<Response> adminModerationWithHttpInfo({ String? status, Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/admin/moderation';
 
@@ -513,6 +671,10 @@ class AdminApi {
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
+
+    if (status != null) {
+      queryParams.addAll(_queryParams('', 'status', status));
+    }
 
     const contentTypes = <String>[];
 
@@ -529,11 +691,138 @@ class AdminApi {
     );
   }
 
-  Future<void> adminModeration({ Future<void>? abortTrigger, }) async {
-    final response = await adminModerationWithHttpInfo(abortTrigger: abortTrigger,);
+  /// Flagged content. Never includes the text; patients appear only as a pseudonym.
+  ///
+  /// Parameters:
+  ///
+  /// * [String] status:
+  Future<List<ModerationFlag>?> adminModeration({ String? status, Future<void>? abortTrigger, }) async {
+    final response = await adminModerationWithHttpInfo(status: status, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<ModerationFlag>') as List)
+        .cast<ModerationFlag>()
+        .toList(growable: false);
+
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /admin/moderation/{id}/resolve' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [AdminResolveFlagRequest] adminResolveFlagRequest (required):
+  Future<Response> adminResolveFlagWithHttpInfo(String id, AdminResolveFlagRequest adminResolveFlagRequest, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/moderation/{id}/resolve'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody = adminResolveFlagRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [AdminResolveFlagRequest] adminResolveFlagRequest (required):
+  Future<ModerationFlag?> adminResolveFlag(String id, AdminResolveFlagRequest adminResolveFlagRequest, { Future<void>? abortTrigger, }) async {
+    final response = await adminResolveFlagWithHttpInfo(id, adminResolveFlagRequest, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'ModerationFlag',) as ModerationFlag;
+    
+    }
+    return null;
+  }
+
+  /// Shows one flagged item's text. Requires a reason; audit-logged.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [AdminRevealFlagRequest] adminRevealFlagRequest (required):
+  Future<Response> adminRevealFlagWithHttpInfo(String id, AdminRevealFlagRequest adminRevealFlagRequest, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/moderation/{id}/reveal'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody = adminRevealFlagRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Shows one flagged item's text. Requires a reason; audit-logged.
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [AdminRevealFlagRequest] adminRevealFlagRequest (required):
+  Future<AdminRevealFlag200Response?> adminRevealFlag(String id, AdminRevealFlagRequest adminRevealFlagRequest, { Future<void>? abortTrigger, }) async {
+    final response = await adminRevealFlagWithHttpInfo(id, adminRevealFlagRequest, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'AdminRevealFlag200Response',) as AdminRevealFlag200Response;
+    
+    }
+    return null;
   }
 
   /// Performs an HTTP 'PUT /admin/crisis-keywords/{id}' operation and returns the [Response].

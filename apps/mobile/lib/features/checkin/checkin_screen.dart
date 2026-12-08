@@ -4,12 +4,16 @@ import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 
 import '../../core/i18n.dart';
+import '../../core/realtime.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
 final nextCheckinProvider = FutureProvider.autoDispose.family<CheckinNext, String>(
-  (ref, kind) async => (await ref.read(apiProvider).checkins.getNextCheckin(kind))!,
+  (ref, kind) async {
+    ref.watch(dataVersionProvider);
+    return (await ref.read(apiProvider).checkins.getNextCheckin(kind))!;
+  },
 );
 
 const _faces = ['☹', '🙁', '😐', '🙂', '😀'];

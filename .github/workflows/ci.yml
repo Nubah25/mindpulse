@@ -50,3 +50,46 @@ jobs:
         working-directory: packages/games
       - run: flutter test
         working-directory: packages/games
+  ai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: apps/ai/requirements.txt }
+      - run: pip install -r requirements.txt
+        working-directory: apps/ai
+      # Parity with the API's copy of the model is checked by the api job (test/unit/ml.test.ts).
+      - run: python -m pytest -q tests
+        working-directory: apps/ai
+  # Spec §11: a check-in made through the mobile API client must come back from the web endpoints.
+  cross-platform:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: mindpulse, POSTGRES_PASSWORD: mindpulse, POSTGRES_DB: mindpulse }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U mindpulse" --health-interval 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://mindpulse:mindpulse@localhost:5432/mindpulse?schema=public
+      JWT_SECRET: ci-secret-at-least-16-chars
+      JWT_REFRESH_SECRET: ci-refresh-secret-16-chars
+      ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DISABLE_JOBS: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx prisma generate && npx prisma migrate deploy && npm run seed
+        working-directory: apps/api
+      - run: |
+          npx tsx src/server.ts > api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:4000/health && break; sleep 1; done
+        working-directory: apps/api
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - run: flutter pub get && flutter test test/cross_platform_test.dart --dart-define=CROSS_PLATFORM_API=http://localhost:4000/api/v1
+        working-directory: apps/mobile
+      - if: failure()
+        run: cat apps/api/api.log

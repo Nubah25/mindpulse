@@ -1,0 +1,188 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Prisma } from '@prisma/client';
+import { prisma } from '../../src/lib/prisma';
+import { encrypt } from '../../src/lib/crypto';
+import { GAMES, QUESTION_SETS } from '../../prisma/seed-data';
+import { addDays, dateOnly, localParts, ymd } from '../../src/lib/time';
+import { computeDailyRisk } from '../../src/risk/engine';
+import { auc } from '../../src/lib/modelReports';
+import { api, createStaff, registerPatient, resetDb } from '../helpers';
+
+let admin: { accessToken: string };
+let reviewer: { accessToken: string };
+const as = (t: { accessToken: string }) => ({ Authorization: `Bearer ${t.accessToken}` });
+
+beforeAll(async () => {
+  await resetDb();
+  for (const s of QUESTION_SETS) {
+    await prisma.questionSet.create({
+      data: {
+        type: s.type, version: 1, isActive: true,
+        questions: {
+          create: s.questions.map((q, i) => ({
+            order: i + 1, key: q.key, text: q.text, answerType: q.answerType,
+            options: (q.options ?? undefined) as Prisma.InputJsonValue | undefined, isSafetyItem: q.isSafetyItem ?? false,
+          })),
+        },
+      },
+    });
+  }
+  await prisma.game.createMany({ data: GAMES.map((g) => ({ ...g, config: g.config as Prisma.InputJsonValue })) });
+  admin = await createStaff('admin');
+  reviewer = await createStaff('pharmacist_reviewer');
+});
+afterAll(() => prisma.$disconnect());
+
+async function onboarded() {
+  const p = await registerPatient();
+  await prisma.patientProfile.update({ where: { userId: p.user.id }, data: { onboardedAt: new Date(Date.now() - 20 * 86_400_000), timezone: 'Asia/Dhaka', usualSleepHours: 8 } });
+  return p;
+}
+
+async function dailyCheckin(userId: string, daysAgo: number, routine: number, mood: number, sleep = 8) {
+  const set = await prisma.questionSet.findFirstOrThrow({ where: { type: 'daily', isActive: true }, include: { questions: true } });
+  const day = ymd(addDays(dateOnly(localParts('Asia/Dhaka').date), -daysAgo));
+  const vals: Record<string, unknown> = { sleep_hours: sleep, mood, meals: 'yes', activity: 'yes', contact: true };
+  await prisma.checkin.create({
+    data: {
+      userId, setId: set.id, kind: 'daily', source: 'mobile', submittedAt: new Date(`${day}T06:00:00.000Z`), totalScore: routine,
+      answers: { create: set.questions.map((q) => ({ questionId: q.id, value: vals[q.key] as Prisma.InputJsonValue })) },
+    },
+  });
+}
+
+describe('admin access', () => {
+  it('every Phase 6 admin route is admin-only (patients and reviewers get 403)', async () => {
+    const p = await onboarded();
+    for (const path of ['/admin/analytics', '/admin/moderation', '/admin/model-reports', '/admin/audit-logs', '/admin/question-sets']) {
+      expect((await api().get(`/api/v1${path}`).set(as(p))).status).toBe(403);
+      expect((await api().get(`/api/v1${path}`).set(as(reviewer))).status).toBe(403);
+      expect((await api().get(`/api/v1${path}`).set(as(admin))).status).toBe(200);
+    }
+  });
+});
+
+describe('analytics: aggregate only, groups under 10 hidden', () => {
+  it('hides everything while fewer than 10 people are behind a number, then shows it', async () => {
+    const small = await api().get('/api/v1/admin/analytics?days=30').set(as(admin));
+    expect(small.body.minGroupSize).toBe(10);
+    expect(small.body.activeUsers).toBeNull();
+    expect(small.body.chatbot).toBeNull();
+
+    // 11 more patients, each with a check-in and a game session → 10+ people active.
+    for (let i = 0; i < 11; i++) {
+      const p = await onboarded();
+      await dailyCheckin(p.user.id, 1, 70, 4);
+      await prisma.gameSession.create({ data: { userId: p.user.id, gameId: 'breathsync', startedAt: new Date(), completed: i % 2 === 0, localHour: 20, metrics: {}, source: 'web' } });
+    }
+    const big = await api().get('/api/v1/admin/analytics?days=30').set(as(admin));
+    expect(big.body.activeUsers).toBeGreaterThanOrEqual(11);
+    expect(big.body.checkinCompletion).toBeGreaterThan(0);
+    const breath = big.body.games.find((g: { gameId: string }) => g.gameId === 'breathsync');
+    expect(breath).toMatchObject({ players: 11, sessions: 11 });
+    // Games nobody (or < 10 people) played stay hidden.
+    expect(big.body.games.find((g: { gameId: string }) => g.gameId === 'lantern_drift')).toMatchObject({ players: null, sessions: null });
+    // Nothing identifying leaks into the payload.
+    expect(JSON.stringify(big.body)).not.toMatch(/@test\.dev|userId|email/);
+    expect((await api().get('/api/v1/admin/analytics?days=12').set(as(admin))).status).toBe(400);
+  });
+});
+
+describe('moderation queue', () => {
+  it('lists flags without text; reveal needs a reason and is audit-logged; resolve once', async () => {
+    const p = await onboarded();
+    const entry = await prisma.journalEntry.create({ data: { userId: p.user.id, type: 'text', text: encrypt('a flagged sentence'), crisisFlag: true, source: 'web' } });
+    const flag = await prisma.moderationFlag.create({ data: { userId: p.user.id, sourceType: 'journal', sourceId: entry.id, reason: 'crisis' } });
+
+    const list = await api().get('/api/v1/admin/moderation').set(as(admin));
+    const row = list.body.find((f: { id: string }) => f.id === flag.id);
+    expect(row).toMatchObject({ sourceType: 'journal', reason: 'crisis', status: 'open' });
+    expect(row.subject).toMatch(/^P-[0-9A-F]{6}$/);
+    expect(JSON.stringify(list.body)).not.toMatch(/flagged sentence|@test\.dev/);
+
+    expect((await api().post(`/api/v1/admin/moderation/${flag.id}/reveal`).set(as(admin)).send({})).status).toBe(400);
+    const reveal = await api().post(`/api/v1/admin/moderation/${flag.id}/reveal`).set(as(admin)).send({ reason: 'Checking the crisis match was correct' });
+    expect(reveal.body.text).toBe('a flagged sentence');
+    expect(await prisma.auditLog.count({ where: { action: 'reveal', entityType: 'moderation_flag', entityId: flag.id } })).toBe(1);
+
+    const done = await api().post(`/api/v1/admin/moderation/${flag.id}/resolve`).set(as(admin)).send({ status: 'reviewed' });
+    expect(done.body.status).toBe('reviewed');
+    expect((await api().post(`/api/v1/admin/moderation/${flag.id}/resolve`).set(as(admin)).send({ status: 'dismissed' })).status).toBe(409);
+    expect((await api().get('/api/v1/admin/moderation?status=reviewed').set(as(admin))).body.map((f: { id: string }) => f.id)).toContain(flag.id);
+  });
+});
+
+describe('question-set editor (versioned)', () => {
+  it('a wording edit creates and activates a new version; past answers keep the old one; a stale form gets 409', async () => {
+    const p = await onboarded();
+    const v1 = (await api().get('/api/v1/question-sets/weekly/active').set(as(p))).body as { id: string; version: number; questions: { id: string; key: string; text: string; options: { value: number; label: string }[] }[] };
+    const sub = await api().post('/api/v1/checkins').set(as(p)).send({ kind: 'weekly', source: 'web', setId: v1.id, answers: v1.questions.map((q) => ({ questionId: q.id, value: 0 })) });
+    expect(sub.status).toBe(201);
+
+    const edits = v1.questions.map((q, i) => ({ key: q.key, text: i === 0 ? `${q.text} (this week)` : q.text, options: q.options }));
+    // Option values are fixed (scoring depends on them).
+    const badOptions = edits.map((e, i) => (i === 0 ? { ...e, options: e.options.map((o) => ({ ...o, value: o.value + 1 })) } : e));
+    expect((await api().post(`/api/v1/admin/question-sets/${v1.id}/versions`).set(as(admin)).send({ questions: badOptions })).status).toBe(422);
+    expect((await api().post(`/api/v1/admin/question-sets/${v1.id}/versions`).set(as(admin)).send({ questions: edits.slice(1) })).status).toBe(422);
+
+    const created = await api().post(`/api/v1/admin/question-sets/${v1.id}/versions`).set(as(admin)).send({ questions: edits });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ type: 'weekly', version: v1.version + 1, isActive: true });
+    const v2 = (await api().get('/api/v1/question-sets/weekly/active').set(as(p))).body;
+    expect(v2.id).toBe(created.body.id);
+    expect(v2.questions[0].text).toMatch(/\(this week\)$/);
+
+    // The old check-in still points at version 1 and its original wording.
+    const old = await prisma.checkin.findUniqueOrThrow({ where: { id: sub.body.checkin.id }, include: { set: true } });
+    expect(old.set.version).toBe(v1.version);
+    expect((await prisma.question.findFirstOrThrow({ where: { setId: v1.id, order: 1 } })).text).toBe(v1.questions[0].text);
+
+    // A form loaded before the edit is refused rather than scored against the wrong wording.
+    const stale = await api().post('/api/v1/checkins').set(as(p)).send({ kind: 'weekly', source: 'web', setId: v1.id, answers: v1.questions.map((q) => ({ questionId: q.id, value: 0 })) });
+    expect(stale.status).toBe(409);
+    // Only the active version can be edited; and it's audit-logged.
+    expect((await api().post(`/api/v1/admin/question-sets/${v1.id}/versions`).set(as(admin)).send({ questions: edits })).status).toBe(409);
+    expect(await prisma.auditLog.count({ where: { action: 'new_version', entityType: 'question_set', entityId: created.body.id } })).toBe(1);
+  });
+});
+
+describe('model reports & audit log', () => {
+  it('lists the trained model, re-evaluates on demand, and the audit log pages newest first', async () => {
+    const r = await api().get('/api/v1/admin/model-reports').set(as(admin));
+    expect(r.body.active).toMatch(/^ml-v2/);
+    expect(r.body.reports.find((x: { modelName: string }) => x.modelName === 'risk-ml-v2').metrics.logisticRegression.auc).toBeGreaterThan(0.7);
+    const ev = await api().post('/api/v1/admin/model-reports/evaluate').set(as(admin));
+    expect(ev.status).toBe(201);
+    expect(ev.body).toMatchObject({ modelName: 'risk-ml-v2-eval', metrics: { kind: 'evaluation' } });
+
+    const page1 = await api().get('/api/v1/admin/audit-logs?limit=2').set(as(admin));
+    expect(page1.body.items).toHaveLength(2);
+    expect(page1.body.items[0].action).toBe('evaluate');
+    expect(page1.body.entityTypes).toEqual(expect.arrayContaining(['moderation_flag', 'question_set', 'model_report']));
+    const page2 = await api().get(`/api/v1/admin/audit-logs?limit=2&before=${encodeURIComponent(page1.body.nextBefore)}`).set(as(admin));
+    expect(new Date(page2.body.items[0].createdAt) < new Date(page1.body.items[1].createdAt) || page2.body.items[0].id !== page1.body.items[0].id).toBe(true);
+    const reveals = await api().get('/api/v1/admin/audit-logs?action=reveal').set(as(admin));
+    expect(reveals.body.items.every((i: { action: string }) => i.action === 'reveal')).toBe(true);
+  });
+
+  it('AUC helper: perfect, random-ish, and one-class inputs', () => {
+    expect(auc([0.1, 0.2, 0.8, 0.9], [0, 0, 1, 1])).toBe(1);
+    expect(auc([0.5, 0.5, 0.5, 0.5], [0, 1, 0, 1])).toBe(0.5);
+    expect(auc([0.1, 0.2], [1, 1])).toBeNull();
+  });
+});
+
+describe('ML-only highs nudge at most once a week', () => {
+  it('a steadily hard fortnight → one extra-support event, not one per day', async () => {
+    const p = await onboarded();
+    for (let d = 16; d >= 0; d--) await dailyCheckin(p.user.id, d, d % 2 ? 22 : 18, 1, 3);
+    const today = localParts('Asia/Dhaka').date;
+    const yesterday = ymd(addDays(dateOnly(today), -1));
+    const first = await computeDailyRisk(p.user.id, yesterday);
+    expect(first!.band).toBe('high');
+    expect(first!.supportEvent).toMatchObject({ level: 'extra_support', trigger: 'high_daily_risk' });
+    const second = await computeDailyRisk(p.user.id, today);
+    expect(second!.band).toBe('high');
+    expect(second!.supportEvent).toBeNull();
+  });
+});

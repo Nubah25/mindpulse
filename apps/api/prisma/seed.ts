@@ -1,6 +1,10 @@
 /**
  * Dev/demo seed. Wipes ALL data and recreates it. Refuses to run in production.
  *   npm run seed
+ *
+ * `--cohort-only` adds just the synthetic cohort (24 extra demo patients, so the admin analytics have
+ * groups of 10+ to show) to an already-seeded database, without wiping anything. The Vercel deploy
+ * runs it once on the live database.
  */
 import 'dotenv/config';
 import { randomUUID } from 'crypto';
@@ -9,6 +13,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { encrypt } from '../src/lib/crypto';
 import { routineScore, scoreWeekly, weeklyTrend, phq9Band, gad7Band, monthlyVerdict, scoreBaseline, type YesSomeNo } from '../src/scoring';
 import { computeDailyRisk } from '../src/risk/engine';
+import { ensureBundledModelReport, evaluateModel } from '../src/lib/modelReports';
 import { CRISIS_KEYWORDS, GAMES, HELPLINES, MEDICINES, QUESTION_SETS } from './seed-data';
 
 const prisma = new PrismaClient();
@@ -82,6 +87,24 @@ const PERSONAS: Persona[] = [
   { email: 'rafi@demo.mindpulse.dev', fullName: 'Rafi Hasan', age: 27, occupation: 'work', bedtime: '00:00', wakeTime: '07:00', sleep: 7, medicines: ['Vitamin D3'], plays: ['grounding_54321', 'soundscape_weaver'], wellStart: 0.6, wellEnd: 0.62, baseline: [7, 8], monthly: [8, 7] },
   { email: 'nadia@demo.mindpulse.dev', fullName: 'Nadia Karim', age: 23, occupation: 'student', bedtime: '23:00', wakeTime: '07:00', sleep: 8, medicines: ['Sertraline 50mg'], plays: ['tiny_steps_garden', 'gratitude_constellation'], wellStart: 0.72, wellEnd: 0.4, baseline: [6, 5], monthly: [12, 10] },
 ];
+
+/** Synthetic cohort: same generative story, random paths (some improve, some drift down). */
+export const COHORT_DOMAIN = 'cohort.mindpulse.dev';
+function cohort(): Persona[] {
+  const games = ['breathsync', 'lantern_drift', 'grounding_54321', 'soundscape_weaver', 'tiny_steps_garden', 'gratitude_constellation', 'thought_cloud_sorter', 'echoes_of_joy', 'perspective_lens', 'echo_dialogue'];
+  return Array.from({ length: 24 }, (_, i) => {
+    const wellStart = +(0.2 + rand() * 0.65).toFixed(2);
+    const wellEnd = +clamp(wellStart + noise(0.35), 0.15, 0.9).toFixed(2);
+    const phq = Math.round((1 - wellStart) * 16);
+    return {
+      email: `member${String(i + 1).padStart(2, '0')}@${COHORT_DOMAIN}`, fullName: `Cohort Member ${i + 1}`, age: 18 + Math.floor(rand() * 20),
+      occupation: rand() < 0.6 ? 'student' : 'work', bedtime: '23:30', wakeTime: '07:00', sleep: pick([6.5, 7, 7.5, 8]), medicines: [],
+      plays: [pick(games), pick(games)], wellStart, wellEnd, baseline: [phq, Math.round(phq * 0.8)], monthly: [Math.round((1 - wellEnd) * 16), Math.round((1 - wellEnd) * 13)],
+    };
+  });
+}
+
+const CHAT_LINES = ['I had a long day and just want to talk.', 'Can you help me calm down before sleeping?', 'I keep overthinking about my exams.', 'Today was actually okay.', 'How do I stop feeling so tired all the time?'];
 
 const JOURNAL_GOOD = ['Had a calm walk after class and felt lighter.', 'Talked to my sister today, it helped a lot.', 'Finished my assignment early and rested.'];
 const JOURNAL_MID = ['A normal day. Some stress about deadlines but manageable.', 'Felt tired but did most of what I planned.'];
@@ -223,6 +246,23 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
 
   }
 
+  // A few short chatbot conversations (for chatbot-volume analytics).
+  const convs = Math.floor(rand() * 4);
+  for (let c = 0; c < convs; c++) {
+    const at = daysAgo(Math.floor(rand() * DAYS), 20);
+    await prisma.chatConversation.create({
+      data: {
+        userId, source: rand() < 0.7 ? 'mobile' : 'web', startedAt: at, createdAt: at,
+        messages: {
+          create: [
+            { role: 'user', content: encrypt(pick(CHAT_LINES)), riskLevel: 'none', createdAt: at },
+            { role: 'assistant', content: encrypt('Thank you for telling me. Would a slow breathing round help right now?'), createdAt: new Date(at.getTime() + 4000) },
+          ],
+        },
+      },
+    });
+  }
+
   await prisma.checkin.createMany({ data: checkins });
   await prisma.checkinAnswer.createMany({ data: answers });
   await prisma.journalEntry.createMany({ data: journal });
@@ -242,7 +282,35 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
   return { checkins: checkins.length, journal: journal.length, sessions: sessions.length, riskDays };
 }
 
+async function loadActiveSets() {
+  const rows = await prisma.questionSet.findMany({ where: { isActive: true }, include: { questions: { orderBy: { order: 'asc' } } } });
+  return Object.fromEntries(rows.map((r) => [r.type, r])) as Awaited<ReturnType<typeof seedStatic>>;
+}
+
+async function seedCohort(sets: Awaited<ReturnType<typeof seedStatic>>, passwordHash: string) {
+  let n = 0;
+  for (const p of cohort()) {
+    await seedPersona(p, sets, passwordHash);
+    n++;
+  }
+  console.log(`  cohort: ${n} synthetic patients (@${COHORT_DOMAIN})`);
+}
+
+async function modelReports() {
+  await ensureBundledModelReport();
+  const r = await evaluateModel();
+  console.log(`  model reports: trained ${r.version}, evaluated on ${(r.metrics as { rows: number }).rows} labelled days`);
+}
+
 async function main() {
+  if (process.argv.includes('--cohort-only')) {
+    // Non-destructive: only adds the cohort if it isn't there yet.
+    if (await prisma.user.count({ where: { email: { endsWith: `@${COHORT_DOMAIN}` } } })) return console.log('Cohort already present.');
+    seed = 2990; // different stream from the main personas
+    await seedCohort(await loadActiveSets(), await bcrypt.hash(DEMO_PASSWORD, 10));
+    await modelReports();
+    return;
+  }
   if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force')) {
     throw new Error('Refusing to wipe a production database. Pass --force if you really mean it.');
   }
@@ -259,6 +327,8 @@ async function main() {
     const r = await seedPersona(p, sets, passwordHash);
     console.log(`  ${p.email}: ${r.checkins} check-ins, ${r.journal} journal entries, ${r.sessions} game sessions, ${r.riskDays} risk days`);
   }
+  await seedCohort(sets, passwordHash);
+  await modelReports();
   console.log(`Seed complete. All demo accounts use password: ${DEMO_PASSWORD}`);
 }
 

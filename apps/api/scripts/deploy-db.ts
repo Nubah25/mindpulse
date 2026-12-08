@@ -36,6 +36,8 @@ async function main() {
       run('npx tsx prisma/seed.ts');
     } else {
       console.log(`[deploy-db] ${users} users present → seed skipped`);
+      // Phase 6: the analytics demo needs a cohort of 10+; add it once (never wipes anything).
+      run('npx tsx prisma/seed.ts --cohort-only');
     }
 
     for (const [email, pw] of [

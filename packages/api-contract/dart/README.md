@@ -56,9 +56,11 @@ import 'package:mindpulse_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = AdminApi();
+final days = 56; // int | 
 
 try {
-    api_instance.adminAnalytics();
+    final result = api_instance.adminAnalytics(days);
+    print(result);
 } catch (e) {
     print('Exception when calling AdminApi->adminAnalytics: $e\n');
 }
@@ -75,15 +77,18 @@ Class | Method | HTTP request | Description
 *AdminApi* | [**adminAuditLogs**](doc//AdminApi.md#adminauditlogs) | **GET** /admin/audit-logs | 
 *AdminApi* | [**adminCreateCrisisKeyword**](doc//AdminApi.md#admincreatecrisiskeyword) | **POST** /admin/crisis-keywords | 
 *AdminApi* | [**adminCreateHelpline**](doc//AdminApi.md#admincreatehelpline) | **POST** /admin/helplines | 
-*AdminApi* | [**adminCreateQuestionSetVersion**](doc//AdminApi.md#admincreatequestionsetversion) | **POST** /admin/question-sets | 
+*AdminApi* | [**adminCreateQuestionSetVersion**](doc//AdminApi.md#admincreatequestionsetversion) | **POST** /admin/question-sets/{id}/versions | 
 *AdminApi* | [**adminDeleteCrisisKeyword**](doc//AdminApi.md#admindeletecrisiskeyword) | **DELETE** /admin/crisis-keywords/{id} | 
 *AdminApi* | [**adminDeleteHelpline**](doc//AdminApi.md#admindeletehelpline) | **DELETE** /admin/helplines/{id} | 
+*AdminApi* | [**adminEvaluateModel**](doc//AdminApi.md#adminevaluatemodel) | **POST** /admin/model-reports/evaluate | 
 *AdminApi* | [**adminListCrisisKeywords**](doc//AdminApi.md#adminlistcrisiskeywords) | **GET** /admin/crisis-keywords | 
 *AdminApi* | [**adminListGames**](doc//AdminApi.md#adminlistgames) | **GET** /admin/games | 
 *AdminApi* | [**adminListHelplines**](doc//AdminApi.md#adminlisthelplines) | **GET** /admin/helplines | 
 *AdminApi* | [**adminListQuestionSets**](doc//AdminApi.md#adminlistquestionsets) | **GET** /admin/question-sets | 
 *AdminApi* | [**adminModelReports**](doc//AdminApi.md#adminmodelreports) | **GET** /admin/model-reports | 
 *AdminApi* | [**adminModeration**](doc//AdminApi.md#adminmoderation) | **GET** /admin/moderation | 
+*AdminApi* | [**adminResolveFlag**](doc//AdminApi.md#adminresolveflag) | **POST** /admin/moderation/{id}/resolve | 
+*AdminApi* | [**adminRevealFlag**](doc//AdminApi.md#adminrevealflag) | **POST** /admin/moderation/{id}/reveal | 
 *AdminApi* | [**adminUpdateCrisisKeyword**](doc//AdminApi.md#adminupdatecrisiskeyword) | **PUT** /admin/crisis-keywords/{id} | 
 *AdminApi* | [**adminUpdateGameConfig**](doc//AdminApi.md#adminupdategameconfig) | **PUT** /admin/games/{id}/config | 
 *AdminApi* | [**adminUpdateHelpline**](doc//AdminApi.md#adminupdatehelpline) | **PUT** /admin/helplines/{id} | 
@@ -137,6 +142,7 @@ Class | Method | HTTP request | Description
 *ProfileApi* | [**getProfile**](doc//ProfileApi.md#getprofile) | **GET** /me/profile | 
 *ProfileApi* | [**submitOnboarding**](doc//ProfileApi.md#submitonboarding) | **POST** /me/onboarding | 
 *ProfileApi* | [**updateProfile**](doc//ProfileApi.md#updateprofile) | **PUT** /me/profile | 
+*RealtimeApi* | [**getRealtimeInfo**](doc//RealtimeApi.md#getrealtimeinfo) | **GET** /realtime | 
 *RiskApi* | [**exportReportPdf**](doc//RiskApi.md#exportreportpdf) | **GET** /reports/export.pdf | 
 *RiskApi* | [**getDailyRisk**](doc//RiskApi.md#getdailyrisk) | **GET** /risk/daily | 
 *RiskApi* | [**getMonthlyReport**](doc//RiskApi.md#getmonthlyreport) | **GET** /reports/monthly | 
@@ -154,16 +160,28 @@ Class | Method | HTTP request | Description
 
  - [Adherence](doc//Adherence.md)
  - [AdherenceDaysInner](doc//AdherenceDaysInner.md)
+ - [AdminCreateQuestionSetVersion201Response](doc//AdminCreateQuestionSetVersion201Response.md)
+ - [AdminQuestion](doc//AdminQuestion.md)
+ - [AdminQuestionSet](doc//AdminQuestionSet.md)
+ - [AdminResolveFlagRequest](doc//AdminResolveFlagRequest.md)
+ - [AdminRevealFlag200Response](doc//AdminRevealFlag200Response.md)
+ - [AdminRevealFlagRequest](doc//AdminRevealFlagRequest.md)
  - [AdminUpdateGameConfigRequest](doc//AdminUpdateGameConfigRequest.md)
+ - [Analytics](doc//Analytics.md)
+ - [AnalyticsPeriod](doc//AnalyticsPeriod.md)
+ - [AnalyticsWeek](doc//AnalyticsWeek.md)
  - [AssessmentPart](doc//AssessmentPart.md)
  - [AssessmentResult](doc//AssessmentResult.md)
  - [AssessmentSubmit](doc//AssessmentSubmit.md)
  - [AssessmentSummary](doc//AssessmentSummary.md)
  - [AssessmentsDue](doc//AssessmentsDue.md)
+ - [AuditLogEntry](doc//AuditLogEntry.md)
+ - [AuditLogPage](doc//AuditLogPage.md)
  - [AuthResponse](doc//AuthResponse.md)
  - [AuthResponseUser](doc//AuthResponseUser.md)
  - [ChatMessage](doc//ChatMessage.md)
  - [ChatReply](doc//ChatReply.md)
+ - [ChatbotVolume](doc//ChatbotVolume.md)
  - [CheckinNext](doc//CheckinNext.md)
  - [CheckinResult](doc//CheckinResult.md)
  - [CheckinResultCheckin](doc//CheckinResultCheckin.md)
@@ -187,6 +205,8 @@ Class | Method | HTTP request | Description
  - [GameSessionInput](doc//GameSessionInput.md)
  - [GameSessionResult](doc//GameSessionResult.md)
  - [GameSessionResultSession](doc//GameSessionResultSession.md)
+ - [GameUsage](doc//GameUsage.md)
+ - [GetRealtimeInfo200Response](doc//GetRealtimeInfo200Response.md)
  - [Helpline](doc//Helpline.md)
  - [HelplineInput](doc//HelplineInput.md)
  - [InlineObject](doc//InlineObject.md)
@@ -201,6 +221,10 @@ Class | Method | HTTP request | Description
  - [MedicineLibraryItem](doc//MedicineLibraryItem.md)
  - [MedicineSuggestion](doc//MedicineSuggestion.md)
  - [MedicineToday](doc//MedicineToday.md)
+ - [ModelReport](doc//ModelReport.md)
+ - [ModelReports](doc//ModelReports.md)
+ - [ModelReportsUsageInner](doc//ModelReportsUsageInner.md)
+ - [ModerationFlag](doc//ModerationFlag.md)
  - [OnboardingRequest](doc//OnboardingRequest.md)
  - [OnboardingRequestBaseline](doc//OnboardingRequestBaseline.md)
  - [OnboardingRequestBaselineAnswersInner](doc//OnboardingRequestBaselineAnswersInner.md)
@@ -214,6 +238,9 @@ Class | Method | HTTP request | Description
  - [ProfileUpdate](doc//ProfileUpdate.md)
  - [Question](doc//Question.md)
  - [QuestionSet](doc//QuestionSet.md)
+ - [QuestionSetVersionRequest](doc//QuestionSetVersionRequest.md)
+ - [QuestionSetVersionRequestQuestionsInner](doc//QuestionSetVersionRequestQuestionsInner.md)
+ - [QuestionSetVersionRequestQuestionsInnerOptionsInner](doc//QuestionSetVersionRequestQuestionsInnerOptionsInner.md)
  - [Refresh200Response](doc//Refresh200Response.md)
  - [RefreshRequest](doc//RefreshRequest.md)
  - [RegisterDeviceRequest](doc//RegisterDeviceRequest.md)
@@ -230,6 +257,7 @@ Class | Method | HTTP request | Description
  - [ReturnMedicineRequest](doc//ReturnMedicineRequest.md)
  - [ReviewPrescription200Response](doc//ReviewPrescription200Response.md)
  - [ReviewPrescriptionRequest](doc//ReviewPrescriptionRequest.md)
+ - [RiskBandCounts](doc//RiskBandCounts.md)
  - [RiskDay](doc//RiskDay.md)
  - [RiskToday](doc//RiskToday.md)
  - [SafeboxItem](doc//SafeboxItem.md)
