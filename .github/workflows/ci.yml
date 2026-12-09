@@ -32,6 +32,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run lint -w apps/web
+      - run: npm run test:unit -w apps/web
       - run: npm run build -w apps/web
   mobile:
     runs-on: ubuntu-latest

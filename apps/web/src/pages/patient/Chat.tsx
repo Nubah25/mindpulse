@@ -78,7 +78,8 @@ export function Chat() {
   };
 
   /** Reads a streamed reply (meta → delta… → reset? → done) into the given placeholder bubble. */
-  const consume = async (res: Response, tempBotId: string, tempUserId: string | null) => {
+  const consume = async (res: Response, tempBotId: string, tempUserId: string | null, t0 = performance.now()) => {
+    let firstAt = 0;
     let meta: { userMessage: Msg; riskLevel: string; supportEvent: Schemas['SupportEvent'] | null; safeboxSuggestion: { kind: string | null } | null; support: Support | null } | null = null;
     await readSse(res, (event, data) => {
       const d = data as Record<string, unknown>;
@@ -86,10 +87,12 @@ export function Chat() {
         meta = d as never;
         if (tempUserId) setMessages((m) => m.map((x) => (x.id === tempUserId ? (d.userMessage as Msg) : x)));
       } else if (event === 'delta') {
+        if (!firstAt) firstAt = performance.now() - t0;
         setMessages((m) => m.map((x) => (x.id === tempBotId ? { ...x, content: x.content + (d.text as string) } : x)));
       } else if (event === 'reset') {
         setMessages((m) => m.map((x) => (x.id === tempBotId ? { ...x, content: d.text as string } : x)));
       } else if (event === 'done') {
+        if (import.meta.env.DEV) console.debug(`[chat] first text ${Math.round(firstAt)} ms, total ${Math.round(performance.now() - t0)} ms`);
         const reply = d.assistantMessage as Msg;
         setMessages((m) => m.map((x) => (x.id === tempBotId ? reply : x)));
         // The support event and final risk level arrive with "done" (they're saved while the reply streams).
@@ -139,6 +142,7 @@ export function Chat() {
     e.preventDefault();
     const content = text.trim();
     if (!content || busy) return;
+    const t0 = performance.now(); // debug timing: time to first visible text and total (dev builds only)
     setBusy(true);
     setError(null);
     setText('');
@@ -157,7 +161,7 @@ export function Chat() {
         const body = await res.json().catch(() => ({}));
         throw new Error(res.status === 429 ? t('chat.rateLimited') : body?.error?.message ?? t('common.error'));
       }
-      await consume(res, tempBot.id, tempUser.id);
+      await consume(res, tempBot.id, tempUser.id, t0);
     } catch (err) {
       setMessages((m) => m.filter((x) => x.id !== tempBot.id && x.id !== tempUser.id));
       setText(content);

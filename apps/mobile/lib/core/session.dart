@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:mindpulse_api/api.dart';
 
 import 'config.dart';
+import 'sse.dart';
 
 /// Where the rotating refresh token is kept (Keychain / Android Keystore).
 abstract class TokenStore {
@@ -68,6 +69,18 @@ class Api {
   Future<String?> accessToken() async {
     if (_accessToken == null && await hasSession()) await refresh();
     return _accessToken;
+  }
+
+  /// Sends a chat message and streams the reply as server-sent events (meta → delta… → done).
+  Stream<SseEvent> streamChat(String conversationId, String content) async* {
+    final req = http.Request('POST', Uri.parse('${client.basePath}/chat/conversations/$conversationId/messages'))
+      ..headers['content-type'] = 'application/json'
+      ..headers['accept'] = 'text/event-stream'
+      ..body = jsonEncode({'content': content});
+    if (_accessToken != null) req.headers['authorization'] = 'Bearer $_accessToken';
+    final res = await client.client.send(req);
+    if (res.statusCode >= 300) throw ApiException(res.statusCode, await res.stream.bytesToString());
+    yield* parseSse(res.stream);
   }
 
   /// The progress report as a PDF (GET /reports/export.pdf), with the same refresh-and-retry.

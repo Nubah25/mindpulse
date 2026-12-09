@@ -3,6 +3,7 @@
  * (`npm run gen:api`). The access token lives only in memory; the rotating
  * refresh token is kept in localStorage so a reload keeps you signed in.
  */
+import { readSse as readSseBody } from './sse';
 import createClient, { type Middleware } from 'openapi-fetch';
 import type { components, paths } from './schema';
 
@@ -101,21 +102,7 @@ export async function authFetch(path: string, init: RequestInit = {}): Promise<R
 
 /** Parse a text/event-stream body, calling onEvent for each complete event. */
 export async function readSse(res: Response, onEvent: (event: string, data: unknown) => void) {
-  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += value;
-    let i: number;
-    while ((i = buf.indexOf('\n\n')) >= 0) {
-      const block = buf.slice(0, i);
-      buf = buf.slice(i + 2);
-      const ev = /^event: (.*)$/m.exec(block)?.[1] ?? 'message';
-      const data = /^data: (.*)$/m.exec(block)?.[1];
-      if (data) onEvent(ev, JSON.parse(data));
-    }
-  }
+  return readSseBody(res.body!, onEvent);
 }
 
 export class ApiError extends Error {

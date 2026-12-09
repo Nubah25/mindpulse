@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -99,29 +100,68 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         );
         _convId = conv!.id;
       }
-      final r = (await _api.chat.sendChatMessage(_convId!, SendChatMessageRequest(content: text)))!;
+      // Stream the reply: the user's message appears at once, the reply grows as words arrive.
+      final watch = Stopwatch()..start();
+      int? firstMs;
+      final bot = ChatMessage(id: 'pending-${DateTime.now().microsecondsSinceEpoch}', role: ChatMessageRoleEnum.assistant, content: '', createdAt: DateTime.now(), crisisFlag: false);
+      Map<String, dynamic> meta = const {};
+      Map<String, dynamic>? done;
+      var lastPaint = DateTime.fromMillisecondsSinceEpoch(0);
+      setState(() => _messages.add(ChatMessage(id: 'pending-user', role: ChatMessageRoleEnum.user, content: text, createdAt: DateTime.now(), crisisFlag: false)));
+      await for (final ev in _api.streamChat(_convId!, text)) {
+        switch (ev.event) {
+          case 'meta':
+            meta = ev.data;
+            setState(() => _messages[_messages.length - 1] = ChatMessage.fromJson(ev.data['userMessage'])!);
+          case 'delta':
+            firstMs ??= watch.elapsedMilliseconds;
+            if (!_messages.contains(bot)) _messages.add(bot);
+            bot.content += ev.data['text'] as String;
+            // Repaint at most every ~50 ms while text streams in.
+            if (DateTime.now().difference(lastPaint).inMilliseconds >= 50) {
+              lastPaint = DateTime.now();
+              setState(() {});
+              _scrollToEnd();
+            }
+          case 'reset':
+            if (!_messages.contains(bot)) _messages.add(bot);
+            setState(() => bot.content = ev.data['text'] as String);
+          case 'done':
+            done = ev.data;
+        }
+      }
+      if (kDebugMode) debugPrint('[chat] first text ${firstMs ?? -1} ms, total ${watch.elapsedMilliseconds} ms');
+      final d = done ?? const {};
+      final reply = ChatMessage.fromJson(d['assistantMessage'])!;
+      final riskLevel = (d['riskLevel'] ?? meta['riskLevel']) as String?;
+      final crisis = riskLevel == 'crisis';
+      final fallback = d['fallback'] == true;
+      final sbJson = meta['safeboxSuggestion'] as Map<String, dynamic>?;
+      final eventJson = (d['supportEvent'] ?? meta['supportEvent']) as Map<String, dynamic>?;
       setState(() {
-        _messages
-          ..add(r.userMessage)
-          ..add(r.assistantMessage);
-        final crisis = r.riskLevel.toJson() == 'crisis';
-        if (crisis || r.fallback || r.safeboxSuggestion != null) {
-          _notices[r.assistantMessage.id] = _Notice(
+        _messages.remove(bot);
+        _messages.add(reply);
+        if (crisis || fallback || sbJson != null) {
+          _notices[reply.id] = _Notice(
             crisis: crisis,
-            fallback: r.fallback,
-            distress: crisis || r.riskLevel.toJson() == 'concern' || r.supportEvent != null,
-            safeboxKind: r.safeboxSuggestion?.kind,
-            hasSafebox: r.safeboxSuggestion != null,
-            support: r.support,
-            eventId: r.supportEvent?.id,
+            fallback: fallback,
+            distress: crisis || riskLevel == 'concern' || eventJson != null,
+            safeboxKind: sbJson?['kind'] as String?,
+            hasSafebox: sbJson != null,
+            support: EmergencySupport.fromJson(d['support'] ?? meta['support']),
+            eventId: eventJson?['id'] as String?,
           );
         }
       });
-      if (r.supportEvent != null) ref.invalidate(pendingSupportProvider);
+      if (eventJson != null) ref.invalidate(pendingSupportProvider);
+      // A crisis opens Emergency Support straight away (same as on the web).
+      if (eventJson?['level'] == 'emergency' && mounted) context.push('/support?event=${eventJson!['id']}');
     } on ApiException catch (e) {
+      _messages.removeWhere((m) => m.id.startsWith('pending'));
       _input.text = text; // keep what they wrote
       setState(() => _error = e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t('common.error')));
     } catch (e) {
+      _messages.removeWhere((m) => m.id.startsWith('pending'));
       _input.text = text;
       setState(() => _error = friendlyError(e, t('common.error')));
     } finally {
@@ -193,7 +233,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         onRetry: _notices[m.id]!.fallback && !_sending && m.id == _messages.last.id ? () => _retry(m.id) : null,
                       ),
                   ],
-                  if (_sending) _Bubble(text: t('chat.thinking'), mine: false, label: t('chat.companion'), muted: true),
+                  if (_sending && (_messages.isEmpty || _messages.last.role.toJson() == 'user')) _Bubble(text: t('chat.thinking'), mine: false, label: t('chat.companion'), muted: true),
                 ]),
               ),
       ),

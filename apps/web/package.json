@@ -10,7 +10,8 @@
     "gen:api": "openapi-typescript ../../packages/api-contract/openapi.yaml -o src/api/schema.d.ts",
     "lint": "tsc -p tsconfig.json",
     "test:e2e": "playwright test",
-    "build:games": "cd ../../packages/games/embed && flutter build web --release --base-href /games/ --no-web-resources-cdn --no-wasm-dry-run -o ../../../apps/web/public/games"
+    "build:games": "cd ../../packages/games/embed && flutter build web --release --base-href /games/ --no-web-resources-cdn --no-wasm-dry-run -o ../../../apps/web/public/games",
+    "test:unit": "node --experimental-strip-types --test test/sse.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
