@@ -32,6 +32,12 @@ android {
         versionName = flutter.versionName
     }
 
+    // Android lint's release pass crashes on image_picker_android's own Java (a lint bug in
+    // CommentDetector, not in our code). Our Dart is checked by `flutter analyze` in CI.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
