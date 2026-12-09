@@ -54,6 +54,7 @@ on focus).
 | 8 | Spec compliance: delete my data, Docker web portal, demo walkthrough, zod 4 | **done** |
 | 9 | Accessibility audit (web + mobile) | **done** (axe WCAG 2.2 AA on every web page in light and dark; Flutter tap-target, label and contrast guidelines on every main screen; both in CI) |
 | 10 | Release & distribution | **done** (Android APK built by CI and published on GitHub Releases; version 1.0.0 + commit shown in the apps and at `/health`; web first download cut by a third) |
+| 11 | Music for your mood | **done** (mood mixes, favourites, playlists, YouTube links, mini-player on web and mobile, chat music card; free and legal sources only — see [docs/music.md](docs/music.md)) |
 
 ## Setup
 
@@ -96,6 +97,9 @@ npm run build:games -w apps/web       # needs Flutter on PATH; ~2 min
 ```
 
 The sounds are synthesised by `node packages/games/tool/gen_sounds.mjs` (no third-party recordings).
+
+Music: works out of the box with 8 tracks composed for MindPulse (CC0). Set `JAMENDO_CLIENT_ID` in
+`apps/api/.env` for the full free Creative Commons catalogue — see [docs/music.md](docs/music.md).
 
 Mobile: see [apps/mobile/README.md](apps/mobile/README.md).
 
@@ -207,7 +211,11 @@ About ten minutes, on the live site or a local stack. Use the demo accounts belo
 7. **Admin insights:** *Analytics* (groups under 10 hidden), *Moderation* (flagged text hidden until you
    give a reason), *Model reports* (ML v2 vs rules v1), *Audit log* (every one of the steps above),
    *Question sets* (edit wording → new version).
-8. **Delete my data:** *Settings → Delete my data* (password + type DELETE) removes the account and every
+8. **Music:** *Music* (web menu, or *Home → Music for your mood* on the phone) → pick *Anxious* → *Play all*.
+   The mini-player keeps playing while you move around; open it for the sleep timer and *Breathe with it*.
+   ♥ a song, *Playlists → Copy* a starter, reorder it. In the chat, say *"exam stress is too much, can you play some music?"*
+   to get a music card.
+9. **Delete my data:** *Settings → Delete my data* (password + type DELETE) removes the account and every
    row about it; on the phone it also clears the Safe Box.
 
 ## Demo accounts

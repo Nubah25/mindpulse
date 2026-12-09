@@ -1,0 +1,121 @@
+# Music for your mood
+
+People pick how they feel and get a free mix of music chosen for that mood. They can also save
+favourite songs and build their own playlists. Everything is on the web portal and the Android app.
+
+## Where the music comes from
+
+Only free, legal sources are used. Audio never passes through the MindPulse API. See
+[music-licences.md](music-licences.md) for each source's licence.
+
+| Source | What it's for | How it plays |
+|---|---|---|
+| **Bundled tracks** (8, composed for MindPulse, CC0) | Always available, even offline on the phone, and when no Jamendo key is set | From the app's own files (`/music/*.mp3` on the web, assets on the phone) |
+| **Jamendo** (Creative Commons) | The main catalogue, used when `JAMENDO_CLIENT_ID` is set | Streamed from Jamendo to the device; artist, licence and source link shown on every track |
+| **YouTube links** | Favourite songs that aren't on Jamendo | YouTube's own visible player on the web; opens in the YouTube app on the phone. Never part of a mix or queue |
+
+If Jamendo doesn't answer within **3 s** or returns an error, the mix uses the bundled tracks instead.
+The page then says "Playing MindPulse's own calm tracks right now".
+
+## Moods and mixes
+
+There are six moods: sad/low, anxious/stressed, angry, tired/can't sleep, okay, and happy.
+- The page preselects one from today's daily check-in (the mood face and hours slept).
+- The person can always change it.
+
+The mood → music mapping lives in one file, `apps/api/src/lib/music.ts`.
+
+| Mood | Goal | Energy path |
+|---|---|---|
+| Sad / low | Comfort first, then gently lift (the *iso principle*: never "sadder" music) | low → medium |
+| Anxious / stressed | Slow the breathing down; instrumental by default | low, flat |
+| Angry | Let it out, then settle | high → medium |
+| Tired / can't sleep | Wind down; instrumental by default | very low |
+| Okay | Focus or relax | medium |
+| Happy | Keep it going | medium → high |
+
+A mix has 20 tracks:
+- About 60 % come from the catalogue for that mood.
+- About 25 % come from the person's favourites tagged with that mood.
+- About 15 % are tracks they marked **"This helped"**.
+
+The mix is ordered along the energy path. A track marked **"Not for me"** never appears. Tracks played
+in the last three sessions are left out unless nothing else is available.
+
+## Safety and privacy
+
+- **Support first.** If the person has an emergency support event from the last 24 hours that they
+  haven't acknowledged, the mix is empty and the page shows the support card instead. The same applies to
+  the chat's music card.
+- **Music card in the chat.** It appears only when the person asks for music, or says yes right after
+  the companion offers some. It never appears on a concern or crisis turn, a failed reply or a safety
+  message, and it is covered by tests. The mood comes from the companion's analysis when available,
+  otherwise from words in English, Bangla or Banglish.
+- **Personal data.**
+  - Favourites, playlists, ratings and listening sessions are the person's own.
+  - Other people get a 404 for someone else's playlist.
+  - *Settings → Music history* deletes sessions and ratings.
+  - Deleting the account removes all of it. Shared catalogue rows (song metadata only) stay.
+- **Admins** see only aggregates on *Analytics*: sessions per mood, how often people felt better
+  afterwards, and how often the fallback played. Each figure is hidden below 10 people.
+
+## "How do you feel now?"
+
+A listening session records the mood and the tracks played. After a session ends, or after 10 minutes
+of listening, the app asks once, optionally, how the person feels now. After at least 3 answers,
+*Progress* shows an insight such as "Music helped you 4 of the last 5 times you felt anxious".
+
+## Player
+
+- **Mini-player.** Shown above the tab bar on phones and at the bottom right on the web. Music keeps
+  playing between pages.
+- **Full player.** Seek, previous and next, shuffle, repeat (off / all / one), volume (web), and a sleep
+  timer (15, 30 or 60 minutes, fading out over the last 30 s).
+- **Breathe with it.** A circle that breathes 6 times a minute; it doesn't move when reduced motion is on.
+- **Unplayable tracks.** A track that can't load is skipped with a short note.
+- **Phone.** The music takes audio focus and keeps playing with the screen off.
+- **Web.** Media Session shows the title and artwork on the lock screen and responds to media keys.
+
+## Limits
+
+- 50 playlists per person.
+- 500 songs per playlist.
+- 1,000 favourites.
+
+Going over a limit returns `409 limit_reached` with a friendly message.
+
+## Setup
+
+1. Get a free client ID at https://devportal.jamendo.com.
+2. Set `JAMENDO_CLIENT_ID` in `apps/api/.env`, and on Vercel (Production and Preview).
+3. Without it, everything still works with the bundled tracks.
+
+To rebuild the bundled tracks, see the header of `apps/web/scripts/compose-music.mjs`.
+
+## API
+
+All endpoints are under `/api/v1/music`, for patients only, and documented in
+`packages/api-contract/openapi.yaml` under the `music` tag:
+- moods and mix
+- search
+- youtube
+- favourites
+- playlists, including items and order
+- track opinions
+- sessions
+- insights
+- history
+
+## Tests
+
+- **API:**
+  - `test/unit/music.test.ts`: mood mapping, mix rules, chat trigger, link and licence checks.
+  - `test/integration/music.test.ts`: every endpoint, the Jamendo fallback and timeout, the support gate,
+    ownership, limits, atomic reorder, deletion.
+  - Plus the chat music card in `companion.test.ts`.
+- **Web:**
+  - `test/queue.test.mjs` for the player queue.
+  - `e2e/music.spec.ts` for the full flow.
+  - The Music pages in the axe scan (`e2e/a11y.spec.ts`).
+- **Mobile:** `test/music_test.dart` covers the queue, screens, playlists, the "how do you feel now?"
+  question, 320/360 px at 100/130/200 % text, and tap-target, label and contrast checks in light and dark.
