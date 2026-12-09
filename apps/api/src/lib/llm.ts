@@ -268,7 +268,7 @@ export class GeminiLlm implements Llm {
     // Room for "thinking" models: their hidden reasoning counts against maxOutputTokens, and a low limit
     // is a classic cause of empty replies. Brevity comes from the instructions instead.
     const config = (model: string, abortSignal: AbortSignal) => ({
-      systemInstruction: system, temperature: 0.8, topP: 0.95, maxOutputTokens: 2048, safetySettings: SAFETY_SETTINGS, abortSignal, ...thinking(model, ThinkingLevel.LOW),
+      systemInstruction: system, temperature: 0.8, topP: 0.95, maxOutputTokens: 2048, safetySettings: SAFETY_SETTINGS, abortSignal, ...thinking(model, ThinkingLevel.MINIMAL),
     });
     const deadline = Date.now() + this.replyBudgetMs;
     const ctl = new AbortController();

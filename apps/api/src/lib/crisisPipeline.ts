@@ -38,12 +38,21 @@ export interface CrisisAssessment {
  * `precomputed`: a classifier verdict the caller already has (the chat's turn analysis returns one, saving
  * a model call). Keyword matching always runs; without a valid precomputed verdict the classifier is called.
  */
+/** Keyword stage only (in-memory list, refreshed every minute) — used to answer a crisis before any model call. */
+export async function keywordAssessment(text: string) {
+  return matchCrisisKeywords(text, await keywords());
+}
+
 export async function assessText(text: string, precomputed?: RiskLevel | null): Promise<CrisisAssessment> {
   const keyword = matchCrisisKeywords(text, await keywords());
   let classifier: CrisisAssessment['classifier'] = 'unavailable';
   const llm = getLlm();
   if (precomputed === 'none' || precomputed === 'concern' || precomputed === 'crisis') {
     classifier = precomputed;
+  } else if (precomputed === null) {
+    classifier = 'unavailable'; // caller knows no model is configured: keywords decide
+  } else if (precomputed === undefined && arguments.length > 1 && llm) {
+    classifier = 'error'; // caller's classifier timed out or failed → concern (below), never "safe"
   } else if (llm && text.trim()) {
     try {
       classifier = await withTimeout(llm.classifyRisk(text), 8_000);

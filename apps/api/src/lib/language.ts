@@ -35,10 +35,12 @@ export function detectLanguage(text: string): Lang {
 }
 
 /** Language for the next reply: the newest message decides, the last few smooth out one-word messages. */
-export function conversationLanguage(recent: Lang[]): Lang {
+export function conversationLanguage(recent: Lang[], lastWordCount = 1): Lang {
   const last = recent.at(-1) ?? 'en';
   if (last !== 'en') return last;
-  // A short English-looking message ("ok", "hmm") in an otherwise Bangla conversation stays Bangla.
+  // A SHORT English-looking message ("ok", "hmm", "thanks") in an otherwise Bangla conversation stays Bangla;
+  // a real English sentence switches to English.
+  if (lastWordCount > 3) return 'en';
   const prev = recent.slice(-3, -1);
   return prev.length && prev.every((l) => l === prev[0]) && prev[0] !== 'en' ? prev[0] : 'en';
 }

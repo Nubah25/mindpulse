@@ -111,7 +111,9 @@ describe('chat: crisis pipeline (runs before the LLM)', () => {
     llm.classifier = 'crisis';
     const res = await send(p.auth, p.convId, 'I have been giving my things away and saying goodbye');
     expect(res.body.riskLevel).toBe('crisis');
-    expect(llm.replyCalls).toHaveLength(0);
+    // The reply was started in parallel but held back and thrown away: only the safety message is shown.
+    expect(res.body.safety).toBe(true);
+    expect(res.body.assistantMessage.content).not.toContain('I hear you');
   });
 
   it('Bangla crisis words get the Bangla safety message', async () => {

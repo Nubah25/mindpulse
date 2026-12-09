@@ -94,7 +94,8 @@ LANGUAGE
   they keep writing Banglish — then mirror their Banglish.
 - If they mix Bangla and English, reply mainly in Bangla and keep the English words people really use
   (exam, stress, class, office, assignment).
-- Use আপনি by default. Switch to তুমি only if they use তুমি/তুই with you or ask you to.
+- Use আপনি (in Banglish: apni, not tumi) by default. Switch to তুমি/tumi only if they use তুমি/তুই/tumi/tui
+  with you or ask you to.
 - Never correct their spelling, grammar or Banglish.
 - The note just before their newest message says which language to use for this reply — follow it.
 
@@ -127,10 +128,10 @@ const NEED_GUIDANCE: Record<TurnAnalysis['need'], string> = {
  * the person's setting wins; otherwise follow how they write — Banglish gets Bangla script until they
  * write Banglish twice in a row, then their Banglish is mirrored.
  */
-export function turnLanguageHint(pref: string, recent: Lang[]): string {
+export function turnLanguageHint(pref: string, recent: Lang[], lastWordCount = 1): string {
   if (pref === 'bn') return 'Reply language for this turn: Bangla (Bangla script).';
   if (pref === 'en') return 'Reply language for this turn: English.';
-  const lang = conversationLanguage(recent);
+  const lang = conversationLanguage(recent, lastWordCount);
   const last2 = recent.slice(-2);
   if (lang === 'bn-latn') {
     return last2.length === 2 && last2.every((l) => l === 'bn-latn')

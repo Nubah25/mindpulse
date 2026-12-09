@@ -17,8 +17,13 @@ export class FakeLlm implements Llm {
     return { ...this.analysis, risk: this.analysis.risk ?? (this.classifier === 'throw' ? undefined : this.classifier) };
   }
 
+  classifierDelayMs = 0;
+  classifierResolvedAt = 0;
+
   async classifyRisk(text: string): Promise<RiskLevel> {
     this.classifyCalls.push(text);
+    if (this.classifierDelayMs) await new Promise((r) => setTimeout(r, this.classifierDelayMs));
+    this.classifierResolvedAt = Date.now();
     if (this.classifier === 'throw') throw new Error('classifier down');
     return this.classifier;
   }

@@ -46,6 +46,8 @@ describe('detectLanguage', () => {
     expect(conversationLanguage(['bn-latn', 'bn-latn', 'en'])).toBe('bn-latn');
     expect(conversationLanguage(['en', 'bn', 'en'])).toBe('en');
     expect(conversationLanguage(['en', 'en', 'bn'])).toBe('bn');
+    // …but a real English sentence switches to English.
+    expect(conversationLanguage(['bn-latn', 'bn-latn', 'en'], 5)).toBe('en');
   });
 });
 
