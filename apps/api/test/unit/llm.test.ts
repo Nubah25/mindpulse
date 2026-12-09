@@ -73,6 +73,22 @@ describe('Gemini integration', () => {
     expect(llm25.calls[0].config.thinkingConfig).toBeUndefined(); // older models don't take a level
   });
 
+  it('a stream that stalls before its first word falls back to a one-shot request (never hangs)', async () => {
+    const llm = new GeminiLlm('k', 'main-model');
+    llm.firstChunkMs = 50;
+    let oneShot = 0;
+    (llm as unknown as { ai: unknown }).ai = {
+      models: {
+        generateContentStream: async () => ({ [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => undefined) }) }), // stalls forever
+        generateContent: async () => { oneShot++; return { text: 'Here for you.' }; },
+      },
+    };
+    const t = Date.now();
+    expect(await collect(llm.streamReply('sys', [], 'hi'))).toBe('Here for you.');
+    expect(oneShot).toBe(1);
+    expect(Date.now() - t).toBeLessThan(2000);
+  });
+
   it('gives replies room for "thinking" models and only blocks clearly harmful content', async () => {
     const { llm, calls } = scripted(['ok']);
     await collect(llm.streamReply('sys', [], 'hi'));

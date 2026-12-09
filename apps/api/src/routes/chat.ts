@@ -249,7 +249,11 @@ async function analyse(history: ChatTurn[], message: string): Promise<TurnAnalys
   const llm = getLlm();
   if (!llm) return null;
   try {
-    return await llm.analyzeTurn(prepareHistory(history.map(({ role, content }) => ({ role, content }))), message);
+    // Never let the analysis eat the reply's time on a serverless host: give up after 10 s.
+    return await Promise.race([
+      llm.analyzeTurn(prepareHistory(history.map(({ role, content }) => ({ role, content }))), message),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('analysis timeout')), 10_000)),
+    ]);
   } catch (e) {
     console.warn('turn analysis failed; replying without it', (e as Error).message);
     return null;

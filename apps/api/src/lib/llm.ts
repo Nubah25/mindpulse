@@ -116,7 +116,10 @@ const SAFETY_SETTINGS = [
   HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
 ].map((category) => ({ category, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH }));
 
-const REQUEST_TIMEOUT_MS = 30_000;
+// Serverless functions are cut off at 60 s; every model call must give up well before that.
+const REQUEST_TIMEOUT_MS = 15_000;
+/** If a streamed reply hasn't produced its first words by now, use a one-shot request instead. */
+const FIRST_CHUNK_MS = 12_000;
 const RETRY_DELAYS_MS = [600, 1800];
 
 /** Gemini needs user/model turns that alternate and start with the user. */
@@ -153,6 +156,9 @@ export class GeminiLlm implements Llm {
     return [this.model, ...(this.fallbackModel && this.fallbackModel !== this.model ? [this.fallbackModel] : [])];
   }
 
+  /** How long to wait for a streamed reply's first words (tests shorten it). */
+  firstChunkMs = FIRST_CHUNK_MS;
+
   /** Models whose quota ran out recently are skipped (no point waiting on them). */
   private cooldownUntil = new Map<string, number>();
 
@@ -177,7 +183,8 @@ export class GeminiLlm implements Llm {
             this.cooldownUntil.set(model, Date.now() + QUOTA_COOLDOWN_MS);
             break;
           }
-          if (!transient(e) || attempt === RETRY_DELAYS_MS.length) break;
+          // A timeout won't get faster on the same model: move on to the fallback.
+          if (!transient(e) || /abort|timeout|deadline/i.test(String((e as Error)?.message ?? e)) || attempt === RETRY_DELAYS_MS.length) break;
           await sleep(RETRY_DELAYS_MS[attempt]);
         } finally {
           clearTimeout(timer);
@@ -218,25 +225,38 @@ export class GeminiLlm implements Llm {
       ...prepareHistory(history).map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })),
       { role: 'user', parts: [{ text: message }] },
     ];
-    // Retries are only possible before the first word has been sent to the person.
+    // Room for "thinking" models: their hidden reasoning counts against maxOutputTokens, and a low limit
+    // is a classic cause of empty replies. Brevity comes from the instructions instead.
+    const config = (model: string, abortSignal: AbortSignal) => ({
+      systemInstruction: system, temperature: 0.8, topP: 0.95, maxOutputTokens: 2048, safetySettings: SAFETY_SETTINGS, abortSignal, ...thinking(model, ThinkingLevel.LOW),
+    });
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), REQUEST_TIMEOUT_MS * 2);
+    let sentAny = false;
     try {
-      const stream = await this.withRetry((model) =>
-        this.ai.models.generateContentStream({
-          model,
-          contents,
-          // Room for "thinking" models: their hidden reasoning counts against this limit, and a low
-          // limit is a classic cause of empty replies. Brevity comes from the instructions instead.
-          config: { systemInstruction: system, temperature: 0.8, topP: 0.95, maxOutputTokens: 2048, safetySettings: SAFETY_SETTINGS, abortSignal: ctl.signal, ...thinking(model, ThinkingLevel.LOW) },
-        }),
-      );
-      for await (const chunk of stream) {
-        if (chunk.text) yield chunk.text;
+      const stream = await this.withRetry((model) => this.ai.models.generateContentStream({ model, contents, config: config(model, ctl.signal) }));
+      const it = stream[Symbol.asyncIterator]();
+      for (;;) {
+        // Some runtimes stall on streamed responses; never wait forever for the first words.
+        const next = sentAny ? it.next() : Promise.race([it.next(), sleep(this.firstChunkMs).then(() => { throw new Error('first chunk timeout'); })]);
+        const r = await next;
+        if (r.done) break;
+        if (r.value.text) {
+          sentAny = true;
+          yield r.value.text;
+        }
       }
-    } finally {
-      clearTimeout(timer);
+      if (sentAny) return;
+    } catch (e) {
+      ctl.abort();
+      if (sentAny) throw e; // words already reached the person: let the caller handle it
+      // A permanent error (bad key, unknown model, blocked request) won't be fixed by asking again.
+      if (!transient(e) && !/first chunk timeout/.test(String((e as Error)?.message ?? e))) throw e;
+      console.warn('streamed reply failed; trying a one-shot request', (e as Error).message);
     }
+    // Retries are only possible before the first word was sent: one-shot request (works everywhere).
+    const res = await this.withRetry((model, abortSignal) => this.ai.models.generateContent({ model, contents, config: config(model, abortSignal) }));
+    const text = (res.text ?? '').trim();
+    if (text) yield text;
   }
 
   async gentleSummary(text: string, language: 'en' | 'bn'): Promise<string> {
