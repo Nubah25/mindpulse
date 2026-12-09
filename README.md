@@ -53,6 +53,7 @@ on focus).
 | 7 (wrap-up) | Definition of done: medicine on mobile, reminder jobs, push | **done** (mobile Medicine screen with Taken/Skipped, phone-side dose reminders with action buttons, 15-minute reminder jobs, FCM HTTP v1 sender — needs your Firebase keys to deliver) |
 | 8 | Spec compliance: delete my data, Docker web portal, demo walkthrough, zod 4 | **done** |
 | 9 | Accessibility audit (web + mobile) | **done** (axe WCAG 2.2 AA on every web page in light and dark; Flutter tap-target, label and contrast guidelines on every main screen; both in CI) |
+| 10 | Release & distribution | **done** (Android APK built by CI and published on GitHub Releases; version 1.0.0 + commit shown in the apps and at `/health`; web first download cut by a third) |
 
 ## Setup
 
@@ -126,6 +127,16 @@ message gets a kind fallback reply with support options.
 
 Generate an encryption key with:
 `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
+
+## Getting the Android app
+
+Every push to `main` that passes CI builds the app and publishes it on the
+**[android-latest release](https://github.com/Nubah25/mindpulse/releases/tag/android-latest)** as `MindPulse.apk`
+(it connects to the live site). On an Android phone: download it, open it, and allow installing from that
+source when asked. The build number and commit are shown at the bottom of *Settings*.
+
+To build it yourself: `cd apps/mobile && flutter build apk --release --dart-define=API_BASE_URL=https://mindpulse-care.vercel.app/api/v1`
+(on an 8 GB machine, close other heavy apps first — Gradle needs ~3 GB).
 
 ## Deploying (live site)
 

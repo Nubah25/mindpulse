@@ -1,23 +1,36 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import React, { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Outlet, createBrowserRouter, useLocation } from 'react-router-dom';
 import type { Me } from './api/client';
 import { useAuth } from './auth/AuthContext';
 import { AdminLayout, PatientLayout } from './components/Layouts';
 import { Spinner } from './components/ui';
 import { AuthPage } from './pages/AuthPage';
-import { SignupPage } from './pages/SignupPage';
-import { Chat } from './pages/patient/Chat';
-import { CheckIn } from './pages/patient/CheckIn';
-import { Games } from './pages/patient/Games';
-import { Journal } from './pages/patient/Journal';
-import { Medicine } from './pages/patient/Medicine';
-import { MonthlyCheck } from './pages/patient/MonthlyCheck';
-import { Progress } from './pages/patient/Progress';
-import { SafeBox } from './pages/patient/SafeBox';
+// In the first download: sign-in, Today, and Emergency Support — which must open instantly, even on
+// a slow connection. Everything else loads on demand (and is prefetched once Today has loaded).
 import { Dashboard } from './pages/patient/Dashboard';
 import { Emergency } from './pages/patient/Emergency';
-import { Onboarding } from './pages/patient/Onboarding';
-import { Settings } from './pages/patient/Settings';
+
+/** Lazy page + its loader, so the loader can also be used to prefetch. */
+function page<K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) {
+  const C = lazy(() => load().then((m) => ({ default: m[name] })));
+  return Object.assign(C, { preload: load });
+}
+const SignupPage = page(() => import('./pages/SignupPage'), 'SignupPage');
+const Onboarding = page(() => import('./pages/patient/Onboarding'), 'Onboarding');
+const CheckIn = page(() => import('./pages/patient/CheckIn'), 'CheckIn');
+const Journal = page(() => import('./pages/patient/Journal'), 'Journal');
+const SafeBox = page(() => import('./pages/patient/SafeBox'), 'SafeBox');
+const Chat = page(() => import('./pages/patient/Chat'), 'Chat');
+const Games = page(() => import('./pages/patient/Games'), 'Games');
+const Medicine = page(() => import('./pages/patient/Medicine'), 'Medicine');
+const Progress = page(() => import('./pages/patient/Progress'), 'Progress');
+const MonthlyCheck = page(() => import('./pages/patient/MonthlyCheck'), 'MonthlyCheck');
+const Settings = page(() => import('./pages/patient/Settings'), 'Settings');
+
+/** Warm the patient pages in the background once the first screen is up. */
+export function prefetchPatientPages() {
+  for (const p of [CheckIn, Journal, Chat, SafeBox, Games, Medicine, Progress, MonthlyCheck, Settings]) void p.preload().catch(() => undefined);
+}
 
 // Staff-only screens are split out so patients never download them.
 const AdminHome = lazy(() => import('./pages/admin/AdminHome').then((m) => ({ default: m.AdminHome })));
@@ -74,10 +87,10 @@ export const router = createBrowserRouter([
     element: <PublicOnly />,
     children: [
       { path: '/login', element: <AuthPage /> },
-      { path: '/register', element: <SignupPage /> },
+      { path: '/register', element: L(<SignupPage />) },
     ],
   },
-  { element: <Guard roles={['patient']} onboarding="pending" />, children: [{ path: '/onboarding', element: <Onboarding /> }] },
+  { element: <Guard roles={['patient']} onboarding="pending" />, children: [{ path: '/onboarding', element: L(<Onboarding />) }] },
   {
     element: <Guard roles={['patient']} onboarding="required" />,
     children: [
@@ -87,15 +100,15 @@ export const router = createBrowserRouter([
         element: <PatientLayout />,
         children: [
           { index: true, element: <Dashboard /> },
-          { path: 'checkin', element: <CheckIn /> },
-          { path: 'journal', element: <Journal /> },
-          { path: 'safebox', element: <SafeBox /> },
-          { path: 'chat', element: <Chat /> },
-          { path: 'games', element: <Games /> },
-          { path: 'medicine', element: <Medicine /> },
-          { path: 'reports', element: <Progress /> },
-          { path: 'monthly', element: <MonthlyCheck /> },
-          { path: 'settings', element: <Settings /> },
+          { path: 'checkin', element: L(<CheckIn />) },
+          { path: 'journal', element: L(<Journal />) },
+          { path: 'safebox', element: L(<SafeBox />) },
+          { path: 'chat', element: L(<Chat />) },
+          { path: 'games', element: L(<Games />) },
+          { path: 'medicine', element: L(<Medicine />) },
+          { path: 'reports', element: L(<Progress />) },
+          { path: 'monthly', element: L(<MonthlyCheck />) },
+          { path: 'settings', element: L(<Settings />) },
         ],
       },
     ],

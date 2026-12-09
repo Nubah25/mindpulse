@@ -7,6 +7,7 @@ import path from 'path';
 import YAML from 'yaml';
 import swaggerUi from 'swagger-ui-express';
 import { env } from './lib/env';
+import { VERSION } from './lib/version';
 import { errorHandler, HttpError } from './lib/errors';
 import { authRouter } from './routes/auth';
 import { meRouter } from './routes/me';
@@ -33,7 +34,7 @@ export function createApp() {
   app.use(cors({ origin: env.WEB_ORIGIN.split(','), credentials: true }));
   app.use(express.json({ limit: '1mb' }));
 
-  app.get('/health', (_req, res) => res.json({ ok: true }));
+  app.get('/health', (_req, res) => res.json({ ok: true, ...VERSION }));
 
   // From src/ (tsx, Vercel) or dist/src/ (compiled, Docker).
   const specPath = ['../../../packages/api-contract/openapi.yaml', '../../../../packages/api-contract/openapi.yaml']

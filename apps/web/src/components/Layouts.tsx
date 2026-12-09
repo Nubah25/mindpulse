@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { NavLink, Outlet, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useRealtime } from '../api/realtime';
+import { prefetchPatientPages } from '../routes';
 import { useAuth } from '../auth/AuthContext';
 import { cx } from './ui';
 
@@ -24,6 +26,11 @@ export function PatientLayout() {
   const { t } = useTranslation();
   const { signOut, me } = useAuth();
   useRealtime(me?.id);
+  // After the first screen is up, fetch the other patient pages in the background.
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500));
+    idle(() => prefetchPatientPages());
+  }, []);
   const items = [
     ['/app', 'today'], ['/app/checkin', 'checkin'], ['/app/journal', 'journal'], ['/app/chat', 'chat'], ['/app/safebox', 'safebox'],
     ['/app/games', 'games'], ['/app/medicine', 'medicine'], ['/app/reports', 'reports'], ['/app/settings', 'settings'],

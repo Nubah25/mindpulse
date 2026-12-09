@@ -4,3 +4,8 @@
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:4000/api/v1');
 
 const disclaimerKey = 'disclaimer';
+
+/// Shown in Settings so a bug report says which build it came from. CI sets both:
+///   --dart-define=APP_VERSION=1.0.0 --dart-define=APP_COMMIT=<sha>
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.0.0');
+const appCommit = String.fromEnvironment('APP_COMMIT', defaultValue: 'dev');

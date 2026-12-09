@@ -147,3 +147,8 @@ export function PageTitle({ children, subtitle }: { children: ReactNode; subtitl
 }
 
 export { cx };
+
+/** Version + commit, so a bug report can say exactly which build it came from. */
+export function AppVersion() {
+  return <p className="text-center text-xs text-ink-500">MindPulse {__APP_VERSION__} · {__APP_COMMIT__}</p>;
+}

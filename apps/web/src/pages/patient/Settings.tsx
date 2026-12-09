@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { api, call, tokens } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
-import { Button, Card, Choice, Disclaimer, ErrorText, Field, Input } from '../../components/ui';
+import { AppVersion, Button, Card, Choice, Disclaimer, ErrorText, Field, Input } from '../../components/ui';
 import { applyTheme, getTheme, type Theme } from '../../components/theme';
 
 export function Settings() {
@@ -41,6 +41,7 @@ export function Settings() {
       <ErrorText error={save.error} />
       <DeleteAccount />
       <Disclaimer />
+      <AppVersion />
     </div>
   );
 }
