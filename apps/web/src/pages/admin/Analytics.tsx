@@ -44,6 +44,27 @@ export function Analytics() {
           </div>
 
           <Card className="space-y-3">
+            <h2 className="font-semibold">Music <span className="font-normal text-ink-500">· listening sessions by mood</span></h2>
+            {a.music ? (
+              <>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <p><span className="block text-2xl font-semibold">{num(a.music.sessions)}</span><span className="text-sm text-ink-500">sessions</span></p>
+                  <p><span className="block text-2xl font-semibold">{pct(a.music.improvedRate) ?? '—'}</span><span className="text-sm text-ink-500">felt better after (of answered)</span></p>
+                  <p><span className="block text-2xl font-semibold">{pct(a.music.fallbackRate)}</span><span className="text-sm text-ink-500">served from bundled tracks</span></p>
+                </div>
+                <table className="w-full text-left text-sm">
+                  <thead className="text-ink-500"><tr><th className="py-2 font-medium">Mood</th><th className="py-2 text-right font-medium">Sessions</th></tr></thead>
+                  <tbody>
+                    {a.music.moods.map((m) => (
+                      <tr key={m.mood} className="border-t border-sand-200 dark:border-ink-700"><td className="py-2 capitalize">{m.mood}</td><Cell v={num(m.sessions)} /></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            ) : <p className="text-ink-500">{HIDDEN}.</p>}
+          </Card>
+
+          <Card className="space-y-3">
             <h2 className="font-semibold">Game usage</h2>
             <table className="w-full text-left text-sm">
               <thead className="text-ink-500">

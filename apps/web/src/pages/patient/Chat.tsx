@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { speechSupported, useDictation } from '../../lib/speech';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, authFetch, call, readSse, type Schemas } from '../../api/client';
 import { Button, Card, Disclaimer, ErrorText, cx } from '../../components/ui';
+import { MOOD_EMOJI, usePlayer, type Mood } from '../../music/player';
 
 type Msg = Schemas['ChatMessage'] & { pending?: boolean };
 type Support = Schemas['EmergencySupport'];
@@ -31,6 +32,7 @@ export function Chat() {
   const [convId, setConvId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
+  const [musicCards, setMusicCards] = useState<{ afterId: string; mood: Mood }[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -110,6 +112,8 @@ export function Chat() {
           }]);
         }
         if (mm.supportEvent) void qc.invalidateQueries({ queryKey: ['support'] });
+        // They asked for music (or said yes to it): a card that plays a mood mix right here.
+        if (typeof d.musicMood === 'string' && !crisis && !d.fallback) setMusicCards((c) => [...c, { afterId: reply.id, mood: d.musicMood as Mood }]);
       }
     });
   };
@@ -185,7 +189,7 @@ export function Chat() {
       </header>
       <p className="-mt-2 text-sm text-ink-500 dark:text-sand-200">{t('chat.subtitle')}</p>
 
-      <div role="log" aria-live="polite" aria-label={t('chat.title')} className="flex-1 space-y-3 overflow-y-auto rounded-3xl bg-white p-4 ring-1 ring-sand-200 dark:bg-ink-900 dark:ring-ink-700">
+      <div role="log" tabIndex={0} aria-live="polite" aria-label={t('chat.title')} className="flex-1 space-y-3 overflow-y-auto rounded-3xl bg-white p-4 ring-1 ring-sand-200 dark:bg-ink-900 dark:ring-ink-700">
         {messages.length === 0 && (
           <>
             <Bubble role="assistant" content={heavy ? t('chat.heavyOpener', { name: me?.profile?.displayName ?? '' }) : t('chat.empty')} label={t('chat.companion')} />
@@ -198,6 +202,7 @@ export function Chat() {
             {notices.filter((n) => n.afterId === m.id).map((n, i) => (
               <NoticeCard key={i} n={n} busy={busy} onRetry={n.fallback && m.id === messages.at(-1)?.id ? () => void retry(m.id) : undefined} />
             ))}
+            {musicCards.filter((c) => c.afterId === m.id).map((c) => <MusicCard key={c.afterId} mood={c.mood} />)}
           </div>
         ))}
         <div ref={bottom} />
@@ -252,6 +257,36 @@ function QuickChips() {
       <Link to="/app/games?play=breathsync" className={cx(chip, 'border-sage-600 bg-white text-sage-700 hover:bg-sage-50 dark:bg-ink-900 dark:text-sage-200')}>{t('chat.chips.breath')}</Link>
       <Link to="/app/safebox" className={cx(chip, 'border-sand-200 bg-white hover:border-sage-300 dark:border-ink-700 dark:bg-ink-900')}>{t('chat.chips.safebox')}</Link>
       <Link to="/app/support" className={cx(chip, 'border-sand-200 bg-white hover:border-sage-300 dark:border-ink-700 dark:bg-ink-900')}>{t('chat.chips.helpline')}</Link>
+    </div>
+  );
+}
+
+/** "🌊 Anxious · a mix for you  ▶ Play" — starts the mood mix in the mini-player without leaving the chat. */
+function MusicCard({ mood }: { mood: Mood }) {
+  const { t } = useTranslation();
+  const player = usePlayer();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  const start = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const mix = await call(api.GET('/music/mix', { params: { query: { mood } } }));
+      if (mix.support) navigate(`/app/support?event=${mix.support.supportEventId}`);
+      else player.play(mix.tracks, { mood, fallback: mix.source === 'fallback' });
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="my-2 ml-0 flex max-w-sm items-center gap-3 rounded-2xl bg-sage-50 p-3 ring-1 ring-sage-100 dark:bg-sage-900/60 dark:ring-sage-800">
+      <span aria-hidden className="text-2xl">{MOOD_EMOJI[mood]}</span>
+      <span className="flex-1 text-sm font-medium">🎵 {t('music.chatCard.title', { mood: t(`music.moods.${mood}`) })}</span>
+      <button onClick={() => void start()} disabled={busy} className="min-h-11 rounded-full bg-sage-600 px-4 text-sm font-medium text-white hover:bg-sage-700 disabled:opacity-50">▶ {t('music.chatCard.play')}</button>
+      <ErrorText error={err} />
     </div>
   );
 }

@@ -11,7 +11,7 @@
     "lint": "tsc -p tsconfig.json",
     "test:e2e": "playwright test",
     "build:games": "cd ../../packages/games/embed && flutter build web --release --base-href /games/ --no-web-resources-cdn --no-wasm-dry-run -o ../../../apps/web/public/games",
-    "test:unit": "node --experimental-strip-types --test test/sse.test.mjs"
+    "test:unit": "node --experimental-strip-types --test test/sse.test.mjs test/queue.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",

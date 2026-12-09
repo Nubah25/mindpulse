@@ -5,6 +5,7 @@ import { useRealtime } from '../api/realtime';
 import { prefetchPatientPages } from '../routes';
 import { useAuth } from '../auth/AuthContext';
 import { cx } from './ui';
+import { MiniPlayer, PlayerProvider } from '../music/player';
 
 const navItem = ({ isActive }: { isActive: boolean }) =>
   cx(
@@ -33,9 +34,10 @@ export function PatientLayout() {
   }, []);
   const items = [
     ['/app', 'today'], ['/app/checkin', 'checkin'], ['/app/journal', 'journal'], ['/app/chat', 'chat'], ['/app/safebox', 'safebox'],
-    ['/app/games', 'games'], ['/app/medicine', 'medicine'], ['/app/reports', 'reports'], ['/app/settings', 'settings'],
+    ['/app/games', 'games'], ['/app/music', 'music'], ['/app/medicine', 'medicine'], ['/app/reports', 'reports'], ['/app/settings', 'settings'],
   ] as const;
   return (
+    <PlayerProvider>
     <div className="mx-auto flex min-h-screen max-w-6xl flex-col md:flex-row">
       <aside className="border-b border-sand-200 p-4 dark:border-ink-700 md:w-60 md:border-b-0 md:border-r">
         <Brand to="/app" />
@@ -56,11 +58,13 @@ export function PatientLayout() {
           {t('common.signOut')}
         </button>
       </aside>
-      <main id="main" className="flex-1 p-4 pb-28 md:p-8">
+      <main id="main" className="flex-1 p-4 pb-44 md:p-8 md:pb-28">
         <Outlet />
       </main>
+      <MiniPlayer />
       <TabBar />
     </div>
+    </PlayerProvider>
   );
 }
 
