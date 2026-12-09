@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "dev.mindpulse.mindpulse"
-    compileSdk = flutter.compileSdkVersion
+    // 37: flutter_local_notifications and androidx.core 1.19 need it (minSdk, i.e. which phones can install, is unchanged)
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

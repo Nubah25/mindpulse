@@ -173,7 +173,7 @@ class _QuestionCard extends StatelessWidget {
           container: true,
           label: title,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (tag != null) Text(tag!.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.4, color: safety ? MpColors.rose : MpColors.sage)),
+            if (tag != null) Text(tag!.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.4, color: safety ? MpColors.rose : Theme.of(context).colorScheme.primary)),
             if (tag != null) const SizedBox(height: 4),
             Text(title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 12),

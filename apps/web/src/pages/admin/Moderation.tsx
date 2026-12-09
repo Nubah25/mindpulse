@@ -68,7 +68,7 @@ function FlagCard({ f, busy, onResolve }: { f: Flag; busy: boolean; onResolve(to
           <ErrorText error={reveal.error} />
         </form>
       ) : (
-        <p className="rounded-2xl bg-sand-100 px-4 py-3 text-ink-500 dark:bg-ink-950">Text hidden. <button className="font-medium text-sage-700 underline" onClick={() => setAsking(true)}>Show…</button></p>
+        <p className="rounded-2xl bg-sand-100 px-4 py-3 text-ink-500 dark:bg-ink-950">Text hidden. <button className="font-medium text-sage-700 underline dark:text-sage-200" onClick={() => setAsking(true)}>Show…</button></p>
       )}
 
       {f.status === 'open' ? (

@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mindpulse/core/i18n.dart';
 import 'package:mindpulse/core/session.dart';
+import 'package:mindpulse/core/theme.dart';
 import 'package:mindpulse/features/checkin/checkin_screen.dart';
 import 'package:mindpulse/features/journal/journal_screen.dart';
 import 'package:mindpulse/features/safebox/safebox_screen.dart';
@@ -84,7 +85,8 @@ Map<String, dynamic> _result({String? emergencyId}) => {
 
 late I18n i18n;
 
-Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {SafeboxStore? store}) async {
+/// [themeMode] renders with the app's real light/dark theme (the accessibility tests need it).
+Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {SafeboxStore? store, ThemeMode? themeMode}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final api = Api(basePath: 'http://test/api/v1', store: _MemoryTokens(), inner: fake.client);
@@ -102,7 +104,9 @@ Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {Safeb
       apiProvider.overrideWithValue(api),
       if (store != null) safeboxStoreProvider.overrideWithValue(store),
     ],
-    child: MaterialApp.router(routerConfig: router),
+    child: themeMode == null
+        ? MaterialApp.router(routerConfig: router)
+        : MaterialApp.router(routerConfig: router, theme: buildTheme(Brightness.light), darkTheme: buildTheme(Brightness.dark), themeMode: themeMode),
   ));
   await tester.pumpAndSettle();
 }

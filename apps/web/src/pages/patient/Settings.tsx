@@ -63,7 +63,7 @@ function DeleteAccount() {
   });
   return (
     <Card className="space-y-3 ring-rose-100">
-      <h2 className="font-semibold text-rose-700">{t('settings.deleteAccount')}</h2>
+      <h2 className="font-semibold text-rose-700 dark:text-rose-100">{t('settings.deleteAccount')}</h2>
       <p className="text-sm text-ink-700 dark:text-sand-200">{t('settings.deleteBody')}</p>
       <p className="text-sm text-ink-500">{t('settings.deletePhoneNote')}</p>
       {!open ? (
