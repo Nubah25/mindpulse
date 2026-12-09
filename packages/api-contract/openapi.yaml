@@ -29,6 +29,8 @@ tags:
   - name: risk
   - name: support
   - name: safebox
+  - name: music
+    description: Mood-based music, favourites and playlists (free, legal sources only)
   - name: medicine
   - name: admin
 paths:
@@ -1761,6 +1763,419 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReportSummary"
+  /music/moods:
+    get:
+      tags:
+        - music
+      operationId: listMusicMoods
+      responses:
+        "200":
+          description: The six moods and today's suggestion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicMoods"
+  /music/mix:
+    get:
+      tags:
+        - music
+      operationId: getMusicMix
+      parameters:
+        - name: mood
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/MusicMood"
+        - name: instrumental
+          in: query
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+      responses:
+        "200":
+          description: A mood mix (empty, with `support`, when support should come first)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicMix"
+        "400":
+          $ref: "#/components/responses/Error"
+  /music/search:
+    get:
+      tags:
+        - music
+      operationId: searchMusic
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 100
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Matching free tracks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicSearch"
+  /music/youtube:
+    post:
+      tags:
+        - music
+      operationId: addYoutubeFavorite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                  maxLength: 500
+                mood:
+                  $ref: "#/components/schemas/MusicMood"
+      responses:
+        "201":
+          description: Saved as a favourite (plays in YouTube's own player)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicTrack"
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /music/favorites:
+    get:
+      tags:
+        - music
+      operationId: listMusicFavorites
+      responses:
+        "200":
+          description: Favourite tracks, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MusicTrack"
+    post:
+      tags:
+        - music
+      operationId: addMusicFavorite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrackRef"
+      responses:
+        "201":
+          description: Added
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /music/favorites/{trackId}:
+    delete:
+      tags:
+        - music
+      operationId: removeMusicFavorite
+      parameters:
+        - name: trackId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Removed
+  /music/playlists:
+    get:
+      tags:
+        - music
+      operationId: listPlaylists
+      responses:
+        "200":
+          description: The person's playlists and the read-only starters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistList"
+    post:
+      tags:
+        - music
+      operationId: createPlaylist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaylistInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistSummary"
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /music/playlists/{id}:
+    get:
+      tags:
+        - music
+      operationId: getPlaylist
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The playlist with its tracks in order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistDetail"
+        "404":
+          $ref: "#/components/responses/Error"
+    patch:
+      tags:
+        - music
+      operationId: updatePlaylist
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaylistPatch"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistSummary"
+        "404":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - music
+      operationId: deletePlaylist
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/components/responses/Error"
+  /music/playlists/{id}/items:
+    post:
+      tags:
+        - music
+      operationId: addPlaylistItem
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrackRef"
+      responses:
+        "201":
+          description: Added at the end (no-op if already there)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - trackId
+                  - added
+                properties:
+                  trackId:
+                    type: string
+                  added:
+                    type: boolean
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /music/playlists/{id}/items/{trackId}:
+    delete:
+      tags:
+        - music
+      operationId: removePlaylistItem
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: trackId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Removed
+        "404":
+          $ref: "#/components/responses/Error"
+  /music/playlists/{id}/order:
+    put:
+      tags:
+        - music
+      operationId: reorderPlaylist
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - trackIds
+              properties:
+                trackIds:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        "204":
+          description: Reordered
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /music/tracks/{id}/opinion:
+    post:
+      tags:
+        - music
+      operationId: setTrackOpinion
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - opinion
+              properties:
+                opinion:
+                  type:
+                    - string
+                    - "null"
+                  enum:
+                    - helped
+                    - not_for_me
+                    - null
+                mood:
+                  $ref: "#/components/schemas/MusicMood"
+      responses:
+        "200":
+          description: Saved
+        "404":
+          $ref: "#/components/responses/Error"
+  /music/sessions:
+    post:
+      tags:
+        - music
+      operationId: startListenSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mood
+              properties:
+                mood:
+                  $ref: "#/components/schemas/MusicMood"
+                fallback:
+                  type: boolean
+      responses:
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - mood
+                properties:
+                  id:
+                    type: string
+                  mood:
+                    $ref: "#/components/schemas/MusicMood"
+                  startedAt:
+                    type: string
+                    format: date-time
+  /music/sessions/{id}:
+    patch:
+      tags:
+        - music
+      operationId: updateListenSession
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                moodAfter:
+                  oneOf:
+                    - $ref: "#/components/schemas/MusicMood"
+                    - type: "null"
+                trackIds:
+                  type: array
+                  items:
+                    type: string
+                seconds:
+                  type: integer
+                ended:
+                  type: boolean
+      responses:
+        "200":
+          description: Updated
+        "404":
+          $ref: "#/components/responses/Error"
+  /music/insights:
+    get:
+      tags:
+        - music
+      operationId: getMusicInsights
+      responses:
+        "200":
+          description: What has helped (only after at least 3 before/after answers)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicInsights"
+  /music/history:
+    delete:
+      tags:
+        - music
+      operationId: deleteMusicHistory
+      responses:
+        "204":
+          description: Listening sessions and opinions deleted
 components:
   securitySchemes:
     bearerAuth:
@@ -1866,6 +2281,10 @@ components:
         chatbot:
           oneOf:
             - $ref: "#/components/schemas/ChatbotVolume"
+            - type: "null"
+        music:
+          oneOf:
+            - $ref: "#/components/schemas/MusicUsage"
             - type: "null"
         weeks:
           type: array
@@ -2651,7 +3070,7 @@ components:
         - assistantMessage
         - riskLevel
         - fallback
-      description: "With Accept: text/event-stream the same data arrives as SSE events: meta {userMessage,riskLevel,supportEvent,safeboxSuggestion,support} → delta {text}… (reset {text} replaces partial text on fallback) → done {assistantMessage,fallback,safety?,support}."
+      description: "With Accept: text/event-stream the same data arrives as SSE events: meta {userMessage,riskLevel,supportEvent,safeboxSuggestion,support} → delta {text}… (reset {text} replaces partial text on fallback) → done {assistantMessage,fallback,safety?,support,musicMood?}."
       properties:
         userMessage:
           $ref: "#/components/schemas/ChatMessage"
@@ -2679,6 +3098,11 @@ components:
           type: boolean
         safety:
           type: boolean
+        musicMood:
+          oneOf:
+            - $ref: "#/components/schemas/MusicMood"
+            - type: "null"
+          description: Show a music card for this mood (only when they asked for music or accepted an offer; never on risky turns)
     RiskDay:
       type: object
       required:
@@ -3785,3 +4209,352 @@ components:
                 - type: string
                   format: date-time
                 - type: "null"
+    MusicMood:
+      type: string
+      enum:
+        - low
+        - anxious
+        - angry
+        - tired
+        - neutral
+        - happy
+    TrackRef:
+      type: object
+      required:
+        - trackId
+      properties:
+        trackId:
+          type: string
+    MusicTrack:
+      type: object
+      required:
+        - id
+        - source
+        - externalId
+        - title
+        - artist
+        - moodTags
+        - energy
+        - instrumental
+        - favourite
+        - opinion
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+          enum:
+            - bundled
+            - jamendo
+            - youtube
+          description: bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; youtube = YouTube's own player only
+        externalId:
+          type: string
+          description: Bundled file name, Jamendo track id, or YouTube video id
+        title:
+          type: string
+        artist:
+          type: string
+        durationSec:
+          type:
+            - integer
+            - "null"
+        artworkUrl:
+          type:
+            - string
+            - "null"
+        streamUrl:
+          type:
+            - string
+            - "null"
+          description: Direct audio (null for YouTube); bundled tracks are relative to the web origin
+        licence:
+          type:
+            - string
+            - "null"
+        pageUrl:
+          type:
+            - string
+            - "null"
+        moodTags:
+          type: array
+          items:
+            $ref: "#/components/schemas/MusicMood"
+        energy:
+          type: integer
+          minimum: 0
+          maximum: 4
+        instrumental:
+          type: boolean
+        favourite:
+          type: boolean
+        opinion:
+          type:
+            - string
+            - "null"
+          enum:
+            - helped
+            - not_for_me
+            - null
+    MusicMoods:
+      type: object
+      required:
+        - moods
+        - suggested
+        - catalogue
+      properties:
+        moods:
+          type: array
+          items:
+            type: object
+            required:
+              - key
+              - emoji
+              - instrumental
+            properties:
+              key:
+                $ref: "#/components/schemas/MusicMood"
+              emoji:
+                type: string
+              instrumental:
+                type: boolean
+        suggested:
+          oneOf:
+            - $ref: "#/components/schemas/MusicMood"
+            - type: "null"
+        suggestedFrom:
+          type:
+            - string
+            - "null"
+        catalogue:
+          type: string
+          enum:
+            - jamendo
+            - bundled
+    MusicMix:
+      type: object
+      required:
+        - mood
+        - instrumental
+        - source
+        - tracks
+        - support
+      properties:
+        mood:
+          $ref: "#/components/schemas/MusicMood"
+        instrumental:
+          type: boolean
+        source:
+          type: string
+          enum:
+            - live
+            - fallback
+        tracks:
+          type: array
+          items:
+            $ref: "#/components/schemas/MusicTrack"
+        support:
+          oneOf:
+            - type: object
+              required:
+                - supportEventId
+              properties:
+                supportEventId:
+                  type: string
+            - type: "null"
+          description: Set when an emergency hasn't been acknowledged — show support first, not music
+    MusicSearch:
+      type: object
+      required:
+        - source
+        - tracks
+      properties:
+        source:
+          type: string
+          enum:
+            - live
+            - fallback
+        tracks:
+          type: array
+          items:
+            $ref: "#/components/schemas/MusicTrack"
+    PlaylistSummary:
+      type: object
+      required:
+        - id
+        - name
+        - trackCount
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        mood:
+          oneOf:
+            - $ref: "#/components/schemas/MusicMood"
+            - type: "null"
+        coverEmoji:
+          type:
+            - string
+            - "null"
+        trackCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PlaylistDetail:
+      allOf:
+        - $ref: "#/components/schemas/PlaylistSummary"
+        - type: object
+          required:
+            - tracks
+          properties:
+            tracks:
+              type: array
+              items:
+                $ref: "#/components/schemas/MusicTrack"
+    StarterPlaylist:
+      type: object
+      required:
+        - key
+        - name
+        - nameBn
+        - coverEmoji
+        - mood
+        - tracks
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        nameBn:
+          type: string
+        coverEmoji:
+          type: string
+        mood:
+          $ref: "#/components/schemas/MusicMood"
+        tracks:
+          type: array
+          items:
+            $ref: "#/components/schemas/MusicTrack"
+    PlaylistList:
+      type: object
+      required:
+        - playlists
+        - starters
+      properties:
+        playlists:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlaylistSummary"
+        starters:
+          type: array
+          items:
+            $ref: "#/components/schemas/StarterPlaylist"
+    PlaylistInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        description:
+          type:
+            - string
+            - "null"
+        mood:
+          oneOf:
+            - $ref: "#/components/schemas/MusicMood"
+            - type: "null"
+        coverEmoji:
+          type:
+            - string
+            - "null"
+        fromStarter:
+          type: string
+          description: Copy a starter playlist by key
+        trackIds:
+          type: array
+          description: Initial tracks, in order (e.g. "save this mix as a playlist")
+          items:
+            type: string
+    PlaylistPatch:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        description:
+          type:
+            - string
+            - "null"
+        mood:
+          oneOf:
+            - $ref: "#/components/schemas/MusicMood"
+            - type: "null"
+        coverEmoji:
+          type:
+            - string
+            - "null"
+    MusicInsights:
+      type: object
+      required:
+        - insight
+        - sessions
+      properties:
+        insight:
+          oneOf:
+            - type: object
+              required:
+                - mood
+                - helped
+                - total
+              properties:
+                mood:
+                  $ref: "#/components/schemas/MusicMood"
+                helped:
+                  type: integer
+                total:
+                  type: integer
+            - type: "null"
+        sessions:
+          type: integer
+    MusicUsage:
+      type: object
+      required:
+        - sessions
+        - moods
+        - improvedRate
+        - fallbackRate
+      properties:
+        sessions:
+          type: integer
+        moods:
+          type: array
+          items:
+            type: object
+            required:
+              - mood
+              - sessions
+            properties:
+              mood:
+                $ref: "#/components/schemas/MusicMood"
+              sessions:
+                $ref: "#/components/schemas/NullableCount"
+        improvedRate:
+          type:
+            - number
+            - "null"
+          description: Share of answered sessions where the mood after was better
+        fallbackRate:
+          type: number

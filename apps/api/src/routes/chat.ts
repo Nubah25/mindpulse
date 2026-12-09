@@ -24,6 +24,7 @@ import { createSupportEvent, pushSupportBackup, type SupportEventDto } from '../
 import { localParts } from '../lib/time';
 import { isLateNight } from '../scoring';
 import { emergencyPayload } from './support';
+import { moodFromEmotions, moodFromText, wantsMusic } from '../lib/music';
 
 export const chatRouter = Router();
 chatRouter.use('/chat', requireAuth);
@@ -165,6 +166,8 @@ chatRouter.post(
     const verdict = classify(content);
     const reply = startGatedReply(ctx, historyRows, content, lang, timer);
     const memoryP = mightShareSomethingAboutThemselves(content) ? analyse(historyRows, content) : Promise.resolve(null);
+    let analysisSoFar: TurnAnalysis | null = null; // whatever the analysis has said by the time the reply is done
+    void memoryP.then((a) => { analysisSoFar = a; });
     const first = await verdict.first;
     timer.mark('classifier_done');
     const assessment = await assessText(content, first); // keywords + classifier (timeout/error → concern)
@@ -235,12 +238,16 @@ chatRouter.post(
         .catch((e) => console.warn('memory save failed', (e as Error).message)),
     );
 
+    // A music card (a mood mix the app can play) — only when they asked for music or said yes to the
+    // companion's offer, and never on a risky turn.
+    const musicMood = musicCard(content, historyRows, meta.riskLevel, fallback, analysisSoFar);
+
     const saved = await saveAssistant(conv.id, text, fallback ? 'fallback' : null);
     if (wantsStream) {
-      sse(res, 'done', { assistantMessage: saved, fallback, support: meta.support, supportEvent: meta.supportEvent, riskLevel: meta.riskLevel });
+      sse(res, 'done', { assistantMessage: saved, fallback, support: meta.support, supportEvent: meta.supportEvent, riskLevel: meta.riskLevel, musicMood });
       return res.end();
     }
-    return res.status(201).json({ ...meta, userMessage: { ...userMessage, createdAt: createdAt.toISOString() }, assistantMessage: saved, fallback, safety: false });
+    return res.status(201).json({ ...meta, userMessage: { ...userMessage, createdAt: createdAt.toISOString() }, assistantMessage: saved, fallback, safety: false, musicMood });
   }),
 );
 
@@ -409,6 +416,17 @@ async function recentTurns(conversationId: string) {
     .reverse()
     .map((m) => ({ id: m.id, role: m.role as 'user' | 'assistant', content: decrypt(m.content), riskLevel: m.riskLevel, language: (m.language ?? null) as Lang | null }))
     .filter((m) => !(m.role === 'assistant' && (NOT_A_REPLY.has(m.riskLevel ?? '') || LEGACY_CANNED.has(m.content))));
+}
+
+/** The mood for the chat's music card, or null for no card. Never for concern/crisis turns or failed replies. */
+export function musicCard(content: string, history: { role: string; content: string }[], risk: RiskLevel, fallback: boolean, a: TurnAnalysis | null) {
+  if (risk !== 'none' || fallback) return null;
+  const lastAssistant = [...history].reverse().find((m) => m.role === 'assistant')?.content ?? null;
+  if (!wantsMusic(content, lastAssistant)) return null;
+  // The model's reading if it is already there (never waited for); otherwise a local word check.
+  if (a?.emotions.length && !a.emotions.includes('neutral')) return moodFromEmotions(a.emotions);
+  const userTexts = [content, ...history.filter((m) => m.role === 'user').map((m) => m.content).reverse().slice(0, 4)];
+  return moodFromText(...userTexts) ?? 'neutral';
 }
 
 /** Emotion / need / language reading for the newest message. Never blocks a reply if it fails. */
