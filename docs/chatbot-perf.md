@@ -45,3 +45,45 @@ the web app does. Every message also writes one `chat_timing` log line (no messa
 | Time to first visible text, p95 | **~29 s** (42 s worst) | ≤ 3 s |
 | Fallback ("Try again") rate | **6 / 24 (25 %)** | — |
 | Bangla-script messages answered in Bangla script | 7/7 real replies ≥ 99 % Bangla | ≥ 90 % |
+
+## After (deployed, 9 Dec 2026)
+
+Fixes, one commit each: instrumentation → Bangla text handling and keywords → bilingual prompts and classifier →
+safety-gated parallel pipeline → client streaming. Every code path is covered by tests (API 165, web, mobile 43).
+
+Live runs were cut short twice — once by the tester's internet connection, once because the **free Gemini
+plan's daily quota ran out** (Google then answers `429` instantly). The numbers below use only real replies.
+
+| Metric | Before | After | Target | Met? |
+|---|---|---|---|---|
+| Time to first visible text, p50 (live) | ~19 s | **~5 s** (11 real replies, first run) | ≤ 1.5 s | ✗ |
+| — when Gemini answers normally (server timing log) | — | **1.2–2.5 s** to first token | ≤ 1.5 s | close |
+| Time to first visible text, p95 (live) | ~29 s | ~7.5 s | ≤ 3 s | ✗ |
+| Fallback rate | 25 % | 3/14 in the first run, all `429` quota | — | — |
+| Crisis (fixed safety message), keyword hit | waited for 2 model calls | **2.8–3.7 s** live, 32 ms locally; no model call | ≤ 1.5 s | ✗ live |
+| Bangla-script message → Bangla-script reply | 100 % | 100 % (3/3 live, all local probes) | ≥ 90 % | ✓ |
+| Banglish crisis phrases caught by keywords | 0 / 5 | **5 / 5** (unit test) | 100 % | ✓ |
+| Look-alike sentences flagged | — | **0 / 9** (unit test) | 0 | ✓ |
+
+Server-side timing (from `chat_timing` logs) shows where the time goes now:
+- database context: **0.45–0.7 s** (one parallel round; was several sequential rounds);
+- classifier: 1.3–1.8 s when Google answers normally — the reply is gated on it, so the first token can't come
+  sooner; when it times out (4 s, counted as *concern*) the gate opens at ~4.5 s;
+- reply model first token: 1.2–3.5 s (Flash-Lite, minimal thinking);
+- crisis path: no model call; the time is the network round trip and the safety writes, which must complete
+  before the safety message is sent.
+
+**Why the 1.5 s target isn't met yet, and what would meet it:**
+1. **Free Gemini plan** — rate and daily limits cause `429`s, slow retries and fallbacks. Enabling billing on the
+   key's Google Cloud project removes this; it is the single biggest remaining factor.
+2. **Serverless hosting** — Vercel functions can't stream from Gemini (the stream never opens), so replies arrive in
+   one piece, and every database round trip crosses regions (~0.5 s). An always-on server (the Docker stack, or
+   any VM/container host near the database) would stream word by word and cut the database time.
+3. The safety gate means the first word can never come before the classifier verdict (≈1.3 s at best) — by design.
+
+### Still needed from the team
+- **Native-speaker review** of the Bangla/Banglish crisis keywords, the classifier examples, the Bangla few-shot
+  examples and the eval set (`test/fixtures/chat-eval.json`).
+- **Manual rating** of 20 Bangla/Banglish replies by two native speakers (understanding, naturalness, warmth, 1–5;
+  target ≥ 4) — to be recorded here.
+- Re-run `scripts/chat-bench.ts` and `scripts/classifier-eval.ts` after the daily quota resets (or with billing on).
