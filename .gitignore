@@ -22,3 +22,6 @@ apps/web/public/games/
 .env*
 !.env.example
 !**/.env.example
+
+# Kotlin compiler cache (Android build)
+.kotlin/
