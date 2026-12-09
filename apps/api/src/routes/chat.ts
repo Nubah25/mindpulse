@@ -8,7 +8,7 @@ import { waitUntil } from '@vercel/functions';
 import { Router, type Response } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { z } from 'zod';
-import type { SafeBoxKind } from '@prisma/client';
+import { Prisma, type SafeBoxKind } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth } from '../middleware/auth';
@@ -151,10 +151,8 @@ chatRouter.post(
     const keyword = await keywordAssessment(content);
     timer.mark('keyword_check_done');
     if (keyword.level === 'crisis') {
-      const ctx = await chatContext(userId);
-      timer.mark('db_context_loaded');
       timer.set({ language: lang, risk: 'crisis', via: 'keywords' });
-      return crisisResponse(res, wantsStream, { userId, convId: conv.id, content, lang, ctx });
+      return crisisResponse(res, wantsStream, { userId, convId: conv.id, content, lang, ctx: chatContext(userId) });
     }
 
     // 2. Context, in one parallel round.
@@ -246,21 +244,52 @@ chatRouter.post(
   }),
 );
 
-/** Crisis: save the message with its emergency event and moderation flag FIRST, then send only the safety message. */
-async function crisisResponse(res: Response, wantsStream: boolean, a: { userId: string; convId: string; content: string; lang: Lang; ctx: Awaited<ReturnType<typeof chatContext>> }) {
-  const { userMsg, supportEvent } = await prisma.$transaction(async (tx) => {
-    const m = await tx.chatMessage.create({
-      data: { conversationId: a.convId, role: 'user', content: encrypt(a.content), language: a.lang, riskLevel: 'crisis', crisisFlag: true },
-    });
-    const ev = await createSupportEvent(tx, a.userId, { level: 'emergency', trigger: 'crisis_words' }, { source: 'chat', messageId: m.id });
-    await tx.moderationFlag.create({ data: { userId: a.userId, sourceType: 'chat', sourceId: m.id, reason: 'crisis' } });
-    await tx.chatConversation.update({ where: { id: a.convId }, data: { updatedAt: new Date() } });
-    return { userMsg: m, supportEvent: ev };
-  });
+/**
+ * Crisis: save everything FIRST, then send only the safety message. All writes — the person's message, the
+ * emergency support event, the moderation flag, the safety reply and the conversation's timestamp — go in ONE
+ * SQL statement (data-modifying CTEs run atomically, all or nothing): one database round trip instead of six.
+ */
+async function crisisResponse(
+  res: Response, wantsStream: boolean,
+  a: { userId: string; convId: string; content: string; lang: Lang; ctx: Awaited<ReturnType<typeof chatContext>> | Promise<Awaited<ReturnType<typeof chatContext>>> },
+) {
+  const [ctx, support] = await Promise.all([a.ctx, emergencyPayload(a.userId)]);
+  const safetyText = SAFETY_MESSAGE[ctx.replyLanguagePref === 'en' ? 'en' : ctx.replyLanguagePref === 'bn' ? 'bn' : uiLang(a.lang)];
+  const [userMsgId, eventId, replyId] = [randomUUID(), randomUUID(), randomUUID()];
+  const t0 = new Date();
+  const t1 = new Date(t0.getTime() + 1); // the reply sorts after the message
+  const utc = (d: Date) => Prisma.sql`(${d.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
+  await prisma.$executeRaw`
+    WITH um AS (
+      INSERT INTO chat_messages (id, conversation_id, role, content, risk_level, crisis_flag, language, created_at, updated_at)
+      VALUES (${userMsgId}::uuid, ${a.convId}::uuid, 'user'::"ChatRole", ${encrypt(a.content)}, 'crisis', true, ${a.lang}, ${utc(t0)}, ${utc(t0)})
+      RETURNING id
+    ), ev AS (
+      INSERT INTO support_events (id, user_id, trigger, level, context, created_at, updated_at)
+      VALUES (${eventId}::uuid, ${a.userId}::uuid, 'crisis_words'::"SupportTrigger", 'emergency'::"SupportLevel",
+              ${JSON.stringify({ source: 'chat', messageId: userMsgId })}::jsonb, ${utc(t0)}, ${utc(t0)})
+      RETURNING id
+    ), fl AS (
+      INSERT INTO moderation_flags (id, user_id, source_type, source_id, reason, created_at, updated_at)
+      VALUES (gen_random_uuid(), ${a.userId}::uuid, 'chat', ${userMsgId}::uuid, 'crisis', ${utc(t0)}, ${utc(t0)})
+      RETURNING id
+    ), am AS (
+      INSERT INTO chat_messages (id, conversation_id, role, content, risk_level, crisis_flag, created_at, updated_at)
+      VALUES (${replyId}::uuid, ${a.convId}::uuid, 'assistant'::"ChatRole", ${encrypt(safetyText)}, 'safety', true, ${utc(t1)}, ${utc(t1)})
+      RETURNING id
+    )
+    UPDATE chat_conversations SET updated_at = ${utc(t1)} WHERE id = ${a.convId}::uuid`;
+  const supportEvent: SupportEventDto = { id: eventId, trigger: 'crisis_words', level: 'emergency', createdAt: t0.toISOString() };
   pushSupportBackup(a.userId, supportEvent);
-  const sb = safeboxSuggestion('crisis', a.ctx.band, a.ctx.localHour, a.ctx.safeboxKinds);
-  const meta = { userMessage: messageDto(userMsg), riskLevel: 'crisis', supportEvent, safeboxSuggestion: sb ? { kind: sb.kind } : null, support: await emergencyPayload(a.userId) };
-  const reply = await saveAssistant(a.convId, SAFETY_MESSAGE[a.ctx.replyLanguagePref === 'en' ? 'en' : a.ctx.replyLanguagePref === 'bn' ? 'bn' : uiLang(a.lang)], 'safety');
+  const sb = safeboxSuggestion('crisis', ctx.band, ctx.localHour, ctx.safeboxKinds);
+  const meta = {
+    userMessage: { id: userMsgId, role: 'user', content: a.content, createdAt: t0, crisisFlag: true, safeboxItemShown: null },
+    riskLevel: 'crisis',
+    supportEvent,
+    safeboxSuggestion: sb ? { kind: sb.kind } : null,
+    support,
+  };
+  const reply = { id: replyId, role: 'assistant', content: safetyText, createdAt: t1, crisisFlag: true, safeboxItemShown: null };
   return respond(res, wantsStream, meta, reply, { fallback: false, safety: true });
 }
 

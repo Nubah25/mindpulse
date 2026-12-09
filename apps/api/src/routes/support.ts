@@ -15,12 +15,13 @@ export const DISCLAIMER =
  */
 /** Helplines, trusted contacts and Safe Box availability — reused by chat/journal/game responses. */
 export async function emergencyPayload(userId: string) {
-  const profile = await prisma.patientProfile.findUnique({ where: { userId }, select: { country: true } });
-  const [helplines, contacts, safeboxCount, pending] = await Promise.all([
+  // One parallel round trip (it's on the crisis path): all active helplines, filtered by country here.
+  const [profile, allHelplines, contacts, safeboxCount, pending] = await Promise.all([
+    prisma.patientProfile.findUnique({ where: { userId }, select: { country: true } }),
     prisma.helpline.findMany({
-      where: { isActive: true, country: profile?.country ?? 'BD' },
+      where: { isActive: true },
       orderBy: { name: 'asc' },
-      select: { id: true, name: true, phone: true, hours: true, verified: true },
+      select: { id: true, name: true, phone: true, hours: true, verified: true, country: true },
     }),
     prisma.emergencyContact.findMany({
       where: { userId },
@@ -34,6 +35,8 @@ export async function emergencyPayload(userId: string) {
       select: { id: true, trigger: true, level: true, createdAt: true, shownAt: true },
     }),
   ]);
+  const country = profile?.country ?? 'BD';
+  const helplines = allHelplines.filter((h) => h.country === country).map(({ country: _c, ...h }) => h);
   return {
     disclaimer: DISCLAIMER,
     helplines,

@@ -106,6 +106,23 @@ describe('chat: crisis pipeline (runs before the LLM)', () => {
     expect(await prisma.moderationFlag.count({ where: { userId: p.user.id, sourceType: 'chat' } })).toBe(1);
   });
 
+  it('a crisis saves message, emergency event, moderation flag and safety reply together, with correct times', async () => {
+    const p = await patientWithConversation();
+    const before = Date.now();
+    const res = await send(p.auth, p.convId, 'I want to kill myself');
+    expect(res.body.safety).toBe(true);
+    const msgs = await prisma.chatMessage.findMany({ where: { conversationId: p.convId }, orderBy: { createdAt: 'asc' } });
+    expect(msgs.map((m) => [m.role, m.riskLevel, m.crisisFlag])).toEqual([['user', 'crisis', true], ['assistant', 'safety', true]]);
+    // Stored in UTC: within a few seconds of now (a timezone slip would be hours off).
+    for (const m of msgs) expect(Math.abs(m.createdAt.getTime() - before)).toBeLessThan(10_000);
+    const ev = await prisma.supportEvent.findFirstOrThrow({ where: { id: res.body.supportEvent.id } });
+    expect(ev).toMatchObject({ level: 'emergency', trigger: 'crisis_words', context: { source: 'chat', messageId: msgs[0].id } });
+    expect(await prisma.moderationFlag.count({ where: { sourceId: msgs[0].id, reason: 'crisis' } })).toBe(1);
+    // The history reads back decrypted, from another device.
+    const conv = await api().get(`/api/v1/chat/conversations/${p.convId}`).set(p.auth);
+    expect(conv.body.messages[0].content).toBe('I want to kill myself');
+  });
+
   it('classifier-only crisis (no keyword) is still caught', async () => {
     const p = await patientWithConversation();
     llm.classifier = 'crisis';
