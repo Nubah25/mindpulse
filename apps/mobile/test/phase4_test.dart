@@ -86,7 +86,7 @@ Map<String, dynamic> _result({String? emergencyId}) => {
 late I18n i18n;
 
 /// [themeMode] renders with the app's real light/dark theme (the accessibility tests need it).
-Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {SafeboxStore? store, ThemeMode? themeMode, Size size = const Size(900, 2400)}) async {
+Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {SafeboxStore? store, ThemeMode? themeMode, Size size = const Size(900, 2400), List<Override> overrides = const []}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final api = Api(basePath: 'http://test/api/v1', store: _MemoryTokens(), inner: fake.client);
@@ -103,6 +103,7 @@ Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {Safeb
       prefsProvider.overrideWithValue(prefs),
       apiProvider.overrideWithValue(api),
       if (store != null) safeboxStoreProvider.overrideWithValue(store),
+      ...overrides,
     ],
     child: themeMode == null
         ? MaterialApp.router(routerConfig: router)

@@ -13,6 +13,7 @@ import '../features/games/games_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/home/today_screen.dart';
 import '../features/medicine/medicine_screen.dart';
+import '../features/music/music_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/progress/monthly_screen.dart';
 import '../features/progress/progress_screen.dart';
@@ -66,6 +67,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/safebox', builder: (_, __) => const SafeBoxScreen()),
           GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),
           GoRoute(path: '/games', builder: (_, __) => const GamesScreen()),
+          GoRoute(path: '/music', builder: (_, state) => MusicScreen(key: ValueKey(state.uri.query), initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0)),
+          GoRoute(path: '/music/playlist/:id', builder: (_, state) => PlaylistScreen(id: state.pathParameters['id']!)),
           GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
         ],
       ),

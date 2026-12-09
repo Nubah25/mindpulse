@@ -10,6 +10,7 @@ import '../../core/realtime.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../music/music_api.dart';
 
 final reportProvider = FutureProvider.autoDispose.family<ReportSummary, String>((ref, period) async {
   ref.watch(dataVersionProvider);
@@ -70,6 +71,14 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
             error: (e, _) => [ErrorBanner(friendlyError(e, t('common.error')))],
             data: (r) => _body(context, r, t),
           ),
+          // "Music helped you 4 of the last 5 times you felt stressed" — only after 3+ before/after answers.
+          if (ref.watch(musicInsightProvider).valueOrNull case final i?)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.music_note_rounded),
+                title: Text(t('music.insight', {'helped': i.helped, 'total': i.total, 'mood': t('music.moods.${i.mood}')})),
+              ),
+            ),
           if (_error != null) ...[const SizedBox(height: 8), ErrorBanner(_error!)],
           const SizedBox(height: 8),
           OutlinedButton.icon(

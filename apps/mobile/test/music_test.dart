@@ -1,0 +1,283 @@
+// Music: the play queue, the mood mix, favourites, the support-first gate, playlists (reorder / remove /
+// undo), the mini-player and "how do you feel now?". Audio is a fake — no platform player in tests.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mindpulse/core/i18n.dart';
+import 'package:mindpulse/features/music/music_api.dart';
+import 'package:mindpulse/features/music/music_screen.dart';
+import 'package:mindpulse/features/music/player.dart';
+
+import 'phase4_test.dart' as h;
+
+class FakeAudio implements AudioBackend {
+  final played = <String>[];
+  final _pos = StreamController<Duration>.broadcast();
+  final _dur = StreamController<Duration>.broadcast();
+  final _done = StreamController<void>.broadcast();
+  final _err = StreamController<String>.broadcast();
+  bool paused = false;
+  double volume = 1;
+  @override
+  Future<void> playAsset(String path) async => played.add('asset:$path');
+  @override
+  Future<void> playUrl(String url) async => played.add(url);
+  @override
+  Future<void> pause() async => paused = true;
+  @override
+  Future<void> resume() async => paused = false;
+  @override
+  Future<void> stop() async => played.add('stop');
+  @override
+  Future<void> seek(Duration d) async {}
+  @override
+  Future<void> setVolume(double v) async => volume = v;
+  @override
+  Stream<Duration> get position => _pos.stream;
+  @override
+  Stream<Duration> get duration => _dur.stream;
+  @override
+  Stream<void> get completed => _done.stream;
+  @override
+  Stream<String> get errors => _err.stream;
+  void finish() => _done.add(null);
+  void fail() => _err.add('boom');
+}
+
+Map<String, dynamic> track(String id, {String source = 'bundled', int energy = 1, bool favourite = false, String? title}) => {
+      'id': id, 'source': source, 'externalId': source == 'youtube' ? 'abcdefghijk' : id, 'title': title ?? 'Song $id', 'artist': 'MindPulse',
+      'durationSec': 80, 'artworkUrl': null, 'streamUrl': source == 'youtube' ? null : '/music/$id.mp3', 'licence': 'CC0 1.0 (public domain)',
+      'pageUrl': null, 'moodTags': ['low'], 'energy': energy, 'instrumental': true, 'favourite': favourite, 'opinion': null,
+    };
+
+/// Music routes on top of the shared fake API.
+h.FakeApi musicApi({String? supportEventId}) {
+  final f = h.FakeApi();
+  f.routes['GET /music/moods'] = (_) => {
+        'moods': [for (final m in musicMoods) {'key': m, 'emoji': moodEmoji[m], 'instrumental': m == 'anxious' || m == 'tired'}],
+        'suggested': 'low', 'suggestedFrom': 'checkin', 'catalogue': 'bundled',
+      };
+  f.routes['GET /music/mix'] = (r) => {
+        'mood': r.url.queryParameters['mood'], 'instrumental': false, 'source': 'fallback',
+        'tracks': supportEventId != null ? [] : [track('t1'), track('t2', energy: 3), track('t3', energy: 3)],
+        'support': supportEventId == null ? null : {'supportEventId': supportEventId},
+      };
+  f.routes['GET /music/favorites'] = (_) => [track('t1', favourite: true), track('yt', source: 'youtube', favourite: true, title: 'A YouTube song')];
+  f.routes['POST /music/favorites'] = (_) => {'trackId': 't2', 'favourite': true};
+  f.routes['POST /music/sessions'] = (_) => {'id': 's1', 'mood': 'low'};
+  f.routes['PATCH /music/sessions/s1'] = (_) => {'id': 's1'};
+  f.routes['GET /music/playlists'] = (_) => {
+        'playlists': [{'id': 'p1', 'name': 'Evening', 'mood': null, 'coverEmoji': '🌆', 'trackCount': 3}],
+        'starters': [{'key': 'calm-down', 'name': 'Calm down', 'nameBn': 'শান্ত হোন', 'coverEmoji': '🌊', 'mood': 'anxious', 'tracks': [track('t1')]}],
+      };
+  f.routes['GET /music/playlists/p1'] = (_) => {'id': 'p1', 'name': 'Evening', 'mood': null, 'coverEmoji': '🌆', 'trackCount': 3, 'tracks': [track('a', title: 'Alpha'), track('b', title: 'Bravo'), track('c', title: 'Charlie')]};
+  f.routes['PUT /music/playlists/p1/order'] = (_) => null;
+  f.routes['DELETE /music/playlists/p1/items/b'] = (_) => null;
+  f.routes['POST /music/playlists/p1/items'] = (_) => {'trackId': 'b', 'added': true};
+  f.routes['GET /music/insights'] = (_) => {'insight': null, 'sessions': 0};
+  return f;
+}
+
+Future<FakeAudio> pumpMusic(WidgetTester tester, h.FakeApi api, Widget screen, {Size size = const Size(420, 900), ThemeMode? themeMode}) async {
+  final audio = FakeAudio();
+  await h.pumpScreen(tester, api, Column(children: [Expanded(child: screen), const MiniPlayer()]),
+      size: size, themeMode: themeMode, overrides: [audioBackendProvider.overrideWithValue(audio)]);
+  return audio;
+}
+
+List<Track> tracks(int n) => [for (var i = 0; i < n; i++) Track.fromJson(track('t$i'))];
+
+void main() {
+  setUpAll(() {
+    final tables = <String, Map<String, dynamic>>{};
+    for (final l in ['en', 'bn']) {
+      tables[l] = jsonDecode(File('assets/i18n/$l.json').readAsStringSync()) as Map<String, dynamic>;
+    }
+    h.i18n = I18n.fromTables(tables);
+  });
+
+  group('queue', () {
+    test('only playable tracks are queued; next / previous; end stops unless repeat', () {
+      final list = [...tracks(3), Track.fromJson(track('yt', source: 'youtube'))];
+      var q = Queue.create(list, startId: 't1')!;
+      expect(q.tracks.map((t) => t.id), ['t0', 't1', 't2']);
+      expect(q.current.id, 't1');
+      q = q.next()!;
+      expect(q.current.id, 't2');
+      expect(q.next(), isNull);
+      expect(q.copy(repeat: Repeat.all).next()!.current.id, 't0');
+      expect(q.prev().current.id, 't1');
+      expect(Queue.create([Track.fromJson(track('yt', source: 'youtube'))]), isNull);
+    });
+
+    test('repeat one replays on end but a skip moves on; shuffle keeps the current track', () {
+      final q = Queue.create(tracks(3))!.copy(repeat: Repeat.one);
+      expect(q.next(auto: true)!.current.id, 't0');
+      expect(q.next()!.current.id, 't1');
+      final s = Queue.create(tracks(5), startId: 't2')!.toggleShuffle(Random(1));
+      expect(s.current.id, 't2');
+      expect(s.order.toSet().length, 5);
+      expect(s.toggleShuffle().order, [0, 1, 2, 3, 4]);
+    });
+
+    test('a failed track is skipped; all failing stops', () {
+      final q = Queue.create(tracks(3))!;
+      expect(q.skipFailed({'t1'})!.current.id, 't2');
+      expect(q.copy(repeat: Repeat.all).skipFailed({'t0', 't1', 't2'}), isNull);
+    });
+
+    test('bundled tracks play from the app (offline); others stream', () {
+      expect(Track.fromJson(track('soft-morning')).assetPath, 'music/soft-morning.mp3');
+      expect(Track.fromJson({...track('j'), 'source': 'jamendo', 'streamUrl': 'https://x/y.mp3'}).assetPath, isNull);
+    });
+  });
+
+  testWidgets('For you: suggested mood from the check-in, play all starts a session, the mini-player follows the queue', (tester) async {
+    final api = musicApi();
+    final audio = await pumpMusic(tester, api, const MusicScreen());
+    expect(find.text('Based on today\'s check-in'), findsOneWidget);
+    expect(find.text('Song t1'), findsOneWidget);
+    expect(api.requests.any((r) => r.url.path.endsWith('/music/mix') && r.url.queryParameters['mood'] == 'low'), isTrue);
+
+    await tester.tap(find.text('Play all'));
+    await tester.pumpAndSettle();
+    expect(audio.played, ['asset:music/t1.mp3']);
+    expect(api.lastBody('POST', '/music/sessions'), {'mood': 'low', 'fallback': true});
+    expect(find.bySemanticsLabel(RegExp('Open the player')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Next song'));
+    await tester.pump();
+    expect(audio.played.last, 'asset:music/t2.mp3');
+    // A track that can't load is skipped, with a gentle note.
+    audio.fail();
+    await tester.pump();
+    expect(audio.played.last, 'asset:music/t3.mp3');
+    expect(find.text("Couldn't play that one — skipping."), findsOneWidget);
+  });
+
+  testWidgets('the queue ending asks "how do you feel now?" and saves the answer', (tester) async {
+    final api = musicApi();
+    final audio = await pumpMusic(tester, api, const MusicScreen());
+    await tester.tap(find.text('Play all'));
+    await tester.pumpAndSettle();
+    // Pretend they listened for a minute (the position stream drives the listening clock).
+    final c = tester.element(find.byType(MiniPlayer));
+    final container = ProviderScope.containerOf(c);
+    for (var i = 0; i < 3; i++) {
+      audio.finish();
+      await tester.pump();
+    }
+    // Under 20 s of listening: no question.
+    expect(find.text('How do you feel now?'), findsNothing);
+
+    container.read(musicPlayerProvider.notifier).play(tracks(1), mood: 'anxious');
+    await tester.pump();
+    for (var s = 0; s <= 25; s++) {
+      audio._pos.add(Duration(seconds: s));
+      await tester.pump();
+    }
+    audio.finish();
+    await tester.pumpAndSettle();
+    expect(find.text('How do you feel now?'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(FeelNowCard), matching: find.textContaining('Okay')));
+    await tester.pumpAndSettle();
+    expect(api.lastBody('PATCH', '/music/sessions/s1'), {'moodAfter': 'neutral'});
+    expect(find.text('How do you feel now?'), findsNothing);
+  });
+
+  testWidgets('favourite a song sends it to the server', (tester) async {
+    final api = musicApi();
+    await pumpMusic(tester, api, const MusicScreen());
+    await tester.tap(find.byTooltip('Add Song t2 to favourites'));
+    await tester.pumpAndSettle();
+    expect(api.lastBody('POST', '/music/favorites'), {'trackId': 't2'});
+  });
+
+  testWidgets('safety first: with an emergency pending, the mix shows support instead of music', (tester) async {
+    await pumpMusic(tester, musicApi(supportEventId: 'ev1'), const MusicScreen());
+    expect(find.text("Let's make sure you're safe first"), findsOneWidget);
+    expect(find.text('Play all'), findsNothing);
+    await tester.tap(find.text('Open support'));
+    await tester.pumpAndSettle();
+    expect(find.text('SUPPORT ev1'), findsOneWidget);
+  });
+
+  testWidgets('favourites tab: YouTube songs are labelled and kept out of the queue', (tester) async {
+    final api = musicApi();
+    final audio = await pumpMusic(tester, api, const MusicScreen(initialTab: 1));
+    expect(find.text('A YouTube song'), findsOneWidget);
+    expect(find.textContaining('Plays on YouTube'), findsOneWidget);
+    await tester.tap(find.text('Play all'));
+    await tester.pumpAndSettle();
+    expect(audio.played, ['asset:music/t1.mp3']);
+  });
+
+  testWidgets('playlist: reorder with ↑, remove with Undo — each saved on the server', (tester) async {
+    final api = musicApi();
+    await pumpMusic(tester, api, const PlaylistScreen(id: 'p1'));
+    expect(find.text('Alpha'), findsOneWidget);
+    await tester.tap(find.text('Reorder'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Move Bravo up'));
+    await tester.pumpAndSettle();
+    expect(api.lastBody('PUT', '/music/playlists/p1/order'), {'trackIds': ['b', 'a', 'c']});
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Remove Bravo'));
+    await tester.pumpAndSettle();
+    expect(api.requests.any((r) => r.method == 'DELETE' && r.url.path.endsWith('/music/playlists/p1/items/b')), isTrue);
+    expect(find.text('Bravo'), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(api.lastBody('POST', '/music/playlists/p1/items'), {'trackId': 'b'});
+    expect(api.lastBody('PUT', '/music/playlists/p1/order'), {'trackIds': ['b', 'a', 'c']});
+  });
+
+  for (final size in const [Size(320, 568), Size(360, 740)]) {
+    for (final scale in const [1.0, 1.3, 2.0]) {
+      for (final tab in const [0, 1, 2]) {
+        testWidgets('music tab $tab fits ${size.width.toInt()} px at ${(scale * 100).round()}% text', (tester) async {
+          final audio = await pumpMusic(tester, musicApi(), MediaQuery.withClampedTextScaling(minScaleFactor: scale, maxScaleFactor: scale, child: MusicScreen(initialTab: tab)), size: size);
+          expect(tester.takeException(), isNull);
+          expect(audio.played, isEmpty);
+        });
+      }
+      testWidgets('playlist + mini-player fit ${size.width.toInt()} px at ${(scale * 100).round()}% text', (tester) async {
+        await pumpMusic(tester, musicApi(), MediaQuery.withClampedTextScaling(minScaleFactor: scale, maxScaleFactor: scale, child: const PlaylistScreen(id: 'p1')), size: size);
+        await tester.tap(find.text('Play all'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  // Same checks as a11y_test.dart: 48 dp / 44 pt tap targets, labelled controls, WCAG AA text contrast.
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    for (final entry in <String, Widget>{
+      'For you': const MusicScreen(),
+      'Favourites': const MusicScreen(initialTab: 1),
+      'Playlists': const MusicScreen(initialTab: 2),
+      'Playlist': const PlaylistScreen(id: 'p1'),
+    }.entries) {
+      testWidgets('music ${entry.key} meets the accessibility guidelines (${mode.name})', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpMusic(tester, musicApi(), entry.value, themeMode: mode);
+        if (entry.key == 'Playlist') {
+          await tester.tap(find.text('Play all'));
+          await tester.pumpAndSettle(); // the mini-player is checked too
+        }
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        semantics.dispose();
+      });
+    }
+  }
+}

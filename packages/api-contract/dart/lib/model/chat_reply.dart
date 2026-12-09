@@ -21,6 +21,7 @@ class ChatReply {
     this.support,
     required this.fallback,
     this.safety,
+    this.musicMood,
   });
 
   ChatMessage userMessage;
@@ -45,6 +46,9 @@ class ChatReply {
   ///
   bool? safety;
 
+  /// Show a music card for this mood (only when they asked for music or accepted an offer; never on risky turns)
+  MusicMood? musicMood;
+
   @override
   bool operator ==(Object other) => identical(this, other) || other is ChatReply &&
     other.userMessage == userMessage &&
@@ -54,7 +58,8 @@ class ChatReply {
     other.safeboxSuggestion == safeboxSuggestion &&
     other.support == support &&
     other.fallback == fallback &&
-    other.safety == safety;
+    other.safety == safety &&
+    other.musicMood == musicMood;
 
   @override
   int get hashCode =>
@@ -66,10 +71,11 @@ class ChatReply {
     (safeboxSuggestion == null ? 0 : safeboxSuggestion!.hashCode) +
     (support == null ? 0 : support!.hashCode) +
     (fallback.hashCode) +
-    (safety == null ? 0 : safety!.hashCode);
+    (safety == null ? 0 : safety!.hashCode) +
+    (musicMood == null ? 0 : musicMood!.hashCode);
 
   @override
-  String toString() => 'ChatReply[userMessage=$userMessage, assistantMessage=$assistantMessage, riskLevel=$riskLevel, supportEvent=$supportEvent, safeboxSuggestion=$safeboxSuggestion, support=$support, fallback=$fallback, safety=$safety]';
+  String toString() => 'ChatReply[userMessage=$userMessage, assistantMessage=$assistantMessage, riskLevel=$riskLevel, supportEvent=$supportEvent, safeboxSuggestion=$safeboxSuggestion, support=$support, fallback=$fallback, safety=$safety, musicMood=$musicMood]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -96,6 +102,11 @@ class ChatReply {
       json[r'safety'] = this.safety;
     } else {
       json[r'safety'] = null;
+    }
+    if (this.musicMood != null) {
+      json[r'musicMood'] = this.musicMood;
+    } else {
+      json[r'musicMood'] = null;
     }
     return json;
   }
@@ -131,6 +142,7 @@ class ChatReply {
         support: EmergencySupport.fromJson(json[r'support']),
         fallback: mapValueOfType<bool>(json, r'fallback')!,
         safety: mapValueOfType<bool>(json, r'safety'),
+        musicMood: MusicMood.fromJson(json[r'musicMood']),
       );
     }
     return null;

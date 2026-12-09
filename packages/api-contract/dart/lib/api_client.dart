@@ -183,6 +183,10 @@ class ApiClient {
           return valueString == 'true' || valueString == '1';
         case 'DateTime':
           return value is DateTime ? value : DateTime.tryParse(value);
+        case 'AddPlaylistItem201Response':
+          return AddPlaylistItem201Response.fromJson(value);
+        case 'AddYoutubeFavoriteRequest':
+          return AddYoutubeFavoriteRequest.fromJson(value);
         case 'Adherence':
           return Adherence.fromJson(value);
         case 'AdherenceDaysInner':
@@ -321,6 +325,28 @@ class ApiClient {
           return ModelReportsUsageInner.fromJson(value);
         case 'ModerationFlag':
           return ModerationFlag.fromJson(value);
+        case 'MusicInsights':
+          return MusicInsights.fromJson(value);
+        case 'MusicInsightsInsight':
+          return MusicInsightsInsight.fromJson(value);
+        case 'MusicMix':
+          return MusicMix.fromJson(value);
+        case 'MusicMixSupport':
+          return MusicMixSupport.fromJson(value);
+        case 'MusicMood':
+          return MusicMoodTypeTransformer().decode(value);
+        case 'MusicMoods':
+          return MusicMoods.fromJson(value);
+        case 'MusicMoodsMoodsInner':
+          return MusicMoodsMoodsInner.fromJson(value);
+        case 'MusicSearch':
+          return MusicSearch.fromJson(value);
+        case 'MusicTrack':
+          return MusicTrack.fromJson(value);
+        case 'MusicUsage':
+          return MusicUsage.fromJson(value);
+        case 'MusicUsageMoodsInner':
+          return MusicUsageMoodsInner.fromJson(value);
         case 'OnboardingRequest':
           return OnboardingRequest.fromJson(value);
         case 'OnboardingRequestBaseline':
@@ -329,6 +355,16 @@ class ApiClient {
           return OnboardingRequestBaselineAnswersInner.fromJson(value);
         case 'PatientProfile':
           return PatientProfile.fromJson(value);
+        case 'PlaylistDetail':
+          return PlaylistDetail.fromJson(value);
+        case 'PlaylistInput':
+          return PlaylistInput.fromJson(value);
+        case 'PlaylistList':
+          return PlaylistList.fromJson(value);
+        case 'PlaylistPatch':
+          return PlaylistPatch.fromJson(value);
+        case 'PlaylistSummary':
+          return PlaylistSummary.fromJson(value);
         case 'Prescription':
           return Prescription.fromJson(value);
         case 'PrescriptionInput':
@@ -359,6 +395,8 @@ class ApiClient {
           return RefreshRequest.fromJson(value);
         case 'RegisterDeviceRequest':
           return RegisterDeviceRequest.fromJson(value);
+        case 'ReorderPlaylistRequest':
+          return ReorderPlaylistRequest.fromJson(value);
         case 'ReportSummary':
           return ReportSummary.fromJson(value);
         case 'ReportSummaryCheckins':
@@ -399,14 +437,26 @@ class ApiClient {
           return SafeboxSuggestion.fromJson(value);
         case 'SendChatMessageRequest':
           return SendChatMessageRequest.fromJson(value);
+        case 'SetTrackOpinionRequest':
+          return SetTrackOpinionRequest.fromJson(value);
         case 'SignupRequest':
           return SignupRequest.fromJson(value);
+        case 'StartListenSession201Response':
+          return StartListenSession201Response.fromJson(value);
+        case 'StartListenSessionRequest':
+          return StartListenSessionRequest.fromJson(value);
+        case 'StarterPlaylist':
+          return StarterPlaylist.fromJson(value);
         case 'SubmitOnboarding201Response':
           return SubmitOnboarding201Response.fromJson(value);
         case 'SubmitOnboarding201ResponseAssessment':
           return SubmitOnboarding201ResponseAssessment.fromJson(value);
         case 'SupportEvent':
           return SupportEvent.fromJson(value);
+        case 'TrackRef':
+          return TrackRef.fromJson(value);
+        case 'UpdateListenSessionRequest':
+          return UpdateListenSessionRequest.fromJson(value);
         default:
           dynamic match;
           if (value is List && (match = _regList.firstMatch(targetType)?.group(1)) != null) {
