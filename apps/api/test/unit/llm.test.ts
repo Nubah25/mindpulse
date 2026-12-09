@@ -101,6 +101,20 @@ describe('Gemini integration', () => {
     expect(calls).toBeGreaterThan(1); // it did retry while time allowed
   });
 
+  it('on Vercel (streaming off) a reply is fetched in one piece, never via a stream', async () => {
+    const llm = new GeminiLlm('k', 'main-model');
+    llm.streaming = false;
+    let streamed = 0;
+    (llm as unknown as { ai: unknown }).ai = {
+      models: {
+        generateContentStream: async () => { streamed++; throw new Error('should not stream'); },
+        generateContent: async () => ({ text: 'One piece.' }),
+      },
+    };
+    expect(await collect(llm.streamReply('sys', [], 'hi'))).toBe('One piece.');
+    expect(streamed).toBe(0);
+  });
+
   it('gives replies room for "thinking" models and only blocks clearly harmful content', async () => {
     const { llm, calls } = scripted(['ok']);
     await collect(llm.streamReply('sys', [], 'hi'));

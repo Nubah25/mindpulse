@@ -179,6 +179,11 @@ export class GeminiLlm implements Llm {
   firstChunkMs = FIRST_CHUNK_MS;
   /** Total time a reply may take, across all retries and fallbacks (tests shorten it). */
   replyBudgetMs = REPLY_BUDGET_MS;
+  /**
+   * Streamed Gemini requests hang inside Vercel's serverless functions (the stream never opens), while
+   * one-shot requests work. So on Vercel replies are fetched in one piece; elsewhere they stream.
+   */
+  streaming = !process.env.VERCEL;
 
   /** Models whose quota ran out recently are skipped (no point waiting on them). */
   private cooldownUntil = new Map<string, number>();
@@ -257,7 +262,7 @@ export class GeminiLlm implements Llm {
     const ctl = new AbortController();
     const stopAtDeadline = setTimeout(() => ctl.abort(), this.replyBudgetMs);
     let sentAny = false;
-    try {
+    if (this.streaming) try {
       const stream = await this.withRetry((model) => this.ai.models.generateContentStream({ model, contents, config: config(model, ctl.signal) }), this.models, deadline);
       const it = stream[Symbol.asyncIterator]();
       for (;;) {
