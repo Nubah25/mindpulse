@@ -210,34 +210,39 @@ class _DoseCard extends StatelessWidget {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
-        child: Row(children: [
-          Text(dose.time, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: MpColors.sage)),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(dose.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              if (dose.doseText.isNotEmpty || (dose.note ?? '').isNotEmpty)
-                Text([if (dose.doseText.isNotEmpty) dose.doseText, if ((dose.note ?? '').isNotEmpty) dose.note!].join(' · '), style: Theme.of(context).textTheme.bodySmall),
-              if (status == 'missed') Text(t('medicine.missed'), style: TextStyle(color: MpColors.roseText(context), fontWeight: FontWeight.w600)),
-            ]),
-          ),
-          Semantics(
-            label: '${dose.name} ${dose.time}: ${t('medicine.taken')}',
-            selected: status == 'taken',
-            button: true,
-            excludeSemantics: true,
-            child: status == 'taken'
-                ? FilledButton(onPressed: () => onAnswer('taken'), child: Text(t('medicine.takenDone')))
-                : OutlinedButton(onPressed: () => onAnswer('taken'), child: Text(t('medicine.taken'))),
-          ),
-          const SizedBox(width: 6),
-          Semantics(
-            label: '${dose.name} ${dose.time}: ${t('medicine.skip')}',
-            selected: status == 'skipped',
-            button: true,
-            excludeSemantics: true,
-            child: TextButton(onPressed: () => onAnswer('skipped'), child: Text(status == 'skipped' ? t('medicine.skipped') : t('medicine.skip'))),
-          ),
+        // Time and medicine on top, Taken / Skip underneath: fits a 320 px phone at any text size.
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(dose.time, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: MpColors.sage)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(dose.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (dose.doseText.isNotEmpty || (dose.note ?? '').isNotEmpty)
+                  Text([if (dose.doseText.isNotEmpty) dose.doseText, if ((dose.note ?? '').isNotEmpty) dose.note!].join(' · '), style: Theme.of(context).textTheme.bodySmall),
+                if (status == 'missed') Text(t('medicine.missed'), style: TextStyle(color: MpColors.roseText(context), fontWeight: FontWeight.w600)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, children: [
+            Semantics(
+              label: '${dose.name} ${dose.time}: ${t('medicine.taken')}',
+              selected: status == 'taken',
+              button: true,
+              excludeSemantics: true,
+              child: status == 'taken'
+                  ? FilledButton(onPressed: () => onAnswer('taken'), child: Text(t('medicine.takenDone')))
+                  : OutlinedButton(onPressed: () => onAnswer('taken'), child: Text(t('medicine.taken'))),
+            ),
+            Semantics(
+              label: '${dose.name} ${dose.time}: ${t('medicine.skip')}',
+              selected: status == 'skipped',
+              button: true,
+              excludeSemantics: true,
+              child: TextButton(onPressed: () => onAnswer('skipped'), child: Text(status == 'skipped' ? t('medicine.skipped') : t('medicine.skip'))),
+            ),
+          ]),
         ]),
       ),
     );

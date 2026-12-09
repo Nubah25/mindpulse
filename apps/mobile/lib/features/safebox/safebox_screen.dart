@@ -74,7 +74,7 @@ class _SafeBoxScreenState extends ConsumerState<SafeBoxScreen> {
     return Scaffold(
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 100), children: [
         Row(children: [
-          Text(t('safebox.title'), style: Theme.of(context).textTheme.headlineSmall),
+          Flexible(child: Text(t('safebox.title'), style: Theme.of(context).textTheme.headlineSmall)),
           const SizedBox(width: 8),
           const Icon(Icons.lock_rounded, size: 20, color: MpColors.sage),
         ]),

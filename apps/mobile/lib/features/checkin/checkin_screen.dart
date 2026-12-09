@@ -203,22 +203,30 @@ class _DailyItem extends StatelessWidget {
     final Widget input = switch (q.answerType.toJson()) {
       'slider' => _sleepSlider(opts),
       'faces' => Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          // The five faces share the width (≤ 52 px each), so they fit a 320 px phone at any text size.
           for (var i = 0; i < 5; i++)
-            Semantics(
-              button: true,
-              selected: value == i + 1,
-              excludeSemantics: true, // read "Okay", not the emoji
-              label: (opts['labels'] is List && (opts['labels'] as List).length > i) ? '${(opts['labels'] as List)[i]}' : '${i + 1}',
-              child: InkResponse(
-                onTap: () => onChanged(i + 1),
-                radius: 30,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  width: 52,
-                  height: 52,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: value == i + 1 ? MpColors.sageLight : null, border: Border.all(color: value == i + 1 ? MpColors.sage : Colors.transparent, width: 2)),
-                  child: Opacity(opacity: value == i + 1 ? 1 : 0.5, child: Text(_faces[i], style: const TextStyle(fontSize: 28))),
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 52, maxHeight: 52),
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: Semantics(
+                    button: true,
+                    selected: value == i + 1,
+                    excludeSemantics: true, // read "Okay", not the emoji
+                    label: (opts['labels'] is List && (opts['labels'] as List).length > i) ? '${(opts['labels'] as List)[i]}' : '${i + 1}',
+                    child: InkResponse(
+                      onTap: () => onChanged(i + 1),
+                      radius: 30,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: value == i + 1 ? MpColors.sageLight : null, border: Border.all(color: value == i + 1 ? MpColors.sage : Colors.transparent, width: 2)),
+                        child: Opacity(opacity: value == i + 1 ? 1 : 0.5, child: FittedBox(child: Text(_faces[i], style: const TextStyle(fontSize: 28)))),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
