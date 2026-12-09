@@ -114,3 +114,37 @@ jobs:
           curl -sf localhost:8000/health | grep -q '"model":"ml-v2'
       - if: failure()
         run: docker compose -f infra/docker-compose.yml logs --tail 100
+  # Spec §11 accessibility: every web page, light and dark, against WCAG 2.2 AA with axe.
+  # (The phone's guideline checks run in the mobile job: apps/mobile/test/a11y_test.dart.)
+  a11y-web:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: mindpulse, POSTGRES_PASSWORD: mindpulse, POSTGRES_DB: mindpulse }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U mindpulse" --health-interval 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://mindpulse:mindpulse@localhost:5432/mindpulse?schema=public
+      JWT_SECRET: ci-secret-at-least-16-chars
+      JWT_REFRESH_SECRET: ci-refresh-secret-16-chars
+      ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DISABLE_JOBS: "1"
+      AUTH_RATE_LIMIT: "1000"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx prisma generate && npx prisma migrate deploy && npm run seed
+        working-directory: apps/api
+      - run: |
+          npx tsx src/server.ts > api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:4000/health && break; sleep 1; done
+        working-directory: apps/api
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - run: npx playwright test e2e/a11y.spec.ts --workers=1
+        working-directory: apps/web
+      - if: failure()
+        run: cat apps/api/api.log | tail -50

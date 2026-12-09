@@ -90,7 +90,7 @@ function Editor({ set, onSaved }: { set: QSet; onSaved(version: number): void })
           </label>
           {draft[i].options && (
             <details className="text-sm">
-              <summary className="cursor-pointer font-medium text-sage-700">Answer labels ({draft[i].options!.length})</summary>
+              <summary className="cursor-pointer font-medium text-sage-700 dark:text-sage-200">Answer labels ({draft[i].options!.length})</summary>
               <div className="mt-2 space-y-2">
                 {draft[i].options!.map((o, k) => (
                   <div key={k} className="grid grid-cols-[3rem_1fr_1fr] items-center gap-2">

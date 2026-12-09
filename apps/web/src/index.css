@@ -3,6 +3,9 @@
 @tailwind utilities;
 
 @layer base {
+  /* Secondary text: #5b6670 on light surfaces, #a9b3bc on dark ones (both ≥ 4.5:1 on their backgrounds). */
+  :root { --ink-500: 91 102 112; }
+  .dark { --ink-500: 169 179 188; }
   html { -webkit-text-size-adjust: 100%; }
   body { @apply min-h-screen antialiased; font-size: 17px; line-height: 1.55; }
   :focus-visible { outline-offset: 2px; }

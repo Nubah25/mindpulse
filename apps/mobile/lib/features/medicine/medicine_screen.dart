@@ -165,7 +165,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
                     const SizedBox(height: 6),
                     Text(s.description),
                     const SizedBox(height: 6),
-                    Text(s.disclaimer, style: const TextStyle(color: MpColors.rose, fontWeight: FontWeight.w600)),
+                    Text(s.disclaimer, style: TextStyle(color: MpColors.roseText(context), fontWeight: FontWeight.w600)),
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
@@ -218,7 +218,7 @@ class _DoseCard extends StatelessWidget {
               Text(dose.name, style: const TextStyle(fontWeight: FontWeight.w600)),
               if (dose.doseText.isNotEmpty || (dose.note ?? '').isNotEmpty)
                 Text([if (dose.doseText.isNotEmpty) dose.doseText, if ((dose.note ?? '').isNotEmpty) dose.note!].join(' · '), style: Theme.of(context).textTheme.bodySmall),
-              if (status == 'missed') Text(t('medicine.missed'), style: const TextStyle(color: MpColors.rose, fontWeight: FontWeight.w600)),
+              if (status == 'missed') Text(t('medicine.missed'), style: TextStyle(color: MpColors.roseText(context), fontWeight: FontWeight.w600)),
             ]),
           ),
           Semantics(
@@ -278,7 +278,7 @@ class _WeekCard extends StatelessWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              icon: const Icon(Icons.help_outline, color: MpColors.rose),
+              icon: Icon(Icons.help_outline, color: MpColors.roseText(context)),
               onPressed: () => showDialog<void>(
                 context: context,
                 builder: (c) => AlertDialog(
@@ -297,7 +297,7 @@ class _WeekCard extends StatelessWidget {
                   ],
                 ),
               ),
-              label: Text(t('medicine.wrong'), style: const TextStyle(color: MpColors.rose)),
+              label: Text(t('medicine.wrong'), style: TextStyle(color: MpColors.roseText(context))),
             ),
           ),
         ]),
@@ -388,7 +388,7 @@ class _PrescriptionFormState extends ConsumerState<_PrescriptionForm> {
           ),
           if (widget.initial != null)
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: MpColors.rose),
+              style: TextButton.styleFrom(foregroundColor: MpColors.roseText(context)),
               onPressed: _busy ? null : () => _run(() => api.deletePrescription(widget.initial!.id)),
               child: Text(t('medicine.stopTaking')),
             ),

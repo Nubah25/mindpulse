@@ -52,7 +52,7 @@ export function Emergency() {
         <p className="-mt-2 text-center text-lg text-ink-500 dark:text-sand-200">{t('emergency.subtitle')}</p>
 
         {trusted && (
-          <a href={`tel:${trusted.phone.replace(/[^+\d]/g, '')}`} className="flex min-h-16 items-center justify-between gap-3 rounded-3xl bg-rose-500 px-6 text-lg font-semibold text-white shadow hover:bg-rose-600 focus:outline-none focus-visible:ring-4 focus-visible:ring-rose-300">
+          <a href={`tel:${trusted.phone.replace(/[^+\d]/g, '')}`} className="flex min-h-16 items-center justify-between gap-3 rounded-3xl bg-rose-600 px-6 text-lg font-semibold text-white shadow hover:bg-rose-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-rose-300">
             <span>📞 {t('emergency.callTrusted', { name: trusted.name })}</span><span aria-hidden>›</span>
           </a>
         )}

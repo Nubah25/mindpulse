@@ -46,7 +46,7 @@ export function RiskTrend({ days }: { days: Day[] }) {
       <figcaption className="mb-2 text-sm text-ink-500">{t('risk.chartLabel')}</figcaption>
       <div aria-hidden className="h-56">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={days} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+          <LineChart data={days} margin={{ top: 8, right: 12, bottom: 0, left: 0 }} accessibilityLayer={false}>
             {/* Band boundaries are the only horizontal guides: low | moderate at 40, moderate | high at 70. */}
             <ReferenceLine y={40} stroke={GRID[mode]} strokeDasharray="4 4" />
             <ReferenceLine y={70} stroke={GRID[mode]} strokeDasharray="4 4" />

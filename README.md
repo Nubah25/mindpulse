@@ -51,6 +51,8 @@ on focus).
 | 5 (wk 9–10) | Medicine workflow, reminders, monthly assessments, reports/PDF | **done** (two-person medicine approval, pharmacist prescription queue, monthly PHQ-9/GAD-7, Progress + PDF on web and mobile) |
 | 6 (wk 11–12) | ML risk v2, analytics, realtime, full test suite, security pass | **done** (scikit-learn risk model v2 with rules-v1 fallback, admin analytics/moderation/model reports/audit log/question-set editor, Socket.IO sync between phone and web, cross-platform + security tests) |
 | 7 (wrap-up) | Definition of done: medicine on mobile, reminder jobs, push | **done** (mobile Medicine screen with Taken/Skipped, phone-side dose reminders with action buttons, 15-minute reminder jobs, FCM HTTP v1 sender — needs your Firebase keys to deliver) |
+| 8 | Spec compliance: delete my data, Docker web portal, demo walkthrough, zod 4 | **done** |
+| 9 | Accessibility audit (web + mobile) | **done** (axe WCAG 2.2 AA on every web page in light and dark; Flutter tap-target, label and contrast guidelines on every main screen; both in CI) |
 
 ## Setup
 
@@ -212,6 +214,17 @@ cd apps/ai && python -m venv .venv && .venv/Scripts/pip install -r requirements.
 ```
 
 CI runs all of these, including the cross-platform test against a seeded Postgres and a running API.
+
+## Accessibility
+
+- **Web:** every page (public, patient, admin, reviewer) is scanned with axe against **WCAG 2.2 AA**,
+  including 24×24 px touch targets, in light **and** dark mode (`apps/web/e2e/a11y.spec.ts`, CI job
+  `a11y-web`). Secondary text uses a grey that lightens in dark mode; charts have a screen-reader table.
+- **Mobile:** each main screen is rendered with the app's real light and dark themes and checked against
+  Flutter's guidelines — Android 48 dp / iOS 44 pt tap targets, a screen-reader label on everything tappable,
+  and WCAG text contrast (`apps/mobile/test/a11y_test.dart`, in the mobile CI job). This audit found and fixed
+  chip labels that rendered white on light surfaces, and rose text that was too dark in dark mode.
+- Calm palette, 17 px body text, reduced-motion respected, English and Bangla throughout.
 
 ## Safety design
 

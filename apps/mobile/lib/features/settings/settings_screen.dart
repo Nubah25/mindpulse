@@ -52,7 +52,7 @@ class SettingsScreen extends ConsumerWidget {
       const Disclaimer(),
       const SizedBox(height: 24),
       OutlinedButton(
-        style: OutlinedButton.styleFrom(foregroundColor: MpColors.rose),
+        style: OutlinedButton.styleFrom(foregroundColor: MpColors.roseText(context)),
         onPressed: () => ref.read(sessionProvider.notifier).signOut(),
         child: Text(t('common.signOut')),
       ),

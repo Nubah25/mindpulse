@@ -10,6 +10,9 @@ class MpColors {
   static const sand = Color(0xFFFBF9F5);
   static const rose = Color(0xFFA8443A);
   static const roseLight = Color(0xFFFDF3F2);
+  /// Rose for text/icons drawn straight on the page or a card: the deep rose fails contrast on dark
+  /// surfaces, so dark mode uses a lighter one (≥ 4.5:1 on both).
+  static Color roseText(BuildContext context) => Theme.of(context).brightness == Brightness.dark ? const Color(0xFFF2A49B) : rose;
 }
 
 ThemeData buildTheme(Brightness brightness) {
@@ -39,7 +42,9 @@ ThemeData buildTheme(Brightness brightness) {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     ),
-    chipTheme: ChipThemeData(shape: rounded, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10), labelStyle: const TextStyle(fontSize: 16)),
+    // The label colour must be set here: a labelStyle without one makes chip text white, which was
+    // invisible on light surfaces (found by the accessibility test).
+    chipTheme: ChipThemeData(shape: rounded, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10), labelStyle: TextStyle(fontSize: 16, color: scheme.onSurface)),
     textTheme: const TextTheme(bodyLarge: TextStyle(fontSize: 17, height: 1.5), bodyMedium: TextStyle(fontSize: 16, height: 1.5)),
   );
 }

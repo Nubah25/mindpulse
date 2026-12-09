@@ -93,7 +93,7 @@ class _MonthlyScreenState extends ConsumerState<MonthlyScreen> {
               const SizedBox(height: 16),
               if (_verdict == 'worsening')
                 OutlinedButton(
-                  style: OutlinedButton.styleFrom(foregroundColor: MpColors.rose),
+                  style: OutlinedButton.styleFrom(foregroundColor: MpColors.roseText(context)),
                   onPressed: () => context.push('/support'),
                   child: Text(t('monthly.openSupport')),
                 ),
