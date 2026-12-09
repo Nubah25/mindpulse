@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mindpulse_api/api.dart';
 
 import '../../core/config.dart';
 import '../../core/i18n.dart';
@@ -58,10 +59,58 @@ class SettingsScreen extends ConsumerWidget {
         child: Text(t('common.signOut')),
       ),
       const SizedBox(height: 24),
+      const _CompanionMemory(),
+      const SizedBox(height: 16),
       const _DeleteAccount(),
       const SizedBox(height: 16),
       Text('MindPulse $appVersion · ${appCommit.length > 7 ? appCommit.substring(0, 7) : appCommit}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
     ]);
+  }
+}
+
+final companionMemoryProvider = FutureProvider.autoDispose<List<CompanionMemory>>((ref) async => (await ref.read(apiProvider).chat.listCompanionMemory()) ?? const []);
+
+/// What the AI companion remembers (things the person told it) — visible and erasable by them only.
+class _CompanionMemory extends ConsumerWidget {
+  const _CompanionMemory();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
+    final items = ref.watch(companionMemoryProvider).valueOrNull ?? const [];
+    final api = ref.read(apiProvider).chat;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(t('settings.memoryTitle'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 4),
+          Text(t('settings.memoryBody'), style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 8),
+          if (items.isEmpty) Text(t('settings.memoryEmpty')),
+          for (final m in items)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(m.fact),
+              trailing: TextButton(
+                onPressed: () async {
+                  await api.forgetCompanionMemory(m.id);
+                  ref.invalidate(companionMemoryProvider);
+                },
+                child: Text(t('settings.forget')),
+              ),
+            ),
+          if (items.isNotEmpty)
+            OutlinedButton(
+              onPressed: () async {
+                await api.clearCompanionMemory();
+                ref.invalidate(companionMemoryProvider);
+              },
+              child: Text(t('settings.forgetAll')),
+            ),
+        ]),
+      ),
+    );
   }
 }
 

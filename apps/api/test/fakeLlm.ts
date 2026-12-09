@@ -1,4 +1,4 @@
-import type { ChatTurn, Llm, RiskLevel } from '../src/lib/llm';
+import type { ChatTurn, Llm, RiskLevel, TurnAnalysis } from '../src/lib/llm';
 
 /** Deterministic stand-in for Gemini that records exactly what it was sent. */
 export class FakeLlm implements Llm {
@@ -6,6 +6,16 @@ export class FakeLlm implements Llm {
   replyCalls: { system: string; history: ChatTurn[]; message: string }[] = [];
   classifier: RiskLevel | 'throw' = 'none';
   reply: string[] | 'throw' | 'throw-midway' = ['I hear you. ', 'That sounds really hard.'];
+  analyzeCalls: { history: ChatTurn[]; message: string }[] = [];
+  analysis: TurnAnalysis | 'throw' = { emotions: ['neutral'], intensity: 'low', need: 'listening', language: 'en', vague: false, memories: [] };
+
+  async analyzeTurn(history: ChatTurn[], message: string): Promise<TurnAnalysis> {
+    this.analyzeCalls.push({ history, message });
+    if (this.analysis === 'throw') throw new Error('analysis down');
+    // Like the real model, the analysis carries the same risk verdict the classifier would give —
+    // unless the classifier is "down", in which case no verdict comes back and the pipeline must cope.
+    return { ...this.analysis, risk: this.analysis.risk ?? (this.classifier === 'throw' ? undefined : this.classifier) };
+  }
 
   async classifyRisk(text: string): Promise<RiskLevel> {
     this.classifyCalls.push(text);

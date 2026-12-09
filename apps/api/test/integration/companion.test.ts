@@ -1,0 +1,166 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { prisma } from '../../src/lib/prisma';
+import { setLlm, type TurnAnalysis } from '../../src/lib/llm';
+import { FALLBACK_MESSAGE } from '../../src/lib/crisisPipeline';
+import { api, registerPatient, resetDb } from '../helpers';
+import { FakeLlm } from '../fakeLlm';
+
+let fake: FakeLlm;
+const as = (t: { accessToken: string }) => ({ Authorization: `Bearer ${t.accessToken}` });
+const analysis = (over: Partial<TurnAnalysis> = {}): TurnAnalysis => ({ emotions: ['neutral'], intensity: 'low', need: 'listening', language: 'en', vague: false, memories: [], ...over });
+
+beforeAll(() => resetDb());
+beforeEach(() => {
+  fake = new FakeLlm();
+  setLlm(fake);
+});
+afterAll(async () => {
+  setLlm(undefined);
+  await prisma.$disconnect();
+});
+
+async function newChat() {
+  const p = await registerPatient();
+  const conv = await api().post('/api/v1/chat/conversations').set(as(p)).send({ source: 'mobile' });
+  const send = (content: string) => api().post(`/api/v1/chat/conversations/${conv.body.id}/messages`).set(as(p)).send({ content });
+  return { p, convId: conv.body.id as string, send };
+}
+
+describe('the companion understands before it replies', () => {
+  it('passes the emotion, the need and the language to the reply as private notes', async () => {
+    const { send } = await newChat();
+    fake.analysis = analysis({ emotions: ['stress', 'anxiety'], intensity: 'high', need: 'practical_help', language: 'banglish' });
+    const res = await send('exam kalke, ar kichui porte parchi na');
+    expect(res.status).toBe(201);
+    const system = fake.replyCalls[0].system;
+    expect(system).toContain('stressed and anxious (high intensity)');
+    expect(system).toContain('break the problem into small concrete steps');
+    expect(system).toContain('Reply in Banglish');
+    expect(system).toContain('never mention or quote them');
+    // The core behaviour from the spec is part of every reply's instruction.
+    for (const rule of ['UNDERSTAND BEFORE YOU ADVISE', 'ONE very small', 'MUSIC', 'ONLY if they have said it', 'Never diagnose', 'Vary your wording']) {
+      expect(system).toContain(rule);
+    }
+  });
+
+  it('a vague message tells the model to ask what is going on first', async () => {
+    const { send } = await newChat();
+    fake.analysis = analysis({ emotions: ['sadness'], vague: true, need: 'listening' });
+    await send("I don't feel good today");
+    expect(fake.replyCalls[0].system).toContain('vague — gently ask what is going on before suggesting anything');
+  });
+
+  it("the analysis's crisis verdict triggers the safety path without a second classifier call", async () => {
+    const { send } = await newChat();
+    fake.analysis = analysis({ risk: 'crisis' });
+    const res = await send('i cant do this anymore, i want it to stop for good');
+    expect(res.body).toMatchObject({ safety: true, riskLevel: 'crisis' });
+    expect(fake.classifyCalls).toHaveLength(0);
+    expect(fake.replyCalls).toHaveLength(0); // the model never improvises in a crisis
+  });
+
+  it('if the analysis fails, the person still gets a real reply', async () => {
+    const { send } = await newChat();
+    fake.analysis = 'throw';
+    const res = await send('hey');
+    expect(res.body.fallback).toBe(false);
+    expect(res.body.assistantMessage.content).toBe('I hear you. That sounds really hard.');
+  });
+});
+
+describe('memory across conversations', () => {
+  it('remembers what helps them (encrypted), uses it next time, and they can see and delete it', async () => {
+    const first = await newChat();
+    fake.analysis = analysis({ memories: [{ key: 'stress_relief', fact: 'Listening to music helps them when stressed' }] });
+    await first.send('music always helps me when I am stressed');
+
+    const row = await prisma.companionMemory.findFirstOrThrow({ where: { userId: first.p.user.id } });
+    expect(row.fact).not.toContain('music'); // stored encrypted
+
+    // A new conversation, days later: the reply instruction knows it.
+    const conv2 = await api().post('/api/v1/chat/conversations').set(as(first.p)).send({});
+    fake.analysis = analysis({ emotions: ['stress'], need: 'emotional_support' });
+    await api().post(`/api/v1/chat/conversations/${conv2.body.id}/messages`).set(as(first.p)).send({ content: "I'm stressed today" });
+    expect(fake.replyCalls.at(-1)!.system).toContain('- Listening to music helps them when stressed');
+
+    const list = await api().get('/api/v1/chat/memory').set(as(first.p));
+    expect(list.body).toEqual([expect.objectContaining({ fact: 'Listening to music helps them when stressed' })]);
+    expect((await api().delete(`/api/v1/chat/memory/${list.body[0].id}`).set(as(first.p))).status).toBe(204);
+    expect((await api().get('/api/v1/chat/memory').set(as(first.p))).body).toEqual([]);
+  });
+
+  it('a newer statement on the same topic replaces the old one; other people never see it', async () => {
+    const a = await newChat();
+    fake.analysis = analysis({ memories: [{ key: 'music_taste', fact: 'Likes Bangla rock' }] });
+    await a.send('I love Bangla rock');
+    fake.analysis = analysis({ memories: [{ key: 'music_taste', fact: 'Prefers calm instrumental music lately' }] });
+    await a.send('lately only calm instrumental works for me');
+    expect((await api().get('/api/v1/chat/memory').set(as(a.p))).body.map((m: { fact: string }) => m.fact)).toEqual(['Prefers calm instrumental music lately']);
+
+    const b = await newChat();
+    expect((await api().get('/api/v1/chat/memory').set(as(b.p))).body).toEqual([]);
+    const mine = (await api().get('/api/v1/chat/memory').set(as(a.p))).body[0].id;
+    expect((await api().delete(`/api/v1/chat/memory/${mine}`).set(as(b.p))).status).toBe(404);
+  });
+
+  it('nothing is remembered from a crisis message', async () => {
+    const { p, send } = await newChat();
+    fake.classifier = 'crisis';
+    fake.analysis = analysis({ memories: [{ key: 'hobby', fact: 'Plays guitar' }] });
+    const res = await send('I want to end it all, I play guitar but nothing helps');
+    expect(res.body.safety).toBe(true);
+    expect(await prisma.companionMemory.count({ where: { userId: p.user.id } })).toBe(0);
+  });
+});
+
+describe('reliable conversation context', () => {
+  it('a failed reply never pollutes the context, and the history the model gets alternates cleanly', async () => {
+    const { send } = await newChat();
+    await send('my exam is tomorrow');
+    fake.reply = 'throw';
+    const failed = await send('and I have not slept');
+    expect(failed.body.fallback).toBe(true);
+    fake.reply = ['Okay — ', 'one thing at a time.'];
+    await send('what should I do');
+
+    const { history } = fake.replyCalls.at(-1)!;
+    expect(history.map((t) => t.role)).toEqual(['user', 'assistant', 'user']);
+    expect(history[0].content).toBe('my exam is tomorrow');
+    expect(history[2].content).toBe('and I have not slept'); // the user's words are kept…
+    expect(JSON.stringify(history)).not.toContain(FALLBACK_MESSAGE.en.slice(0, 30)); // …the fallback text is not
+  });
+
+  it('"Try again" regenerates the failed reply without posting the message twice', async () => {
+    const { p, convId, send } = await newChat();
+    fake.reply = 'throw';
+    await send('nobody understands me');
+    // Retrying while the model is still down gives another (single) fallback.
+    const again = await api().post(`/api/v1/chat/conversations/${convId}/retry`).set(as(p));
+    expect(again.status).toBe(201);
+    expect(again.body.fallback).toBe(true);
+
+    // Now the model is back.
+    fake.reply = ['That sounds really lonely.'];
+    const ok = await api().post(`/api/v1/chat/conversations/${convId}/retry`).set(as(p));
+    expect(ok.status).toBe(201);
+    expect(ok.body).toMatchObject({ fallback: false, assistantMessage: { content: 'That sounds really lonely.' } });
+    expect(fake.replyCalls.at(-1)!.message).toBe('nobody understands me');
+
+    const conv = await api().get(`/api/v1/chat/conversations/${convId}`).set(as(p));
+    expect(conv.body.messages.map((m: { role: string }) => m.role)).toEqual(['user', 'assistant']);
+    // Nothing left to retry once a real reply exists.
+    expect((await api().post(`/api/v1/chat/conversations/${convId}/retry`).set(as(p))).status).toBe(409);
+  });
+
+  it('works for many consecutive messages and keeps the earlier ones as context', async () => {
+    const { send } = await newChat();
+    for (let i = 1; i <= 6; i++) {
+      const r = await send(`message ${i}`);
+      expect(r.status).toBe(201);
+      expect(r.body.fallback).toBe(false);
+    }
+    const last = fake.replyCalls.at(-1)!;
+    expect(last.message).toBe('message 6');
+    expect(last.history.filter((t) => t.role === 'user').map((t) => t.content)).toEqual(['message 1', 'message 2', 'message 3', 'message 4', 'message 5']);
+  });
+});

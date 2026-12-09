@@ -121,9 +121,32 @@ Shared strings: edit `apps/web/src/i18n/*.json`, then `npm run sync:i18n`.
 
 ### Gemini (AI companion)
 
-Set `GEMINI_API_KEY` and `GEMINI_MODEL` in `apps/api/.env` (the model name is never hard-coded).
-Without them the companion still works safely: crisis keywords are caught and every other
-message gets a kind fallback reply with support options.
+**The companion needs a Gemini API key** — free from <https://aistudio.google.com/apikey>. Put it in
+`apps/api/.env` as `GEMINI_API_KEY=…` (and, for the live site, in Vercel → Settings → Environment Variables).
+`GEMINI_MODEL` is optional (default `gemini-flash-latest`, Google's alias for the current Flash model, so a retired
+version can't break it); `GEMINI_FALLBACK_MODEL` (default `gemini-flash-lite-latest`) is tried if the main one keeps failing. Without a key the app stays safe (crisis keywords are still caught) but every reply is a fixed
+"try again" message.
+
+How a reply is made (`src/routes/chat.ts`, `src/lib/companion.ts`):
+1. **Safety first** — keyword match + Gemini classifier. A crisis gets a fixed, human-reviewable safety message
+   with helplines and the trusted-contact button; the model never improvises there.
+2. **Understanding** — in parallel, a structured call reads the newest message in context: emotions (sadness,
+   loneliness, stress, anxiety, anger, frustration, fear, boredom, low motivation, hopelessness, happiness,
+   excitement, confusion, exhaustion), intensity, what they need (listening, comfort, motivation, information,
+   distraction, practical help, celebration), language (English / Bangla / Banglish), whether it's too vague to
+   act on, and any new durable preference worth remembering.
+3. **Reply** — generated with the companion instructions (empathy without stock phrases, one small achievable
+   step, mood-matched music, faith only when meaningful to them, medical boundaries) plus private notes for this
+   turn: the understanding above, what they told the companion before, today's mood and time of day.
+4. **Memory** — preferences they share ("music helps when I'm stressed", "I pray", "I go to the gym") are kept
+   encrypted per person and used in later conversations; they can see and delete them in Settings.
+
+Reliability: the last ~15 exchanges are sent as context (failed replies are left out), retries on temporary
+errors with a fallback model, a 30-second timeout, a larger output limit for "thinking" models, and a
+**Try again** button that regenerates a failed reply without posting the message twice.
+
+Check reply quality against the spec's example conversations (needs the key):
+`cd apps/api && npx tsx scripts/companion-eval.ts`
 
 Generate an encryption key with:
 `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`

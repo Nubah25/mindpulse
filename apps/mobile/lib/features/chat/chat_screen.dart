@@ -12,9 +12,11 @@ import '../support/emergency_screen.dart';
 
 /// One extra card shown under an assistant reply (support options / Safe Box).
 class _Notice {
-  _Notice({required this.crisis, required this.fallback, this.safeboxKind, this.hasSafebox = false, this.support, this.eventId});
+  _Notice({required this.crisis, required this.fallback, this.distress = false, this.safeboxKind, this.hasSafebox = false, this.support, this.eventId});
   final bool crisis;
   final bool fallback;
+  /// The person's message showed distress — show support even if only the reply failed.
+  final bool distress;
   final String? safeboxKind;
   final bool hasSafebox;
   final EmergencySupport? support;
@@ -107,6 +109,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           _notices[r.assistantMessage.id] = _Notice(
             crisis: crisis,
             fallback: r.fallback,
+            distress: crisis || r.riskLevel.toJson() == 'concern' || r.supportEvent != null,
             safeboxKind: r.safeboxSuggestion?.kind,
             hasSafebox: r.safeboxSuggestion != null,
             support: r.support,
@@ -121,6 +124,30 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     } catch (e) {
       _input.text = text;
       setState(() => _error = friendlyError(e, t('common.error')));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+      _scrollToEnd();
+    }
+  }
+
+  /// "Try again" on a failed reply: the server regenerates it without posting the message twice.
+  Future<void> _retry(String failedId) async {
+    if (_convId == null || _sending) return;
+    final t = ref.read(tProvider);
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      final r = (await _api.chat.retryChatReply(_convId!))!;
+      setState(() {
+        final i = _messages.indexWhere((m) => m.id == failedId);
+        if (i >= 0) _messages[i] = r.assistantMessage;
+        _notices.remove(failedId);
+        if (r.fallback) _notices[r.assistantMessage.id] = _Notice(crisis: false, fallback: true, support: r.support);
+      });
+    } catch (e) {
+      setState(() => _error = e is ApiException && e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t('common.error')));
     } finally {
       if (mounted) setState(() => _sending = false);
       _scrollToEnd();
@@ -159,7 +186,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   if (_messages.isEmpty) _Bubble(text: t('chat.empty'), mine: false, label: t('chat.companion')),
                   for (final m in _messages) ...[
                     _Bubble(text: m.content, mine: m.role.toJson() == 'user', label: m.role.toJson() == 'user' ? t('chat.you') : t('chat.companion')),
-                    if (_notices[m.id] != null) _NoticeCard(notice: _notices[m.id]!, t: t),
+                    if (_notices[m.id] != null)
+                      _NoticeCard(
+                        notice: _notices[m.id]!,
+                        t: t,
+                        onRetry: _notices[m.id]!.fallback && !_sending && m.id == _messages.last.id ? () => _retry(m.id) : null,
+                      ),
                   ],
                   if (_sending) _Bubble(text: t('chat.thinking'), mine: false, label: t('chat.companion'), muted: true),
                 ]),
@@ -236,9 +268,10 @@ class _Bubble extends StatelessWidget {
 }
 
 class _NoticeCard extends StatelessWidget {
-  const _NoticeCard({required this.notice, required this.t});
+  const _NoticeCard({required this.notice, required this.t, this.onRetry});
   final _Notice notice;
   final Translate t;
+  final VoidCallback? onRetry;
 
   Future<void> _call(String phone) => launchUrl(Uri(scheme: 'tel', path: phone.replaceAll(RegExp(r'[^+\d]'), '')));
 
@@ -249,7 +282,14 @@ class _NoticeCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (n.fallback) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(t('chat.fallbackNote'), style: const TextStyle(fontStyle: FontStyle.italic))),
+        if (n.fallback)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+              Text(t('chat.fallbackNote'), style: const TextStyle(fontStyle: FontStyle.italic)),
+              if (onRetry != null) OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: Text(t('chat.tryAgain'))),
+            ]),
+          ),
         if (n.hasSafebox && !n.crisis)
           Card(
             child: ListTile(
@@ -259,7 +299,7 @@ class _NoticeCard extends StatelessWidget {
               subtitle: Text(n.safeboxKind != null ? t('chat.safeboxBody', {'kind': t('chat.kinds.${n.safeboxKind}')}) : t('chat.safeboxEmpty')),
             ),
           ),
-        if ((n.crisis || n.fallback) && s != null)
+        if ((n.crisis || (n.fallback && n.distress)) && s != null)
           Card(
             color: MpColors.roseLight,
             child: Padding(

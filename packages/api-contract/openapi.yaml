@@ -591,6 +591,59 @@ paths:
                 $ref: "#/components/schemas/Conversation"
         "404":
           $ref: "#/components/responses/Error"
+  /chat/conversations/{id}/retry:
+    post:
+      tags:
+        - chat
+      operationId: retryChatReply
+      description: >-
+        Regenerate the companion's reply to the person's last message when that reply failed (a fallback).
+        The message is not posted twice. Same response (or text/event-stream) as sending a message.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "201":
+          description: The regenerated reply (fallback is true again if the model is still unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatReply"
+        "409":
+          $ref: "#/components/responses/Error"
+  /chat/memory:
+    get:
+      tags:
+        - chat
+      operationId: listCompanionMemory
+      description: What the companion remembers about the person (things they told it), newest first.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CompanionMemory"
+    delete:
+      tags:
+        - chat
+      operationId: clearCompanionMemory
+      responses:
+        "204":
+          description: Everything forgotten
+  /chat/memory/{id}:
+    delete:
+      tags:
+        - chat
+      operationId: forgetCompanionMemory
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Forgotten
+        "404":
+          $ref: "#/components/responses/Error"
   /chat/conversations/{id}/messages:
     post:
       tags:
@@ -1743,6 +1796,21 @@ components:
                     type: array
                     items: {}
   schemas:
+    CompanionMemory:
+      type: object
+      required:
+        - id
+        - fact
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        fact:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
     NullableCount:
       type:
         - integer

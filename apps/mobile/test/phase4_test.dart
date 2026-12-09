@@ -86,7 +86,7 @@ Map<String, dynamic> _result({String? emergencyId}) => {
 late I18n i18n;
 
 /// [themeMode] renders with the app's real light/dark theme (the accessibility tests need it).
-Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {SafeboxStore? store, ThemeMode? themeMode}) async {
+Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {SafeboxStore? store, ThemeMode? themeMode, Size size = const Size(900, 2400)}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final api = Api(basePath: 'http://test/api/v1', store: _MemoryTokens(), inner: fake.client);
@@ -94,7 +94,7 @@ Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {Safeb
     GoRoute(path: '/', builder: (_, __) => Scaffold(body: screen)),
     GoRoute(path: '/support', builder: (_, s) => Scaffold(body: Text('SUPPORT ${s.uri.queryParameters['event']}'))),
   ]);
-  tester.view.physicalSize = const Size(900, 2400);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpWidget(ProviderScope(

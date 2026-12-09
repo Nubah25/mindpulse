@@ -167,6 +167,7 @@ model User {
   supportEvents     SupportEvent[]
   safeboxItems      SafeboxItemMeta[]
   medSuggestions    MedicineSuggestion[]
+  companionMemories CompanionMemory[]
   prescriptions     UserPrescription[]
   prescriptionFiles PrescriptionUpload[]
   reviewedMedicines MedicineLibrary[]    @relation("ReviewedBy")
@@ -443,6 +444,23 @@ model ChatConversation {
 
   @@index([userId, createdAt])
   @@map("chat_conversations")
+}
+
+/// Durable things the person told the companion about themselves (what helps them, music taste,
+/// routines, whether prayer is meaningful…), used to personalise later replies. Encrypted; the
+/// person can see and delete them in Settings, and "Delete my data" removes them.
+model CompanionMemory {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  key       String // short topic slug, e.g. "stress_relief", "music_taste" — one fact per topic
+  fact      String // encrypted
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@map("companion_memories")
 }
 
 model ChatMessage {

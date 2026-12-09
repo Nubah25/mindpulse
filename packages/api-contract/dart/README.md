@@ -111,9 +111,13 @@ Class | Method | HTTP request | Description
 *AuthApi* | [**refresh**](doc//AuthApi.md#refresh) | **POST** /auth/refresh | 
 *AuthApi* | [**register**](doc//AuthApi.md#register) | **POST** /auth/register | 
 *AuthApi* | [**registerDevice**](doc//AuthApi.md#registerdevice) | **POST** /devices | 
+*ChatApi* | [**clearCompanionMemory**](doc//ChatApi.md#clearcompanionmemory) | **DELETE** /chat/memory | 
 *ChatApi* | [**createConversation**](doc//ChatApi.md#createconversation) | **POST** /chat/conversations | 
+*ChatApi* | [**forgetCompanionMemory**](doc//ChatApi.md#forgetcompanionmemory) | **DELETE** /chat/memory/{id} | 
 *ChatApi* | [**getConversation**](doc//ChatApi.md#getconversation) | **GET** /chat/conversations/{id} | 
+*ChatApi* | [**listCompanionMemory**](doc//ChatApi.md#listcompanionmemory) | **GET** /chat/memory | 
 *ChatApi* | [**listConversations**](doc//ChatApi.md#listconversations) | **GET** /chat/conversations | 
+*ChatApi* | [**retryChatReply**](doc//ChatApi.md#retrychatreply) | **POST** /chat/conversations/{id}/retry | 
 *ChatApi* | [**sendChatMessage**](doc//ChatApi.md#sendchatmessage) | **POST** /chat/conversations/{id}/messages | 
 *CheckinsApi* | [**getActiveQuestionSet**](doc//CheckinsApi.md#getactivequestionset) | **GET** /question-sets/{type}/active | 
 *CheckinsApi* | [**getNextCheckin**](doc//CheckinsApi.md#getnextcheckin) | **GET** /checkins/next | 
@@ -189,6 +193,7 @@ Class | Method | HTTP request | Description
  - [CheckinSubmit](doc//CheckinSubmit.md)
  - [CheckinSubmitAnswersInner](doc//CheckinSubmitAnswersInner.md)
  - [CheckinSummary](doc//CheckinSummary.md)
+ - [CompanionMemory](doc//CompanionMemory.md)
  - [Conversation](doc//Conversation.md)
  - [ConversationSummary](doc//ConversationSummary.md)
  - [CreateConversationRequest](doc//CreateConversationRequest.md)

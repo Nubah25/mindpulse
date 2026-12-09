@@ -32,11 +32,17 @@ export interface CrisisAssessment {
   classifier: RiskLevel | 'unavailable' | 'error';
 }
 
-export async function assessText(text: string): Promise<CrisisAssessment> {
+/**
+ * `precomputed`: a classifier verdict the caller already has (the chat's turn analysis returns one, saving
+ * a model call). Keyword matching always runs; without a valid precomputed verdict the classifier is called.
+ */
+export async function assessText(text: string, precomputed?: RiskLevel | null): Promise<CrisisAssessment> {
   const keyword = matchCrisisKeywords(text, await keywords());
   let classifier: CrisisAssessment['classifier'] = 'unavailable';
   const llm = getLlm();
-  if (llm && text.trim()) {
+  if (precomputed === 'none' || precomputed === 'concern' || precomputed === 'crisis') {
+    classifier = precomputed;
+  } else if (llm && text.trim()) {
     try {
       classifier = await withTimeout(llm.classifyRisk(text), 8_000);
     } catch (e) {
@@ -71,14 +77,11 @@ export const SAFETY_MESSAGE = {
     'বিকল্পগুলো ঠিক নিচে আছে। আমি এখনও আপনার সাথে আছি।',
 };
 
-/** Shown when the LLM is down or not configured. Never fail silently. */
+/**
+ * Shown when the model is down or not configured. Never fail silently: the person's message is saved,
+ * the app offers "Try again", and support options appear if their message showed distress.
+ */
 export const FALLBACK_MESSAGE = {
-  en:
-    "I'm having trouble finding my words right now, but I'm still here. " +
-    'You could try a breathing exercise, write in your journal, or open your Safe Box. ' +
-    'If things feel heavy, the support options below are always available.',
-  bn:
-    'এই মুহূর্তে আমি ঠিকমতো উত্তর দিতে পারছি না, কিন্তু আমি এখনও আছি। ' +
-    'একটি শ্বাস-প্রশ্বাসের অনুশীলন করতে পারেন, জার্নালে লিখতে পারেন, বা আপনার সেফ বক্স খুলতে পারেন। ' +
-    'ভারী লাগলে, নিচের সহায়তার বিকল্পগুলো সবসময় আছে।',
+  en: "I couldn't find my words just now — sorry about that. Your message is saved; tap Try again, or send another in a moment. I'm still here.",
+  bn: 'এই মুহূর্তে আমি উত্তর দিতে পারলাম না — দুঃখিত। আপনার বার্তা সংরক্ষিত আছে; "আবার চেষ্টা করুন" চাপুন, বা একটু পরে আবার লিখুন। আমি এখনও আছি।',
 };

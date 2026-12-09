@@ -243,6 +243,8 @@ class ApiClient {
           return CheckinSubmitAnswersInner.fromJson(value);
         case 'CheckinSummary':
           return CheckinSummary.fromJson(value);
+        case 'CompanionMemory':
+          return CompanionMemory.fromJson(value);
         case 'Conversation':
           return Conversation.fromJson(value);
         case 'ConversationSummary':
