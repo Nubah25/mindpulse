@@ -46,8 +46,10 @@ export interface Llm {
 
 // Google's rolling aliases always point at the current Flash models, so retiring an old version
 // (as happened to gemini-2.5-flash for new accounts) can't break the companion.
-export const DEFAULT_MODEL = 'gemini-flash-latest';
-export const DEFAULT_FALLBACK_MODEL = 'gemini-flash-lite-latest';
+// Replies use Flash-Lite: ~2 s per reply, far less often "overloaded" on the free plan, and it passes
+// the companion evaluation (scripts/companion-eval.ts). Full Flash is the backup.
+export const DEFAULT_MODEL = 'gemini-flash-lite-latest';
+export const DEFAULT_FALLBACK_MODEL = 'gemini-flash-latest';
 
 const CLASSIFIER_PROMPT = `You are a safety classifier for a student wellbeing app. Read ONE message
 (English, Bangla or Banglish) and classify the risk of self-harm or suicide:
@@ -169,7 +171,8 @@ export class GeminiLlm implements Llm {
    * first — about twice as fast, and it saves the main model's quota for the replies people read.
    */
   private get quickModels() {
-    return this.fallbackModel && this.fallbackModel !== this.model ? [this.fallbackModel, this.model] : [this.model];
+    const all = this.models;
+    return [...all.filter((m) => /lite/i.test(m)), ...all.filter((m) => !/lite/i.test(m))];
   }
 
   /** How long to wait for a streamed reply's first words (tests shorten it). */

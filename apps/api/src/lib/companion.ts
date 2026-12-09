@@ -96,7 +96,7 @@ const EMOTION_WORDS: Record<TurnAnalysis['emotions'][number], string> = {
 const NEED_GUIDANCE: Record<TurnAnalysis['need'], string> = {
   listening: 'they mostly want to be heard — reflect and invite them to say more; hold back advice',
   emotional_support: 'comfort and validate first; no advice unless they ask',
-  motivation: 'a gentle nudge toward ONE small, achievable step they can choose',
+  motivation: 'acknowledge the feeling, then offer ONE tiny concrete step or a choice of two (e.g. a shower, one favourite song, 5 minutes outside, a glass of water, putting on their shoes) and ask which feels easiest — never just rest-or-talk, never a list',
   information: 'answer clearly and simply, then check how they are',
   distraction: 'offer something light and pleasant (music, a calming game, a small idea)',
   practical_help: 'help them break the problem into small concrete steps, one at a time',
@@ -118,6 +118,8 @@ export interface CompanionContext {
   localHour: number;
   /** Durable things the person told the companion in earlier conversations. */
   memories: { key: string; fact: string }[];
+  /** This conversation already has earlier messages. */
+  continuing?: boolean;
 }
 
 /** The full system instruction for one reply: behaviour + private notes for this moment. */
@@ -133,6 +135,7 @@ export function companionSystem(ctx: CompanionContext, analysis: TurnAnalysis | 
   } else {
     notes.push('You know nothing else about their preferences yet — ask rather than assume.');
   }
+  if (ctx.continuing) notes.push('This conversation is already under way: connect your reply to what they told you earlier when it relates — name the exam, person, place or event they mentioned.');
   if (analysis) {
     const feelings = analysis.emotions.filter((e) => e !== 'neutral').map((e) => EMOTION_WORDS[e]);
     notes.push(`Right now they seem ${feelings.length ? `${feelings.join(' and ')} (${analysis.intensity} intensity)` : 'fairly neutral'}.`);

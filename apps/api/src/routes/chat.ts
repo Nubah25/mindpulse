@@ -270,7 +270,7 @@ async function generateReply(
   let fallback = !llm;
   if (llm) {
     try {
-      const system = companionSystem(ctx, analysis);
+      const system = companionSystem({ ...ctx, continuing: history.length > 0 }, analysis);
       for await (const chunk of llm.streamReply(system, prepareHistory(history.map(({ role, content }) => ({ role, content }))), message)) {
         text += chunk;
         if (wantsStream) sse(res, 'delta', { text: chunk });

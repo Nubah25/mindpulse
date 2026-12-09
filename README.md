@@ -123,8 +123,8 @@ Shared strings: edit `apps/web/src/i18n/*.json`, then `npm run sync:i18n`.
 
 **The companion needs a Gemini API key** — free from <https://aistudio.google.com/apikey>. Put it in
 `apps/api/.env` as `GEMINI_API_KEY=…` (and, for the live site, in Vercel → Settings → Environment Variables).
-`GEMINI_MODEL` is optional (default `gemini-flash-latest`, Google's alias for the current Flash model, so a retired
-version can't break it); `GEMINI_FALLBACK_MODEL` (default `gemini-flash-lite-latest`) is tried if the main one keeps failing. Without a key the app stays safe (crisis keywords are still caught) but every reply is a fixed
+`GEMINI_MODEL` is optional (default `gemini-flash-lite-latest` — fast, rarely overloaded on the free plan; Google's
+rolling alias, so a retired version can't break it); `GEMINI_FALLBACK_MODEL` (default `gemini-flash-latest`) is tried if it keeps failing. Without a key the app stays safe (crisis keywords are still caught) but every reply is a fixed
 "try again" message.
 
 How a reply is made (`src/routes/chat.ts`, `src/lib/companion.ts`):
