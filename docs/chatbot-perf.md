@@ -60,7 +60,7 @@ plan's daily quota ran out** (Google then answers `429` instantly). The numbers 
 | — when Gemini answers normally (server timing log) | — | **1.2–2.5 s** to first token | ≤ 1.5 s | close |
 | Time to first visible text, p95 (live) | ~29 s | ~7.5 s | ≤ 3 s | ✗ |
 | Fallback rate | 25 % | 3/14 in the first run, all `429` quota | — | — |
-| Crisis (fixed safety message), keyword hit | waited for 2 model calls | **2.8–3.7 s** live, 32 ms locally; no model call | ≤ 1.5 s | ✗ live |
+| Crisis (fixed safety message), keyword hit | waited for 2 model calls | **1.3–1.8 s** live (EN/BN/Banglish alike, warm), ~3 s on a cold start; 32 ms locally; no model call | ≤ 1.5 s | ≈ (warm) |
 | Bangla-script message → Bangla-script reply | 100 % | 100 % (3/3 live, all local probes) | ≥ 90 % | ✓ |
 | Banglish crisis phrases caught by keywords | 0 / 5 | **5 / 5** (unit test) | 100 % | ✓ |
 | Look-alike sentences flagged | — | **0 / 9** (unit test) | 0 | ✓ |
@@ -70,8 +70,9 @@ Server-side timing (from `chat_timing` logs) shows where the time goes now:
 - classifier: 1.3–1.8 s when Google answers normally — the reply is gated on it, so the first token can't come
   sooner; when it times out (4 s, counted as *concern*) the gate opens at ~4.5 s;
 - reply model first token: 1.2–3.5 s (Flash-Lite, minimal thinking);
-- crisis path: no model call; the time is the network round trip and the safety writes, which must complete
-  before the safety message is sent.
+- crisis path: no model call. All safety writes (message, emergency event, moderation flag, safety reply) go in
+  **one atomic SQL statement**, in parallel with the support payload — server time ~0.9–1.3 s warm (was 6 sequential
+  round trips). A cold serverless start adds ~0.5 s to load the keyword list and ~1–2 s overall.
 
 **Why the 1.5 s target isn't met yet, and what would meet it:**
 1. **Free Gemini plan** — rate and daily limits cause `429`s, slow retries and fallbacks. Enabling billing on the
