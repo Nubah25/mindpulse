@@ -152,8 +152,17 @@ export class GeminiLlm implements Llm {
     this.ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
   }
 
+  /** Replies: the main model, then the fallback. */
   private get models() {
     return [this.model, ...(this.fallbackModel && this.fallbackModel !== this.model ? [this.fallbackModel] : [])];
+  }
+
+  /**
+   * Quick structured tasks (safety classification, turn analysis, journal summaries): the light model
+   * first — about twice as fast, and it saves the main model's quota for the replies people read.
+   */
+  private get quickModels() {
+    return this.fallbackModel && this.fallbackModel !== this.model ? [this.fallbackModel, this.model] : [this.model];
   }
 
   /** How long to wait for a streamed reply's first words (tests shorten it). */
@@ -167,9 +176,8 @@ export class GeminiLlm implements Llm {
    * A spent quota (429 "exceeded your current quota") isn't transient: skip straight to the fallback
    * and leave that model alone for a minute, so the person isn't kept waiting.
    */
-  private async withRetry<T>(fn: (model: string, signal: AbortSignal) => Promise<T>): Promise<T> {
+  private async withRetry<T>(fn: (model: string, signal: AbortSignal) => Promise<T>, models = this.models): Promise<T> {
     let last: unknown;
-    const models = this.models;
     for (const [i, model] of models.entries()) {
       if ((this.cooldownUntil.get(model) ?? 0) > Date.now() && i < models.length - 1) continue;
       for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
@@ -204,7 +212,7 @@ export class GeminiLlm implements Llm {
       const risk = JSON.parse(res.text ?? '{}').risk;
       if (risk !== 'none' && risk !== 'concern' && risk !== 'crisis') throw new Error('Unexpected classifier output');
       return risk as RiskLevel;
-    });
+    }, this.quickModels);
   }
 
   async analyzeTurn(history: ChatTurn[], message: string): Promise<TurnAnalysis> {
@@ -217,7 +225,7 @@ export class GeminiLlm implements Llm {
         config: { systemInstruction: ANALYSIS_PROMPT, responseMimeType: 'application/json', responseJsonSchema: ANALYSIS_SCHEMA, temperature: 0, abortSignal, ...thinking(model, ThinkingLevel.MINIMAL) },
       });
       return normaliseAnalysis(JSON.parse(res.text ?? '{}'));
-    });
+    }, this.quickModels);
   }
 
   async *streamReply(system: string, history: ChatTurn[], message: string): AsyncIterable<string> {
@@ -275,7 +283,7 @@ export class GeminiLlm implements Llm {
         },
       });
       return (res.text ?? '').trim();
-    });
+    }, this.quickModels);
   }
 }
 
