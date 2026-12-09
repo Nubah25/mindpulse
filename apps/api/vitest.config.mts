@@ -8,8 +8,8 @@ const testDbUrl =
 
 export default defineConfig({
   test: {
-    // Tests never call a real AI service (and never spend the developer's quota): no key, no model.
-    env: { NODE_ENV: 'test', DATABASE_URL: testDbUrl, GEMINI_API_KEY: '' },
+    // Tests never call a real AI or music service (and never spend the developer's quota): no keys.
+    env: { NODE_ENV: 'test', DATABASE_URL: testDbUrl, GEMINI_API_KEY: '', JAMENDO_CLIENT_ID: '' },
     globalSetup: ['./test/global-setup.ts'],
     fileParallelism: false,
     testTimeout: 20_000,

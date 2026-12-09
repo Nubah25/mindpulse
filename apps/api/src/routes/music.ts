@@ -37,21 +37,35 @@ const limit = (what: string) => new HttpError(409, `You've reached the limit for
 
 // ───────────── Tracks ─────────────
 
-/** Save catalogue tracks (no-op for known ones; new moods are added to their tags) and return the rows in order. */
+/**
+ * Save catalogue tracks and return their rows, in order — ONE SQL statement (insert new ones; a known track
+ * found again for another mood picks up that mood). Each database round trip costs ~0.4 s from a serverless
+ * function, so this matters: a mix brings in 30–40 tracks.
+ */
 export async function upsertTracks(list: CatalogueTrack[]): Promise<MusicTrack[]> {
   if (!list.length) return [];
-  await prisma.musicTrack.createMany({ data: list.map((t) => ({ ...t })), skipDuplicates: true });
-  const rows = await prisma.musicTrack.findMany({ where: { OR: list.map((t) => ({ source: t.source, externalId: t.externalId })) } });
-  const byKey = new Map(rows.map((r) => [`${r.source}:${r.externalId}`, r]));
-  // A known track found again for another mood picks up that mood.
-  const grow = list.flatMap((t) => {
-    const r = byKey.get(`${t.source}:${t.externalId}`);
-    const add = t.moodTags.filter((m) => r && !r.moodTags.includes(m));
-    if (r && add.length) r.moodTags = [...r.moodTags, ...add];
-    return r && add.length ? [r] : [];
-  });
-  if (grow.length) await Promise.all(grow.map((r) => prisma.musicTrack.update({ where: { id: r.id }, data: { moodTags: r.moodTags } })));
-  return list.map((t) => byKey.get(`${t.source}:${t.externalId}`)!).filter(Boolean);
+  // One row per track (the same Jamendo track can come back for two stages): merge their moods.
+  const unique = new Map<string, CatalogueTrack>();
+  for (const t of list) {
+    const k = `${t.source}:${t.externalId}`;
+    const prev = unique.get(k);
+    unique.set(k, prev ? { ...prev, moodTags: [...new Set([...prev.moodTags, ...t.moodTags])] } : t);
+  }
+  const rows = await prisma.$queryRaw<(Omit<MusicTrack, 'moodTags' | 'source'> & { moodTags: string[]; source: string })[]>`
+    INSERT INTO music_tracks (id, source, external_id, title, artist, duration_sec, artwork_url, stream_url, licence, page_url, mood_tags, energy, instrumental, created_at, updated_at)
+    SELECT gen_random_uuid(), r.source::"MusicSource", r."externalId", r.title, r.artist, r."durationSec", r."artworkUrl", r."streamUrl", r.licence, r."pageUrl",
+           r."moodTags"::"MusicMood"[], r.energy, r.instrumental, now(), now()
+    FROM json_to_recordset(${JSON.stringify([...unique.values()])}::json) AS r(
+      source text, "externalId" text, title text, artist text, "durationSec" int, "artworkUrl" text, "streamUrl" text,
+      licence text, "pageUrl" text, "moodTags" text[], energy int, instrumental boolean)
+    ON CONFLICT (source, external_id) DO UPDATE
+      SET mood_tags = ARRAY(SELECT DISTINCT m FROM unnest(music_tracks.mood_tags || EXCLUDED.mood_tags) AS m),
+          updated_at = CASE WHEN EXCLUDED.mood_tags <@ music_tracks.mood_tags THEN music_tracks.updated_at ELSE now() END
+    RETURNING id, source::text AS source, external_id AS "externalId", title, artist, duration_sec AS "durationSec",
+              artwork_url AS "artworkUrl", stream_url AS "streamUrl", licence, page_url AS "pageUrl",
+              mood_tags::text[] AS "moodTags", energy, instrumental, created_at AS "createdAt", updated_at AS "updatedAt"`;
+  const byKey = new Map(rows.map((r) => [`${r.source}:${r.externalId}`, r as unknown as MusicTrack]));
+  return list.map((t) => byKey.get(`${t.source}:${t.externalId}`)!).filter((r, i, a) => r && a.indexOf(r) === i);
 }
 
 type Personal = { favourites: Set<string>; opinions: Map<string, string> };
@@ -151,15 +165,15 @@ musicRouter.get(
     const q = z.object({ mood, instrumental: z.enum(['true', 'false']).optional() }).parse(req.query);
     const userId = req.user!.id;
     const instrumental = q.instrumental ? q.instrumental === 'true' : MOOD_CONFIG[q.mood].instrumental;
-    const support = await needsSupport(userId);
-    if (support) return res.json({ mood: q.mood, instrumental, source: 'fallback', tracks: [], support });
-
-    const [live, favRows, opRows, recentRows] = await Promise.all([
+    // Everything in one parallel round (the support check included); Jamendo is fetched alongside.
+    const [support, live, favRows, opRows, recentRows] = await Promise.all([
+      needsSupport(userId),
       liveCatalogue(q.mood, instrumental),
       prisma.favoriteTrack.findMany({ where: { userId }, include: { track: true }, orderBy: { createdAt: 'desc' }, take: 300 }),
       prisma.trackOpinion.findMany({ where: { userId }, include: { track: true } }),
       prisma.listenSession.findMany({ where: { userId }, orderBy: { startedAt: 'desc' }, take: 3, select: { trackIds: true } }),
     ]);
+    if (support) return res.json({ mood: q.mood, instrumental, source: 'fallback', tracks: [], support });
     // Live tracks first; bundled ones fill any gap (and are the whole catalogue in fallback mode).
     const catalogue = await upsertTracks([...(live ?? []), ...bundledFor(q.mood, instrumental)]);
     // YouTube tracks can't play in a queue, so they stay out of mixes.

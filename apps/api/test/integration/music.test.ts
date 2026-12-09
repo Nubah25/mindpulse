@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../../src/lib/prisma';
 import { _clearJamendoCache } from '../../src/lib/jamendo';
-import { LIMITS } from '../../src/routes/music';
+import { LIMITS, upsertTracks } from '../../src/routes/music';
 import { api, createStaff, registerPatient, resetDb } from '../helpers';
 
 const as = (t: { accessToken: string }) => ({ Authorization: `Bearer ${t.accessToken}` });
@@ -150,6 +150,22 @@ describe('mood mix', () => {
     expect(res.body.source).toBe('fallback');
     expect(res.body.tracks.map((t: { title: string }) => t.title)).toContain('Soft Morning');
     expect((await api().get('/api/v1/music/search?q=').set(as(p))).status).toBe(400);
+  });
+});
+
+describe('saving catalogue tracks', () => {
+  it('one statement: new tracks are inserted, a repeat in the same batch is merged, and known tracks pick up new moods', async () => {
+    const t = (id: string, moodTags: ('low' | 'anxious' | 'happy')[]) => ({
+      source: 'jamendo' as const, externalId: id, title: `T ${id}`, artist: 'A', durationSec: 100, artworkUrl: null,
+      streamUrl: `https://stream.example/${id}.mp3`, licence: 'CC BY 3.0', pageUrl: null, moodTags, energy: 1, instrumental: false,
+    });
+    const first = await upsertTracks([t('u1', ['low']), t('u2', ['low']), t('u1', ['anxious'])]);
+    expect(first.map((r) => r.externalId)).toEqual(['u1', 'u2']);
+    expect([...first[0].moodTags].sort()).toEqual(['anxious', 'low']);
+    const again = await upsertTracks([t('u2', ['happy']), t('u1', ['low'])]);
+    expect(again.map((r) => r.id)).toEqual([first[1].id, first[0].id]); // same rows, caller's order
+    expect([...again[0].moodTags].sort()).toEqual(['happy', 'low']);
+    expect(await prisma.musicTrack.count({ where: { externalId: { in: ['u1', 'u2'] } } })).toBe(2);
   });
 });
 
