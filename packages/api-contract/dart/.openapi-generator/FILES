@@ -37,6 +37,7 @@ doc/CheckinSubmit.md
 doc/CheckinSubmitAnswersInner.md
 doc/CheckinSummary.md
 doc/CheckinsApi.md
+doc/CompanionMemory.md
 doc/Conversation.md
 doc/ConversationSummary.md
 doc/CreateConversationRequest.md
@@ -179,6 +180,7 @@ lib/model/checkin_result_checkin.dart
 lib/model/checkin_submit.dart
 lib/model/checkin_submit_answers_inner.dart
 lib/model/checkin_summary.dart
+lib/model/companion_memory.dart
 lib/model/conversation.dart
 lib/model/conversation_summary.dart
 lib/model/create_conversation_request.dart
@@ -261,4 +263,4 @@ lib/model/submit_onboarding201_response.dart
 lib/model/submit_onboarding201_response_assessment.dart
 lib/model/support_event.dart
 pubspec.yaml
-test/delete_my_account_request_test.dart
+test/companion_memory_test.dart

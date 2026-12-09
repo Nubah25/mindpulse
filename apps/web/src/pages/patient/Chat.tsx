@@ -14,6 +14,8 @@ interface Notice {
   afterId: string;
   crisis: boolean;
   fallback: boolean;
+  /** The person's message showed distress — show support options even if only the reply failed. */
+  distress: boolean;
   safeboxKind: string | null | undefined; // undefined = no suggestion
   support: Support | null;
   eventId: string | null;
@@ -75,6 +77,63 @@ export function Chat() {
     setNotices([]);
   };
 
+  /** Reads a streamed reply (meta → delta… → reset? → done) into the given placeholder bubble. */
+  const consume = async (res: Response, tempBotId: string, tempUserId: string | null) => {
+    let meta: { userMessage: Msg; riskLevel: string; supportEvent: Schemas['SupportEvent'] | null; safeboxSuggestion: { kind: string | null } | null; support: Support | null } | null = null;
+    await readSse(res, (event, data) => {
+      const d = data as Record<string, unknown>;
+      if (event === 'meta') {
+        meta = d as never;
+        if (tempUserId) setMessages((m) => m.map((x) => (x.id === tempUserId ? (d.userMessage as Msg) : x)));
+      } else if (event === 'delta') {
+        setMessages((m) => m.map((x) => (x.id === tempBotId ? { ...x, content: x.content + (d.text as string) } : x)));
+      } else if (event === 'reset') {
+        setMessages((m) => m.map((x) => (x.id === tempBotId ? { ...x, content: d.text as string } : x)));
+      } else if (event === 'done') {
+        const reply = d.assistantMessage as Msg;
+        setMessages((m) => m.map((x) => (x.id === tempBotId ? reply : x)));
+        const mm = meta!;
+        const crisis = mm.riskLevel === 'crisis';
+        if (crisis || d.fallback || mm.safeboxSuggestion) {
+          setNotices((n) => [...n, {
+            afterId: reply.id,
+            crisis,
+            fallback: !!d.fallback,
+            distress: crisis || mm.riskLevel === 'concern' || !!mm.supportEvent,
+            safeboxKind: mm.safeboxSuggestion ? mm.safeboxSuggestion.kind : undefined,
+            support: (d.support as Support | null) ?? mm.support,
+            eventId: mm.supportEvent?.id ?? null,
+          }]);
+        }
+        if (mm.supportEvent) void qc.invalidateQueries({ queryKey: ['support'] });
+      }
+    });
+  };
+
+  /** "Try again" on a reply that failed: the server regenerates it for the same message. */
+  const retry = async (failedId: string) => {
+    if (!convId || busy) return;
+    setBusy(true);
+    setError(null);
+    const tempBot: Msg = { id: `tmp-a-${Date.now()}`, role: 'assistant', content: '', createdAt: new Date().toISOString(), crisisFlag: false, pending: true };
+    const failed = messages.find((m) => m.id === failedId);
+    setMessages((m) => m.map((x) => (x.id === failedId ? tempBot : x)));
+    setNotices((n) => n.filter((x) => x.afterId !== failedId));
+    try {
+      const res = await authFetch(`/chat/conversations/${convId}/retry`, { method: 'POST', headers: { accept: 'text/event-stream' } });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(res.status === 429 ? t('chat.rateLimited') : body?.error?.message ?? t('common.error'));
+      }
+      await consume(res, tempBot.id, null);
+    } catch (err) {
+      if (failed) setMessages((m) => m.map((x) => (x.id === tempBot.id ? failed : x)));
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const send = async (e: FormEvent) => {
     e.preventDefault();
     const content = text.trim();
@@ -97,34 +156,7 @@ export function Chat() {
         const body = await res.json().catch(() => ({}));
         throw new Error(res.status === 429 ? t('chat.rateLimited') : body?.error?.message ?? t('common.error'));
       }
-      let meta: { userMessage: Msg; riskLevel: string; supportEvent: Schemas['SupportEvent'] | null; safeboxSuggestion: { kind: string | null } | null; support: Support | null } | null = null;
-      await readSse(res, (event, data) => {
-        const d = data as Record<string, unknown>;
-        if (event === 'meta') {
-          meta = d as never;
-          setMessages((m) => m.map((x) => (x.id === tempUser.id ? (d.userMessage as Msg) : x)));
-        } else if (event === 'delta') {
-          setMessages((m) => m.map((x) => (x.id === tempBot.id ? { ...x, content: x.content + (d.text as string) } : x)));
-        } else if (event === 'reset') {
-          setMessages((m) => m.map((x) => (x.id === tempBot.id ? { ...x, content: d.text as string } : x)));
-        } else if (event === 'done') {
-          const reply = d.assistantMessage as Msg;
-          setMessages((m) => m.map((x) => (x.id === tempBot.id ? reply : x)));
-          const mm = meta!;
-          const crisis = mm.riskLevel === 'crisis';
-          if (crisis || d.fallback || mm.safeboxSuggestion) {
-            setNotices((n) => [...n, {
-              afterId: reply.id,
-              crisis,
-              fallback: !!d.fallback,
-              safeboxKind: mm.safeboxSuggestion ? mm.safeboxSuggestion.kind : undefined,
-              support: (d.support as Support | null) ?? mm.support,
-              eventId: mm.supportEvent?.id ?? null,
-            }]);
-          }
-          if (mm.supportEvent) void qc.invalidateQueries({ queryKey: ['support'] });
-        }
-      });
+      await consume(res, tempBot.id, tempUser.id);
     } catch (err) {
       setMessages((m) => m.filter((x) => x.id !== tempBot.id && x.id !== tempUser.id));
       setText(content);
@@ -158,7 +190,9 @@ export function Chat() {
         {messages.map((m) => (
           <div key={m.id}>
             <Bubble role={m.role} content={m.content || (m.pending ? t('chat.thinking') : '')} label={m.role === 'user' ? t('chat.you') : t('chat.companion')} muted={m.pending && !m.content} />
-            {notices.filter((n) => n.afterId === m.id).map((n, i) => <NoticeCard key={i} n={n} />)}
+            {notices.filter((n) => n.afterId === m.id).map((n, i) => (
+              <NoticeCard key={i} n={n} busy={busy} onRetry={n.fallback && m.id === messages.at(-1)?.id ? () => void retry(m.id) : undefined} />
+            ))}
           </div>
         ))}
         <div ref={bottom} />
@@ -229,18 +263,23 @@ function Bubble({ role, content, label, muted }: { role: string; content: string
   );
 }
 
-function NoticeCard({ n }: { n: Notice }) {
+function NoticeCard({ n, onRetry, busy }: { n: Notice; onRetry?: () => void; busy?: boolean }) {
   const { t } = useTranslation();
   return (
     <div className="my-3 space-y-3">
-      {n.fallback && <p className="text-sm text-ink-500">{t('chat.fallbackNote')}</p>}
+      {n.fallback && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-ink-500">{t('chat.fallbackNote')}</p>
+          {onRetry && <Button variant="secondary" disabled={busy} onClick={onRetry}>{t('chat.tryAgain')}</Button>}
+        </div>
+      )}
       {n.safeboxKind !== undefined && !n.crisis && (
         <Card className="bg-sage-50 dark:bg-sage-900">
           <h3 className="font-semibold">🔒 {t('chat.safeboxTitle')}</h3>
           <p className="mt-1">{n.safeboxKind ? t('chat.safeboxBody', { kind: t(`chat.kinds.${n.safeboxKind}`) }) : t('chat.safeboxEmpty')}</p>
         </Card>
       )}
-      {(n.crisis || n.fallback) && n.support && (
+      {(n.crisis || (n.fallback && n.distress)) && n.support && (
         <div role="alert" className="space-y-3 rounded-3xl bg-rose-50 p-5 ring-1 ring-rose-100 dark:bg-rose-700/20 dark:ring-rose-700/40">
           <h3 className="font-semibold text-rose-700 dark:text-rose-100">{t('chat.supportTitle')}</h3>
           <div className="flex flex-wrap gap-2">

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { api, call, tokens } from '../../api/client';
@@ -39,6 +39,7 @@ export function Settings() {
         </div>
       </Card>
       <ErrorText error={save.error} />
+      <CompanionMemory />
       <DeleteAccount />
       <Disclaimer />
       <AppVersion />
@@ -83,6 +84,33 @@ function DeleteAccount() {
           </div>
         </form>
       )}
+    </Card>
+  );
+}
+
+/** What the AI companion remembers about the person — visible and erasable by them only. */
+function CompanionMemory() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ['chat', 'memory'], queryFn: () => call(api.GET('/chat/memory')) });
+  const refresh = () => qc.invalidateQueries({ queryKey: ['chat', 'memory'] });
+  const forget = useMutation({ mutationFn: (id: string) => call(api.DELETE('/chat/memory/{id}', { params: { path: { id } } })), onSuccess: refresh });
+  const forgetAll = useMutation({ mutationFn: () => call(api.DELETE('/chat/memory')), onSuccess: refresh });
+  return (
+    <Card className="space-y-3">
+      <h2 className="font-semibold">{t('settings.memoryTitle')}</h2>
+      <p className="text-sm text-ink-500">{t('settings.memoryBody')}</p>
+      {list.data?.length === 0 && <p className="text-sm">{t('settings.memoryEmpty')}</p>}
+      <ul className="space-y-2">
+        {list.data?.map((m) => (
+          <li key={m.id} className="flex items-center justify-between gap-3 rounded-2xl bg-sand-100 px-4 py-2 dark:bg-ink-950">
+            <span>{m.fact}</span>
+            <Button variant="ghost" disabled={forget.isPending} onClick={() => forget.mutate(m.id)}>{t('settings.forget')}</Button>
+          </li>
+        ))}
+      </ul>
+      {!!list.data?.length && <Button variant="secondary" disabled={forgetAll.isPending} onClick={() => forgetAll.mutate()}>{t('settings.forgetAll')}</Button>}
+      <ErrorText error={list.error ?? forget.error ?? forgetAll.error} />
     </Card>
   );
 }

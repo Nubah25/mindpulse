@@ -29,7 +29,8 @@ Map<String, dynamic> _q(String id, String key, String type, int order, {Object? 
 
 Map<String, dynamic> _set(String type, List<Map<String, dynamic>> qs) => {'id': 'set-$type', 'type': type, 'version': 1, 'questions': qs};
 
-h.FakeApi _fake() {
+/// A fake API with realistic data for every main screen (shared with small_screen_test.dart).
+h.FakeApi fakeApi() {
   final f = h.FakeApi();
   f.routes['GET /checkins/next'] = (r) {
     final kind = r.url.queryParameters['kind']!;
@@ -108,7 +109,7 @@ void main() {
     for (final entry in _screens.entries) {
       testWidgets('${entry.key} meets the accessibility guidelines (${mode.name})', (tester) async {
         final semantics = tester.ensureSemantics();
-        await h.pumpScreen(tester, _fake(), entry.value(), store: MemorySafeboxStore(), themeMode: mode);
+        await h.pumpScreen(tester, fakeApi(), entry.value(), store: MemorySafeboxStore(), themeMode: mode);
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));

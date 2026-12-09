@@ -12,7 +12,9 @@ import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth } from '../middleware/auth';
 import { decrypt, encrypt } from '../lib/crypto';
 import { assessText, FALLBACK_MESSAGE, SAFETY_MESSAGE } from '../lib/crisisPipeline';
-import { getLlm, type ChatTurn, type RiskLevel } from '../lib/llm';
+import { getLlm, prepareHistory, type ChatTurn, type RiskLevel, type TurnAnalysis } from '../lib/llm';
+import { companionSystem } from '../lib/companion';
+import { loadMemories, rememberFacts } from '../lib/companionMemory';
 import { createSupportEvent, pushSupportBackup, type SupportEventDto } from '../lib/support';
 import { localParts } from '../lib/time';
 import { isLateNight } from '../scoring';
@@ -30,21 +32,16 @@ const chatLimiter = rateLimit({
   message: { error: { code: 'rate_limited', message: 'Let’s slow down a little — try again in a minute.' } },
 });
 
-const HISTORY_TURNS = 20;
+const HISTORY_TURNS = 30; // ≈15 exchanges of context
 
+/** Kept for callers/tests: the companion's full instruction without a per-turn analysis. */
 export function systemPrompt(ctx: { name: string; band: string | null; mood: number | null; language: 'en' | 'bn' }) {
-  return [
-    'You are MindPulse Companion, a warm, non-judgmental wellbeing companion for university students and young adults in Bangladesh.',
-    'Use CBT-informed reflective listening: reflect feelings, ask one gentle open question at a time, help notice thoughts vs facts, and keep replies short (2–5 sentences).',
-    'You are NOT a therapist or doctor. Never diagnose. Never name prescription drugs or doses. Never give medical instructions.',
-    'When it fits, gently suggest a calming game (e.g. BreathSync, Grounding 5-4-3-2-1, Lantern Drift), writing in the journal, or opening their Safe Box.',
-    'If the person mentions self-harm or suicide, respond with care and encourage them to contact their trusted person, a helpline or emergency services.',
-    `Reply in ${ctx.language === 'bn' ? 'Bangla' : 'English'} unless the person writes in the other language — then match them.`,
-    `About the person (private context, do not recite it back): first name "${ctx.name}"; ` +
-      `today feels ${ctx.band === 'high' ? 'like a tougher day' : ctx.band === 'moderate' ? 'steady' : ctx.band === 'low' ? 'like a good stretch' : 'unknown'}; ` +
-      `recent mood ${ctx.mood ? `${ctx.mood}/5` : 'unknown'}.`,
-  ].join('\n');
+  return companionSystem({ ...ctx, localHour: 12, memories: [] }, null);
 }
+
+/** Assistant messages that are not real companion replies; kept out of the model's context. */
+const NOT_A_REPLY = new Set(['fallback', 'safety']);
+const LEGACY_CANNED = new Set([...Object.values(FALLBACK_MESSAGE), ...Object.values(SAFETY_MESSAGE)]);
 
 const SAFEBOX_PRIORITY: SafeBoxKind[] = ['photo', 'voice', 'note', 'playlist'];
 
@@ -71,6 +68,7 @@ async function chatContext(userId: string) {
     language: (profile?.language ?? 'en') as 'en' | 'bn',
     localHour: local.hour,
     safeboxKinds: new Set(safeboxKinds.map((k) => k.kind)),
+    memories: (await loadMemories(userId)).map(({ key, fact }) => ({ key, fact })),
   };
 }
 
@@ -139,7 +137,11 @@ chatRouter.post(
     const { content } = z.object({ content: z.string().trim().min(1).max(4000) }).parse(req.body);
     const wantsStream = (req.header('accept') ?? '').includes('text/event-stream');
 
-    const [assessment, ctx] = await Promise.all([assessText(content), chatContext(userId)]);
+    // Safety check, context, and (in parallel) what the person seems to feel and need.
+    const historyRows = await recentTurns(conv.id);
+    const [ctx, analysis] = await Promise.all([chatContext(userId), analyse(historyRows, content)]);
+    // Keywords always run; the analysis's risk verdict replaces a separate classifier call when present.
+    const assessment = await assessText(content, analysis?.risk);
     const sb = safeboxSuggestion(assessment.level, ctx.band, ctx.localHour, ctx.safeboxKinds);
     const crisis = assessment.level === 'crisis';
 
@@ -178,42 +180,17 @@ chatRouter.post(
 
     // Crisis: never call the LLM for a reply — return the fixed safety message.
     if (crisis) {
-      const reply = await saveAssistant(conv.id, SAFETY_MESSAGE[ctx.language], true);
+      const reply = await saveAssistant(conv.id, SAFETY_MESSAGE[ctx.language], 'safety');
       return respond(res, wantsStream, meta, reply, { fallback: false, safety: true });
     }
 
-    const history = await prisma.chatMessage.findMany({
-      where: { conversationId: conv.id, id: { not: userMsg.id }, role: { in: ['user', 'assistant'] } },
-      orderBy: { createdAt: 'desc' },
-      take: HISTORY_TURNS,
-    });
-    const turns: ChatTurn[] = history.reverse().map((m) => ({ role: m.role as 'user' | 'assistant', content: decrypt(m.content) }));
-    const llm = getLlm();
+    // Personal facts they shared (not in a crisis) are remembered for later conversations.
+    if (analysis?.memories.length) await rememberFacts(userId, analysis.memories).catch((e) => console.warn('memory save failed', (e as Error).message));
 
     if (wantsStream) startSse(res, meta);
-    let text = '';
-    let fallback = false;
-    if (!llm) {
-      fallback = true;
-    } else {
-      try {
-        for await (const chunk of llm.streamReply(systemPrompt(ctx), turns, content)) {
-          text += chunk;
-          if (wantsStream) sse(res, 'delta', { text: chunk });
-        }
-        if (!text.trim()) fallback = true;
-      } catch (e) {
-        console.warn('LLM reply failed', (e as Error).message);
-        fallback = true;
-      }
-    }
-    if (fallback) {
-      // Kind fallback + support options; never fail silently.
-      text = FALLBACK_MESSAGE[ctx.language];
-      if (wantsStream) sse(res, 'reset', { text });
-      meta.support ??= await emergencyPayload(userId);
-    }
-    const reply = await saveAssistant(conv.id, text, false);
+    const { text, fallback } = await generateReply(res, wantsStream, ctx, analysis, historyRows, content);
+    if (fallback) meta.support ??= await emergencyPayload(userId);
+    const reply = await saveAssistant(conv.id, text, fallback ? 'fallback' : null);
     if (wantsStream) {
       sse(res, 'done', { assistantMessage: reply, fallback, support: meta.support });
       return res.end();
@@ -222,9 +199,124 @@ chatRouter.post(
   }),
 );
 
-async function saveAssistant(conversationId: string, text: string, crisis: boolean) {
+/**
+ * "Try again" after a reply failed: regenerates the reply to the person's last message without
+ * posting it twice. Only the newest reply can be retried, and only if it was a fallback.
+ */
+chatRouter.post(
+  '/chat/conversations/:id/retry',
+  chatLimiter,
+  asyncHandler(async (req, res) => {
+    const userId = req.user!.id;
+    const conv = await ownConversation(z.string().uuid().parse(req.params.id), userId);
+    const [last, prev] = await prisma.chatMessage.findMany({ where: { conversationId: conv.id }, orderBy: { createdAt: 'desc' }, take: 2 });
+    if (!last || last.role !== 'assistant' || last.riskLevel !== 'fallback' || !prev || prev.role !== 'user') {
+      throw new HttpError(409, 'Only a reply that failed can be retried', 'nothing_to_retry');
+    }
+    await prisma.chatMessage.delete({ where: { id: last.id } });
+    const content = decrypt(prev.content);
+    const historyRows = (await recentTurns(conv.id)).filter((t) => t.id !== prev.id);
+    const [ctx, analysis] = await Promise.all([chatContext(userId), analyse(historyRows, content)]);
+    const wantsStream = (req.header('accept') ?? '').includes('text/event-stream');
+    const meta = { userMessage: messageDto(prev), riskLevel: prev.riskLevel, supportEvent: null, safeboxSuggestion: null, support: null as Awaited<ReturnType<typeof emergencyPayload>> | null };
+    if (wantsStream) startSse(res, meta);
+    const { text, fallback } = await generateReply(res, wantsStream, ctx, analysis, historyRows, content);
+    if (fallback) meta.support = await emergencyPayload(userId);
+    const reply = await saveAssistant(conv.id, text, fallback ? 'fallback' : null);
+    if (wantsStream) {
+      sse(res, 'done', { assistantMessage: reply, fallback, support: meta.support });
+      return res.end();
+    }
+    return res.status(201).json({ ...meta, assistantMessage: reply, fallback, safety: false });
+  }),
+);
+
+/** The conversation so far as model turns: real replies only (no fallback or safety texts), oldest first. */
+async function recentTurns(conversationId: string) {
+  const rows = await prisma.chatMessage.findMany({
+    where: { conversationId, role: { in: ['user', 'assistant'] } },
+    orderBy: { createdAt: 'desc' },
+    take: HISTORY_TURNS,
+  });
+  return rows
+    .reverse()
+    .map((m) => ({ id: m.id, role: m.role as 'user' | 'assistant', content: decrypt(m.content), riskLevel: m.riskLevel }))
+    .filter((m) => !(m.role === 'assistant' && (NOT_A_REPLY.has(m.riskLevel ?? '') || LEGACY_CANNED.has(m.content))));
+}
+
+/** Emotion / need / language reading for the newest message. Never blocks a reply if it fails. */
+async function analyse(history: ChatTurn[], message: string): Promise<TurnAnalysis | null> {
+  const llm = getLlm();
+  if (!llm) return null;
+  try {
+    return await llm.analyzeTurn(prepareHistory(history.map(({ role, content }) => ({ role, content }))), message);
+  } catch (e) {
+    console.warn('turn analysis failed; replying without it', (e as Error).message);
+    return null;
+  }
+}
+
+/** Streams (or collects) the companion's reply; falls back to a kind fixed message if the model fails. */
+async function generateReply(
+  res: Response, wantsStream: boolean, ctx: Awaited<ReturnType<typeof chatContext>>, analysis: TurnAnalysis | null,
+  history: { role: 'user' | 'assistant'; content: string }[], message: string,
+) {
+  const llm = getLlm();
+  let text = '';
+  let fallback = !llm;
+  if (llm) {
+    try {
+      const system = companionSystem(ctx, analysis);
+      for await (const chunk of llm.streamReply(system, prepareHistory(history.map(({ role, content }) => ({ role, content }))), message)) {
+        text += chunk;
+        if (wantsStream) sse(res, 'delta', { text: chunk });
+      }
+      if (!text.trim()) fallback = true;
+    } catch (e) {
+      console.warn('LLM reply failed', (e as Error).message);
+      fallback = true;
+    }
+  }
+  if (fallback) {
+    // Kind fallback + support options; never fail silently. The client offers "Try again".
+    const lang = analysis?.language === 'bn' ? 'bn' : analysis ? 'en' : ctx.language;
+    text = FALLBACK_MESSAGE[lang];
+    if (wantsStream) sse(res, 'reset', { text });
+  }
+  return { text: text.trim(), fallback };
+}
+
+// ───────────── What the companion remembers (shown in Settings) ─────────────
+
+chatRouter.get(
+  '/chat/memory',
+  asyncHandler(async (req, res) => {
+    res.json((await loadMemories(req.user!.id)).map(({ id, fact, updatedAt }) => ({ id, fact, updatedAt })));
+  }),
+);
+
+chatRouter.delete(
+  '/chat/memory/:id',
+  asyncHandler(async (req, res) => {
+    const id = z.string().uuid().parse(req.params.id);
+    const { count } = await prisma.companionMemory.deleteMany({ where: { id, userId: req.user!.id } });
+    if (!count) throw new HttpError(404, 'Not found', 'not_found');
+    res.status(204).end();
+  }),
+);
+
+chatRouter.delete(
+  '/chat/memory',
+  asyncHandler(async (req, res) => {
+    await prisma.companionMemory.deleteMany({ where: { userId: req.user!.id } });
+    res.status(204).end();
+  }),
+);
+
+async function saveAssistant(conversationId: string, text: string, kind: 'safety' | 'fallback' | null) {
   const m = await prisma.chatMessage.create({
-    data: { conversationId, role: 'assistant', content: encrypt(text), crisisFlag: crisis },
+    // riskLevel marks replies that aren't the companion's own words, so they stay out of its context.
+    data: { conversationId, role: 'assistant', content: encrypt(text), crisisFlag: kind === 'safety', riskLevel: kind },
   });
   return messageDto(m);
 }

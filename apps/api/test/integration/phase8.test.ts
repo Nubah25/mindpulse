@@ -29,6 +29,7 @@ async function rowsAbout(userId: string) {
     prescriptions: await prisma.userPrescription.count(w),
     uploads: await prisma.prescriptionUpload.count(w),
     flags: await prisma.moderationFlag.count(w),
+    companionMemories: await prisma.companionMemory.count(w),
   };
 }
 
@@ -43,6 +44,7 @@ describe('delete my data (spec §9.5)', () => {
     await prisma.moderationFlag.create({ data: { userId: id, sourceType: 'journal', sourceId: j.id, reason: 'crisis' } });
     await prisma.supportEvent.create({ data: { userId: id, trigger: 'crisis_words', level: 'emergency' } });
     await prisma.chatConversation.create({ data: { userId: id, source: 'web', messages: { create: [{ role: 'user', content: encrypt('hello') }] } } });
+    await prisma.companionMemory.create({ data: { userId: id, key: 'stress_relief', fact: encrypt('Music helps') } });
     await prisma.prescriptionUpload.create({ data: { userId: id, filename: 'rx.pdf', mimeType: 'application/pdf', sizeBytes: 3, data: encrypt('abc') } });
     expect(Object.values(await rowsAbout(id)).some((n) => n > 0)).toBe(true);
 

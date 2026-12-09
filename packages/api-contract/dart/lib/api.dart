@@ -72,6 +72,7 @@ part 'model/checkin_result_checkin.dart';
 part 'model/checkin_submit.dart';
 part 'model/checkin_submit_answers_inner.dart';
 part 'model/checkin_summary.dart';
+part 'model/companion_memory.dart';
 part 'model/conversation.dart';
 part 'model/conversation_summary.dart';
 part 'model/create_conversation_request.dart';
