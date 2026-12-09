@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { freshPatient } from './helpers';
 
 /**
  * Accessibility (spec §11: large touch targets, calm colours, dark mode, screen-reader labels).
@@ -51,6 +52,26 @@ for (const theme of ['light', 'dark'] as const) {
     await login(page, PATIENT);
     const all: Finding[] = [];
     for (const p of PATIENT_PAGES) all.push(...(await scan(page, p, theme)));
+    report(all);
+    expect(all).toEqual([]);
+  });
+
+  // A brand-new patient always gets songs (the demo patient may have support showing instead), and the
+  // mini-player and full player are scanned while music plays.
+  test(`music with songs and the player has no WCAG 2.2 AA violations (${theme})`, async ({ page }) => {
+    await freshPatient(page, 'a11y-music');
+    const all = [...(await scan(page, '/app/music', theme)), ...(await scan(page, '/app/music?tab=playlists', theme))];
+    await page.goto('/app/music');
+    await page.getByRole('button', { name: /Play all/ }).click();
+    await page.getByRole('button', { name: /^Open the player/ }).waitFor();
+    const mini = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    await page.getByRole('button', { name: /^Open the player/ }).click();
+    await page.getByRole('dialog', { name: 'Now playing' }).waitFor();
+    await page.waitForTimeout(300);
+    const full = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    for (const [where, r] of [['/app/music (playing)', mini], ['/app/music (full player)', full]] as const) {
+      all.push(...r.violations.map((v) => ({ page: where, theme, id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.length, targets: v.nodes.slice(0, 3).map((n) => n.target.join(' ')) })));
+    }
     report(all);
     expect(all).toEqual([]);
   });

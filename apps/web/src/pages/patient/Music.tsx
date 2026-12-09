@@ -85,9 +85,11 @@ function TrackRow({ track, onPlay, mood, extra, liProps }: { track: Track; onPla
   return (
     <li {...liProps} className="rounded-2xl bg-white ring-1 ring-sand-200 dark:bg-ink-900 dark:ring-ink-700">
       <div className="flex items-center gap-1 p-1.5 sm:gap-2 sm:p-2">
-        <button onClick={onPlay} aria-label={yt ? t('music.openYoutube') + ': ' + track.title : t('music.track.play', { title: track.title })}
+        {/* The spoken name starts with "Play" and then reads the visible text (WCAG 2.5.3, label in name). */}
+        <button onClick={onPlay}
           className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200">
           <Artwork track={track} />
+          <span className="sr-only">{yt ? t('music.openYoutube') : t('music.player.play')} </span>
           <span className="min-w-0 flex-1">
             <span className={cx('line-clamp-2 break-words font-medium leading-snug', isNow && 'text-sage-700 dark:text-sage-200')}>{isNow && p.playing ? '♪ ' : ''}{track.title}</span>
             <span className="block truncate text-sm text-ink-500 dark:text-sand-200">

@@ -346,8 +346,9 @@ export function MiniPlayer() {
       <div className="fixed inset-x-0 bottom-[4.5rem] z-40 px-2 md:bottom-3 md:left-auto md:right-6 md:w-[26rem]">
         <div className="relative flex items-center gap-2 overflow-hidden rounded-2xl bg-white p-2 shadow-lg ring-1 ring-sand-200 dark:bg-ink-900 dark:ring-ink-700">
           <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-sage-500" style={{ width: `${p.duration ? (p.time / p.duration) * 100 : 0}%` }} />
-          <button onClick={() => setOpen(true)} aria-label={t('music.player.open')} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200">
+          <button onClick={() => setOpen(true)} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200">
             <Artwork track={p.track} />
+            <span className="sr-only">{t('music.player.open')}: </span>
             <span className="min-w-0">
               <span className="block truncate font-medium">{p.track.title}</span>
               <span className="block truncate text-sm text-ink-500 dark:text-sand-200">{p.error ?? p.track.artist}</span>

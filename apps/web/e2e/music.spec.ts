@@ -16,13 +16,14 @@ test('music for your mood, favourites and playlists', async ({ page }) => {
 
   // Play all → the mini-player appears and keeps playing across pages.
   await page.getByRole('button', { name: /Play all/ }).click();
-  const mini = page.getByRole('button', { name: 'Open the player' });
+  const mini = page.getByRole('button', { name: /^Open the player/ });
   await expect(mini).toBeVisible();
   await page.getByRole('link', { name: 'Today' }).first().click();
   await expect(mini).toBeVisible();
   await mini.click();
   await expect(page.getByRole('dialog', { name: 'Now playing' })).toBeVisible();
-  await expect(page.getByText(/MindPulse \(free, public domain\)/)).toBeVisible();
+  // Every track names its source and licence (bundled, or Jamendo when a key is set).
+  await expect(page.getByRole('dialog', { name: 'Now playing' }).getByText(/^Source: /)).toBeVisible();
   await page.getByRole('button', { name: /Close/ }).first().click();
   await page.goto('/app/music');
 
