@@ -8,6 +8,7 @@
  */
 import { Router } from 'express';
 import { z } from 'zod';
+import { normalizeUserText } from '../lib/normalize';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth, requireRole } from '../middleware/auth';
@@ -68,7 +69,7 @@ const sourceSchema = z.enum(['mobile', 'web']).default('web');
 journalRouter.post(
   '/journal/text',
   asyncHandler(async (req, res) => {
-    const { text, source } = z.object({ text: z.string().trim().min(1).max(8000), source: sourceSchema }).parse(req.body);
+    const { text, source } = z.object({ text: z.string().transform(normalizeUserText).pipe(z.string().min(1).max(8000)), source: sourceSchema }).parse(req.body);
     res.status(201).json(await saveEntry(req.user!.id, 'text', text, source));
   }),
 );
@@ -78,7 +79,7 @@ journalRouter.post(
   asyncHandler(async (req, res) => {
     const { transcript, source } = z
       .object({
-        transcript: z.string().trim().min(1, 'We could not hear anything — try again or use Text').max(8000),
+        transcript: z.string().transform(normalizeUserText).pipe(z.string().min(1, 'We could not hear anything — try again or use Text').max(8000)),
         durationSec: z.number().min(0).max(120).optional(),
         source: sourceSchema,
       })

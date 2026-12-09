@@ -92,7 +92,8 @@ export function Chat() {
       } else if (event === 'done') {
         const reply = d.assistantMessage as Msg;
         setMessages((m) => m.map((x) => (x.id === tempBotId ? reply : x)));
-        const mm = meta!;
+        // The support event and final risk level arrive with "done" (they're saved while the reply streams).
+        const mm = { ...meta!, ...(d.supportEvent !== undefined && { supportEvent: d.supportEvent as Schemas['SupportEvent'] | null }), ...(typeof d.riskLevel === 'string' && { riskLevel: d.riskLevel }) };
         const crisis = mm.riskLevel === 'crisis';
         if (crisis || d.fallback || mm.safeboxSuggestion) {
           setNotices((n) => [...n, {

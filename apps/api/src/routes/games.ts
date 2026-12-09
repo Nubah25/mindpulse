@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { normalizeUserText } from '../lib/normalize';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, HttpError } from '../lib/errors';
@@ -39,7 +40,7 @@ const sessionSchema = z
     completed: z.boolean(),
     localHour: z.number().int().min(0).max(23),
     metrics: z.record(z.string().max(40), metricValue).refine((m) => Object.keys(m).length <= 40, 'Too many metrics'),
-    freeText: z.string().trim().max(1000).optional(),
+    freeText: z.string().transform(normalizeUserText).pipe(z.string().max(1000)).optional(),
     source: z.enum(['mobile', 'web']).default('mobile'),
   })
   .refine((s) => !s.endedAt || s.endedAt >= s.startedAt, { message: 'endedAt must be after startedAt', path: ['endedAt'] })

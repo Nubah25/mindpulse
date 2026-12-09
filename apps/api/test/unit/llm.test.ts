@@ -66,7 +66,7 @@ describe('Gemini integration', () => {
     const seen: Record<string, unknown>[] = [];
     (llm3 as unknown as { ai: unknown }).ai = { models: { generateContentStream: async (r: { config: Record<string, unknown> }) => { seen.push(r.config); return (async function* () { yield { text: 'ok' }; })(); } } };
     await collect(llm3.streamReply('sys', [], 'hi'));
-    expect(seen[0].thinkingConfig).toEqual({ thinkingLevel: 'LOW' });
+    expect(seen[0].thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL' });
     const llm25 = scripted(['ok']);
     (llm25.llm as unknown as { model: string }).model = 'gemini-2.5-flash';
     await collect(llm25.llm.streamReply('sys', [], 'hi'));

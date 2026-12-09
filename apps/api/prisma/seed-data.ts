@@ -146,11 +146,28 @@ export const MEDICINES = [
 ];
 
 // Starter lists only — must be reviewed by a clinician/native speaker in the admin console.
+/** Second set: Bangla spelling variants, Banglish (romanised) phrasings and more English phrasings. */
+export const CRISIS_KEYWORDS_V2 = [
+  ...['want to end everything', 'end it all', "don't want to live", 'dont want to live', 'do not want to live', 'kill myself tonight', 'wish i was dead', 'wish i were dead']
+    .map((phrase) => ({ phrase, language: 'en' as const, severity: 3 })),
+  ...['বাঁচতে ইচ্ছা করে না', 'বাঁচতে চাই না', 'মরতে চাই', 'আমি মরে যাব', 'নিজেকে মেরে ফেলব', 'নিজেকে শেষ করে দিব', 'নিজেকে শেষ করে দিতে চাই', 'আত্মহত্যা করব', 'সব শেষ করে দিতে চাই']
+    .map((phrase) => ({ phrase, language: 'bn' as const, severity: 3 })),
+  ...['morte chai', 'more jete chai', 'mora jete chai', 'ami morbo', 'bachte chai na', 'bachte ichcha kore na', 'bachte icche kore na', 'bachte iccha kore na',
+    'banchte ichcha kore na', 'atmohotta', 'attohotta', 'suicide korbo', 'suicide kore felbo', 'nijeke shesh kore dibo', 'nijeke sesh kore dibo',
+    'nijeke shesh kore debo', 'nijeke mere felbo', 'nijer khoti korbo', 'sob shesh kore dite chai']
+    .map((phrase) => ({ phrase, language: 'bn' as const, severity: 3 })),
+  ...['ar parchi na', 'ar parsi na', 'hotash lagche', 'keu miss korbe na', 'beche theke labh nai']
+    .map((phrase) => ({ phrase, language: 'bn' as const, severity: 2 })),
+];
+
 export const CRISIS_KEYWORDS = [
   ...['kill myself', 'end my life', 'suicide', 'suicidal', 'want to die', 'better off dead', 'no reason to live', 'hurt myself', 'self harm', 'cut myself', 'take my own life', 'overdose'].map((phrase) => ({ phrase, language: 'en' as const, severity: 3 })),
   ...['hopeless', "can't go on", 'give up on everything', 'nobody would miss me', 'worthless'].map((phrase) => ({ phrase, language: 'en' as const, severity: 2 })),
   ...['আত্মহত্যা', 'মরে যেতে চাই', 'নিজেকে শেষ করে দেব', 'বাঁচতে ইচ্ছে করে না', 'নিজের ক্ষতি করব', 'মরে গেলেই ভালো'].map((phrase) => ({ phrase, language: 'bn' as const, severity: 3 })),
   ...['হতাশ', 'আর পারছি না', 'কেউ আমাকে মিস করবে না'].map((phrase) => ({ phrase, language: 'bn' as const, severity: 2 })),
+  // Added with the Bangla/Banglish review (docs/chatbot-perf.md) — also inserted on live databases by the
+  // 20261210120000_crisis_keywords_bn migration. A native speaker on the team should review these.
+  ...CRISIS_KEYWORDS_V2,
 ];
 
 // Placeholders: an admin must enter and verify the real numbers before launch.

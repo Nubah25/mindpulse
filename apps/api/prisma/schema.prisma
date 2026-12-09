@@ -205,6 +205,8 @@ model PatientProfile {
   timezone        String      @default("Asia/Dhaka")
   country         String      @default("BD")
   language        Language    @default(en)
+  /// Companion reply language: auto (follow how they write), bn or en.
+  replyLanguagePref String    @default("auto") @map("reply_language_pref")
   onboardedAt     DateTime?   @map("onboarded_at") // set when the short screening is done
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
@@ -469,6 +471,7 @@ model ChatMessage {
   role             ChatRole
   content          String // encrypted
   riskLevel        String?      @map("risk_level") // none | concern | crisis
+  language         String? // detected: bn | bn-latn | en | mixed (user messages)
   crisisFlag       Boolean      @default(false) @map("crisis_flag")
   safeboxItemShown SafeBoxKind? @map("safebox_item_shown")
   createdAt        DateTime     @default(now()) @map("created_at")

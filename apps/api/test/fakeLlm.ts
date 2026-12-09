@@ -3,7 +3,7 @@ import type { ChatTurn, Llm, RiskLevel, TurnAnalysis } from '../src/lib/llm';
 /** Deterministic stand-in for Gemini that records exactly what it was sent. */
 export class FakeLlm implements Llm {
   classifyCalls: string[] = [];
-  replyCalls: { system: string; history: ChatTurn[]; message: string }[] = [];
+  replyCalls: { system: string; history: ChatTurn[]; message: string; hint?: string }[] = [];
   classifier: RiskLevel | 'throw' = 'none';
   reply: string[] | 'throw' | 'throw-midway' = ['I hear you. ', 'That sounds really hard.'];
   analyzeCalls: { history: ChatTurn[]; message: string }[] = [];
@@ -17,14 +17,20 @@ export class FakeLlm implements Llm {
     return { ...this.analysis, risk: this.analysis.risk ?? (this.classifier === 'throw' ? undefined : this.classifier) };
   }
 
+  classifierDelayMs = 0;
+  classifierResolvedAt = 0;
+
   async classifyRisk(text: string): Promise<RiskLevel> {
     this.classifyCalls.push(text);
+    if (this.classifierDelayMs) await new Promise((r) => setTimeout(r, this.classifierDelayMs));
+    this.classifierResolvedAt = Date.now();
     if (this.classifier === 'throw') throw new Error('classifier down');
     return this.classifier;
   }
 
-  async *streamReply(system: string, history: ChatTurn[], message: string): AsyncIterable<string> {
-    this.replyCalls.push({ system, history, message });
+  async *streamReply(system: string, history: ChatTurn[], message: string, stats?: { model?: string }, hint?: string): AsyncIterable<string> {
+    if (stats) stats.model = 'fake';
+    this.replyCalls.push({ system, history, message, hint });
     if (this.reply === 'throw') throw new Error('llm down');
     if (this.reply === 'throw-midway') {
       yield 'Partial ';

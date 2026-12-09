@@ -3,6 +3,8 @@
  * (encrypted) so it carries across devices. The crisis pipeline runs on every
  * user message BEFORE any LLM reply is generated.
  */
+import { randomUUID } from 'crypto';
+import { waitUntil } from '@vercel/functions';
 import { Router, type Response } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { z } from 'zod';
@@ -11,10 +13,13 @@ import { prisma } from '../lib/prisma';
 import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth } from '../middleware/auth';
 import { decrypt, encrypt } from '../lib/crypto';
-import { assessText, FALLBACK_MESSAGE, SAFETY_MESSAGE } from '../lib/crisisPipeline';
+import { assessText, FALLBACK_MESSAGE, keywordAssessment, SAFETY_MESSAGE } from '../lib/crisisPipeline';
+import { normalizeUserText } from '../lib/normalize';
+import { detectLanguage, uiLang, type Lang } from '../lib/language';
 import { getLlm, prepareHistory, type ChatTurn, type RiskLevel, type TurnAnalysis } from '../lib/llm';
-import { companionSystem } from '../lib/companion';
+import { companionSystem, turnLanguageHint } from '../lib/companion';
 import { loadMemories, rememberFacts } from '../lib/companionMemory';
+import { chatTimer, type ReplyStats } from '../lib/timing';
 import { createSupportEvent, pushSupportBackup, type SupportEventDto } from '../lib/support';
 import { localParts } from '../lib/time';
 import { isLateNight } from '../scoring';
@@ -46,10 +51,9 @@ const LEGACY_CANNED = new Set([...Object.values(FALLBACK_MESSAGE), ...Object.val
 const SAFEBOX_PRIORITY: SafeBoxKind[] = ['photo', 'voice', 'note', 'playlist'];
 
 async function chatContext(userId: string) {
-  const profile = await prisma.patientProfile.findUnique({ where: { userId } });
-  const tz = profile?.timezone ?? 'Asia/Dhaka';
-  const local = localParts(tz);
-  const [risk, lastDaily, safeboxKinds] = await Promise.all([
+  // One parallel round trip instead of three sequential ones (each costs ~0.5 s from a serverless host).
+  const [profile, risk, lastDaily, safeboxKinds, memories] = await Promise.all([
+    prisma.patientProfile.findUnique({ where: { userId } }),
     prisma.dailyRiskIndex.findFirst({ where: { userId }, orderBy: { date: 'desc' }, select: { band: true, date: true } }),
     prisma.checkin.findFirst({
       where: { userId, kind: 'daily' },
@@ -57,7 +61,9 @@ async function chatContext(userId: string) {
       include: { answers: { include: { question: { select: { key: true } } } } },
     }),
     prisma.safeboxItemMeta.findMany({ where: { userId }, select: { kind: true }, distinct: ['kind'] }),
+    loadMemories(userId),
   ]);
+  const local = localParts(profile?.timezone ?? 'Asia/Dhaka');
   const mood = lastDaily?.answers.find((a) => a.question.key === 'mood')?.value;
   // Only use the risk band if it is recent (today or yesterday).
   const fresh = risk && Date.now() - risk.date.getTime() < 2 * 86_400_000;
@@ -68,7 +74,8 @@ async function chatContext(userId: string) {
     language: (profile?.language ?? 'en') as 'en' | 'bn',
     localHour: local.hour,
     safeboxKinds: new Set(safeboxKinds.map((k) => k.kind)),
-    memories: (await loadMemories(userId)).map(({ key, fact }) => ({ key, fact })),
+    memories: memories.map(({ key, fact }) => ({ key, fact })),
+    replyLanguagePref: profile?.replyLanguagePref ?? 'auto',
   };
 }
 
@@ -134,70 +141,201 @@ chatRouter.post(
   asyncHandler(async (req, res) => {
     const userId = req.user!.id;
     const conv = await ownConversation(z.string().uuid().parse(req.params.id), userId);
-    const { content } = z.object({ content: z.string().trim().min(1).max(4000) }).parse(req.body);
+    const { content } = z.object({ content: z.string().transform(normalizeUserText).pipe(z.string().min(1).max(4000)) }).parse(req.body);
+    const lang: Lang = detectLanguage(content);
     const wantsStream = (req.header('accept') ?? '').includes('text/event-stream');
+    const timer = chatTimer('message');
+    res.on('close', () => { timer.mark('response_closed'); timer.log(); });
 
-    // Safety check, context, and (in parallel) what the person seems to feel and need.
-    const historyRows = await recentTurns(conv.id);
-    const [ctx, analysis] = await Promise.all([chatContext(userId), analyse(historyRows, content)]);
-    // Keywords always run; the analysis's risk verdict replaces a separate classifier call when present.
-    const assessment = await assessText(content, analysis?.risk);
-    const sb = safeboxSuggestion(assessment.level, ctx.band, ctx.localHour, ctx.safeboxKinds);
-    const crisis = assessment.level === 'crisis';
-
-    // Save the user's message and any support event together.
-    let supportEvent: SupportEventDto | null = null;
-    const userMsg = await prisma.$transaction(async (tx) => {
-      const m = await tx.chatMessage.create({
-        data: {
-          conversationId: conv.id, role: 'user', content: encrypt(content),
-          riskLevel: assessment.level, crisisFlag: crisis, safeboxItemShown: sb?.kind ?? null,
-        },
-      });
-      if (crisis) {
-        supportEvent = await createSupportEvent(tx, userId, { level: 'emergency', trigger: 'crisis_words' }, { source: 'chat', messageId: m.id });
-        await tx.moderationFlag.create({ data: { userId, sourceType: 'chat', sourceId: m.id, reason: 'crisis' } });
-      } else if (sb) {
-        supportEvent = await createSupportEvent(
-          tx, userId,
-          { level: 'comfort', trigger: sb.lateNight ? 'late_night_distress' : assessment.level === 'concern' ? 'crisis_words' : 'high_daily_risk' },
-          { source: 'chat', messageId: m.id },
-        );
-      }
-      await tx.chatConversation.update({ where: { id: conv.id }, data: { updatedAt: new Date() } });
-      return m;
-    });
-    pushSupportBackup(userId, supportEvent);
-
-    const support = crisis || sb ? await emergencyPayload(userId) : null;
-    const meta = {
-      userMessage: messageDto(userMsg),
-      riskLevel: assessment.level,
-      supportEvent,
-      safeboxSuggestion: sb ? { kind: sb.kind } : null,
-      support,
-    };
-
-    // Crisis: never call the LLM for a reply — return the fixed safety message.
-    if (crisis) {
-      const reply = await saveAssistant(conv.id, SAFETY_MESSAGE[ctx.language], 'safety');
-      return respond(res, wantsStream, meta, reply, { fallback: false, safety: true });
+    // 1. Keywords — in memory, a few ms. A crisis word answers at once: no model call at all.
+    const keyword = await keywordAssessment(content);
+    timer.mark('keyword_check_done');
+    if (keyword.level === 'crisis') {
+      const ctx = await chatContext(userId);
+      timer.mark('db_context_loaded');
+      timer.set({ language: lang, risk: 'crisis', via: 'keywords' });
+      return crisisResponse(res, wantsStream, { userId, convId: conv.id, content, lang, ctx });
     }
 
-    // Personal facts they shared (not in a crisis) are remembered for later conversations.
-    if (analysis?.memories.length) await rememberFacts(userId, analysis.memories).catch((e) => console.warn('memory save failed', (e as Error).message));
+    // 2. Context, in one parallel round.
+    const [historyRows, ctx] = await Promise.all([recentTurns(conv.id), chatContext(userId)]);
+    timer.mark('db_context_loaded');
+    timer.set({ history_messages: historyRows.length });
 
-    if (wantsStream) startSse(res, meta);
-    const { text, fallback } = await generateReply(res, wantsStream, ctx, analysis, historyRows, content);
-    if (fallback) meta.support ??= await emergencyPayload(userId);
-    const reply = await saveAssistant(conv.id, text, fallback ? 'fallback' : null);
+    // 3. The classifier and the reply start together; the reply is held back (gated) until the classifier
+    //    clears it. Memory extraction runs alongside and never delays the reply.
+    const verdict = classify(content);
+    const reply = startGatedReply(ctx, historyRows, content, lang, timer);
+    const memoryP = mightShareSomethingAboutThemselves(content) ? analyse(historyRows, content) : Promise.resolve(null);
+    const first = await verdict.first;
+    timer.mark('classifier_done');
+    const assessment = await assessText(content, first); // keywords + classifier (timeout/error → concern)
+    timer.set({ risk: assessment.level, classifier: first ?? 'unavailable' });
+    if (assessment.level === 'crisis') {
+      reply.cancel(); // throw the held-back reply away — the person only ever sees the safety message
+      return crisisResponse(res, wantsStream, { userId, convId: conv.id, content, lang, ctx });
+    }
+
+    // 4. Cleared: save the message (and any comfort support event) while the reply streams.
+    const sb = safeboxSuggestion(assessment.level, ctx.band, ctx.localHour, ctx.safeboxKinds);
+    const userMsgId = randomUUID();
+    const createdAt = new Date();
+    const writes = prisma.$transaction(async (tx) => {
+      const m = await tx.chatMessage.create({
+        data: { id: userMsgId, createdAt, conversationId: conv.id, role: 'user', content: encrypt(content), language: lang, riskLevel: assessment.level, crisisFlag: false, safeboxItemShown: sb?.kind ?? null },
+      });
+      const ev = sb
+        ? await createSupportEvent(tx, userId, { level: 'comfort', trigger: sb.lateNight ? 'late_night_distress' : assessment.level === 'concern' ? 'crisis_words' : 'high_daily_risk' }, { source: 'chat', messageId: m.id })
+        : null;
+      await tx.chatConversation.update({ where: { id: conv.id }, data: { updatedAt: new Date() } });
+      return { m, ev };
+    });
+    const supportP = sb ? emergencyPayload(userId) : Promise.resolve(null);
+    const userMessage = { id: userMsgId, role: 'user', content, createdAt, crisisFlag: false, safeboxItemShown: sb?.kind ?? null };
+    const meta = { userMessage, riskLevel: assessment.level as RiskLevel, supportEvent: null as SupportEventDto | null, safeboxSuggestion: sb ? { kind: sb.kind } : null, support: null as Awaited<ReturnType<typeof emergencyPayload>> | null };
+
+    let sentAny = false;
     if (wantsStream) {
-      sse(res, 'done', { assistantMessage: reply, fallback, support: meta.support });
+      startSse(res, meta);
+      reply.release((chunk) => {
+        sentAny = true;
+        sse(res, 'delta', { text: chunk });
+        timer.mark('first_byte_sent_to_client');
+      });
+    }
+    let { text, fallback } = await reply.done;
+    if (fallback) {
+      text = FALLBACK_MESSAGE[ctx.replyLanguagePref === 'en' ? 'en' : ctx.replyLanguagePref === 'bn' ? 'bn' : uiLang(lang)];
+      if (wantsStream) sse(res, sentAny ? 'reset' : 'delta', { text });
+    }
+    timer.set({ model: reply.stats.model ?? null, input_tokens: reply.stats.inputTokens ?? null, output_tokens: reply.stats.outputTokens ?? null, fallback, language: lang, reply_language: reply.hint.replace('Reply language for this turn: ', '').split(/[.(—]/)[0].trim() });
+
+    const { ev } = await writes;
+    meta.supportEvent = ev;
+    pushSupportBackup(userId, ev);
+    meta.support = await supportP;
+    if (fallback) meta.support ??= await emergencyPayload(userId);
+
+    // Safety net: if the classifier timed out (treated as concern) but then says crisis, still open
+    // Emergency Support — an emergency event shows it on Today and pushes it to their phone.
+    const late = await verdict.late;
+    if (first === undefined && late === 'crisis') {
+      meta.riskLevel = 'crisis';
+      meta.supportEvent = await prisma.$transaction(async (tx) => {
+        await tx.moderationFlag.create({ data: { userId, sourceType: 'chat', sourceId: userMsgId, reason: 'crisis' } });
+        return createSupportEvent(tx, userId, { level: 'emergency', trigger: 'crisis_words' }, { source: 'chat', messageId: userMsgId, late: true });
+      });
+      pushSupportBackup(userId, meta.supportEvent);
+      meta.support = await emergencyPayload(userId);
+    }
+
+    // Preferences they shared are remembered for later conversations — after the response, never delaying it.
+    // waitUntil keeps a serverless function alive until this finishes (a plain promise elsewhere).
+    waitUntil(
+      memoryP
+        .then((memory) => (memory?.memories.length ? rememberFacts(userId, memory.memories) : undefined))
+        .catch((e) => console.warn('memory save failed', (e as Error).message)),
+    );
+
+    const saved = await saveAssistant(conv.id, text, fallback ? 'fallback' : null);
+    if (wantsStream) {
+      sse(res, 'done', { assistantMessage: saved, fallback, support: meta.support, supportEvent: meta.supportEvent, riskLevel: meta.riskLevel });
       return res.end();
     }
-    return respond(res, false, meta, reply, { fallback, safety: false });
+    return res.status(201).json({ ...meta, userMessage: { ...userMessage, createdAt: createdAt.toISOString() }, assistantMessage: saved, fallback, safety: false });
   }),
 );
+
+/** Crisis: save the message with its emergency event and moderation flag FIRST, then send only the safety message. */
+async function crisisResponse(res: Response, wantsStream: boolean, a: { userId: string; convId: string; content: string; lang: Lang; ctx: Awaited<ReturnType<typeof chatContext>> }) {
+  const { userMsg, supportEvent } = await prisma.$transaction(async (tx) => {
+    const m = await tx.chatMessage.create({
+      data: { conversationId: a.convId, role: 'user', content: encrypt(a.content), language: a.lang, riskLevel: 'crisis', crisisFlag: true },
+    });
+    const ev = await createSupportEvent(tx, a.userId, { level: 'emergency', trigger: 'crisis_words' }, { source: 'chat', messageId: m.id });
+    await tx.moderationFlag.create({ data: { userId: a.userId, sourceType: 'chat', sourceId: m.id, reason: 'crisis' } });
+    await tx.chatConversation.update({ where: { id: a.convId }, data: { updatedAt: new Date() } });
+    return { userMsg: m, supportEvent: ev };
+  });
+  pushSupportBackup(a.userId, supportEvent);
+  const sb = safeboxSuggestion('crisis', a.ctx.band, a.ctx.localHour, a.ctx.safeboxKinds);
+  const meta = { userMessage: messageDto(userMsg), riskLevel: 'crisis', supportEvent, safeboxSuggestion: sb ? { kind: sb.kind } : null, support: await emergencyPayload(a.userId) };
+  const reply = await saveAssistant(a.convId, SAFETY_MESSAGE[a.ctx.replyLanguagePref === 'en' ? 'en' : a.ctx.replyLanguagePref === 'bn' ? 'bn' : uiLang(a.lang)], 'safety');
+  return respond(res, wantsStream, meta, reply, { fallback: false, safety: true });
+}
+
+/** Max time the reply waits for the classifier; a timeout counts as concern (support offered). */
+const CLASSIFIER_TIMEOUT_MS = Number(process.env.CLASSIFIER_TIMEOUT_MS ?? 4000);
+
+/**
+ * The model's risk verdict. `first` resolves within CLASSIFIER_TIMEOUT_MS (undefined on timeout or error →
+ * the pipeline treats it as concern; null when no model is configured → keywords decide). `late` is the
+ * eventual answer (bounded), used to catch a crisis the timeout let through.
+ */
+function classify(content: string): { first: Promise<RiskLevel | null | undefined>; late: Promise<RiskLevel | null | undefined> } {
+  const llm = getLlm();
+  if (!llm) return { first: Promise.resolve(null), late: Promise.resolve(null) };
+  const call = llm.classifyRisk(content).catch((e) => {
+    console.warn('crisis classifier failed', (e as Error).message);
+    return undefined;
+  });
+  const timeout = <T>(ms: number, v: T) => new Promise<T>((r) => setTimeout(() => r(v), ms));
+  return { first: Promise.race([call, timeout(CLASSIFIER_TIMEOUT_MS, undefined)]), late: Promise.race([call, timeout(15_000, undefined)]) };
+}
+
+/**
+ * Starts generating the reply immediately but holds every word back until release() — the safety gate:
+ * nothing reaches the person before the crisis check has cleared the message.
+ */
+function startGatedReply(ctx: Awaited<ReturnType<typeof chatContext>>, history: Awaited<ReturnType<typeof recentTurns>>, message: string, lang: Lang, timer: ReturnType<typeof chatTimer>) {
+  const llm = getLlm();
+  const chunks: string[] = [];
+  const out: { send: ((c: string) => void) | null } = { send: null };
+  let cancelled = false;
+  const stats: ReplyStats = {};
+  const recentLangs = [...history.filter((t) => t.role === 'user').map((t) => t.language ?? detectLanguage(t.content)).slice(-2), lang];
+  const hint = turnLanguageHint(ctx.replyLanguagePref, recentLangs, (message.match(/[\p{L}\p{M}]+/gu) ?? []).length);
+  const done = (async () => {
+    if (!llm) return { text: '', fallback: true };
+    try {
+      timer.mark('gemini_request_sent');
+      const system = companionSystem({ ...ctx, continuing: history.length > 0 }, null);
+      for await (const chunk of llm.streamReply(system, prepareHistory(history.map(({ role, content }) => ({ role, content }))), message, stats, hint)) {
+        if (cancelled) break;
+        timer.mark('gemini_first_token');
+        chunks.push(chunk);
+        out.send?.(chunk);
+      }
+      timer.mark('gemini_done');
+      const text = chunks.join('').trim();
+      return { text, fallback: cancelled || !text };
+    } catch (e) {
+      console.warn('LLM reply failed', (e as Error).message);
+      return { text: '', fallback: true };
+    }
+  })();
+  return {
+    done,
+    stats,
+    hint,
+    cancel() {
+      cancelled = true;
+    },
+    /** Sends what's been held back so far, then every new chunk as it arrives. */
+    release(fn: (c: string) => void) {
+      for (const c of chunks) fn(c);
+      out.send = fn;
+    },
+  };
+}
+
+/**
+ * Memory extraction costs a model call, so it only runs when the message looks like it shares something
+ * lasting about the person (what helps them, likes, routines, faith) — in English, Bangla or Banglish.
+ */
+export function mightShareSomethingAboutThemselves(text: string) {
+  return /\b(i (usually|always|often|love|like|enjoy|prefer|pray)|helps? me|works for me|my (favou?rite|routine|hobby)|i go to|i play|i listen|calms? me|music|song|gym|pray|namaz|salah|dua)\b|valo lage|bhalo lage|pochondo|pochhondo|shuni|gaan|namaj|ভালো লাগে|পছন্দ|শুনি|গান|নামাজ|দোয়া|সাহায্য করে|শান্ত/i.test(text);
+}
 
 /**
  * "Try again" after a reply failed: regenerates the reply to the person's last message without
@@ -220,7 +358,7 @@ chatRouter.post(
     const wantsStream = (req.header('accept') ?? '').includes('text/event-stream');
     const meta = { userMessage: messageDto(prev), riskLevel: prev.riskLevel, supportEvent: null, safeboxSuggestion: null, support: null as Awaited<ReturnType<typeof emergencyPayload>> | null };
     if (wantsStream) startSse(res, meta);
-    const { text, fallback } = await generateReply(res, wantsStream, ctx, analysis, historyRows, content);
+    const { text, fallback } = await generateReply(res, wantsStream, ctx, analysis, historyRows, content, chatTimer('retry'));
     if (fallback) meta.support = await emergencyPayload(userId);
     const reply = await saveAssistant(conv.id, text, fallback ? 'fallback' : null);
     if (wantsStream) {
@@ -240,7 +378,7 @@ async function recentTurns(conversationId: string) {
   });
   return rows
     .reverse()
-    .map((m) => ({ id: m.id, role: m.role as 'user' | 'assistant', content: decrypt(m.content), riskLevel: m.riskLevel }))
+    .map((m) => ({ id: m.id, role: m.role as 'user' | 'assistant', content: decrypt(m.content), riskLevel: m.riskLevel, language: (m.language ?? null) as Lang | null }))
     .filter((m) => !(m.role === 'assistant' && (NOT_A_REPLY.has(m.riskLevel ?? '') || LEGACY_CANNED.has(m.content))));
 }
 
@@ -263,18 +401,30 @@ async function analyse(history: ChatTurn[], message: string): Promise<TurnAnalys
 /** Streams (or collects) the companion's reply; falls back to a kind fixed message if the model fails. */
 async function generateReply(
   res: Response, wantsStream: boolean, ctx: Awaited<ReturnType<typeof chatContext>>, analysis: TurnAnalysis | null,
-  history: { role: 'user' | 'assistant'; content: string }[], message: string,
+  history: { role: 'user' | 'assistant'; content: string; language?: Lang | null }[], message: string, timer: ReturnType<typeof chatTimer>,
+  lang: Lang = detectLanguage(message),
 ) {
+  // Language for this reply: the person's setting, else how they've been writing (last 3 messages).
+  const recentLangs = [...history.filter((t) => t.role === 'user').map((t) => t.language ?? detectLanguage(t.content)).slice(-2), lang];
+  const hint = turnLanguageHint(ctx.replyLanguagePref, recentLangs, (message.match(/[\p{L}\p{M}]+/gu) ?? []).length);
+  timer.set({ language: lang, reply_language: hint.replace('Reply language for this turn: ', '').split(/[.(—]/)[0].trim() });
   const llm = getLlm();
   let text = '';
   let fallback = !llm;
+  const stats: ReplyStats = {};
   if (llm) {
     try {
       const system = companionSystem({ ...ctx, continuing: history.length > 0 }, analysis);
-      for await (const chunk of llm.streamReply(system, prepareHistory(history.map(({ role, content }) => ({ role, content }))), message)) {
+      timer.mark('gemini_request_sent');
+      for await (const chunk of llm.streamReply(system, prepareHistory(history.map(({ role, content }) => ({ role, content }))), message, stats, hint)) {
+        timer.mark('gemini_first_token');
         text += chunk;
-        if (wantsStream) sse(res, 'delta', { text: chunk });
+        if (wantsStream) {
+          sse(res, 'delta', { text: chunk });
+          timer.mark('first_byte_sent_to_client');
+        }
       }
+      timer.mark('gemini_done');
       if (!text.trim()) fallback = true;
     } catch (e) {
       console.warn('LLM reply failed', (e as Error).message);
@@ -283,10 +433,10 @@ async function generateReply(
   }
   if (fallback) {
     // Kind fallback + support options; never fail silently. The client offers "Try again".
-    const lang = analysis?.language === 'bn' ? 'bn' : analysis ? 'en' : ctx.language;
-    text = FALLBACK_MESSAGE[lang];
+    text = FALLBACK_MESSAGE[ctx.replyLanguagePref === 'en' ? 'en' : ctx.replyLanguagePref === 'bn' ? 'bn' : uiLang(lang)];
     if (wantsStream) sse(res, 'reset', { text });
   }
+  timer.set({ model: stats.model ?? null, input_tokens: stats.inputTokens ?? null, output_tokens: stats.outputTokens ?? null, fallback });
   return { text: text.trim(), fallback };
 }
 
@@ -326,9 +476,12 @@ async function saveAssistant(conversationId: string, text: string, kind: 'safety
 }
 
 function startSse(res: Response, meta: unknown) {
-  res.status(200).set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   res.flushHeaders();
   sse(res, 'meta', meta);
+  // Heartbeat: an SSE comment every 15 s keeps proxies and mobile networks from closing a quiet stream.
+  const beat = setInterval(() => res.write(': ping\n\n'), 15_000);
+  res.on('close', () => clearInterval(beat));
 }
 
 function sse(res: Response, event: string, data: unknown) {

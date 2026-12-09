@@ -111,7 +111,9 @@ describe('chat: crisis pipeline (runs before the LLM)', () => {
     llm.classifier = 'crisis';
     const res = await send(p.auth, p.convId, 'I have been giving my things away and saying goodbye');
     expect(res.body.riskLevel).toBe('crisis');
-    expect(llm.replyCalls).toHaveLength(0);
+    // The reply was started in parallel but held back and thrown away: only the safety message is shown.
+    expect(res.body.safety).toBe(true);
+    expect(res.body.assistantMessage.content).not.toContain('I hear you');
   });
 
   it('Bangla crisis words get the Bangla safety message', async () => {
@@ -126,8 +128,9 @@ describe('chat: crisis pipeline (runs before the LLM)', () => {
     llm.classifier = 'throw';
     const res = await send(p.auth, p.convId, 'thinking about suicide');
     expect(res.body.riskLevel).toBe('crisis');
+    // A classifier failure never reads as "safe": it counts as concern (support offered), and the reply still comes.
     const ok = await send(p.auth, p.convId, 'had a fine lunch');
-    expect(ok.body.riskLevel).toBe('none');
+    expect(ok.body.riskLevel).toBe('concern');
     expect(ok.body.assistantMessage.content).toBe('I hear you. That sounds really hard.');
   });
 });

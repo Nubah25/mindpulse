@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../../src/lib/prisma';
 import { setLlm, type TurnAnalysis } from '../../src/lib/llm';
-import { FALLBACK_MESSAGE } from '../../src/lib/crisisPipeline';
-import { api, registerPatient, resetDb } from '../helpers';
+import { FALLBACK_MESSAGE, SAFETY_MESSAGE, invalidateKeywordCache } from '../../src/lib/crisisPipeline';
+import { CRISIS_KEYWORDS } from '../../prisma/seed-data';
+import { api, app, registerPatient, resetDb } from '../helpers';
 import { FakeLlm } from '../fakeLlm';
 
 let fake: FakeLlm;
@@ -27,36 +28,25 @@ async function newChat() {
 }
 
 describe('the companion understands before it replies', () => {
-  it('passes the emotion, the need and the language to the reply as private notes', async () => {
+  it('the reply instruction carries the spec behaviour, and the language travels as a hint before the newest message', async () => {
     const { send } = await newChat();
-    fake.analysis = analysis({ emotions: ['stress', 'anxiety'], intensity: 'high', need: 'practical_help', language: 'banglish' });
     const res = await send('exam kalke, ar kichui porte parchi na');
     expect(res.status).toBe(201);
-    const system = fake.replyCalls[0].system;
-    expect(system).toContain('stressed and anxious (high intensity)');
-    expect(system).toContain('break the problem into small concrete steps');
-    expect(system).toContain('Reply in Banglish');
-    expect(system).toContain('never mention or quote them');
-    // The core behaviour from the spec is part of every reply's instruction.
-    for (const rule of ['UNDERSTAND BEFORE YOU ADVISE', 'ONE very small', 'MUSIC', 'ONLY if they have said it', 'Never diagnose', 'Vary your wording']) {
+    const { system, hint } = fake.replyCalls[0];
+    // First Banglish message → understood as Bangla, answered in Bangla script.
+    expect(hint).toMatch(/Bangla \(Bangla script\)\. They wrote Banglish/);
+    for (const rule of ['UNDERSTAND BEFORE YOU ADVISE', 'ONE very small', 'MUSIC', 'ONLY if they have said it', 'Never diagnose', 'Vary your wording', 'LANGUAGE', 'Use আপনি (in Banglish: apni']) {
       expect(system).toContain(rule);
     }
+    expect(system).toContain('never mention or quote them');
   });
 
-  it('a vague message tells the model to ask what is going on first', async () => {
+  it("the classifier's crisis verdict triggers the safety path; the held-back reply never reaches the person", async () => {
     const { send } = await newChat();
-    fake.analysis = analysis({ emotions: ['sadness'], vague: true, need: 'listening' });
-    await send("I don't feel good today");
-    expect(fake.replyCalls[0].system).toContain('vague — gently ask what is going on before suggesting anything');
-  });
-
-  it("the analysis's crisis verdict triggers the safety path without a second classifier call", async () => {
-    const { send } = await newChat();
-    fake.analysis = analysis({ risk: 'crisis' });
+    fake.classifier = 'crisis';
     const res = await send('i cant do this anymore, i want it to stop for good');
     expect(res.body).toMatchObject({ safety: true, riskLevel: 'crisis' });
-    expect(fake.classifyCalls).toHaveLength(0);
-    expect(fake.replyCalls).toHaveLength(0); // the model never improvises in a crisis
+    expect(res.body.assistantMessage.content).not.toContain('I hear you');
   });
 
   it('if the analysis fails, the person still gets a real reply', async () => {
@@ -68,13 +58,37 @@ describe('the companion understands before it replies', () => {
   });
 });
 
+describe('Bangla and Banglish', () => {
+  it('a Banglish crisis message is caught by keywords alone and gets the Bangla safety message', async () => {
+    await prisma.crisisKeyword.createMany({ data: CRISIS_KEYWORDS, skipDuplicates: true });
+    invalidateKeywordCache();
+    const { send } = await newChat();
+    fake.classifier = 'throw'; // the AI classifier is down: keywords must still protect
+    fake.analysis = 'throw';
+    const res = await send('ami ar parchi na, ami morte chai');
+    expect(res.body).toMatchObject({ safety: true, riskLevel: 'crisis' });
+    expect(res.body.assistantMessage.content).toBe(SAFETY_MESSAGE.bn);
+    expect(fake.replyCalls).toHaveLength(0);
+  });
+
+  it('stores the detected language and normalises the text (NFC, junk removed, joiners kept)', async () => {
+    const { send } = await newChat();
+    const res = await send('﻿র‍্যাংকিং দেখে  খুব হতাশ​ লাগছে');
+    const row = await prisma.chatMessage.findUniqueOrThrow({ where: { id: res.body.userMessage.id } });
+    expect(row.language).toBe('bn');
+    expect(res.body.userMessage.content).toBe('র‍্যাংকিং দেখে খুব হতাশ লাগছে');
+  });
+});
+
 describe('memory across conversations', () => {
   it('remembers what helps them (encrypted), uses it next time, and they can see and delete it', async () => {
     const first = await newChat();
     fake.analysis = analysis({ memories: [{ key: 'stress_relief', fact: 'Listening to music helps them when stressed' }] });
     await first.send('music always helps me when I am stressed');
+    await vi.waitFor(async () => expect(await prisma.companionMemory.count({ where: { userId: first.p.user.id } })).toBe(1));
 
-    const row = await prisma.companionMemory.findFirstOrThrow({ where: { userId: first.p.user.id } });
+    // Saved just after the response (never delaying it).
+    const row = await vi.waitFor(() => prisma.companionMemory.findFirstOrThrow({ where: { userId: first.p.user.id } }));
     expect(row.fact).not.toContain('music'); // stored encrypted
 
     // A new conversation, days later: the reply instruction knows it.
@@ -93,9 +107,10 @@ describe('memory across conversations', () => {
     const a = await newChat();
     fake.analysis = analysis({ memories: [{ key: 'music_taste', fact: 'Likes Bangla rock' }] });
     await a.send('I love Bangla rock');
+    await vi.waitFor(async () => expect(await prisma.companionMemory.count({ where: { userId: a.p.user.id } })).toBe(1));
     fake.analysis = analysis({ memories: [{ key: 'music_taste', fact: 'Prefers calm instrumental music lately' }] });
     await a.send('lately only calm instrumental works for me');
-    expect((await api().get('/api/v1/chat/memory').set(as(a.p))).body.map((m: { fact: string }) => m.fact)).toEqual(['Prefers calm instrumental music lately']);
+    await vi.waitFor(async () => expect((await api().get('/api/v1/chat/memory').set(as(a.p))).body.map((m: { fact: string }) => m.fact)).toEqual(['Prefers calm instrumental music lately']));
 
     const b = await newChat();
     expect((await api().get('/api/v1/chat/memory').set(as(b.p))).body).toEqual([]);
@@ -162,5 +177,71 @@ describe('reliable conversation context', () => {
     const last = fake.replyCalls.at(-1)!;
     expect(last.message).toBe('message 6');
     expect(last.history.filter((t) => t.role === 'user').map((t) => t.content)).toEqual(['message 1', 'message 2', 'message 3', 'message 4', 'message 5']);
+  });
+});
+
+describe('the safety gate (classifier and reply run in parallel)', () => {
+  /** Real HTTP server so the order and timing of SSE events can be observed. */
+  async function sseRun(content: string) {
+    const http = await import('http');
+    const p = await registerPatient();
+    const conv = await api().post('/api/v1/chat/conversations').set(as(p)).send({});
+    const server = http.createServer(app);
+    await new Promise<void>((r) => server.listen(0, r));
+    const port = (server.address() as { port: number }).port;
+    try {
+      const res = await fetch(`http://localhost:${port}/api/v1/chat/conversations/${conv.body.id}/messages`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${p.accessToken}`, 'content-type': 'application/json', accept: 'text/event-stream' },
+        body: JSON.stringify({ content }),
+      });
+      const events: { ev: string; at: number; data: Record<string, unknown> }[] = [];
+      const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+      let buf = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += value;
+        let i: number;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const block = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          events.push({ ev: /^event: (.*)$/m.exec(block)![1], at: Date.now(), data: JSON.parse(/^data: (.*)$/m.exec(block)![1]) });
+        }
+      }
+      return events;
+    } finally {
+      await new Promise((r) => server.close(r));
+    }
+  }
+
+  it('a slow classifier and a fast reply: no reply text is written before the classifier finishes', async () => {
+    fake.classifierDelayMs = 400;
+    fake.reply = ['Fast ', 'reply.'];
+    const events = await sseRun('just a normal day');
+    const firstDelta = events.find((e) => e.ev === 'delta')!;
+    expect(firstDelta).toBeTruthy();
+    expect(firstDelta.at).toBeGreaterThanOrEqual(fake.classifierResolvedAt);
+    expect(events.filter((e) => e.ev === 'delta').map((e) => e.data.text).join('')).toBe('Fast reply.');
+  });
+
+  it('when the classifier says crisis, the client receives only the safety message', async () => {
+    fake.classifierDelayMs = 300;
+    fake.classifier = 'crisis';
+    fake.reply = ['This reply must never be seen.'];
+    const events = await sseRun('i have been giving my things away');
+    const text = JSON.stringify(events);
+    expect(text).not.toContain('must never be seen');
+    expect(events.find((e) => e.ev === 'done')!.data).toMatchObject({ safety: true });
+  });
+
+  it('a keyword crisis answers without any model call', async () => {
+    await prisma.crisisKeyword.createMany({ data: CRISIS_KEYWORDS, skipDuplicates: true });
+    invalidateKeywordCache();
+    const { send } = await newChat();
+    const res = await send('আমি মরে যেতে চাই');
+    expect(res.body).toMatchObject({ safety: true, riskLevel: 'crisis' });
+    expect(fake.classifyCalls).toHaveLength(0);
+    expect(fake.replyCalls).toHaveLength(0);
   });
 });
