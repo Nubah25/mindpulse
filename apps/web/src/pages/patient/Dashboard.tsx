@@ -73,6 +73,16 @@ export function Dashboard() {
               {doneToday ? t('dashboard.again') : t('dashboard.start')}
             </Link>
           </Card>
+          <Card className="flex items-center gap-3 !p-5">
+            <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sage-50 text-xl dark:bg-sage-900">🎵</span>
+            <div className="flex-1">
+              <h2 className="font-semibold">{t('music.dashboard.title')}</h2>
+              <p className="mt-0.5 text-sm text-ink-500 dark:text-sand-200">{t('music.dashboard.body')}</p>
+            </div>
+            <Link to="/app/music" className="inline-flex min-h-11 items-center rounded-full bg-sage-100 px-5 font-medium text-sage-900 hover:bg-sage-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-300 dark:bg-sage-900 dark:text-sage-100">
+              {t('music.dashboard.cta')}
+            </Link>
+          </Card>
           {monthly.data?.due && (
             <Card className="flex items-center gap-3 !p-5 ring-2 !ring-sage-300">
               <div className="flex-1">

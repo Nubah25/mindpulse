@@ -58,6 +58,35 @@ describe('the companion understands before it replies', () => {
   });
 });
 
+describe('music card', () => {
+  it('appears when they ask for music or say yes to an offer, with a mood from what they said; never on risky turns', async () => {
+    const { send } = await newChat();
+    expect((await send('had a long day')).body.musicMood).toBeNull();
+    expect((await send('i feel so lonely, can you play some music?')).body.musicMood).toBe('low');
+
+    const b = await newChat();
+    fake.reply = ['Would some calm music help right now?'];
+    await b.send('exam niye onek tension');
+    fake.reply = ['Here is something calm.'];
+    expect((await b.send('yes please')).body.musicMood).toBe('anxious');
+
+    const c = await newChat();
+    fake.classifier = 'concern';
+    expect((await c.send('nothing matters, play a song')).body.musicMood).toBeNull();
+    fake.classifier = 'none';
+    fake.reply = 'throw';
+    expect((await c.send('play a song')).body.musicMood).toBeNull(); // no card on a failed reply
+  });
+
+  it('never with the safety message', async () => {
+    const { send } = await newChat();
+    fake.classifier = 'crisis';
+    const res = await send('play me a song, i want it all to end');
+    expect(res.body.safety).toBe(true);
+    expect(res.body.musicMood ?? null).toBeNull();
+  });
+});
+
 describe('Bangla and Banglish', () => {
   it('a Banglish crisis message is caught by keywords alone and gets the Bangla safety message', async () => {
     await prisma.crisisKeyword.createMany({ data: CRISIS_KEYWORDS, skipDuplicates: true });

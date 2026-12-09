@@ -1,0 +1,85 @@
+/**
+ * Jamendo (https://developer.jamendo.com/v3.0) — free, full-length Creative Commons music.
+ * Only metadata passes through the API; audio streams straight from Jamendo to the person's device.
+ * Without JAMENDO_CLIENT_ID (or when Jamendo is slow or down) callers fall back to the bundled tracks.
+ */
+import type { MusicMood } from '@prisma/client';
+import type { CatalogueTrack } from './music';
+
+const BASE = 'https://api.jamendo.com/v3.0/tracks/';
+const TIMEOUT_MS = 3_000;
+const TTL_MS = 60 * 60 * 1000;
+const cache = new Map<string, { at: number; tracks: CatalogueTrack[] }>();
+
+export const jamendoEnabled = () => !!process.env.JAMENDO_CLIENT_ID;
+
+interface JamendoTrack {
+  id: string;
+  name: string;
+  artist_name: string;
+  duration: number;
+  image?: string;
+  album_image?: string;
+  audio: string;
+  shareurl?: string;
+  license_ccurl?: string;
+  musicinfo?: { vocalinstrumental?: string };
+}
+
+/** "http://creativecommons.org/licenses/by-nc-sa/3.0/" → "CC BY-NC-SA 3.0". */
+export function licenceName(url: string | undefined): string | null {
+  const m = url?.match(/licenses\/([a-z-]+)\/([\d.]+)/i);
+  return m ? `CC ${m[1].toUpperCase()} ${m[2]}` : null;
+}
+
+/** Only plain web links are kept (never javascript:, data: or other schemes). */
+const httpUrl = (u: string | undefined | null) => (u && /^https?:\/\/[^\s]+$/i.test(u) ? u.slice(0, 1000) : null);
+
+function toTrack(t: JamendoTrack, mood: MusicMood | null, energy: number): CatalogueTrack {
+  return {
+    source: 'jamendo',
+    externalId: String(t.id),
+    title: t.name.slice(0, 200),
+    artist: t.artist_name.slice(0, 200),
+    durationSec: Number.isFinite(t.duration) ? Math.round(t.duration) : null,
+    artworkUrl: httpUrl(t.image) ?? httpUrl(t.album_image),
+    streamUrl: httpUrl(t.audio),
+    licence: licenceName(t.license_ccurl),
+    pageUrl: httpUrl(t.shareurl),
+    moodTags: mood ? [mood] : [],
+    energy,
+    instrumental: t.musicinfo?.vocalinstrumental === 'instrumental',
+  };
+}
+
+async function query(params: Record<string, string>, mood: MusicMood | null, energy: number): Promise<CatalogueTrack[]> {
+  const id = process.env.JAMENDO_CLIENT_ID;
+  if (!id) throw new Error('JAMENDO_CLIENT_ID is not set');
+  const key = JSON.stringify([params, mood, energy]);
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.tracks;
+  const qs = new URLSearchParams({ client_id: id, format: 'json', audioformat: 'mp32', include: 'musicinfo', imagesize: '200', ...params });
+  const res = await fetch(`${BASE}?${qs}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (!res.ok) throw new Error(`Jamendo ${res.status}`);
+  const body = (await res.json()) as { headers?: { status?: string; error_message?: string }; results?: JamendoTrack[] };
+  if (body.headers?.status && body.headers.status !== 'success') throw new Error(`Jamendo: ${body.headers.error_message ?? body.headers.status}`);
+  const tracks = (body.results ?? []).map((t) => toTrack(t, mood, energy)).filter((t) => t.streamUrl);
+  cache.set(key, { at: Date.now(), tracks });
+  if (cache.size > 500) cache.delete(cache.keys().next().value!);
+  return tracks;
+}
+
+/** Tracks for one stage of a mood's path (tags are OR-ed). */
+export function moodTracks(mood: MusicMood, tags: string[], energy: number, instrumental: boolean, limit: number) {
+  return query(
+    { fuzzytags: tags.join('+'), limit: String(limit), order: 'popularity_month', ...(instrumental ? { vocalinstrumental: 'instrumental' } : {}) },
+    mood,
+    energy,
+  );
+}
+
+export function searchTracks(q: string, page: number, limit: number) {
+  return query({ search: q, limit: String(limit), offset: String((page - 1) * limit), order: 'relevance' }, null, 2);
+}
+
+export const _clearJamendoCache = () => cache.clear();

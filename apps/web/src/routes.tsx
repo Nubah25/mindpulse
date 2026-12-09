@@ -22,6 +22,7 @@ const Journal = page(() => import('./pages/patient/Journal'), 'Journal');
 const SafeBox = page(() => import('./pages/patient/SafeBox'), 'SafeBox');
 const Chat = page(() => import('./pages/patient/Chat'), 'Chat');
 const Games = page(() => import('./pages/patient/Games'), 'Games');
+const Music = page(() => import('./pages/patient/Music'), 'Music');
 const Medicine = page(() => import('./pages/patient/Medicine'), 'Medicine');
 const Progress = page(() => import('./pages/patient/Progress'), 'Progress');
 const MonthlyCheck = page(() => import('./pages/patient/MonthlyCheck'), 'MonthlyCheck');
@@ -29,7 +30,7 @@ const Settings = page(() => import('./pages/patient/Settings'), 'Settings');
 
 /** Warm the patient pages in the background once the first screen is up. */
 export function prefetchPatientPages() {
-  for (const p of [CheckIn, Journal, Chat, SafeBox, Games, Medicine, Progress, MonthlyCheck, Settings]) void p.preload().catch(() => undefined);
+  for (const p of [CheckIn, Journal, Chat, SafeBox, Games, Music, Medicine, Progress, MonthlyCheck, Settings]) void p.preload().catch(() => undefined);
 }
 
 // Staff-only screens are split out so patients never download them.
@@ -105,6 +106,7 @@ export const router = createBrowserRouter([
           { path: 'safebox', element: L(<SafeBox />) },
           { path: 'chat', element: L(<Chat />) },
           { path: 'games', element: L(<Games />) },
+          { path: 'music', element: L(<Music />) },
           { path: 'medicine', element: L(<Medicine />) },
           { path: 'reports', element: L(<Progress />) },
           { path: 'monthly', element: L(<MonthlyCheck />) },

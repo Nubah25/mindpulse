@@ -23,6 +23,7 @@ import { audit } from '../lib/audit';
 import { decrypt, sha256 } from '../lib/crypto';
 import { addDays, ymd } from '../lib/time';
 import { ensureBundledModelReport, evaluateModel } from '../lib/modelReports';
+import { musicAnalytics } from './music';
 
 export const insightsRouter = Router();
 insightsRouter.use('/admin', requireAuth, requireRole('admin'));
@@ -43,7 +44,7 @@ insightsRouter.get(
     const from = addDays(to, -days);
     const patient = { role: 'patient' as const, status: 'active' as const, deletedAt: null };
 
-    const [patients, active, checkinRows, risk, games, chat, weeks] = await Promise.all([
+    const [patients, active, checkinRows, risk, games, chat, weeks, music] = await Promise.all([
       prisma.user.count({ where: { ...patient, profile: { onboardedAt: { not: null } } } }),
       prisma.$queryRaw<{ n: bigint }[]>`
         SELECT COUNT(DISTINCT u)::bigint AS n FROM (
@@ -85,6 +86,7 @@ insightsRouter.get(
         SELECT date_trunc('week', submitted_at) AS week, COUNT(DISTINCT user_id)::bigint AS users, COUNT(*)::bigint AS checkins
         FROM checkins WHERE kind = 'daily' AND submitted_at >= ${from}
         GROUP BY 1 ORDER BY 1`,
+      musicAnalytics(from),
     ]);
 
     const n = (x: bigint | number | undefined) => Number(x ?? 0);
@@ -93,6 +95,7 @@ insightsRouter.get(
     const bandCounts = Object.fromEntries(risk.map((r) => [r.band, n(r.n)]));
     const bandTotal = Object.values(bandCounts).reduce((s, x) => s + x, 0);
     const ch = chat[0];
+    const musicSessions = music.rows.reduce((s, r) => s + n(r.sessions), 0);
 
     res.json({
       period: { days, from: from.toISOString(), to: to.toISOString() },
@@ -114,6 +117,13 @@ insightsRouter.get(
         completionRate: k(n(g.players), n(g.sessions) ? Math.round((n(g.completed) / n(g.sessions)) * 1000) / 1000 : 0),
       })),
       chatbot: k(n(ch?.users), { messages: n(ch?.messages), conversations: n(ch?.conversations), users: n(ch?.users), flagged: n(ch?.flagged) }),
+      // Music: which moods people listen for, how often the "after" mood was better, how often the bundled fallback served.
+      music: k(music.users, {
+        sessions: musicSessions,
+        moods: music.rows.map((r) => ({ mood: r.mood, sessions: k(n(r.users), n(r.sessions)) })),
+        improvedRate: k(music.answeredUsers, music.answeredCount ? Math.round((music.improvedCount / music.answeredCount) * 1000) / 1000 : 0),
+        fallbackRate: musicSessions ? Math.round((music.rows.reduce((s, r) => s + n(r.fallback), 0) / musicSessions) * 1000) / 1000 : 0,
+      }),
       weeks: weeks.map((w) => ({ weekStart: ymd(w.week), activeUsers: k(n(w.users), n(w.users)), checkins: k(n(w.users), n(w.checkins)) })),
     });
   }),

@@ -16,6 +16,7 @@ Name | Type | Description | Notes
 **support** | [**EmergencySupport**](EmergencySupport.md) |  | [optional] 
 **fallback** | **bool** |  | 
 **safety** | **bool** |  | [optional] 
+**musicMood** | [**MusicMood**](MusicMood.md) | Show a music card for this mood (only when they asked for music or accepted an offer; never on risky turns) | [optional] 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

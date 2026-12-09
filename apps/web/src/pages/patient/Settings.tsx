@@ -40,6 +40,7 @@ export function Settings() {
       </Card>
       <ErrorText error={save.error} />
       <CompanionMemory />
+      <MusicHistory />
       <DeleteAccount />
       <Disclaimer />
       <AppVersion />
@@ -111,6 +112,26 @@ function CompanionMemory() {
       </ul>
       {!!list.data?.length && <Button variant="secondary" disabled={forgetAll.isPending} onClick={() => forgetAll.mutate()}>{t('settings.forgetAll')}</Button>}
       <ErrorText error={list.error ?? forget.error ?? forgetAll.error} />
+    </Card>
+  );
+}
+
+/** Delete listening sessions and song ratings (favourites and playlists stay). */
+function MusicHistory() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [done, setDone] = useState(false);
+  const del = useMutation({
+    mutationFn: () => call(api.DELETE('/music/history')),
+    onSuccess: () => { setDone(true); void qc.invalidateQueries({ queryKey: ['music'] }); },
+  });
+  return (
+    <Card className="space-y-3">
+      <h2 className="font-semibold">{t('music.history.title')}</h2>
+      <p className="text-sm text-ink-500">{t('music.history.body')}</p>
+      {done && <p role="status" className="text-sm text-sage-800 dark:text-sage-100">{t('music.history.done')}</p>}
+      <ErrorText error={del.error} />
+      <Button variant="secondary" disabled={del.isPending} onClick={() => window.confirm(t('music.history.confirm')) && del.mutate()}>{t('music.history.delete')}</Button>
     </Card>
   );
 }

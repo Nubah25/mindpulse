@@ -1169,6 +1169,262 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/music/moods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMusicMoods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/mix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMusicMix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchMusic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/youtube": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addYoutubeFavorite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMusicFavorites"];
+        put?: never;
+        post: operations["addMusicFavorite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/favorites/{trackId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeMusicFavorite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/playlists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlaylists"];
+        put?: never;
+        post: operations["createPlaylist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/playlists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPlaylist"];
+        put?: never;
+        post?: never;
+        delete: operations["deletePlaylist"];
+        options?: never;
+        head?: never;
+        patch: operations["updatePlaylist"];
+        trace?: never;
+    };
+    "/music/playlists/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addPlaylistItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/playlists/{id}/items/{trackId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removePlaylistItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/playlists/{id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["reorderPlaylist"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/tracks/{id}/opinion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["setTrackOpinion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startListenSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateListenSession"];
+        trace?: never;
+    };
+    "/music/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMusicInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteMusicHistory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1198,6 +1454,7 @@ export interface components {
             riskBands: components["schemas"]["RiskBandCounts"] | null;
             games: components["schemas"]["GameUsage"][];
             chatbot: components["schemas"]["ChatbotVolume"] | null;
+            music?: components["schemas"]["MusicUsage"] | null;
             weeks: components["schemas"]["AnalyticsWeek"][];
         };
         /** @description Each person's latest band in the period */
@@ -1489,7 +1746,7 @@ export interface components {
             /** @description photo | voice | playlist | note, or null if the Safe Box is empty */
             kind?: string | null;
         };
-        /** @description With Accept: text/event-stream the same data arrives as SSE events: meta {userMessage,riskLevel,supportEvent,safeboxSuggestion,support} → delta {text}… (reset {text} replaces partial text on fallback) → done {assistantMessage,fallback,safety?,support}. */
+        /** @description With Accept: text/event-stream the same data arrives as SSE events: meta {userMessage,riskLevel,supportEvent,safeboxSuggestion,support} → delta {text}… (reset {text} replaces partial text on fallback) → done {assistantMessage,fallback,safety?,support,musicMood?}. */
         ChatReply: {
             userMessage: components["schemas"]["ChatMessage"];
             assistantMessage: components["schemas"]["ChatMessage"];
@@ -1500,6 +1757,8 @@ export interface components {
             support?: components["schemas"]["EmergencySupport"] | null;
             fallback: boolean;
             safety?: boolean;
+            /** @description Show a music card for this mood (only when they asked for music or accepted an offer; never on risky turns) */
+            musicMood?: components["schemas"]["MusicMood"] | null;
         };
         RiskDay: {
             /** Format: date */
@@ -1902,6 +2161,123 @@ export interface components {
                 lastAt?: string | null;
                 nextDueAt?: string | null;
             };
+        };
+        /** @enum {string} */
+        MusicMood: "low" | "anxious" | "angry" | "tired" | "neutral" | "happy";
+        TrackRef: {
+            trackId: string;
+        };
+        MusicTrack: {
+            id: string;
+            /**
+             * @description bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; youtube = YouTube's own player only
+             * @enum {string}
+             */
+            source: "bundled" | "jamendo" | "youtube";
+            /** @description Bundled file name, Jamendo track id, or YouTube video id */
+            externalId: string;
+            title: string;
+            artist: string;
+            durationSec?: number | null;
+            artworkUrl?: string | null;
+            /** @description Direct audio (null for YouTube); bundled tracks are relative to the web origin */
+            streamUrl?: string | null;
+            licence?: string | null;
+            pageUrl?: string | null;
+            moodTags: components["schemas"]["MusicMood"][];
+            energy: number;
+            instrumental: boolean;
+            favourite: boolean;
+            /** @enum {string|null} */
+            opinion: "helped" | "not_for_me" | null;
+        };
+        MusicMoods: {
+            moods: {
+                key: components["schemas"]["MusicMood"];
+                emoji: string;
+                instrumental: boolean;
+            }[];
+            suggested: components["schemas"]["MusicMood"] | null;
+            suggestedFrom?: string | null;
+            /** @enum {string} */
+            catalogue: "jamendo" | "bundled";
+        };
+        MusicMix: {
+            mood: components["schemas"]["MusicMood"];
+            instrumental: boolean;
+            /** @enum {string} */
+            source: "live" | "fallback";
+            tracks: components["schemas"]["MusicTrack"][];
+            /** @description Set when an emergency hasn't been acknowledged — show support first, not music */
+            support: {
+                supportEventId: string;
+            } | null;
+        };
+        MusicSearch: {
+            /** @enum {string} */
+            source: "live" | "fallback";
+            tracks: components["schemas"]["MusicTrack"][];
+        };
+        PlaylistSummary: {
+            id: string;
+            name: string;
+            description?: string | null;
+            mood?: components["schemas"]["MusicMood"] | null;
+            coverEmoji?: string | null;
+            trackCount: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        PlaylistDetail: components["schemas"]["PlaylistSummary"] & {
+            tracks: components["schemas"]["MusicTrack"][];
+        };
+        StarterPlaylist: {
+            key: string;
+            name: string;
+            nameBn: string;
+            coverEmoji: string;
+            mood: components["schemas"]["MusicMood"];
+            tracks: components["schemas"]["MusicTrack"][];
+        };
+        PlaylistList: {
+            playlists: components["schemas"]["PlaylistSummary"][];
+            starters: components["schemas"]["StarterPlaylist"][];
+        };
+        PlaylistInput: {
+            name: string;
+            description?: string | null;
+            mood?: components["schemas"]["MusicMood"] | null;
+            coverEmoji?: string | null;
+            /** @description Copy a starter playlist by key */
+            fromStarter?: string;
+            /** @description Initial tracks, in order (e.g. "save this mix as a playlist") */
+            trackIds?: string[];
+        };
+        PlaylistPatch: {
+            name?: string;
+            description?: string | null;
+            mood?: components["schemas"]["MusicMood"] | null;
+            coverEmoji?: string | null;
+        };
+        MusicInsights: {
+            insight: {
+                mood: components["schemas"]["MusicMood"];
+                helped: number;
+                total: number;
+            } | null;
+            sessions: number;
+        };
+        MusicUsage: {
+            sessions: number;
+            moods: {
+                mood: components["schemas"]["MusicMood"];
+                sessions: components["schemas"]["NullableCount"];
+            }[];
+            /** @description Share of answered sessions where the mood after was better */
+            improvedRate: number | null;
+            fallbackRate: number;
         };
     };
     responses: {
@@ -3971,6 +4347,493 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReportSummary"];
                 };
+            };
+        };
+    };
+    listMusicMoods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The six moods and today's suggestion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicMoods"];
+                };
+            };
+        };
+    };
+    getMusicMix: {
+        parameters: {
+            query: {
+                mood: components["schemas"]["MusicMood"];
+                instrumental?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A mood mix (empty, with `support`, when support should come first) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicMix"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    searchMusic: {
+        parameters: {
+            query: {
+                q: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching free tracks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicSearch"];
+                };
+            };
+        };
+    };
+    addYoutubeFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    url: string;
+                    mood?: components["schemas"]["MusicMood"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved as a favourite (plays in YouTube's own player) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicTrack"];
+                };
+            };
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listMusicFavorites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Favourite tracks, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicTrack"][];
+                };
+            };
+        };
+    };
+    addMusicFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackRef"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    removeMusicFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trackId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listPlaylists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person's playlists and the read-only starters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistList"];
+                };
+            };
+        };
+    };
+    createPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaylistInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistSummary"];
+                };
+            };
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The playlist with its tracks in order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistDetail"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    deletePlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    updatePlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaylistPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistSummary"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    addPlaylistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackRef"];
+            };
+        };
+        responses: {
+            /** @description Added at the end (no-op if already there) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        trackId: string;
+                        added: boolean;
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    removePlaylistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                trackId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    reorderPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    trackIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Reordered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    setTrackOpinion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    opinion: "helped" | "not_for_me" | null;
+                    mood?: components["schemas"]["MusicMood"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    startListenSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    mood: components["schemas"]["MusicMood"];
+                    fallback?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        mood: components["schemas"]["MusicMood"];
+                        /** Format: date-time */
+                        startedAt?: string;
+                    };
+                };
+            };
+        };
+    };
+    updateListenSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    moodAfter?: components["schemas"]["MusicMood"] | null;
+                    trackIds?: string[];
+                    seconds?: number;
+                    ended?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    getMusicInsights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What has helped (only after at least 3 before/after answers) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicInsights"];
+                };
+            };
+        };
+    };
+    deleteMusicHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listening sessions and opinions deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -47,6 +47,7 @@ export function Progress() {
       <Segmented<'week' | 'month'> label={t('progress.title')} value={period} onChange={setPeriod} options={[{ value: 'week', label: t('progress.week') }, { value: 'month', label: t('progress.month') }]} />
       <ErrorText error={report.error ?? dlError} />
       {report.isPending ? <Spinner /> : report.data && <Body r={report.data} fmt={fmt} />}
+      <MusicInsight />
       <p className="text-sm text-ink-500">{t('progress.share')}</p>
     </div>
   );
@@ -123,5 +124,19 @@ function Row({ label, value, tone }: { label: string; value: string; tone: strin
       <span className="flex items-center gap-2"><span aria-hidden className={cx('h-3 w-3 rounded-full', tone)} />{label}</span>
       <span className="font-medium">{value}</span>
     </div>
+  );
+}
+
+/** "Music helped you 4 of the last 5 times you felt stressed" — only after 3+ before/after answers. */
+function MusicInsight() {
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ['music', 'insights'], queryFn: () => call(api.GET('/music/insights')) });
+  const i = q.data?.insight;
+  if (!i) return null;
+  return (
+    <Card className="flex items-center gap-3 !p-5">
+      <span aria-hidden className="text-2xl">🎵</span>
+      <p>{t('music.insight', { helped: i.helped, total: i.total, mood: t(`music.moods.${i.mood}`) })}</p>
+    </Card>
   );
 }

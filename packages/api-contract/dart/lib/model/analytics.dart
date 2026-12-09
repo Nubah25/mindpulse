@@ -21,6 +21,7 @@ class Analytics {
     required this.riskBands,
     this.games = const [],
     required this.chatbot,
+    this.music,
     this.weeks = const [],
   });
 
@@ -43,6 +44,8 @@ class Analytics {
 
   ChatbotVolume? chatbot;
 
+  MusicUsage? music;
+
   List<AnalyticsWeek> weeks;
 
   @override
@@ -55,6 +58,7 @@ class Analytics {
     other.riskBands == riskBands &&
     _deepEquality.equals(other.games, games) &&
     other.chatbot == chatbot &&
+    other.music == music &&
     _deepEquality.equals(other.weeks, weeks);
 
   @override
@@ -68,10 +72,11 @@ class Analytics {
     (riskBands == null ? 0 : riskBands!.hashCode) +
     (games.hashCode) +
     (chatbot == null ? 0 : chatbot!.hashCode) +
+    (music == null ? 0 : music!.hashCode) +
     (weeks.hashCode);
 
   @override
-  String toString() => 'Analytics[period=$period, minGroupSize=$minGroupSize, patients=$patients, activeUsers=$activeUsers, checkinCompletion=$checkinCompletion, riskBands=$riskBands, games=$games, chatbot=$chatbot, weeks=$weeks]';
+  String toString() => 'Analytics[period=$period, minGroupSize=$minGroupSize, patients=$patients, activeUsers=$activeUsers, checkinCompletion=$checkinCompletion, riskBands=$riskBands, games=$games, chatbot=$chatbot, music=$music, weeks=$weeks]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -102,6 +107,11 @@ class Analytics {
       json[r'chatbot'] = this.chatbot;
     } else {
       json[r'chatbot'] = null;
+    }
+    if (this.music != null) {
+      json[r'music'] = this.music;
+    } else {
+      json[r'music'] = null;
     }
       json[r'weeks'] = this.weeks;
     return json;
@@ -145,6 +155,7 @@ class Analytics {
         riskBands: RiskBandCounts.fromJson(json[r'riskBands']),
         games: GameUsage.listFromJson(json[r'games']),
         chatbot: ChatbotVolume.fromJson(json[r'chatbot']),
+        music: MusicUsage.fromJson(json[r'music']),
         weeks: AnalyticsWeek.listFromJson(json[r'weeks']),
       );
     }

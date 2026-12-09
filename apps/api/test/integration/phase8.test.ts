@@ -30,6 +30,10 @@ async function rowsAbout(userId: string) {
     uploads: await prisma.prescriptionUpload.count(w),
     flags: await prisma.moderationFlag.count(w),
     companionMemories: await prisma.companionMemory.count(w),
+    favoriteTracks: await prisma.favoriteTrack.count(w),
+    playlists: await prisma.playlist.count(w),
+    trackOpinions: await prisma.trackOpinion.count(w),
+    listenSessions: await prisma.listenSession.count(w),
   };
 }
 
@@ -45,6 +49,11 @@ describe('delete my data (spec §9.5)', () => {
     await prisma.supportEvent.create({ data: { userId: id, trigger: 'crisis_words', level: 'emergency' } });
     await prisma.chatConversation.create({ data: { userId: id, source: 'web', messages: { create: [{ role: 'user', content: encrypt('hello') }] } } });
     await prisma.companionMemory.create({ data: { userId: id, key: 'stress_relief', fact: encrypt('Music helps') } });
+    const track = await prisma.musicTrack.create({ data: { source: 'bundled', externalId: `t-${Date.now()}`, title: 'T', artist: 'A' } });
+    await prisma.favoriteTrack.create({ data: { userId: id, trackId: track.id } });
+    await prisma.playlist.create({ data: { userId: id, name: 'Mine', items: { create: [{ trackId: track.id, position: 0 }] } } });
+    await prisma.trackOpinion.create({ data: { userId: id, trackId: track.id, opinion: 'helped' } });
+    await prisma.listenSession.create({ data: { userId: id, mood: 'low' } });
     await prisma.prescriptionUpload.create({ data: { userId: id, filename: 'rx.pdf', mimeType: 'application/pdf', sizeBytes: 3, data: encrypt('abc') } });
     expect(Object.values(await rowsAbout(id)).some((n) => n > 0)).toBe(true);
 

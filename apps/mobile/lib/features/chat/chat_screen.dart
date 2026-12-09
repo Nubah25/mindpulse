@@ -9,6 +9,8 @@ import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../music/music_api.dart';
+import '../music/player.dart';
 import '../support/emergency_screen.dart';
 
 /// One extra card shown under an assistant reply (support options / Safe Box).
@@ -38,6 +40,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _scroll = ScrollController();
   final List<ChatMessage> _messages = [];
   final Map<String, _Notice> _notices = {}; // keyed by assistant message id
+  final Map<String, String> _musicCards = {}; // assistant message id → mood of the mix to offer
   String? _convId;
   bool _loading = true;
   bool _sending = false;
@@ -152,6 +155,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             eventId: eventJson?['id'] as String?,
           );
         }
+        // They asked for music (or said yes to it): a card that plays a mood mix right here.
+        final musicMood = d['musicMood'];
+        if (musicMood is String && !crisis && !fallback) _musicCards[reply.id] = musicMood;
       });
       if (eventJson != null) ref.invalidate(pendingSupportProvider);
       // A crisis opens Emergency Support straight away (same as on the web).
@@ -232,6 +238,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         t: t,
                         onRetry: _notices[m.id]!.fallback && !_sending && m.id == _messages.last.id ? () => _retry(m.id) : null,
                       ),
+                    if (_musicCards[m.id] != null) MusicCard(mood: _musicCards[m.id]!),
                   ],
                   if (_sending && (_messages.isEmpty || _messages.last.role.toJson() == 'user')) _Bubble(text: t('chat.thinking'), mine: false, label: t('chat.companion'), muted: true),
                 ]),
@@ -371,6 +378,53 @@ class _NoticeCard extends StatelessWidget {
             ),
           ),
       ]),
+    );
+  }
+}
+
+/// "🌊 Anxious · a mix for you  ▶ Play" — starts the mood mix in the mini-player without leaving the chat.
+class MusicCard extends ConsumerStatefulWidget {
+  const MusicCard({super.key, required this.mood});
+  final String mood;
+  @override
+  ConsumerState<MusicCard> createState() => _MusicCardState();
+}
+
+class _MusicCardState extends ConsumerState<MusicCard> {
+  bool busy = false;
+
+  Future<void> _play() async {
+    setState(() => busy = true);
+    try {
+      final mix = await ref.read(musicRepoProvider).mix(widget.mood);
+      if (!mounted) return;
+      if (mix.supportEventId != null) {
+        context.push('/support?event=${mix.supportEventId}');
+      } else {
+        ref.read(musicPlayerProvider.notifier).play(mix.tracks, mood: widget.mood, fallback: mix.fallback);
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, ref.read(tProvider)('common.error')))));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    return Card(
+      color: MpColors.sageLight,
+      margin: const EdgeInsets.only(bottom: 12, right: 40),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        child: Row(children: [
+          Text(moodEmoji[widget.mood] ?? '🎵', style: const TextStyle(fontSize: 22)),
+          const SizedBox(width: 10),
+          Expanded(child: Text(t('music.chatCard.title', {'mood': t('music.moods.${widget.mood}')}), style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF1F2A2E)))),
+          FilledButton.icon(onPressed: busy ? null : _play, icon: const Icon(Icons.play_arrow_rounded), label: Text(t('music.chatCard.play'))),
+        ]),
+      ),
     );
   }
 }

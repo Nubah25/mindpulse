@@ -140,6 +140,26 @@ enum ModerationStatus {
   dismissed
 }
 
+enum MusicSource {
+  bundled // composed for MindPulse, CC0, shipped with the apps
+  jamendo // Creative Commons catalogue, streamed from Jamendo
+  youtube // a link the person saved; plays only in YouTube's own player
+}
+
+enum MusicMood {
+  low
+  anxious
+  angry
+  tired
+  neutral
+  happy
+}
+
+enum TrackOpinionKind {
+  helped
+  not_for_me
+}
+
 // ───────────────────────── Identity & profile ─────────────────────────
 
 model User {
@@ -168,6 +188,10 @@ model User {
   safeboxItems      SafeboxItemMeta[]
   medSuggestions    MedicineSuggestion[]
   companionMemories CompanionMemory[]
+  favoriteTracks    FavoriteTrack[]
+  playlists         Playlist[]
+  trackOpinions     TrackOpinion[]
+  listenSessions    ListenSession[]
   prescriptions     UserPrescription[]
   prescriptionFiles PrescriptionUpload[]
   reviewedMedicines MedicineLibrary[]    @relation("ReviewedBy")
@@ -195,21 +219,21 @@ model RefreshToken {
 }
 
 model PatientProfile {
-  userId          String      @id @map("user_id") @db.Uuid
-  displayName     String      @map("display_name") // full name
-  age             Int?
-  occupation      Occupation? // "Profession" in the sign-up form (optional)
-  bedtime         String? // "HH:mm" local (optional)
-  wakeTime        String?     @map("wake_time") // "HH:mm" local (optional)
-  usualSleepHours Float?      @map("usual_sleep_hours") // derived from bedtime → wake time
-  timezone        String      @default("Asia/Dhaka")
-  country         String      @default("BD")
-  language        Language    @default(en)
+  userId            String      @id @map("user_id") @db.Uuid
+  displayName       String      @map("display_name") // full name
+  age               Int?
+  occupation        Occupation? // "Profession" in the sign-up form (optional)
+  bedtime           String? // "HH:mm" local (optional)
+  wakeTime          String?     @map("wake_time") // "HH:mm" local (optional)
+  usualSleepHours   Float?      @map("usual_sleep_hours") // derived from bedtime → wake time
+  timezone          String      @default("Asia/Dhaka")
+  country           String      @default("BD")
+  language          Language    @default(en)
   /// Companion reply language: auto (follow how they write), bn or en.
-  replyLanguagePref String    @default("auto") @map("reply_language_pref")
-  onboardedAt     DateTime?   @map("onboarded_at") // set when the short screening is done
-  createdAt       DateTime    @default(now()) @map("created_at")
-  updatedAt       DateTime    @updatedAt @map("updated_at")
+  replyLanguagePref String      @default("auto") @map("reply_language_pref")
+  onboardedAt       DateTime?   @map("onboarded_at") // set when the short screening is done
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -711,4 +735,115 @@ model ModelReport {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("model_reports")
+}
+
+// ───────────────────────── Music ─────────────────────────
+
+/// A playable track from any source (shared catalogue cache; no user data).
+model MusicTrack {
+  id           String      @id @default(uuid()) @db.Uuid
+  source       MusicSource
+  externalId   String      @map("external_id")
+  title        String
+  artist       String
+  durationSec  Int?        @map("duration_sec")
+  artworkUrl   String?     @map("artwork_url")
+  /// Direct audio URL; null for YouTube (embed player only).
+  streamUrl    String?     @map("stream_url")
+  licence      String?
+  /// Attribution / source page.
+  pageUrl      String?     @map("page_url")
+  moodTags     MusicMood[] @map("mood_tags")
+  /// 0 (sleepy) … 4 (driving), used to order a mix along its energy path.
+  energy       Int         @default(2)
+  instrumental Boolean     @default(false)
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+
+  favorites FavoriteTrack[]
+  items     PlaylistItem[]
+  opinions  TrackOpinion[]
+
+  @@unique([source, externalId])
+  @@map("music_tracks")
+}
+
+model FavoriteTrack {
+  userId    String   @map("user_id") @db.Uuid
+  trackId   String   @map("track_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track MusicTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@id([userId, trackId])
+  @@index([userId, createdAt])
+  @@map("favorite_tracks")
+}
+
+model Playlist {
+  id          String     @id @default(uuid()) @db.Uuid
+  userId      String     @map("user_id") @db.Uuid
+  name        String
+  description String?
+  mood        MusicMood?
+  coverEmoji  String?    @map("cover_emoji")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items PlaylistItem[]
+
+  @@index([userId, createdAt])
+  @@map("playlists")
+}
+
+model PlaylistItem {
+  playlistId String   @map("playlist_id") @db.Uuid
+  trackId    String   @map("track_id") @db.Uuid
+  position   Int
+  addedAt    DateTime @default(now()) @map("added_at")
+
+  playlist Playlist   @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  track    MusicTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@id([playlistId, trackId])
+  @@index([playlistId, position])
+  @@map("playlist_items")
+}
+
+model TrackOpinion {
+  userId    String           @map("user_id") @db.Uuid
+  trackId   String           @map("track_id") @db.Uuid
+  opinion   TrackOpinionKind
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track MusicTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@id([userId, trackId])
+  @@map("track_opinions")
+}
+
+/// One listening session: the mood before, and (optionally) after.
+model ListenSession {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  mood      MusicMood
+  moodAfter MusicMood? @map("mood_after")
+  /// Tracks actually played, so the next mixes avoid repeats.
+  trackIds  String[]   @map("track_ids")
+  seconds   Int        @default(0)
+  /// The mix came from the bundled tracks (Jamendo off, slow or down).
+  fallback  Boolean    @default(false)
+  startedAt DateTime   @default(now()) @map("started_at")
+  endedAt   DateTime?  @map("ended_at")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedAt])
+  @@map("listen_sessions")
 }

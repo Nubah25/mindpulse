@@ -1,0 +1,29 @@
+# mindpulse_api.model.MusicTrack
+
+## Load the model package
+```dart
+import 'package:mindpulse_api/api.dart';
+```
+
+## Properties
+Name | Type | Description | Notes
+------------ | ------------- | ------------- | -------------
+**id** | **String** |  | 
+**source_** | **String** | bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; youtube = YouTube's own player only | 
+**externalId** | **String** | Bundled file name, Jamendo track id, or YouTube video id | 
+**title** | **String** |  | 
+**artist** | **String** |  | 
+**durationSec** | **int** |  | [optional] 
+**artworkUrl** | **String** |  | [optional] 
+**streamUrl** | **String** | Direct audio (null for YouTube); bundled tracks are relative to the web origin | [optional] 
+**licence** | **String** |  | [optional] 
+**pageUrl** | **String** |  | [optional] 
+**moodTags** | [**List<MusicMood>**](MusicMood.md) |  | [default to const []]
+**energy** | **int** |  | 
+**instrumental** | **bool** |  | 
+**favourite** | **bool** |  | 
+**opinion** | **String** |  | 
+
+[[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
+
+

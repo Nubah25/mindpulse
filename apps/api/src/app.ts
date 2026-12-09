@@ -25,6 +25,7 @@ import { staffRouter } from './routes/staff';
 import { assessmentsRouter } from './routes/assessments';
 import { reportsRouter } from './routes/reports';
 import { insightsRouter } from './routes/insights';
+import { musicRouter } from './routes/music';
 import { notifyOnWrite, realtimeEnabled } from './lib/realtime';
 
 export function createApp() {
@@ -70,6 +71,7 @@ export function createApp() {
   v1.use(checkinsRouter);
   v1.use(journalRouter);
   v1.use(safeboxRouter);
+  v1.use(musicRouter);
   v1.use(medicineRouter);
   v1.use(assessmentsRouter);
   v1.use(reportsRouter);

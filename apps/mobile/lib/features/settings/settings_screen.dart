@@ -8,6 +8,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../medicine/dose_notifications.dart';
+import '../music/music_api.dart';
 import '../safebox/safebox_store.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -60,6 +61,7 @@ class SettingsScreen extends ConsumerWidget {
       ),
       const SizedBox(height: 24),
       const _CompanionMemory(),
+      const _MusicHistory(),
       const SizedBox(height: 16),
       const _DeleteAccount(),
       const SizedBox(height: 16),
@@ -184,6 +186,51 @@ class _DeleteAccountState extends ConsumerState<_DeleteAccount> {
             ),
             TextButton(onPressed: _busy ? null : () => setState(() => _open = false), child: Text(t('common.cancel'))),
           ],
+        ]),
+      ),
+    );
+  }
+}
+
+/// Delete listening sessions and song ratings (favourites and playlists stay).
+class _MusicHistory extends ConsumerWidget {
+  const _MusicHistory();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(t('music.history.title'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 4),
+          Text(t('music.history.body'), style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  content: Text(t('music.history.confirm')),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('common.cancel'))),
+                    FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('common.delete'))),
+                  ],
+                ),
+              );
+              if (ok != true) return;
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await ref.read(musicRepoProvider).deleteHistory();
+                ref.invalidate(musicInsightProvider);
+                messenger.showSnackBar(SnackBar(content: Text(t('music.history.done'))));
+              } catch (e) {
+                messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t('common.error')))));
+              }
+            },
+            child: Text(t('music.history.delete')),
+          ),
         ]),
       ),
     );

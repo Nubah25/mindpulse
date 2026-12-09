@@ -1,0 +1,597 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/i18n.dart';
+import '../../core/theme.dart';
+import 'music_api.dart';
+
+// ───────────── Queue (pure; unit-tested) ─────────────
+
+enum Repeat { off, all, one }
+
+class Queue {
+  const Queue(this.tracks, this.order, this.pos, {this.shuffle = false, this.repeat = Repeat.off});
+  final List<Track> tracks;
+  final List<int> order;
+  final int pos;
+  final bool shuffle;
+  final Repeat repeat;
+
+  Track get current => tracks[order[pos]];
+  bool get atEnd => pos + 1 >= order.length;
+  Queue copy({List<int>? order, int? pos, bool? shuffle, Repeat? repeat}) =>
+      Queue(tracks, order ?? this.order, pos ?? this.pos, shuffle: shuffle ?? this.shuffle, repeat: repeat ?? this.repeat);
+
+  /// Only tracks with their own audio go in a queue (YouTube opens in YouTube). Null when nothing can play.
+  static Queue? create(List<Track> all, {String? startId, bool shuffle = false, Random? random}) {
+    final tracks = all.where((t) => t.playable).toList();
+    if (tracks.isEmpty) return null;
+    final r = random ?? Random();
+    var start = startId == null ? 0 : tracks.indexWhere((t) => t.id == startId);
+    if (start < 0) start = 0;
+    if (shuffle && startId == null) start = r.nextInt(tracks.length);
+    if (!shuffle) return Queue(tracks, [for (var i = 0; i < tracks.length; i++) i], start);
+    return Queue(tracks, _shuffled(tracks.length, start, r), 0, shuffle: true);
+  }
+
+  static List<int> _shuffled(int n, int first, Random r) => [first, ...([for (var i = 0; i < n; i++) if (i != first) i]..shuffle(r))];
+
+  /// [auto]: the track ended on its own (repeat-one replays it). Null at the end with repeat off.
+  Queue? next({bool auto = false}) {
+    if (auto && repeat == Repeat.one) return this;
+    if (!atEnd) return copy(pos: pos + 1);
+    return repeat == Repeat.off ? null : copy(pos: 0);
+  }
+
+  Queue prev() => pos > 0 ? copy(pos: pos - 1) : (repeat == Repeat.all ? copy(pos: order.length - 1) : this);
+
+  Queue toggleShuffle([Random? random]) {
+    final now = order[pos];
+    if (shuffle) return copy(shuffle: false, order: [for (var i = 0; i < tracks.length; i++) i], pos: now);
+    return copy(shuffle: true, order: _shuffled(tracks.length, now, random ?? Random()), pos: 0);
+  }
+
+  Queue cycleRepeat() => copy(repeat: Repeat.values[(repeat.index + 1) % 3]);
+
+  /// Skip a track that won't load; null when every remaining track has failed.
+  Queue? skipFailed(Set<String> failed) {
+    Queue? q = this;
+    for (var i = 0; i < order.length; i++) {
+      q = q!.next();
+      if (q == null) return null;
+      if (!failed.contains(q.current.id)) return q;
+    }
+    return null;
+  }
+}
+
+// ───────────── Audio backend (swappable in tests) ─────────────
+
+abstract class AudioBackend {
+  Future<void> playAsset(String path);
+  Future<void> playUrl(String url);
+  Future<void> pause();
+  Future<void> resume();
+  Future<void> stop();
+  Future<void> seek(Duration d);
+  Future<void> setVolume(double v);
+  Stream<Duration> get position;
+  Stream<Duration> get duration;
+  Stream<void> get completed;
+  Stream<String> get errors;
+}
+
+class AudioPlayersBackend implements AudioBackend {
+  AudioPlayersBackend() {
+    // Music: take audio focus (other apps pause; calls pause us), keep playing with the screen off.
+    unawaited(_p.setAudioContext(AudioContextConfig(focus: AudioContextConfigFocus.gain, stayAwake: true).build()).catchError((_) {}));
+    _p.onLog.listen((m) {}, onError: (Object e) => _errors.add('$e'));
+  }
+  final _p = AudioPlayer();
+  final _errors = StreamController<String>.broadcast();
+  @override
+  Future<void> playAsset(String path) => _p.play(AssetSource(path)).catchError((Object e) => _errors.add('$e'));
+  @override
+  Future<void> playUrl(String url) => _p.play(UrlSource(url)).catchError((Object e) => _errors.add('$e'));
+  @override
+  Future<void> pause() => _p.pause();
+  @override
+  Future<void> resume() => _p.resume();
+  @override
+  Future<void> stop() => _p.stop();
+  @override
+  Future<void> seek(Duration d) => _p.seek(d);
+  @override
+  Future<void> setVolume(double v) => _p.setVolume(v);
+  @override
+  Stream<Duration> get position => _p.onPositionChanged;
+  @override
+  Stream<Duration> get duration => _p.onDurationChanged;
+  @override
+  Stream<void> get completed => _p.onPlayerComplete;
+  @override
+  Stream<String> get errors => _errors.stream;
+}
+
+final audioBackendProvider = Provider<AudioBackend>((ref) => AudioPlayersBackend());
+
+// ───────────── Player state ─────────────
+
+class PlayerState {
+  const PlayerState({this.queue, this.playing = false, this.position = Duration.zero, this.duration = Duration.zero, this.error, this.sleepAt, this.askMood, this.volume = 1});
+  final Queue? queue;
+  final bool playing;
+  final Duration position, duration;
+  final String? error;
+  final DateTime? sleepAt;
+  /// Set when it's time to ask "How do you feel now?" (the mood they started with).
+  final String? askMood;
+  final double volume;
+  Track? get track => queue?.current;
+
+  PlayerState copy({Queue? queue, bool clearQueue = false, bool? playing, Duration? position, Duration? duration, String? error, bool clearError = false, DateTime? sleepAt, bool clearSleep = false, String? askMood, bool clearAsk = false, double? volume}) =>
+      PlayerState(
+        queue: clearQueue ? null : queue ?? this.queue,
+        playing: playing ?? this.playing,
+        position: position ?? this.position,
+        duration: duration ?? this.duration,
+        error: clearError ? null : error ?? this.error,
+        sleepAt: clearSleep ? null : sleepAt ?? this.sleepAt,
+        askMood: clearAsk ? null : askMood ?? this.askMood,
+        volume: volume ?? this.volume,
+      );
+}
+
+class _Session {
+  _Session(this.mood);
+  final String mood;
+  Future<String?>? id;
+  final played = <String>{};
+  double seconds = 0;
+  bool asked = false;
+}
+
+/// After this much listening, gently ask how they feel now.
+const askAfterSeconds = 10 * 60;
+
+class MusicPlayer extends Notifier<PlayerState> {
+  late AudioBackend _audio;
+  final _failed = <String>{};
+  _Session? _session;
+  String? _askSessionId;
+  Timer? _sleepTimer;
+  final _subs = <StreamSubscription<Object?>>[];
+
+  @override
+  PlayerState build() {
+    _audio = ref.watch(audioBackendProvider);
+    _subs
+      ..add(_audio.position.listen(_onPosition))
+      ..add(_audio.duration.listen((d) => state = state.copy(duration: d)))
+      ..add(_audio.completed.listen((_) => _onComplete()))
+      ..add(_audio.errors.listen((_) => _onError()));
+    ref.onDispose(() {
+      for (final s in _subs) {
+        s.cancel();
+      }
+      _sleepTimer?.cancel();
+    });
+    return const PlayerState();
+  }
+
+  MusicRepo get _repo => ref.read(musicRepoProvider);
+
+  /// The listening clock follows the playback position (so pauses and seeks don't count).
+  void _onPosition(Duration p) {
+    final last = state.position;
+    state = state.copy(position: p);
+    final s = _session;
+    if (s == null || !state.playing) return;
+    final d = (p - last).inMilliseconds / 1000;
+    if (d > 0 && d <= 2) s.seconds += d;
+    if (!s.asked && s.seconds >= askAfterSeconds) {
+      s.asked = true;
+      _save(s, ended: false);
+      _ask(s);
+    }
+  }
+
+  void _onComplete() {
+    final q = state.queue;
+    if (q == null) return;
+    final n = q.next(auto: true);
+    if (n != null) {
+      _load(n);
+    } else {
+      state = state.copy(playing: false);
+      _endSession(ask: true);
+    }
+  }
+
+  void _onError() {
+    final q = state.queue;
+    if (q == null) return;
+    _failed.add(q.current.id);
+    final n = q.skipFailed(_failed);
+    if (n == null) {
+      unawaited(_audio.stop());
+      state = state.copy(clearQueue: true, playing: false, error: 'cantPlay');
+    } else {
+      _load(n);
+      state = state.copy(error: 'cantPlay');
+    }
+  }
+
+  void _load(Queue q) {
+    final t = q.current;
+    state = state.copy(queue: q, playing: true, position: Duration.zero, duration: Duration(seconds: t.durationSec ?? 0), clearError: true);
+    _session?.played.add(t.id);
+    unawaited(t.assetPath != null ? _audio.playAsset(t.assetPath!) : _audio.playUrl(t.streamUrl!));
+  }
+
+  void _save(_Session s, {required bool ended}) {
+    unawaited(s.id?.then((id) {
+      if (id != null) return _repo.updateSession(id, trackIds: s.played.toList(), seconds: s.seconds.round(), ended: ended);
+    }).catchError((_) {}));
+  }
+
+  void _ask(_Session s) {
+    unawaited(s.id?.then((id) {
+      if (id != null) {
+        _askSessionId = id;
+        state = state.copy(askMood: s.mood);
+      }
+    }).catchError((_) {}));
+  }
+
+  void _endSession({required bool ask}) {
+    final s = _session;
+    if (s == null) return;
+    _save(s, ended: true);
+    _session = null;
+    if (ask && s.seconds >= 20 && !s.asked) _ask(s);
+  }
+
+  /// Play a list. [mood] (a mood mix / mood playlist) starts a listening session.
+  void play(List<Track> tracks, {String? startId, bool shuffle = false, String? mood, bool fallback = false}) {
+    final q = Queue.create(tracks, startId: startId, shuffle: shuffle);
+    if (q == null) return;
+    _failed.clear();
+    _endSession(ask: false);
+    if (mood != null) {
+      final s = _Session(mood);
+      s.id = _repo.startSession(mood, fallback).catchError((_) => null);
+      _session = s;
+    }
+    _load(q);
+  }
+
+  Future<void> openYoutube(Track t) async {
+    if (state.playing) await pause();
+    await launchUrl(Uri.parse(t.pageUrl ?? 'https://www.youtube.com/watch?v=${t.externalId}'), mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> pause() async {
+    await _audio.pause();
+    state = state.copy(playing: false);
+  }
+
+  Future<void> toggle() async {
+    if (state.queue == null) return;
+    if (state.playing) return pause();
+    await _audio.resume();
+    state = state.copy(playing: true);
+  }
+
+  void skip() {
+    final n = state.queue?.next();
+    if (n != null) _load(n);
+  }
+
+  void back() {
+    final q = state.queue;
+    if (q == null) return;
+    if (state.position > const Duration(seconds: 3)) {
+      unawaited(_audio.seek(Duration.zero));
+    } else {
+      _load(q.prev());
+    }
+  }
+
+  void seek(Duration d) => unawaited(_audio.seek(d));
+  void shuffle() => state = state.copy(queue: state.queue?.toggleShuffle());
+  void repeat() => state = state.copy(queue: state.queue?.cycleRepeat());
+
+  void setVolume(double v) {
+    unawaited(_audio.setVolume(v));
+    state = state.copy(volume: v);
+  }
+
+  Future<void> stop() async {
+    _endSession(ask: true);
+    await _audio.stop();
+    _sleepTimer?.cancel();
+    state = state.copy(clearQueue: true, playing: false, clearSleep: true, position: Duration.zero);
+  }
+
+  /// Sleep timer: fades out over the last 30 s, then stops.
+  void setSleep(int? minutes) {
+    _sleepTimer?.cancel();
+    unawaited(_audio.setVolume(state.volume));
+    if (minutes == null) {
+      state = state.copy(clearSleep: true);
+      return;
+    }
+    final at = DateTime.now().add(Duration(minutes: minutes));
+    state = state.copy(sleepAt: at);
+    _sleepTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
+      final left = at.difference(DateTime.now());
+      if (left <= Duration.zero) {
+        timer.cancel();
+        unawaited(_audio.pause().then((_) => _audio.setVolume(state.volume)));
+        _endSession(ask: false);
+        state = state.copy(playing: false, clearSleep: true);
+      } else if (left < const Duration(seconds: 30)) {
+        unawaited(_audio.setVolume(state.volume * left.inMilliseconds / 30000));
+      }
+    });
+  }
+
+  /// The answer to "How do you feel now?" (null = skipped).
+  Future<void> answer(String? moodAfter) async {
+    final id = _askSessionId;
+    state = state.copy(clearAsk: true);
+    _askSessionId = null;
+    if (id != null && moodAfter != null) {
+      await _repo.updateSession(id, moodAfter: moodAfter).catchError((_) {});
+      ref.invalidate(musicInsightProvider);
+    }
+  }
+}
+
+final musicPlayerProvider = NotifierProvider<MusicPlayer, PlayerState>(MusicPlayer.new);
+
+String fmtDuration(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+// ───────────── Widgets ─────────────
+
+/// Cover art, or a soft tile whose colour follows the energy (calm blue → warm amber).
+class TrackArt extends StatelessWidget {
+  const TrackArt(this.track, {super.key, this.size = 48});
+  final Track track;
+  final double size;
+  static const _tiles = [Color(0xFFDDEFF8), MpColors.sageLight, Color(0xFFDDF3E6), Color(0xFFFBEFD5), Color(0xFFFDE5D3)];
+  @override
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(size > 100 ? 24 : 12);
+    if (track.artworkUrl != null && !track.isBundled) {
+      return ClipRRect(borderRadius: r, child: Image.network(track.artworkUrl!, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _tile(r)));
+    }
+    return _tile(r);
+  }
+
+  Widget _tile(BorderRadius r) => ExcludeSemantics(
+        child: Container(
+          width: size, height: size,
+          decoration: BoxDecoration(color: _tiles[track.energy.clamp(0, 4)], borderRadius: r),
+          alignment: Alignment.center,
+          child: Icon(Icons.music_note_rounded, size: size * 0.45, color: MpColors.sage),
+        ),
+      );
+}
+
+/// Persistent mini-player (above the bottom navigation). Tap to open the full player.
+class MiniPlayer extends ConsumerWidget {
+  const MiniPlayer({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
+    final s = ref.watch(musicPlayerProvider);
+    final p = ref.read(musicPlayerProvider.notifier);
+    final track = s.track;
+    if (s.askMood != null) return FeelNowCard(mood: s.askMood!);
+    if (track == null) return const SizedBox.shrink();
+    final progress = s.duration.inMilliseconds == 0 ? 0.0 : (s.position.inMilliseconds / s.duration.inMilliseconds).clamp(0.0, 1.0);
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        LinearProgressIndicator(value: progress, minHeight: 2),
+        Row(children: [
+          Expanded(
+            child: InkWell(
+              onTap: () => showFullPlayer(context),
+              child: Semantics(
+                button: true,
+                label: t('music.player.open'),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                  child: Row(children: [
+                    TrackArt(track, size: 44),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text(s.error != null ? t('music.player.cantPlay') : track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+          IconButton(onPressed: p.toggle, tooltip: s.playing ? t('music.player.pause') : t('music.player.play'), icon: Icon(s.playing ? Icons.pause_rounded : Icons.play_arrow_rounded)),
+          IconButton(onPressed: s.queue!.atEnd && s.queue!.repeat == Repeat.off ? null : p.skip, tooltip: t('music.player.next'), icon: const Icon(Icons.skip_next_rounded)),
+          const SizedBox(width: 4),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// "How do you feel now?" — one optional tap after a session.
+class FeelNowCard extends ConsumerWidget {
+  const FeelNowCard({super.key, required this.mood});
+  final String mood;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
+    final p = ref.read(musicPlayerProvider.notifier);
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(t('music.feelNow.title'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(t('music.feelNow.before', {'mood': t('music.moods.$mood')}), style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final m in musicMoods)
+              ActionChip(label: Text('${moodEmoji[m]} ${t('music.moods.$m')}'), onPressed: () => p.answer(m)),
+            TextButton(onPressed: () => p.answer(null), child: Text(t('music.feelNow.skip'))),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+Future<void> showFullPlayer(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => const FullPlayer(),
+    );
+
+class FullPlayer extends ConsumerStatefulWidget {
+  const FullPlayer({super.key});
+  @override
+  ConsumerState<FullPlayer> createState() => _FullPlayerState();
+}
+
+class _FullPlayerState extends ConsumerState<FullPlayer> with SingleTickerProviderStateMixin {
+  bool breathe = false;
+  late final AnimationController _breath = AnimationController(vsync: this, duration: const Duration(seconds: 10));
+
+  @override
+  void dispose() {
+    _breath.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    final s = ref.watch(musicPlayerProvider);
+    final p = ref.read(musicPlayerProvider.notifier);
+    final track = s.track;
+    if (track == null) return const SizedBox(height: 120);
+    final q = s.queue!;
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final maxSec = max(1, s.duration.inSeconds).toDouble();
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        LayoutBuilder(builder: (context, c) {
+          final side = min(c.maxWidth, 280.0);
+          return Center(
+            child: breathe
+                ? SizedBox(
+                    width: side, height: side,
+                    child: Stack(alignment: Alignment.center, children: [
+                      if (!reduceMotion)
+                        AnimatedBuilder(
+                          animation: _breath,
+                          builder: (_, __) {
+                            final v = _breath.value;
+                            // In for 4 s, hold, out for 5 s: 6 breaths a minute.
+                            final scale = v < 0.4 ? 0.5 + v / 0.4 * 0.5 : v < 0.5 ? 1.0 : 1.0 - (v - 0.5) / 0.5 * 0.5;
+                            return Container(width: side * scale, height: side * scale, decoration: BoxDecoration(shape: BoxShape.circle, color: MpColors.sage.withValues(alpha: 0.25)));
+                          },
+                        ),
+                      Text(t('music.player.breatheHint'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+                    ]),
+                  )
+                : TrackArt(track, size: side),
+          );
+        }),
+        const SizedBox(height: 16),
+        Text(track.title, style: Theme.of(context).textTheme.headlineSmall),
+        Text(track.artist),
+        if (s.error != null) Text(t('music.player.cantPlay'), style: TextStyle(color: MpColors.roseText(context))),
+        Slider(
+          value: s.position.inSeconds.clamp(0, maxSec).toDouble(),
+          max: maxSec,
+          label: fmtDuration(s.position),
+          semanticFormatterCallback: (_) => '${fmtDuration(s.position)} / ${fmtDuration(s.duration)}',
+          onChanged: (v) => p.seek(Duration(seconds: v.round())),
+        ),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(fmtDuration(s.position)), Text(fmtDuration(s.duration))]),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          IconButton(onPressed: p.shuffle, isSelected: q.shuffle, tooltip: t('music.player.shuffle'), icon: const Icon(Icons.shuffle_rounded)),
+          IconButton(onPressed: p.back, tooltip: t('music.player.previous'), icon: const Icon(Icons.skip_previous_rounded, size: 32)),
+          IconButton.filled(onPressed: p.toggle, tooltip: s.playing ? t('music.player.pause') : t('music.player.play'), iconSize: 40, icon: Icon(s.playing ? Icons.pause_rounded : Icons.play_arrow_rounded)),
+          IconButton(onPressed: p.skip, tooltip: t('music.player.next'), icon: const Icon(Icons.skip_next_rounded, size: 32)),
+          IconButton(
+            onPressed: p.repeat,
+            isSelected: q.repeat != Repeat.off,
+            tooltip: t('music.player.repeat_${q.repeat.name}'),
+            icon: Icon(q.repeat == Repeat.one ? Icons.repeat_one_rounded : Icons.repeat_rounded),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          PopupMenuButton<int>(
+            tooltip: t('music.player.sleep'),
+            onSelected: (m) => p.setSleep(m == 0 ? null : m),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 0, child: Text(t('music.player.sleepOff'))),
+              for (final m in const [15, 30, 60]) PopupMenuItem(value: m, child: Text(t('music.player.minutes', {'n': m}))),
+            ],
+            child: Chip(
+              avatar: const Icon(Icons.bedtime_outlined, size: 18),
+              label: Text(s.sleepAt == null
+                  ? t('music.player.sleep')
+                  : t('music.player.sleepLeft', {'n': max(0, s.sleepAt!.difference(DateTime.now()).inMinutes)})),
+            ),
+          ),
+          FilterChip(
+            selected: breathe,
+            avatar: const Icon(Icons.air_rounded, size: 18),
+            label: Text(t('music.player.breathe')),
+            onSelected: (v) {
+              setState(() => breathe = v);
+              if (v && !reduceMotion) {
+                _breath.repeat();
+              } else {
+                _breath.stop();
+              }
+            },
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Text(
+          '${t('music.source', {'source': t('music.sources.${track.source}')})}${track.licence != null ? ' · ${track.licence}' : ''}',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        if (track.pageUrl != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(onPressed: () => launchUrl(Uri.parse(track.pageUrl!), mode: LaunchMode.externalApplication), child: Text(t('music.sourceLink'))),
+          ),
+        const SizedBox(height: 8),
+        OutlinedButton(onPressed: () {
+          p.stop();
+          Navigator.of(context).pop();
+        }, child: Text(t('music.player.stop'))),
+      ]),
+    );
+  }
+}

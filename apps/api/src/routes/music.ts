@@ -1,0 +1,522 @@
+/**
+ * Music for your mood (patients only).
+ *   GET    /music/moods                         the six moods + today's suggestion (from the daily check-in)
+ *   GET    /music/mix?mood=&instrumental=       a 20-track mood mix (Jamendo, else the bundled tracks)
+ *   GET    /music/search?q=&page=               free catalogue search
+ *   POST   /music/youtube                       save a YouTube link as a favourite (plays in YouTube's player)
+ *   GET    /music/favorites                     POST /music/favorites · DELETE /music/favorites/:trackId
+ *   GET    /music/playlists                     POST (create / copy a starter / save a mix)
+ *   GET    /music/playlists/:id                 PATCH · DELETE
+ *   POST   /music/playlists/:id/items           DELETE /music/playlists/:id/items/:trackId
+ *   PUT    /music/playlists/:id/order
+ *   POST   /music/tracks/:id/opinion            helped / not for me / clear
+ *   POST   /music/sessions                      PATCH /music/sessions/:id (mood after, tracks played)
+ *   GET    /music/insights                      "calm music helped you 4 of the last 5 times…"
+ *   DELETE /music/history                       delete listening sessions and opinions
+ *
+ * Audio never passes through this API: it streams from Jamendo, YouTube's player, or the app's own files.
+ */
+import { Router } from 'express';
+import { z } from 'zod';
+import { Prisma, type MusicMood, type MusicTrack } from '@prisma/client';
+import { prisma } from '../lib/prisma';
+import { asyncHandler, HttpError } from '../lib/errors';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { BUNDLED, MOODS, MOOD_CONFIG, STARTERS, buildMix, bundledFor, improved, moodFromCheckin, type CatalogueTrack } from '../lib/music';
+import { jamendoEnabled, moodTracks, searchTracks } from '../lib/jamendo';
+import { addDays } from '../lib/time';
+
+export const musicRouter = Router();
+musicRouter.use('/music', requireAuth, requireRole('patient'));
+
+export const LIMITS = { playlists: 50, items: 500, favourites: 1000 } as const;
+const uuid = z.string().uuid();
+const mood = z.enum(MOODS);
+const notFound = () => new HttpError(404, 'Not found', 'not_found');
+const limit = (what: string) => new HttpError(409, `You've reached the limit for ${what}.`, 'limit_reached');
+
+// ───────────── Tracks ─────────────
+
+/** Save catalogue tracks (no-op for known ones; new moods are added to their tags) and return the rows in order. */
+export async function upsertTracks(list: CatalogueTrack[]): Promise<MusicTrack[]> {
+  if (!list.length) return [];
+  await prisma.musicTrack.createMany({ data: list.map((t) => ({ ...t })), skipDuplicates: true });
+  const rows = await prisma.musicTrack.findMany({ where: { OR: list.map((t) => ({ source: t.source, externalId: t.externalId })) } });
+  const byKey = new Map(rows.map((r) => [`${r.source}:${r.externalId}`, r]));
+  // A known track found again for another mood picks up that mood.
+  const grow = list.flatMap((t) => {
+    const r = byKey.get(`${t.source}:${t.externalId}`);
+    const add = t.moodTags.filter((m) => r && !r.moodTags.includes(m));
+    if (r && add.length) r.moodTags = [...r.moodTags, ...add];
+    return r && add.length ? [r] : [];
+  });
+  if (grow.length) await Promise.all(grow.map((r) => prisma.musicTrack.update({ where: { id: r.id }, data: { moodTags: r.moodTags } })));
+  return list.map((t) => byKey.get(`${t.source}:${t.externalId}`)!).filter(Boolean);
+}
+
+type Personal = { favourites: Set<string>; opinions: Map<string, string> };
+async function personal(userId: string, trackIds: string[]): Promise<Personal> {
+  const [fav, ops] = await Promise.all([
+    prisma.favoriteTrack.findMany({ where: { userId, trackId: { in: trackIds } }, select: { trackId: true } }),
+    prisma.trackOpinion.findMany({ where: { userId, trackId: { in: trackIds } }, select: { trackId: true, opinion: true } }),
+  ]);
+  return { favourites: new Set(fav.map((f) => f.trackId)), opinions: new Map(ops.map((o) => [o.trackId, o.opinion])) };
+}
+
+export function trackDto(t: MusicTrack, p?: Personal) {
+  return {
+    id: t.id,
+    source: t.source,
+    externalId: t.externalId,
+    title: t.title,
+    artist: t.artist,
+    durationSec: t.durationSec,
+    artworkUrl: t.artworkUrl,
+    streamUrl: t.streamUrl,
+    licence: t.licence,
+    pageUrl: t.pageUrl,
+    moodTags: t.moodTags,
+    energy: t.energy,
+    instrumental: t.instrumental,
+    favourite: p?.favourites.has(t.id) ?? false,
+    opinion: (p?.opinions.get(t.id) ?? null) as 'helped' | 'not_for_me' | null,
+  };
+}
+async function withPersonal(userId: string, tracks: MusicTrack[]) {
+  const p = await personal(userId, tracks.map((t) => t.id));
+  return tracks.map((t) => trackDto(t, p));
+}
+
+async function ensureTrack(id: string) {
+  const t = await prisma.musicTrack.findUnique({ where: { id } });
+  if (!t) throw notFound();
+  return t;
+}
+
+// ───────────── Safety gate ─────────────
+
+/** An unacknowledged emergency in the last day: show support first, not music. */
+async function needsSupport(userId: string) {
+  const e = await prisma.supportEvent.findFirst({
+    where: { userId, level: 'emergency', acknowledgedAt: null, createdAt: { gte: addDays(new Date(), -1) } },
+    select: { id: true },
+  });
+  return e ? { supportEventId: e.id } : null;
+}
+
+// ───────────── Moods & mix ─────────────
+
+async function suggestedMood(userId: string): Promise<MusicMood | null> {
+  const c = await prisma.checkin.findFirst({
+    where: { userId, kind: 'daily', submittedAt: { gte: addDays(new Date(), -1) } },
+    orderBy: { submittedAt: 'desc' },
+    select: { answers: { select: { value: true, question: { select: { key: true } } } } },
+  });
+  if (!c) return null;
+  const v = (k: string) => c.answers.find((a) => a.question.key === k)?.value;
+  return moodFromCheckin(v('mood') as number | undefined, v('sleep_hours') as number | undefined);
+}
+
+musicRouter.get(
+  '/music/moods',
+  asyncHandler(async (req, res) => {
+    const suggested = await suggestedMood(req.user!.id);
+    res.json({
+      moods: MOODS.map((m) => ({ key: m, emoji: MOOD_CONFIG[m].emoji, instrumental: MOOD_CONFIG[m].instrumental })),
+      suggested,
+      suggestedFrom: suggested ? 'checkin' : null,
+      catalogue: jamendoEnabled() ? 'jamendo' : 'bundled',
+    });
+  }),
+);
+
+/** Live catalogue for a mood (in stage order), or null when Jamendo is off, slow or failing. */
+async function liveCatalogue(m: MusicMood, instrumental: boolean): Promise<CatalogueTrack[] | null> {
+  if (!jamendoEnabled()) return null;
+  try {
+    const stages = MOOD_CONFIG[m].stages;
+    const per = Math.ceil(30 / stages.length);
+    const lists = await Promise.all(stages.map((s) => moodTracks(m, s.tags, s.energy, instrumental, per)));
+    const all = lists.flat();
+    return all.length ? all : null;
+  } catch (e) {
+    console.warn(JSON.stringify({ event: 'music_fallback', reason: String((e as Error).message).slice(0, 120) }));
+    return null;
+  }
+}
+
+musicRouter.get(
+  '/music/mix',
+  asyncHandler(async (req, res) => {
+    const q = z.object({ mood, instrumental: z.enum(['true', 'false']).optional() }).parse(req.query);
+    const userId = req.user!.id;
+    const instrumental = q.instrumental ? q.instrumental === 'true' : MOOD_CONFIG[q.mood].instrumental;
+    const support = await needsSupport(userId);
+    if (support) return res.json({ mood: q.mood, instrumental, source: 'fallback', tracks: [], support });
+
+    const [live, favRows, opRows, recentRows] = await Promise.all([
+      liveCatalogue(q.mood, instrumental),
+      prisma.favoriteTrack.findMany({ where: { userId }, include: { track: true }, orderBy: { createdAt: 'desc' }, take: 300 }),
+      prisma.trackOpinion.findMany({ where: { userId }, include: { track: true } }),
+      prisma.listenSession.findMany({ where: { userId }, orderBy: { startedAt: 'desc' }, take: 3, select: { trackIds: true } }),
+    ]);
+    // Live tracks first; bundled ones fill any gap (and are the whole catalogue in fallback mode).
+    const catalogue = await upsertTracks([...(live ?? []), ...bundledFor(q.mood, instrumental)]);
+    // YouTube tracks can't play in a queue, so they stay out of mixes.
+    const playable = (t: MusicTrack) => t.source !== 'youtube';
+    const mix = buildMix({
+      mood: q.mood,
+      instrumental,
+      catalogue,
+      favourites: favRows.map((f) => f.track).filter(playable),
+      helped: opRows.filter((o) => o.opinion === 'helped').map((o) => o.track).filter(playable),
+      notForMe: new Set(opRows.filter((o) => o.opinion === 'not_for_me').map((o) => o.trackId)),
+      recent: new Set(recentRows.flatMap((r) => r.trackIds)),
+    });
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ mood: q.mood, instrumental, source: live ? 'live' : 'fallback', tracks: await withPersonal(userId, mix), support: null });
+  }),
+);
+
+musicRouter.get(
+  '/music/search',
+  asyncHandler(async (req, res) => {
+    const q = z.object({ q: z.string().trim().min(1).max(100), page: z.coerce.number().int().min(1).max(20).default(1) }).parse(req.query);
+    let found: CatalogueTrack[] | null = null;
+    if (jamendoEnabled()) found = await searchTracks(q.q, q.page, 20).catch(() => null);
+    const source = found ? 'live' : 'fallback';
+    if (!found) {
+      const needle = q.q.toLowerCase();
+      found = q.page === 1 ? BUNDLED.filter((t) => `${t.title} ${t.artist} ${t.moodTags.join(' ')}`.toLowerCase().includes(needle)) : [];
+    }
+    res.json({ source, tracks: await withPersonal(req.user!.id, await upsertTracks(found)) });
+  }),
+);
+
+// ───────────── YouTube links ─────────────
+
+const YT_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be', 'www.youtu.be']);
+/** The 11-character video id from a YouTube URL, or null (other hosts, playlists without a video, junk). */
+export function youtubeId(raw: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (!['https:', 'http:'].includes(u.protocol) || !YT_HOSTS.has(u.hostname.toLowerCase())) return null;
+  const id = u.hostname.endsWith('youtu.be')
+    ? u.pathname.split('/')[1]
+    : u.pathname === '/watch'
+      ? u.searchParams.get('v')
+      : u.pathname.match(/^\/(shorts|embed|live)\/([^/]+)/)?.[2];
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+
+musicRouter.post(
+  '/music/youtube',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ url: z.string().max(500), mood: mood.optional() }).parse(req.body);
+    const userId = req.user!.id;
+    const id = youtubeId(body.url);
+    if (!id) throw new HttpError(400, 'That doesn’t look like a YouTube video link.', 'invalid_link');
+    let title = 'YouTube video';
+    let artist = 'YouTube';
+    let artworkUrl: string | null = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+    try {
+      const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, { signal: AbortSignal.timeout(4000) });
+      if (r.status === 404 || r.status === 401 || r.status === 400) throw new HttpError(400, 'This video can’t be played outside YouTube, or it doesn’t exist.', 'invalid_link');
+      if (r.ok) {
+        const o = (await r.json()) as { title?: string; author_name?: string; thumbnail_url?: string };
+        title = (o.title ?? title).slice(0, 200);
+        artist = (o.author_name ?? artist).slice(0, 200);
+        artworkUrl = o.thumbnail_url ?? artworkUrl;
+      }
+    } catch (e) {
+      if (e instanceof HttpError) throw e; // otherwise YouTube is unreachable: keep the defaults
+    }
+    if ((await prisma.favoriteTrack.count({ where: { userId } })) >= LIMITS.favourites) throw limit('favourites');
+    const [track] = await upsertTracks([{
+      source: 'youtube', externalId: id, title, artist, durationSec: null, artworkUrl, streamUrl: null, licence: 'YouTube',
+      pageUrl: `https://www.youtube.com/watch?v=${id}`, moodTags: body.mood ? [body.mood] : [], energy: 2, instrumental: false,
+    }]);
+    await prisma.favoriteTrack.createMany({ data: [{ userId, trackId: track.id }], skipDuplicates: true });
+    res.status(201).json(trackDto(track, { favourites: new Set([track.id]), opinions: new Map() }));
+  }),
+);
+
+// ───────────── Favourites ─────────────
+
+musicRouter.get(
+  '/music/favorites',
+  asyncHandler(async (req, res) => {
+    const rows = await prisma.favoriteTrack.findMany({ where: { userId: req.user!.id }, include: { track: true }, orderBy: { createdAt: 'desc' } });
+    res.json(await withPersonal(req.user!.id, rows.map((r) => r.track)));
+  }),
+);
+
+musicRouter.post(
+  '/music/favorites',
+  asyncHandler(async (req, res) => {
+    const { trackId } = z.object({ trackId: uuid }).parse(req.body);
+    const userId = req.user!.id;
+    await ensureTrack(trackId);
+    if ((await prisma.favoriteTrack.count({ where: { userId } })) >= LIMITS.favourites) throw limit('favourites');
+    await prisma.favoriteTrack.createMany({ data: [{ userId, trackId }], skipDuplicates: true });
+    res.status(201).json({ trackId, favourite: true });
+  }),
+);
+
+musicRouter.delete(
+  '/music/favorites/:trackId',
+  asyncHandler(async (req, res) => {
+    const trackId = uuid.parse(req.params.trackId);
+    await prisma.favoriteTrack.deleteMany({ where: { userId: req.user!.id, trackId } });
+    res.status(204).end();
+  }),
+);
+
+// ───────────── Playlists ─────────────
+
+const playlistFields = {
+  name: z.string().trim().min(1).max(60),
+  description: z.string().trim().max(200).nullable().optional(),
+  mood: mood.nullable().optional(),
+  coverEmoji: z.string().trim().max(8).nullable().optional(),
+};
+
+async function ownPlaylist(userId: string, id: string) {
+  const p = await prisma.playlist.findUnique({ where: { id } });
+  if (!p || p.userId !== userId) throw notFound(); // 404, never 403: don't reveal other people's playlists
+  return p;
+}
+
+const summary = (p: { id: string; name: string; description: string | null; mood: MusicMood | null; coverEmoji: string | null; updatedAt: Date; createdAt: Date; _count: { items: number } }) => ({
+  id: p.id, name: p.name, description: p.description, mood: p.mood, coverEmoji: p.coverEmoji, trackCount: p._count.items, createdAt: p.createdAt, updatedAt: p.updatedAt,
+});
+
+musicRouter.get(
+  '/music/playlists',
+  asyncHandler(async (req, res) => {
+    const userId = req.user!.id;
+    const [rows, bundled] = await Promise.all([
+      prisma.playlist.findMany({ where: { userId }, orderBy: { updatedAt: 'desc' }, include: { _count: { select: { items: true } } } }),
+      upsertTracks(BUNDLED),
+    ]);
+    const byExt = new Map(bundled.map((t) => [t.externalId, t]));
+    const p = await personal(userId, bundled.map((t) => t.id));
+    res.json({
+      playlists: rows.map(summary),
+      starters: STARTERS.map((s) => ({ key: s.key, name: s.name, nameBn: s.nameBn, coverEmoji: s.emoji, mood: s.mood, tracks: s.trackIds.map((x) => trackDto(byExt.get(x)!, p)) })),
+    });
+  }),
+);
+
+musicRouter.post(
+  '/music/playlists',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({ ...playlistFields, fromStarter: z.string().max(40).optional(), trackIds: z.array(uuid).max(LIMITS.items).optional() })
+      .parse(req.body);
+    const userId = req.user!.id;
+    if ((await prisma.playlist.count({ where: { userId } })) >= LIMITS.playlists) throw limit('playlists');
+    let trackIds = [...new Set(body.trackIds ?? [])];
+    let { mood: m, coverEmoji } = body;
+    if (body.fromStarter) {
+      const s = STARTERS.find((x) => x.key === body.fromStarter);
+      if (!s) throw notFound();
+      const rows = await upsertTracks(BUNDLED.filter((t) => s.trackIds.includes(t.externalId)));
+      const byExt = new Map(rows.map((r) => [r.externalId, r.id]));
+      trackIds = s.trackIds.map((x) => byExt.get(x)!);
+      m ??= s.mood;
+      coverEmoji ??= s.emoji;
+    }
+    if (trackIds.length && (await prisma.musicTrack.count({ where: { id: { in: trackIds } } })) !== trackIds.length) throw notFound();
+    const p = await prisma.playlist.create({
+      data: { userId, name: body.name, description: body.description ?? null, mood: m ?? null, coverEmoji: coverEmoji ?? null, items: { create: trackIds.map((trackId, position) => ({ trackId, position })) } },
+      include: { _count: { select: { items: true } } },
+    });
+    res.status(201).json(summary(p));
+  }),
+);
+
+musicRouter.get(
+  '/music/playlists/:id',
+  asyncHandler(async (req, res) => {
+    const userId = req.user!.id;
+    const p = await ownPlaylist(userId, uuid.parse(req.params.id));
+    const items = await prisma.playlistItem.findMany({ where: { playlistId: p.id }, orderBy: { position: 'asc' }, include: { track: true } });
+    res.json({ ...summary({ ...p, _count: { items: items.length } }), tracks: await withPersonal(userId, items.map((i) => i.track)) });
+  }),
+);
+
+musicRouter.patch(
+  '/music/playlists/:id',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ ...playlistFields, name: playlistFields.name.optional() }).parse(req.body);
+    const p = await ownPlaylist(req.user!.id, uuid.parse(req.params.id));
+    const updated = await prisma.playlist.update({ where: { id: p.id }, data: body, include: { _count: { select: { items: true } } } });
+    res.json(summary(updated));
+  }),
+);
+
+musicRouter.delete(
+  '/music/playlists/:id',
+  asyncHandler(async (req, res) => {
+    const p = await ownPlaylist(req.user!.id, uuid.parse(req.params.id));
+    await prisma.playlist.delete({ where: { id: p.id } });
+    res.status(204).end();
+  }),
+);
+
+musicRouter.post(
+  '/music/playlists/:id/items',
+  asyncHandler(async (req, res) => {
+    const { trackId } = z.object({ trackId: uuid }).parse(req.body);
+    const p = await ownPlaylist(req.user!.id, uuid.parse(req.params.id));
+    await ensureTrack(trackId);
+    if ((await prisma.playlistItem.count({ where: { playlistId: p.id } })) >= LIMITS.items) throw limit('songs in a playlist');
+    // Appended at the end in one statement; adding a track that's already there does nothing.
+    const added = await prisma.$executeRaw`
+      INSERT INTO playlist_items (playlist_id, track_id, position)
+      SELECT ${p.id}::uuid, ${trackId}::uuid, COALESCE(MAX(position), -1) + 1 FROM playlist_items WHERE playlist_id = ${p.id}::uuid
+      ON CONFLICT DO NOTHING`;
+    await prisma.playlist.update({ where: { id: p.id }, data: { updatedAt: new Date() } });
+    res.status(201).json({ trackId, added: added > 0 });
+  }),
+);
+
+musicRouter.delete(
+  '/music/playlists/:id/items/:trackId',
+  asyncHandler(async (req, res) => {
+    const p = await ownPlaylist(req.user!.id, uuid.parse(req.params.id));
+    const trackId = uuid.parse(req.params.trackId);
+    await prisma.playlistItem.deleteMany({ where: { playlistId: p.id, trackId } });
+    res.status(204).end();
+  }),
+);
+
+musicRouter.put(
+  '/music/playlists/:id/order',
+  asyncHandler(async (req, res) => {
+    const { trackIds } = z.object({ trackIds: z.array(uuid).max(LIMITS.items) }).parse(req.body);
+    const p = await ownPlaylist(req.user!.id, uuid.parse(req.params.id));
+    const current = await prisma.playlistItem.findMany({ where: { playlistId: p.id }, select: { trackId: true } });
+    const have = new Set(current.map((c) => c.trackId));
+    if (new Set(trackIds).size !== trackIds.length || trackIds.length !== have.size || trackIds.some((t) => !have.has(t))) {
+      throw new HttpError(400, 'The new order must list every song in the playlist exactly once.', 'invalid_order');
+    }
+    // One statement, so the order is never half-applied.
+    await prisma.$executeRaw`
+      UPDATE playlist_items p SET position = v.pos - 1
+      FROM unnest(${trackIds}::uuid[]) WITH ORDINALITY AS v(track_id, pos)
+      WHERE p.playlist_id = ${p.id}::uuid AND p.track_id = v.track_id`;
+    await prisma.playlist.update({ where: { id: p.id }, data: { updatedAt: new Date() } });
+    res.status(204).end();
+  }),
+);
+
+// ───────────── Opinions, sessions, insights ─────────────
+
+musicRouter.post(
+  '/music/tracks/:id/opinion',
+  asyncHandler(async (req, res) => {
+    const trackId = uuid.parse(req.params.id);
+    const body = z.object({ opinion: z.enum(['helped', 'not_for_me']).nullable(), mood: mood.optional() }).parse(req.body);
+    const userId = req.user!.id;
+    const t = await ensureTrack(trackId);
+    if (body.opinion === null) await prisma.trackOpinion.deleteMany({ where: { userId, trackId } });
+    else await prisma.trackOpinion.upsert({ where: { userId_trackId: { userId, trackId } }, create: { userId, trackId, opinion: body.opinion }, update: { opinion: body.opinion } });
+    // "This helped when I felt X" teaches the catalogue that mood too.
+    if (body.opinion === 'helped' && body.mood && !t.moodTags.includes(body.mood)) {
+      await prisma.musicTrack.update({ where: { id: trackId }, data: { moodTags: { push: body.mood } } });
+    }
+    res.json({ trackId, opinion: body.opinion });
+  }),
+);
+
+musicRouter.post(
+  '/music/sessions',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ mood, fallback: z.boolean().default(false) }).parse(req.body);
+    const s = await prisma.listenSession.create({ data: { userId: req.user!.id, mood: body.mood, fallback: body.fallback }, select: { id: true, mood: true, startedAt: true } });
+    res.status(201).json(s);
+  }),
+);
+
+musicRouter.patch(
+  '/music/sessions/:id',
+  asyncHandler(async (req, res) => {
+    const id = uuid.parse(req.params.id);
+    const body = z
+      .object({ moodAfter: mood.nullable().optional(), trackIds: z.array(uuid).max(200).optional(), seconds: z.number().int().min(0).max(24 * 3600).optional(), ended: z.boolean().optional() })
+      .parse(req.body);
+    const s = await prisma.listenSession.findUnique({ where: { id } });
+    if (!s || s.userId !== req.user!.id) throw notFound();
+    const updated = await prisma.listenSession.update({
+      where: { id },
+      data: {
+        ...(body.moodAfter !== undefined ? { moodAfter: body.moodAfter } : {}),
+        ...(body.trackIds ? { trackIds: [...new Set(body.trackIds)] } : {}),
+        ...(body.seconds !== undefined ? { seconds: body.seconds } : {}),
+        ...(body.ended ? { endedAt: new Date() } : {}),
+      },
+      select: { id: true, mood: true, moodAfter: true, seconds: true, endedAt: true },
+    });
+    res.json({ ...updated, improved: updated.moodAfter ? improved(updated.mood, updated.moodAfter) : null });
+  }),
+);
+
+/** At least this many before/after answers before we say anything about what helps. */
+export const MIN_INSIGHT = 3;
+
+musicRouter.get(
+  '/music/insights',
+  asyncHandler(async (req, res) => {
+    const rows = await prisma.listenSession.findMany({
+      where: { userId: req.user!.id, moodAfter: { not: null } },
+      orderBy: { startedAt: 'desc' },
+      take: 60,
+      select: { mood: true, moodAfter: true },
+    });
+    const byMood = new Map<MusicMood, { total: number; helped: number }>();
+    for (const r of rows) {
+      const x = byMood.get(r.mood) ?? { total: 0, helped: 0 };
+      if (x.total >= 10) continue; // "the last 10 times"
+      x.total++;
+      if (improved(r.mood, r.moodAfter!)) x.helped++;
+      byMood.set(r.mood, x);
+    }
+    const best = [...byMood.entries()].filter(([, x]) => x.total >= MIN_INSIGHT).sort((a, b) => b[1].total - a[1].total)[0];
+    res.json({ insight: best ? { mood: best[0], helped: best[1].helped, total: best[1].total } : null, sessions: rows.length });
+  }),
+);
+
+musicRouter.delete(
+  '/music/history',
+  asyncHandler(async (req, res) => {
+    const userId = req.user!.id;
+    await prisma.$transaction([prisma.listenSession.deleteMany({ where: { userId } }), prisma.trackOpinion.deleteMany({ where: { userId } })]);
+    res.status(204).end();
+  }),
+);
+
+/** Aggregate music numbers for the admin Analytics page (no individual's songs, ever). */
+export async function musicAnalytics(from: Date) {
+  const rows = await prisma.$queryRaw<{ mood: MusicMood; sessions: bigint; users: bigint; answered: bigint; fallback: bigint }[]>(Prisma.sql`
+    SELECT mood, COUNT(*)::bigint AS sessions, COUNT(DISTINCT user_id)::bigint AS users,
+           COUNT(*) FILTER (WHERE mood_after IS NOT NULL)::bigint AS answered,
+           COUNT(*) FILTER (WHERE fallback)::bigint AS fallback
+    FROM listen_sessions WHERE started_at >= ${from} GROUP BY mood`);
+  const [pairs, users] = await Promise.all([
+    prisma.listenSession.findMany({ where: { startedAt: { gte: from }, moodAfter: { not: null } }, select: { mood: true, moodAfter: true, userId: true } }),
+    prisma.listenSession.findMany({ where: { startedAt: { gte: from } }, distinct: ['userId'], select: { userId: true } }),
+  ]);
+  return {
+    rows,
+    users: users.length,
+    answeredUsers: new Set(pairs.map((p) => p.userId)).size,
+    improvedCount: pairs.filter((p) => improved(p.mood, p.moodAfter!)).length,
+    answeredCount: pairs.length,
+  };
+}

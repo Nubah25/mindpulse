@@ -41,7 +41,8 @@
     "support": "Get support now",
     "safebox": "Safe Box",
     "home": "Home",
-    "profile": "Profile"
+    "profile": "Profile",
+    "music": "Music"
   },
   "onboarding": {
     "age": "Age",
@@ -489,5 +490,149 @@
     "noComparison": "No comparison yet",
     "nextDue": "Next one: {{date}}",
     "share": "You can download this summary and choose to share it with a doctor or counsellor."
+  },
+  "music": {
+    "title": "Music",
+    "subtitle": "Free music for how you feel right now.",
+    "tabs": {
+      "forYou": "For you",
+      "favourites": "Favourites",
+      "playlists": "Playlists"
+    },
+    "howFeeling": "How are you feeling?",
+    "fromCheckin": "Based on today's check-in",
+    "change": "Change",
+    "moods": {
+      "low": "Sad / low",
+      "anxious": "Anxious / stressed",
+      "angry": "Angry",
+      "tired": "Tired / can't sleep",
+      "neutral": "Okay",
+      "happy": "Happy"
+    },
+    "moodGoal": {
+      "low": "Gentle and comforting first, then a little brighter.",
+      "anxious": "Slow, calm music to help your breathing settle.",
+      "angry": "Let it out, then settle down.",
+      "tired": "Soft, quiet music to wind down. No vocals.",
+      "neutral": "Easy music to focus or relax.",
+      "happy": "Keep the good feeling going."
+    },
+    "instrumental": "Instrumental only",
+    "playAll": "Play all",
+    "shuffle": "Shuffle",
+    "saveMix": "Save as playlist",
+    "saved": "Saved to your playlists.",
+    "mixFallback": "Playing MindPulse's own calm tracks right now.",
+    "empty": "Nothing to play yet.",
+    "supportFirst": {
+      "title": "Let's make sure you're safe first",
+      "body": "Music can wait. Please look at your support options — someone is there for you.",
+      "cta": "Open support"
+    },
+    "track": {
+      "play": "Play {{title}}",
+      "favourite": "Add {{title}} to favourites",
+      "unfavourite": "Remove {{title}} from favourites",
+      "addTo": "Add {{title}} to a playlist",
+      "more": "More for {{title}}",
+      "helped": "This helped",
+      "notForMe": "Not for me",
+      "clear": "Clear my rating",
+      "undoNotForMe": "Hidden from your mixes."
+    },
+    "addToPlaylist": "Add to playlist",
+    "newPlaylist": "New playlist",
+    "added": "Added to {{name}}.",
+    "alreadyThere": "Already in {{name}}.",
+    "favEmpty": "Save songs that make you feel better. Tap ♥ on any song.",
+    "addSong": "Add a song",
+    "search": "Search free music",
+    "searchPlaceholder": "Song, artist or mood",
+    "searchEmpty": "No songs found.",
+    "youtube": {
+      "label": "Paste a YouTube link",
+      "placeholder": "https://youtu.be/…",
+      "add": "Add",
+      "added": "Saved. It plays in YouTube's player.",
+      "invalid": "That doesn't look like a YouTube video link."
+    },
+    "playsOnYoutube": "Plays on YouTube",
+    "openYoutube": "Play on YouTube",
+    "starters": "Starter playlists",
+    "copy": "Copy",
+    "copied": "Copied to your playlists.",
+    "yourPlaylists": "Your playlists",
+    "playlistsEmpty": "No playlists yet. Make one, or copy a starter.",
+    "songs_one": "{{count}} song",
+    "songs_other": "{{count}} songs",
+    "playlist": {
+      "name": "Playlist name",
+      "create": "Create",
+      "rename": "Rename",
+      "delete": "Delete playlist",
+      "confirmDelete": "Delete “{{name}}”? This can't be undone.",
+      "back": "All playlists",
+      "reorder": "Reorder",
+      "done": "Done",
+      "up": "Move {{title}} up",
+      "down": "Move {{title}} down",
+      "remove": "Remove {{title}}",
+      "removed": "Removed {{title}}.",
+      "undo": "Undo",
+      "empty": "This playlist is empty. Add songs from For you or Favourites.",
+      "limit": "You've reached the limit."
+    },
+    "source": "Source: {{source}}",
+    "sourceLink": "Source and licence",
+    "sources": {
+      "bundled": "MindPulse (free, public domain)",
+      "jamendo": "Jamendo (Creative Commons)",
+      "youtube": "YouTube"
+    },
+    "player": {
+      "title": "Now playing",
+      "open": "Open the player",
+      "play": "Play",
+      "pause": "Pause",
+      "next": "Next song",
+      "previous": "Previous song",
+      "seek": "Position in song",
+      "shuffle": "Shuffle",
+      "repeat_off": "Repeat is off",
+      "repeat_all": "Repeat all",
+      "repeat_one": "Repeat this song",
+      "volume": "Volume",
+      "sleep": "Sleep timer",
+      "sleepOff": "Off",
+      "sleepLeft": "{{n}} min left",
+      "minutes": "{{n}} minutes",
+      "breathe": "Breathe with it",
+      "breatheHint": "Breathe in… and out",
+      "stop": "Stop",
+      "cantPlay": "Couldn't play that one — skipping."
+    },
+    "feelNow": {
+      "title": "How do you feel now?",
+      "before": "Before, you felt: {{mood}}",
+      "skip": "Skip"
+    },
+    "insight": "Music helped you {{helped}} of the last {{total}} times you felt {{mood}}.",
+    "dashboard": {
+      "title": "Music for your mood",
+      "body": "Free music picked for how you feel.",
+      "cta": "Listen"
+    },
+    "chatCard": {
+      "title": "{{mood}} · a mix for you",
+      "play": "Play"
+    },
+    "history": {
+      "title": "Music history",
+      "body": "Delete your listening history and song ratings. Favourites and playlists stay.",
+      "delete": "Delete music history",
+      "confirm": "Delete your listening history and ratings?",
+      "done": "Music history deleted."
+    }
   }
 }

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/i18n.dart';
 import '../../core/realtime.dart';
 import '../medicine/medicine_screen.dart';
+import '../music/player.dart';
 import '../../core/session.dart';
 
 class HomeShell extends ConsumerWidget {
@@ -37,11 +38,15 @@ class HomeShell extends ConsumerWidget {
         icon: const Icon(Icons.favorite_border),
         label: Text(t('nav.support')),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (i) => context.go(_tabs[i].$1),
-        destinations: [for (final tab in _tabs) NavigationDestination(icon: Icon(tab.$3), label: t(tab.$2))],
-      ),
+      // The mini-player sits above the tabs, so music keeps playing (and stays in reach) on every screen.
+      bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
+        const MiniPlayer(),
+        NavigationBar(
+          selectedIndex: index,
+          onDestinationSelected: (i) => context.go(_tabs[i].$1),
+          destinations: [for (final tab in _tabs) NavigationDestination(icon: Icon(tab.$3), label: t(tab.$2))],
+        ),
+      ]),
     );
   }
 }

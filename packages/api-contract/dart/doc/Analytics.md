@@ -16,6 +16,7 @@ Name | Type | Description | Notes
 **riskBands** | [**RiskBandCounts**](RiskBandCounts.md) |  | 
 **games** | [**List<GameUsage>**](GameUsage.md) |  | [default to const []]
 **chatbot** | [**ChatbotVolume**](ChatbotVolume.md) |  | 
+**music** | [**MusicUsage**](MusicUsage.md) |  | [optional] 
 **weeks** | [**List<AnalyticsWeek>**](AnalyticsWeek.md) |  | [default to const []]
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

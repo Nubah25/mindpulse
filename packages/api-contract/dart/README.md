@@ -143,6 +143,26 @@ Class | Method | HTTP request | Description
 *MedicineApi* | [**respondReminder**](doc//MedicineApi.md#respondreminder) | **POST** /medicine/reminders/{id} | 
 *MedicineApi* | [**updatePrescription**](doc//MedicineApi.md#updateprescription) | **PUT** /medicine/prescriptions/{id} | 
 *MedicineApi* | [**uploadPrescription**](doc//MedicineApi.md#uploadprescription) | **POST** /medicine/uploads | 
+*MusicApi* | [**addMusicFavorite**](doc//MusicApi.md#addmusicfavorite) | **POST** /music/favorites | 
+*MusicApi* | [**addPlaylistItem**](doc//MusicApi.md#addplaylistitem) | **POST** /music/playlists/{id}/items | 
+*MusicApi* | [**addYoutubeFavorite**](doc//MusicApi.md#addyoutubefavorite) | **POST** /music/youtube | 
+*MusicApi* | [**createPlaylist**](doc//MusicApi.md#createplaylist) | **POST** /music/playlists | 
+*MusicApi* | [**deleteMusicHistory**](doc//MusicApi.md#deletemusichistory) | **DELETE** /music/history | 
+*MusicApi* | [**deletePlaylist**](doc//MusicApi.md#deleteplaylist) | **DELETE** /music/playlists/{id} | 
+*MusicApi* | [**getMusicInsights**](doc//MusicApi.md#getmusicinsights) | **GET** /music/insights | 
+*MusicApi* | [**getMusicMix**](doc//MusicApi.md#getmusicmix) | **GET** /music/mix | 
+*MusicApi* | [**getPlaylist**](doc//MusicApi.md#getplaylist) | **GET** /music/playlists/{id} | 
+*MusicApi* | [**listMusicFavorites**](doc//MusicApi.md#listmusicfavorites) | **GET** /music/favorites | 
+*MusicApi* | [**listMusicMoods**](doc//MusicApi.md#listmusicmoods) | **GET** /music/moods | 
+*MusicApi* | [**listPlaylists**](doc//MusicApi.md#listplaylists) | **GET** /music/playlists | 
+*MusicApi* | [**removeMusicFavorite**](doc//MusicApi.md#removemusicfavorite) | **DELETE** /music/favorites/{trackId} | 
+*MusicApi* | [**removePlaylistItem**](doc//MusicApi.md#removeplaylistitem) | **DELETE** /music/playlists/{id}/items/{trackId} | 
+*MusicApi* | [**reorderPlaylist**](doc//MusicApi.md#reorderplaylist) | **PUT** /music/playlists/{id}/order | 
+*MusicApi* | [**searchMusic**](doc//MusicApi.md#searchmusic) | **GET** /music/search | 
+*MusicApi* | [**setTrackOpinion**](doc//MusicApi.md#settrackopinion) | **POST** /music/tracks/{id}/opinion | 
+*MusicApi* | [**startListenSession**](doc//MusicApi.md#startlistensession) | **POST** /music/sessions | 
+*MusicApi* | [**updateListenSession**](doc//MusicApi.md#updatelistensession) | **PATCH** /music/sessions/{id} | 
+*MusicApi* | [**updatePlaylist**](doc//MusicApi.md#updateplaylist) | **PATCH** /music/playlists/{id} | 
 *ProfileApi* | [**deleteMyAccount**](doc//ProfileApi.md#deletemyaccount) | **DELETE** /me/account | 
 *ProfileApi* | [**getProfile**](doc//ProfileApi.md#getprofile) | **GET** /me/profile | 
 *ProfileApi* | [**submitOnboarding**](doc//ProfileApi.md#submitonboarding) | **POST** /me/onboarding | 
@@ -163,6 +183,8 @@ Class | Method | HTTP request | Description
 
 ## Documentation For Models
 
+ - [AddPlaylistItem201Response](doc//AddPlaylistItem201Response.md)
+ - [AddYoutubeFavoriteRequest](doc//AddYoutubeFavoriteRequest.md)
  - [Adherence](doc//Adherence.md)
  - [AdherenceDaysInner](doc//AdherenceDaysInner.md)
  - [AdminCreateQuestionSetVersion201Response](doc//AdminCreateQuestionSetVersion201Response.md)
@@ -232,10 +254,26 @@ Class | Method | HTTP request | Description
  - [ModelReports](doc//ModelReports.md)
  - [ModelReportsUsageInner](doc//ModelReportsUsageInner.md)
  - [ModerationFlag](doc//ModerationFlag.md)
+ - [MusicInsights](doc//MusicInsights.md)
+ - [MusicInsightsInsight](doc//MusicInsightsInsight.md)
+ - [MusicMix](doc//MusicMix.md)
+ - [MusicMixSupport](doc//MusicMixSupport.md)
+ - [MusicMood](doc//MusicMood.md)
+ - [MusicMoods](doc//MusicMoods.md)
+ - [MusicMoodsMoodsInner](doc//MusicMoodsMoodsInner.md)
+ - [MusicSearch](doc//MusicSearch.md)
+ - [MusicTrack](doc//MusicTrack.md)
+ - [MusicUsage](doc//MusicUsage.md)
+ - [MusicUsageMoodsInner](doc//MusicUsageMoodsInner.md)
  - [OnboardingRequest](doc//OnboardingRequest.md)
  - [OnboardingRequestBaseline](doc//OnboardingRequestBaseline.md)
  - [OnboardingRequestBaselineAnswersInner](doc//OnboardingRequestBaselineAnswersInner.md)
  - [PatientProfile](doc//PatientProfile.md)
+ - [PlaylistDetail](doc//PlaylistDetail.md)
+ - [PlaylistInput](doc//PlaylistInput.md)
+ - [PlaylistList](doc//PlaylistList.md)
+ - [PlaylistPatch](doc//PlaylistPatch.md)
+ - [PlaylistSummary](doc//PlaylistSummary.md)
  - [Prescription](doc//Prescription.md)
  - [PrescriptionInput](doc//PrescriptionInput.md)
  - [PrescriptionReview](doc//PrescriptionReview.md)
@@ -251,6 +289,7 @@ Class | Method | HTTP request | Description
  - [Refresh200Response](doc//Refresh200Response.md)
  - [RefreshRequest](doc//RefreshRequest.md)
  - [RegisterDeviceRequest](doc//RegisterDeviceRequest.md)
+ - [ReorderPlaylistRequest](doc//ReorderPlaylistRequest.md)
  - [ReportSummary](doc//ReportSummary.md)
  - [ReportSummaryCheckins](doc//ReportSummaryCheckins.md)
  - [ReportSummaryDayLabels](doc//ReportSummaryDayLabels.md)
@@ -271,10 +310,16 @@ Class | Method | HTTP request | Description
  - [SafeboxItemInput](doc//SafeboxItemInput.md)
  - [SafeboxSuggestion](doc//SafeboxSuggestion.md)
  - [SendChatMessageRequest](doc//SendChatMessageRequest.md)
+ - [SetTrackOpinionRequest](doc//SetTrackOpinionRequest.md)
  - [SignupRequest](doc//SignupRequest.md)
+ - [StartListenSession201Response](doc//StartListenSession201Response.md)
+ - [StartListenSessionRequest](doc//StartListenSessionRequest.md)
+ - [StarterPlaylist](doc//StarterPlaylist.md)
  - [SubmitOnboarding201Response](doc//SubmitOnboarding201Response.md)
  - [SubmitOnboarding201ResponseAssessment](doc//SubmitOnboarding201ResponseAssessment.md)
  - [SupportEvent](doc//SupportEvent.md)
+ - [TrackRef](doc//TrackRef.md)
+ - [UpdateListenSessionRequest](doc//UpdateListenSessionRequest.md)
 
 
 ## Documentation For Authorization
