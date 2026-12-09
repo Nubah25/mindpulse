@@ -12,6 +12,8 @@ import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth } from '../middleware/auth';
 import { decrypt, encrypt } from '../lib/crypto';
 import { assessText, FALLBACK_MESSAGE, SAFETY_MESSAGE } from '../lib/crisisPipeline';
+import { normalizeUserText } from '../lib/normalize';
+import { detectLanguage, uiLang, type Lang } from '../lib/language';
 import { getLlm, prepareHistory, type ChatTurn, type RiskLevel, type TurnAnalysis } from '../lib/llm';
 import { companionSystem } from '../lib/companion';
 import { loadMemories, rememberFacts } from '../lib/companionMemory';
@@ -135,7 +137,8 @@ chatRouter.post(
   asyncHandler(async (req, res) => {
     const userId = req.user!.id;
     const conv = await ownConversation(z.string().uuid().parse(req.params.id), userId);
-    const { content } = z.object({ content: z.string().trim().min(1).max(4000) }).parse(req.body);
+    const { content } = z.object({ content: z.string().transform(normalizeUserText).pipe(z.string().min(1).max(4000)) }).parse(req.body);
+    const lang: Lang = detectLanguage(content);
     const wantsStream = (req.header('accept') ?? '').includes('text/event-stream');
     const timer = chatTimer('message');
     res.on('close', () => { timer.mark('response_closed'); timer.log(); });
@@ -156,7 +159,7 @@ chatRouter.post(
     const userMsg = await prisma.$transaction(async (tx) => {
       const m = await tx.chatMessage.create({
         data: {
-          conversationId: conv.id, role: 'user', content: encrypt(content),
+          conversationId: conv.id, role: 'user', content: encrypt(content), language: lang,
           riskLevel: assessment.level, crisisFlag: crisis, safeboxItemShown: sb?.kind ?? null,
         },
       });
@@ -186,7 +189,7 @@ chatRouter.post(
 
     // Crisis: never call the LLM for a reply — return the fixed safety message.
     if (crisis) {
-      const reply = await saveAssistant(conv.id, SAFETY_MESSAGE[ctx.language], 'safety');
+      const reply = await saveAssistant(conv.id, SAFETY_MESSAGE[uiLang(lang)], 'safety');
       return respond(res, wantsStream, meta, reply, { fallback: false, safety: true });
     }
 

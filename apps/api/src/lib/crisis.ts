@@ -13,6 +13,8 @@ export function normalizeText(s: string): string {
   return s
     .normalize('NFC')
     .toLowerCase()
+    // ZWJ/ZWNJ only shape conjuncts (র‍্য); for matching they must not split a word in two.
+    .replace(/[\u200C\u200D]/g, '')
     .replace(/[‘’]/g, "'")
     // keep letters, digits, Bengali block, apostrophes; everything else becomes space
     .replace(/[^\p{L}\p{N}\p{M}'ঀ-৿]+/gu, ' ')
@@ -25,12 +27,19 @@ export interface KeywordMatch {
   matched: string[];
 }
 
+/**
+ * Matching form: also ignores the chandrabindu (ঁ, U+0981), which people often leave out when typing
+ * (বাচতে / বাঁচতে). Word boundaries are spaces in the normalised text — Bangla vowel signs (\p{M}) stay
+ * inside their word, so this never splits a Bangla word the way ASCII-only word boundaries or non-word splits would.
+ */
+const matchForm = (s: string) => normalizeText(s).replace(/\u0981/g, '');
+
 export function matchCrisisKeywords(text: string, keywords: KeywordRow[]): KeywordMatch {
-  const hay = ` ${normalizeText(text)} `;
+  const hay = ` ${matchForm(text)} `;
   const matched: string[] = [];
   let maxSeverity = 0;
   for (const k of keywords) {
-    const needle = normalizeText(k.phrase);
+    const needle = matchForm(k.phrase);
     if (!needle) continue;
     if (hay.includes(` ${needle} `)) {
       matched.push(k.phrase);

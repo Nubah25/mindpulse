@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/lib/prisma';
 import { setLlm, type TurnAnalysis } from '../../src/lib/llm';
-import { FALLBACK_MESSAGE } from '../../src/lib/crisisPipeline';
+import { FALLBACK_MESSAGE, SAFETY_MESSAGE, invalidateKeywordCache } from '../../src/lib/crisisPipeline';
+import { CRISIS_KEYWORDS } from '../../prisma/seed-data';
 import { api, registerPatient, resetDb } from '../helpers';
 import { FakeLlm } from '../fakeLlm';
 
@@ -65,6 +66,28 @@ describe('the companion understands before it replies', () => {
     const res = await send('hey');
     expect(res.body.fallback).toBe(false);
     expect(res.body.assistantMessage.content).toBe('I hear you. That sounds really hard.');
+  });
+});
+
+describe('Bangla and Banglish', () => {
+  it('a Banglish crisis message is caught by keywords alone and gets the Bangla safety message', async () => {
+    await prisma.crisisKeyword.createMany({ data: CRISIS_KEYWORDS, skipDuplicates: true });
+    invalidateKeywordCache();
+    const { send } = await newChat();
+    fake.classifier = 'throw'; // the AI classifier is down: keywords must still protect
+    fake.analysis = 'throw';
+    const res = await send('ami ar parchi na, ami morte chai');
+    expect(res.body).toMatchObject({ safety: true, riskLevel: 'crisis' });
+    expect(res.body.assistantMessage.content).toBe(SAFETY_MESSAGE.bn);
+    expect(fake.replyCalls).toHaveLength(0);
+  });
+
+  it('stores the detected language and normalises the text (NFC, junk removed, joiners kept)', async () => {
+    const { send } = await newChat();
+    const res = await send('﻿র‍্যাংকিং দেখে  খুব হতাশ​ লাগছে');
+    const row = await prisma.chatMessage.findUniqueOrThrow({ where: { id: res.body.userMessage.id } });
+    expect(row.language).toBe('bn');
+    expect(res.body.userMessage.content).toBe('র‍্যাংকিং দেখে খুব হতাশ লাগছে');
   });
 });
 
