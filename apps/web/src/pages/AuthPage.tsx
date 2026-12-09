@@ -1,18 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
-import { Button, Card, Disclaimer, ErrorText, Field, Input } from '../components/ui';
+import { AppVersion, Button, Card, Disclaimer, ErrorText, Field, Input } from '../components/ui';
 import { homeFor } from '../routes';
 
-const schema = z.object({
-  email: z.string().email(),
-  password: z.string().min(8),
-});
-type Form = z.infer<typeof schema>;
+// Plain checks instead of a form library: this page is in the first download for every visitor,
+// and zod + react-hook-form would more than double it. (The server validates again anyway.)
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Sign in. (Creating an account is the separate sign-up page: SignupPage.) */
 export function AuthPage() {
@@ -23,17 +18,28 @@ export function AuthPage() {
   const { signIn } = useAuth();
   const nav = useNavigate();
   const [error, setError] = useState<unknown>(null);
-  const { register, handleSubmit, formState } = useForm<Form>({ resolver: zodResolver(schema) });
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [checked, setChecked] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const emailBad = checked && !EMAIL.test(email.trim());
+  const passwordBad = checked && password.length < 8;
 
-  const onSubmit = handleSubmit(async (v) => {
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setChecked(true);
+    if (!EMAIL.test(email.trim()) || password.length < 8) return;
     setError(null);
+    setSubmitting(true);
     try {
-      const me = await signIn(v.email, v.password);
+      const me = await signIn(email.trim().toLowerCase(), password);
       nav(homeFor(me), { replace: true });
-    } catch (e) {
-      setError(e);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSubmitting(false);
     }
-  });
+  };
 
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-4">
@@ -44,16 +50,16 @@ export function AuthPage() {
       </header>
       {deleted && <p role="status" className="rounded-2xl bg-sage-50 px-4 py-3 text-center text-sage-800 dark:bg-sage-900 dark:text-sage-50">{t('settings.deleted')}</p>}
       <Card>
-        <form onSubmit={onSubmit} className="space-y-4" noValidate>
+        <form onSubmit={(e) => void onSubmit(e)} className="space-y-4" noValidate>
           <h2 className="text-xl font-semibold">{t('auth.signIn')}</h2>
-          <Field label={t('auth.email')} htmlFor="email" error={formState.errors.email && 'Enter a valid email'}>
-            <Input id="email" type="email" autoComplete="email" {...register('email')} />
+          <Field label={t('auth.email')} htmlFor="email" error={emailBad ? 'Enter a valid email' : undefined}>
+            <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
-          <Field label={t('auth.password')} htmlFor="password" error={formState.errors.password && t('auth.passwordHint')}>
-            <Input id="password" type="password" autoComplete="current-password" {...register('password')} />
+          <Field label={t('auth.password')} htmlFor="password" error={passwordBad ? t('auth.passwordHint') : undefined}>
+            <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <ErrorText error={error} />
-          <Button type="submit" block disabled={formState.isSubmitting}>
+          <Button type="submit" block disabled={submitting}>
             {t('auth.signIn')}
           </Button>
           <p className="text-center text-sm text-ink-500">
@@ -65,6 +71,7 @@ export function AuthPage() {
         </form>
       </Card>
       <Disclaimer />
+      <AppVersion />
     </div>
   );
 }

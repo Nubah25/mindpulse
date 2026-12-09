@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -58,6 +59,8 @@ class SettingsScreen extends ConsumerWidget {
       ),
       const SizedBox(height: 24),
       const _DeleteAccount(),
+      const SizedBox(height: 16),
+      Text('MindPulse $appVersion · ${appCommit.length > 7 ? appCommit.substring(0, 7) : appCommit}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
     ]);
   }
 }

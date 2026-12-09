@@ -1,0 +1,64 @@
+name: android-release
+# Builds the Android app after CI passes on main and publishes it on GitHub Releases, so testers
+# download it from one stable link instead of installing Flutter:
+#   https://github.com/<owner>/<repo>/releases/tag/android-latest
+# The APK talks to the live site and is signed with the debug key (fine for sideloading/testing;
+# Play Store distribution needs a real upload key).
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      API_BASE_URL: https://mindpulse-care.vercel.app/api/v1
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Version
+        id: v
+        run: |
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "short=${SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: Build release APK
+        working-directory: apps/mobile
+        run: |
+          flutter pub get
+          flutter build apk --release \
+            --build-name=${{ steps.v.outputs.version }} --build-number=${{ github.run_number }} \
+            --dart-define=API_BASE_URL=$API_BASE_URL \
+            --dart-define=APP_VERSION=${{ steps.v.outputs.version }} \
+            --dart-define=APP_COMMIT=${{ steps.v.outputs.short }}
+          cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/MindPulse.apk"
+      - name: Publish to the "android-latest" release
+        run: |
+          git tag -f android-latest "$SHA"
+          git push -f origin android-latest
+          NOTES="MindPulse ${{ steps.v.outputs.version }} (build ${{ github.run_number }}, commit ${{ steps.v.outputs.short }}). Connects to https://mindpulse-care.vercel.app.
+
+          Install: download MindPulse.apk on an Android phone, open it, and allow installing from this source when asked."
+          if gh release view android-latest > /dev/null 2>&1; then
+            gh release edit android-latest --title "MindPulse Android (latest)" --notes "$NOTES" --prerelease
+          else
+            gh release create android-latest --title "MindPulse Android (latest)" --notes "$NOTES" --prerelease
+          fi
+          gh release upload android-latest MindPulse.apk --clobber
