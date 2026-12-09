@@ -15,7 +15,7 @@ import { assessText, FALLBACK_MESSAGE, SAFETY_MESSAGE } from '../lib/crisisPipel
 import { normalizeUserText } from '../lib/normalize';
 import { detectLanguage, uiLang, type Lang } from '../lib/language';
 import { getLlm, prepareHistory, type ChatTurn, type RiskLevel, type TurnAnalysis } from '../lib/llm';
-import { companionSystem } from '../lib/companion';
+import { companionSystem, turnLanguageHint } from '../lib/companion';
 import { loadMemories, rememberFacts } from '../lib/companionMemory';
 import { chatTimer, type ReplyStats } from '../lib/timing';
 import { createSupportEvent, pushSupportBackup, type SupportEventDto } from '../lib/support';
@@ -72,6 +72,7 @@ async function chatContext(userId: string) {
     localHour: local.hour,
     safeboxKinds: new Set(safeboxKinds.map((k) => k.kind)),
     memories: (await loadMemories(userId)).map(({ key, fact }) => ({ key, fact })),
+    replyLanguagePref: profile?.replyLanguagePref ?? 'auto',
   };
 }
 
@@ -197,7 +198,7 @@ chatRouter.post(
     if (analysis?.memories.length) await rememberFacts(userId, analysis.memories).catch((e) => console.warn('memory save failed', (e as Error).message));
 
     if (wantsStream) startSse(res, meta);
-    const { text, fallback } = await generateReply(res, wantsStream, ctx, analysis, historyRows, content, timer);
+    const { text, fallback } = await generateReply(res, wantsStream, ctx, analysis, historyRows, content, timer, lang);
     if (fallback) meta.support ??= await emergencyPayload(userId);
     const reply = await saveAssistant(conv.id, text, fallback ? 'fallback' : null);
     if (wantsStream) {
@@ -249,7 +250,7 @@ async function recentTurns(conversationId: string) {
   });
   return rows
     .reverse()
-    .map((m) => ({ id: m.id, role: m.role as 'user' | 'assistant', content: decrypt(m.content), riskLevel: m.riskLevel }))
+    .map((m) => ({ id: m.id, role: m.role as 'user' | 'assistant', content: decrypt(m.content), riskLevel: m.riskLevel, language: (m.language ?? null) as Lang | null }))
     .filter((m) => !(m.role === 'assistant' && (NOT_A_REPLY.has(m.riskLevel ?? '') || LEGACY_CANNED.has(m.content))));
 }
 
@@ -272,8 +273,13 @@ async function analyse(history: ChatTurn[], message: string): Promise<TurnAnalys
 /** Streams (or collects) the companion's reply; falls back to a kind fixed message if the model fails. */
 async function generateReply(
   res: Response, wantsStream: boolean, ctx: Awaited<ReturnType<typeof chatContext>>, analysis: TurnAnalysis | null,
-  history: { role: 'user' | 'assistant'; content: string }[], message: string, timer: ReturnType<typeof chatTimer>,
+  history: { role: 'user' | 'assistant'; content: string; language?: Lang | null }[], message: string, timer: ReturnType<typeof chatTimer>,
+  lang: Lang = detectLanguage(message),
 ) {
+  // Language for this reply: the person's setting, else how they've been writing (last 3 messages).
+  const recentLangs = [...history.filter((t) => t.role === 'user').map((t) => t.language ?? detectLanguage(t.content)).slice(-2), lang];
+  const hint = turnLanguageHint(ctx.replyLanguagePref, recentLangs);
+  timer.set({ language: lang, reply_language: hint.replace('Reply language for this turn: ', '').split(/[.(—]/)[0].trim() });
   const llm = getLlm();
   let text = '';
   let fallback = !llm;
@@ -282,7 +288,7 @@ async function generateReply(
     try {
       const system = companionSystem({ ...ctx, continuing: history.length > 0 }, analysis);
       timer.mark('gemini_request_sent');
-      for await (const chunk of llm.streamReply(system, prepareHistory(history.map(({ role, content }) => ({ role, content }))), message, stats)) {
+      for await (const chunk of llm.streamReply(system, prepareHistory(history.map(({ role, content }) => ({ role, content }))), message, stats, hint)) {
         timer.mark('gemini_first_token');
         text += chunk;
         if (wantsStream) {
@@ -299,8 +305,7 @@ async function generateReply(
   }
   if (fallback) {
     // Kind fallback + support options; never fail silently. The client offers "Try again".
-    const lang = analysis?.language === 'bn' ? 'bn' : analysis ? 'en' : ctx.language;
-    text = FALLBACK_MESSAGE[lang];
+    text = FALLBACK_MESSAGE[ctx.replyLanguagePref === 'en' ? 'en' : ctx.replyLanguagePref === 'bn' ? 'bn' : uiLang(lang)];
     if (wantsStream) sse(res, 'reset', { text });
   }
   timer.set({ model: stats.model ?? null, input_tokens: stats.inputTokens ?? null, output_tokens: stats.outputTokens ?? null, fallback });

@@ -36,12 +36,25 @@ describe('the companion understands before it replies', () => {
     const system = fake.replyCalls[0].system;
     expect(system).toContain('stressed and anxious (high intensity)');
     expect(system).toContain('break the problem into small concrete steps');
-    expect(system).toContain('Reply in Banglish');
+    // Language goes in a one-line hint right before the newest message: first Banglish message → Bangla script.
+    expect(fake.replyCalls[0].hint).toMatch(/Bangla \(Bangla script\)\. They wrote Banglish/);
+    expect(system).toContain('LANGUAGE');
+    expect(system).toContain('আপনি by default');
     expect(system).toContain('never mention or quote them');
     // The core behaviour from the spec is part of every reply's instruction.
     for (const rule of ['UNDERSTAND BEFORE YOU ADVISE', 'ONE very small', 'MUSIC', 'ONLY if they have said it', 'Never diagnose', 'Vary your wording']) {
       expect(system).toContain(rule);
     }
+  });
+
+  it('Banglish twice in a row is mirrored; a Bangla preference in Settings always wins', async () => {
+    const { p, send } = await newChat();
+    await send('ami valo nei');
+    await send('kichu valo lagche na ajke');
+    expect(fake.replyCalls.at(-1)!.hint).toMatch(/Banglish — Bangla written in English letters/);
+    await prisma.patientProfile.update({ where: { userId: p.user.id }, data: { replyLanguagePref: 'bn' } });
+    await send('just tired');
+    expect(fake.replyCalls.at(-1)!.hint).toBe('Reply language for this turn: Bangla (Bangla script).');
   });
 
   it('a vague message tells the model to ask what is going on first', async () => {

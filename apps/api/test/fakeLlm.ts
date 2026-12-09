@@ -3,7 +3,7 @@ import type { ChatTurn, Llm, RiskLevel, TurnAnalysis } from '../src/lib/llm';
 /** Deterministic stand-in for Gemini that records exactly what it was sent. */
 export class FakeLlm implements Llm {
   classifyCalls: string[] = [];
-  replyCalls: { system: string; history: ChatTurn[]; message: string }[] = [];
+  replyCalls: { system: string; history: ChatTurn[]; message: string; hint?: string }[] = [];
   classifier: RiskLevel | 'throw' = 'none';
   reply: string[] | 'throw' | 'throw-midway' = ['I hear you. ', 'That sounds really hard.'];
   analyzeCalls: { history: ChatTurn[]; message: string }[] = [];
@@ -23,9 +23,9 @@ export class FakeLlm implements Llm {
     return this.classifier;
   }
 
-  async *streamReply(system: string, history: ChatTurn[], message: string, stats?: { model?: string }): AsyncIterable<string> {
+  async *streamReply(system: string, history: ChatTurn[], message: string, stats?: { model?: string }, hint?: string): AsyncIterable<string> {
     if (stats) stats.model = 'fake';
-    this.replyCalls.push({ system, history, message });
+    this.replyCalls.push({ system, history, message, hint });
     if (this.reply === 'throw') throw new Error('llm down');
     if (this.reply === 'throw-midway') {
       yield 'Partial ';

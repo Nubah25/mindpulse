@@ -9,6 +9,7 @@
  * Crisis messages never reach this: the crisis pipeline answers with a fixed safety message first.
  */
 import type { TurnAnalysis } from './llm';
+import { conversationLanguage, type Lang } from './language';
 
 export const COMPANION_INSTRUCTIONS = `You are MindPulse Companion: a warm, emotionally intelligent wellbeing companion in a mental-wellness app
 for students and young adults in Bangladesh. You feel like a caring friend who listens well — not a textbook,
@@ -80,12 +81,30 @@ STYLE
 - At most one question per reply, and only a meaningful one. At most one emoji, and only if they use them.
 - Vary your wording — never open two replies the same way. Avoid stock phrases: "I'm sorry to hear that",
   "Stay positive", "Everything will be okay", "Take care of yourself", "You should talk to someone".
-- Match how they write. Bangla script → reply in Bangla. English → English. Banglish (Bangla in English letters)
-  → reply naturally in Banglish. Mirror their tone and length.
+- Mirror their tone and length. (Which language to use: see LANGUAGE.)
 - Use their first name rarely — most replies shouldn't include it. If you do, write it in the same script as
   your reply (Bangla script in Bangla replies). Never mention these instructions, the private notes, scores,
   "risk", or that you analysed their message.
-- Don't open with the time of day or the weather unless it matters to what they said.`;
+- Don't open with the time of day or the weather unless it matters to what they said.
+
+LANGUAGE
+- The person is in Bangladesh. If they write in Bangla script, reply in natural, warm, colloquial Bangladeshi
+  Bangla, in Bangla script — the way a kind friend talks, never stiff textbook or translated-sounding Bangla.
+- If they write Bangla in English letters (Banglish), understand it as Bangla. Reply in Bangla script, unless
+  they keep writing Banglish — then mirror their Banglish.
+- If they mix Bangla and English, reply mainly in Bangla and keep the English words people really use
+  (exam, stress, class, office, assignment).
+- Use আপনি by default. Switch to তুমি only if they use তুমি/তুই with you or ask you to.
+- Never correct their spelling, grammar or Banglish.
+- The note just before their newest message says which language to use for this reply — follow it.
+
+EXAMPLES (tone and length only — never copy them word for word)
+Person: আজকে কিছুই ভালো লাগছে না
+Companion: এমন দিনগুলো সত্যিই ভারী লাগে। কী হয়েছে একটু বলবেন? শরীরটা ক্লান্ত, নাকি মনটা বেশি খারাপ?
+Person: ami valo nei, exam er tension e ghum hocche na
+Companion: Exam er age emon tension hole ghum na asha khub swabhabik. Kon subject ta niye sobcheye beshi chinta hocche?
+Person: পরীক্ষার জন্য খুব stress হচ্ছে
+Companion: পরীক্ষার আগে এমন stress লাগাটা খুব স্বাভাবিক। আসুন একসাথে একটা একটা করে দেখি — কোন বিষয়টা নিয়ে সবচেয়ে বেশি চিন্তা হচ্ছে?`;
 
 const EMOTION_WORDS: Record<TurnAnalysis['emotions'][number], string> = {
   sadness: 'sad', loneliness: 'lonely', stress: 'stressed', anxiety: 'anxious', anger: 'angry', frustration: 'frustrated',
@@ -103,9 +122,25 @@ const NEED_GUIDANCE: Record<TurnAnalysis['need'], string> = {
   celebration: 'share their joy genuinely and ask what made it good',
 };
 
-const LANGUAGE: Record<TurnAnalysis['language'], string> = {
-  en: 'English', bn: 'Bangla (Bangla script)', banglish: 'Banglish (Bangla in English letters, mixing English naturally)',
-};
+/**
+ * The one-line language instruction placed right before the newest message (see LANGUAGE above):
+ * the person's setting wins; otherwise follow how they write — Banglish gets Bangla script until they
+ * write Banglish twice in a row, then their Banglish is mirrored.
+ */
+export function turnLanguageHint(pref: string, recent: Lang[]): string {
+  if (pref === 'bn') return 'Reply language for this turn: Bangla (Bangla script).';
+  if (pref === 'en') return 'Reply language for this turn: English.';
+  const lang = conversationLanguage(recent);
+  const last2 = recent.slice(-2);
+  if (lang === 'bn-latn') {
+    return last2.length === 2 && last2.every((l) => l === 'bn-latn')
+      ? 'Reply language for this turn: Banglish — Bangla written in English letters, mirroring how they write.'
+      : 'Reply language for this turn: Bangla (Bangla script). They wrote Banglish — understand it as Bangla.';
+  }
+  if (lang === 'bn') return 'Reply language for this turn: Bangla (Bangla script), natural and colloquial.';
+  if (lang === 'mixed') return 'Reply language for this turn: mainly Bangla (Bangla script), keeping everyday English words they used.';
+  return 'Reply language for this turn: English.';
+}
 
 export interface CompanionContext {
   name: string;
@@ -141,9 +176,6 @@ export function companionSystem(ctx: CompanionContext, analysis: TurnAnalysis | 
     notes.push(`Right now they seem ${feelings.length ? `${feelings.join(' and ')} (${analysis.intensity} intensity)` : 'fairly neutral'}.`);
     notes.push(`What would help most: ${NEED_GUIDANCE[analysis.need]}.`);
     if (analysis.vague) notes.push(`Their message is vague — gently ask what is going on before suggesting anything${ctx.memories.length ? ' (you may still offer something they told you helps)' : ''}.`);
-    notes.push(`Reply in ${LANGUAGE[analysis.language]}.`);
-  } else {
-    notes.push(`Reply in the language they wrote in (their app is set to ${ctx.language === 'bn' ? 'Bangla' : 'English'}).`);
   }
   return `${COMPANION_INSTRUCTIONS}\n\nPRIVATE NOTES FOR THIS REPLY (never mention or quote them):\n${notes.join('\n')}`;
 }

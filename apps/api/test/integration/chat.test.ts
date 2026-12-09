@@ -126,8 +126,9 @@ describe('chat: crisis pipeline (runs before the LLM)', () => {
     llm.classifier = 'throw';
     const res = await send(p.auth, p.convId, 'thinking about suicide');
     expect(res.body.riskLevel).toBe('crisis');
+    // A classifier failure never reads as "safe": it counts as concern (support offered), and the reply still comes.
     const ok = await send(p.auth, p.convId, 'had a fine lunch');
-    expect(ok.body.riskLevel).toBe('none');
+    expect(ok.body.riskLevel).toBe('concern');
     expect(ok.body.assistantMessage.content).toBe('I hear you. That sounds really hard.');
   });
 });

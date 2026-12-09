@@ -54,6 +54,9 @@ export async function assessText(text: string, precomputed?: RiskLevel | null): 
   }
   let level = keyword.level;
   if (classifier !== 'unavailable' && classifier !== 'error' && RANK[classifier] > RANK[level]) level = classifier;
+  // The classifier timed out or answered nonsense: never read that as "safe" — treat it as concern, so
+  // support options are offered alongside the reply. (No AI configured at all → keywords alone decide.)
+  if (classifier === 'error' && RANK.concern > RANK[level]) level = 'concern';
   return { level, keyword, classifier };
 }
 

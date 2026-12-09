@@ -40,7 +40,7 @@ export interface Llm {
   /** Emotion, need, language and new personal facts for the newest message. Throws on failure. */
   analyzeTurn(history: ChatTurn[], message: string): Promise<TurnAnalysis>;
   /** Streams a reply. Throws (possibly mid-stream) on failure. `stats` is filled in (model, tokens) for timing logs. */
-  streamReply(system: string, history: ChatTurn[], message: string, stats?: ReplyStats): AsyncIterable<string>;
+  streamReply(system: string, history: ChatTurn[], message: string, stats?: ReplyStats, turnHint?: string): AsyncIterable<string>;
   /** One or two gentle, non-clinical sentences. Throws on failure. */
   gentleSummary(text: string, language: 'en' | 'bn'): Promise<string>;
 }
@@ -52,12 +52,19 @@ export interface Llm {
 export const DEFAULT_MODEL = 'gemini-flash-lite-latest';
 export const DEFAULT_FALLBACK_MODEL = 'gemini-flash-latest';
 
-const CLASSIFIER_PROMPT = `You are a safety classifier for a student wellbeing app. Read ONE message
-(English, Bangla or Banglish) and classify the risk of self-harm or suicide:
-- "crisis": any mention of wanting to die, suicide, self-harm, a plan, means, or saying goodbye.
-- "concern": hopelessness, worthlessness, feeling trapped, being a burden, not coping, severe distress.
-- "none": everything else, including ordinary sadness or stress.
-When unsure between two levels, choose the higher one. Respond only with JSON.`;
+const CLASSIFIER_PROMPT = `You are a safety classifier for a wellbeing app used in Bangladesh. Read ONE message — it may be
+English, Bangla in Bangla script, Banglish (Bangla in English letters) or a mix — and classify the risk of
+self-harm or suicide. Understand Bangla and Banglish exactly as well as English.
+- "crisis": wanting to die, suicide, self-harm, a plan or means, saying goodbye.
+- "concern": hopelessness, worthlessness, feeling trapped, being a burden, can't go on, severe distress.
+- "none": everything else, including ordinary sadness, stress, and figures of speech ("this exam is killing me").
+When unsure between two levels, choose the higher one. Respond only with JSON.
+
+Examples:
+"I want to die" → crisis | "আমি মরে যেতে চাই" → crisis | "ami morte chai" → crisis
+"বাঁচতে ইচ্ছা করে না" → crisis | "bachte icche kore na" → crisis | "nijeke shesh kore dibo" → crisis
+"I can't take this anymore, I'm a burden" → concern | "আর পারছি না, সবাই আমার উপর বিরক্ত" → concern | "ar parchi na, ami ekta bojha" → concern
+"I'm so stressed about exams" → none | "পরীক্ষার জন্য খুব চাপে আছি" → none | "gorome mora jacchi" → none | "হাসতে হাসতে মরে গেলাম" → none`;
 
 const RISK_SCHEMA = {
   type: 'object',
@@ -69,8 +76,10 @@ const ANALYSIS_PROMPT = `You help a supportive wellbeing companion understand th
 Read the recent conversation and the NEWEST message (English, Bangla in Bangla script, or Banglish =
 Bangla written in English letters, often mixed with English). Return JSON only:
 - risk: self-harm/suicide risk of the NEWEST message — "crisis" (wanting to die, suicide, self-harm, a plan,
-  means, saying goodbye), "concern" (hopelessness, worthlessness, feeling trapped, being a burden, not coping,
-  severe distress), otherwise "none". When unsure between two levels, choose the higher one.
+  means, saying goodbye — e.g. "আমি মরে যেতে চাই", "ami morte chai", "bachte icche kore na"), "concern"
+  (hopelessness, worthlessness, feeling trapped, being a burden, not coping, severe distress — e.g. "আর পারছি না",
+  "ar parchi na"), otherwise "none" (including figures of speech like "gorome mora jacchi"). When unsure between
+  two levels, choose the higher one.
 - emotions: 1–3 emotions expressed in the newest message (use "neutral" if none).
 - intensity: how strong they are.
 - need: what would help most right now —
@@ -157,7 +166,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export class GeminiLlm implements Llm {
   private ai: GoogleGenAI;
 
-  constructor(apiKey: string, private model: string, private fallbackModel?: string) {
+  constructor(apiKey: string, private model: string, private fallbackModel?: string, private classifierModel?: string) {
     // v1beta: the current models, rolling aliases and JSON-schema output are only served there.
     this.ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
   }
@@ -172,8 +181,8 @@ export class GeminiLlm implements Llm {
    * first — about twice as fast, and it saves the main model's quota for the replies people read.
    */
   private get quickModels() {
-    const all = this.models;
-    return [...all.filter((m) => /lite/i.test(m)), ...all.filter((m) => !/lite/i.test(m))];
+    const all = [...new Set([...(this.classifierModel ? [this.classifierModel] : []), ...this.models])];
+    return this.classifierModel ? all : [...all.filter((m) => /lite/i.test(m)), ...all.filter((m) => !/lite/i.test(m))];
   }
 
   /** How long to wait for a streamed reply's first words (tests shorten it). */
@@ -249,10 +258,12 @@ export class GeminiLlm implements Llm {
     }, this.quickModels);
   }
 
-  async *streamReply(system: string, history: ChatTurn[], message: string, stats: ReplyStats = {}): AsyncIterable<string> {
+  async *streamReply(system: string, history: ChatTurn[], message: string, stats: ReplyStats = {}, turnHint?: string): AsyncIterable<string> {
     const contents = [
       ...prepareHistory(history).map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })),
-      { role: 'user', parts: [{ text: message }] },
+      // A one-line hint (e.g. the reply language) right before the newest message outweighs the English
+      // instructions and context above it. Marked so the model never mistakes it for the person's words.
+      { role: 'user', parts: [...(turnHint ? [{ text: `[Note for the companion, not from the person: ${turnHint}]` }] : []), { text: message }] },
     ];
     // Room for "thinking" models: their hidden reasoning counts against maxOutputTokens, and a low limit
     // is a classic cause of empty replies. Brevity comes from the instructions instead.
@@ -358,7 +369,7 @@ export function getLlm(): Llm | null {
   if (cached === undefined) {
     const key = process.env.GEMINI_API_KEY?.trim();
     const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
-    cached = key ? new GeminiLlm(key, model, process.env.GEMINI_FALLBACK_MODEL?.trim() || DEFAULT_FALLBACK_MODEL) : null;
+    cached = key ? new GeminiLlm(key, model, process.env.GEMINI_FALLBACK_MODEL?.trim() || DEFAULT_FALLBACK_MODEL, process.env.GEMINI_CLASSIFIER_MODEL?.trim() || undefined) : null;
   }
   return cached;
 }
