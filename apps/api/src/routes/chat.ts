@@ -15,6 +15,7 @@ import { assessText, FALLBACK_MESSAGE, SAFETY_MESSAGE } from '../lib/crisisPipel
 import { getLlm, prepareHistory, type ChatTurn, type RiskLevel, type TurnAnalysis } from '../lib/llm';
 import { companionSystem } from '../lib/companion';
 import { loadMemories, rememberFacts } from '../lib/companionMemory';
+import { chatTimer, type ReplyStats } from '../lib/timing';
 import { createSupportEvent, pushSupportBackup, type SupportEventDto } from '../lib/support';
 import { localParts } from '../lib/time';
 import { isLateNight } from '../scoring';
@@ -136,12 +137,17 @@ chatRouter.post(
     const conv = await ownConversation(z.string().uuid().parse(req.params.id), userId);
     const { content } = z.object({ content: z.string().trim().min(1).max(4000) }).parse(req.body);
     const wantsStream = (req.header('accept') ?? '').includes('text/event-stream');
+    const timer = chatTimer('message');
+    res.on('close', () => { timer.mark('response_closed'); timer.log(); });
 
     // Safety check, context, and (in parallel) what the person seems to feel and need.
     const historyRows = await recentTurns(conv.id);
-    const [ctx, analysis] = await Promise.all([chatContext(userId), analyse(historyRows, content)]);
+    const [ctx, analysis] = await Promise.all([chatContext(userId).finally(() => timer.mark('db_context_loaded')), analyse(historyRows, content)]);
+    timer.mark('classifier_done');
     // Keywords always run; the analysis's risk verdict replaces a separate classifier call when present.
     const assessment = await assessText(content, analysis?.risk);
+    timer.mark('keyword_check_done');
+    timer.set({ history_messages: historyRows.length, language: analysis?.language ?? null, risk: assessment.level });
     const sb = safeboxSuggestion(assessment.level, ctx.band, ctx.localHour, ctx.safeboxKinds);
     const crisis = assessment.level === 'crisis';
 
@@ -188,7 +194,7 @@ chatRouter.post(
     if (analysis?.memories.length) await rememberFacts(userId, analysis.memories).catch((e) => console.warn('memory save failed', (e as Error).message));
 
     if (wantsStream) startSse(res, meta);
-    const { text, fallback } = await generateReply(res, wantsStream, ctx, analysis, historyRows, content);
+    const { text, fallback } = await generateReply(res, wantsStream, ctx, analysis, historyRows, content, timer);
     if (fallback) meta.support ??= await emergencyPayload(userId);
     const reply = await saveAssistant(conv.id, text, fallback ? 'fallback' : null);
     if (wantsStream) {
@@ -220,7 +226,7 @@ chatRouter.post(
     const wantsStream = (req.header('accept') ?? '').includes('text/event-stream');
     const meta = { userMessage: messageDto(prev), riskLevel: prev.riskLevel, supportEvent: null, safeboxSuggestion: null, support: null as Awaited<ReturnType<typeof emergencyPayload>> | null };
     if (wantsStream) startSse(res, meta);
-    const { text, fallback } = await generateReply(res, wantsStream, ctx, analysis, historyRows, content);
+    const { text, fallback } = await generateReply(res, wantsStream, ctx, analysis, historyRows, content, chatTimer('retry'));
     if (fallback) meta.support = await emergencyPayload(userId);
     const reply = await saveAssistant(conv.id, text, fallback ? 'fallback' : null);
     if (wantsStream) {
@@ -263,18 +269,25 @@ async function analyse(history: ChatTurn[], message: string): Promise<TurnAnalys
 /** Streams (or collects) the companion's reply; falls back to a kind fixed message if the model fails. */
 async function generateReply(
   res: Response, wantsStream: boolean, ctx: Awaited<ReturnType<typeof chatContext>>, analysis: TurnAnalysis | null,
-  history: { role: 'user' | 'assistant'; content: string }[], message: string,
+  history: { role: 'user' | 'assistant'; content: string }[], message: string, timer: ReturnType<typeof chatTimer>,
 ) {
   const llm = getLlm();
   let text = '';
   let fallback = !llm;
+  const stats: ReplyStats = {};
   if (llm) {
     try {
       const system = companionSystem({ ...ctx, continuing: history.length > 0 }, analysis);
-      for await (const chunk of llm.streamReply(system, prepareHistory(history.map(({ role, content }) => ({ role, content }))), message)) {
+      timer.mark('gemini_request_sent');
+      for await (const chunk of llm.streamReply(system, prepareHistory(history.map(({ role, content }) => ({ role, content }))), message, stats)) {
+        timer.mark('gemini_first_token');
         text += chunk;
-        if (wantsStream) sse(res, 'delta', { text: chunk });
+        if (wantsStream) {
+          sse(res, 'delta', { text: chunk });
+          timer.mark('first_byte_sent_to_client');
+        }
       }
+      timer.mark('gemini_done');
       if (!text.trim()) fallback = true;
     } catch (e) {
       console.warn('LLM reply failed', (e as Error).message);
@@ -287,6 +300,7 @@ async function generateReply(
     text = FALLBACK_MESSAGE[lang];
     if (wantsStream) sse(res, 'reset', { text });
   }
+  timer.set({ model: stats.model ?? null, input_tokens: stats.inputTokens ?? null, output_tokens: stats.outputTokens ?? null, fallback });
   return { text: text.trim(), fallback };
 }
 
@@ -326,7 +340,7 @@ async function saveAssistant(conversationId: string, text: string, kind: 'safety
 }
 
 function startSse(res: Response, meta: unknown) {
-  res.status(200).set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   res.flushHeaders();
   sse(res, 'meta', meta);
 }

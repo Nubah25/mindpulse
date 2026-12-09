@@ -5,6 +5,7 @@
  * names in prompts.
  */
 import { GoogleGenAI, HarmBlockThreshold, HarmCategory, ThinkingLevel } from '@google/genai';
+import type { ReplyStats } from './timing';
 
 export type RiskLevel = 'none' | 'concern' | 'crisis';
 
@@ -38,8 +39,8 @@ export interface Llm {
   classifyRisk(text: string): Promise<RiskLevel>;
   /** Emotion, need, language and new personal facts for the newest message. Throws on failure. */
   analyzeTurn(history: ChatTurn[], message: string): Promise<TurnAnalysis>;
-  /** Streams a reply. Throws (possibly mid-stream) on failure. */
-  streamReply(system: string, history: ChatTurn[], message: string): AsyncIterable<string>;
+  /** Streams a reply. Throws (possibly mid-stream) on failure. `stats` is filled in (model, tokens) for timing logs. */
+  streamReply(system: string, history: ChatTurn[], message: string, stats?: ReplyStats): AsyncIterable<string>;
   /** One or two gentle, non-clinical sentences. Throws on failure. */
   gentleSummary(text: string, language: 'en' | 'bn'): Promise<string>;
 }
@@ -248,7 +249,7 @@ export class GeminiLlm implements Llm {
     }, this.quickModels);
   }
 
-  async *streamReply(system: string, history: ChatTurn[], message: string): AsyncIterable<string> {
+  async *streamReply(system: string, history: ChatTurn[], message: string, stats: ReplyStats = {}): AsyncIterable<string> {
     const contents = [
       ...prepareHistory(history).map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })),
       { role: 'user', parts: [{ text: message }] },
@@ -263,13 +264,20 @@ export class GeminiLlm implements Llm {
     const stopAtDeadline = setTimeout(() => ctl.abort(), this.replyBudgetMs);
     let sentAny = false;
     if (this.streaming) try {
-      const stream = await this.withRetry((model) => this.ai.models.generateContentStream({ model, contents, config: config(model, ctl.signal) }), this.models, deadline);
+      const stream = await this.withRetry((model) => {
+        stats.model = model;
+        return this.ai.models.generateContentStream({ model, contents, config: config(model, ctl.signal) });
+      }, this.models, deadline);
       const it = stream[Symbol.asyncIterator]();
       for (;;) {
         // Some runtimes stall on streamed responses; never wait forever for the first words.
         const next = sentAny ? it.next() : Promise.race([it.next(), sleep(this.firstChunkMs).then(() => { throw new Error('first chunk timeout'); })]);
         const r = await next;
         if (r.done) break;
+        if (r.value.usageMetadata) {
+          stats.inputTokens = r.value.usageMetadata.promptTokenCount;
+          stats.outputTokens = r.value.usageMetadata.candidatesTokenCount;
+        }
         if (r.value.text) {
           sentAny = true;
           yield r.value.text;
@@ -286,7 +294,12 @@ export class GeminiLlm implements Llm {
       console.warn('streamed reply failed; trying a one-shot request', (e as Error).message);
     }
     // Retries are only possible before the first word was sent: one-shot request (works everywhere).
-    const res = await this.withRetry((model, abortSignal) => this.ai.models.generateContent({ model, contents, config: config(model, abortSignal) }), this.models, deadline);
+    const res = await this.withRetry((model, abortSignal) => {
+      stats.model = model;
+      return this.ai.models.generateContent({ model, contents, config: config(model, abortSignal) });
+    }, this.models, deadline);
+    stats.inputTokens = res.usageMetadata?.promptTokenCount;
+    stats.outputTokens = res.usageMetadata?.candidatesTokenCount;
     const text = (res.text ?? '').trim();
     if (text) yield text;
   }

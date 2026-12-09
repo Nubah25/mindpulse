@@ -23,7 +23,8 @@ export class FakeLlm implements Llm {
     return this.classifier;
   }
 
-  async *streamReply(system: string, history: ChatTurn[], message: string): AsyncIterable<string> {
+  async *streamReply(system: string, history: ChatTurn[], message: string, stats?: { model?: string }): AsyncIterable<string> {
+    if (stats) stats.model = 'fake';
     this.replyCalls.push({ system, history, message });
     if (this.reply === 'throw') throw new Error('llm down');
     if (this.reply === 'throw-midway') {
