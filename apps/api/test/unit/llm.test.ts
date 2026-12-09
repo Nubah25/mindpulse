@@ -89,6 +89,18 @@ describe('Gemini integration', () => {
     expect(Date.now() - t).toBeLessThan(2000);
   });
 
+  it('when Google is overloaded, a reply gives up within its time budget (never past a serverless limit)', async () => {
+    const llm = new GeminiLlm('k', 'main-model', 'backup-model');
+    llm.replyBudgetMs = 3_000;
+    let calls = 0;
+    const overloaded = async () => { calls++; throw new Error('503 UNAVAILABLE: This model is currently experiencing high demand'); };
+    (llm as unknown as { ai: unknown }).ai = { models: { generateContentStream: overloaded, generateContent: overloaded } };
+    const t = Date.now();
+    await expect(collect(llm.streamReply('sys', [], 'hi'))).rejects.toThrow();
+    expect(Date.now() - t).toBeLessThan(4_000);
+    expect(calls).toBeGreaterThan(1); // it did retry while time allowed
+  });
+
   it('gives replies room for "thinking" models and only blocks clearly harmful content', async () => {
     const { llm, calls } = scripted(['ok']);
     await collect(llm.streamReply('sys', [], 'hi'));

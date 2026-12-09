@@ -120,6 +120,13 @@ const SAFETY_SETTINGS = [
 const REQUEST_TIMEOUT_MS = 15_000;
 /** If a streamed reply hasn't produced its first words by now, use a one-shot request instead. */
 const FIRST_CHUNK_MS = 12_000;
+/**
+ * One budget for a whole reply — every retry, fallback model and the one-shot attempt together. With
+ * the analysis (≤ 10 s) and the classifier (≤ 8 s, only if analysis failed) a message always finishes
+ * inside a serverless function's 60 s, even when Google is overloaded.
+ */
+export const REPLY_BUDGET_MS = 35_000;
+class BudgetExhausted extends Error {}
 const RETRY_DELAYS_MS = [600, 1800];
 
 /** Gemini needs user/model turns that alternate and start with the user. */
@@ -167,6 +174,8 @@ export class GeminiLlm implements Llm {
 
   /** How long to wait for a streamed reply's first words (tests shorten it). */
   firstChunkMs = FIRST_CHUNK_MS;
+  /** Total time a reply may take, across all retries and fallbacks (tests shorten it). */
+  replyBudgetMs = REPLY_BUDGET_MS;
 
   /** Models whose quota ran out recently are skipped (no point waiting on them). */
   private cooldownUntil = new Map<string, number>();
@@ -176,13 +185,15 @@ export class GeminiLlm implements Llm {
    * A spent quota (429 "exceeded your current quota") isn't transient: skip straight to the fallback
    * and leave that model alone for a minute, so the person isn't kept waiting.
    */
-  private async withRetry<T>(fn: (model: string, signal: AbortSignal) => Promise<T>, models = this.models): Promise<T> {
+  private async withRetry<T>(fn: (model: string, signal: AbortSignal) => Promise<T>, models = this.models, deadline = Infinity): Promise<T> {
     let last: unknown;
+    const left = () => deadline - Date.now();
     for (const [i, model] of models.entries()) {
       if ((this.cooldownUntil.get(model) ?? 0) > Date.now() && i < models.length - 1) continue;
       for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+        if (left() < 1_500) throw last ?? new BudgetExhausted('reply time budget used up');
         const ctl = new AbortController();
-        const timer = setTimeout(() => ctl.abort(), REQUEST_TIMEOUT_MS);
+        const timer = setTimeout(() => ctl.abort(), Math.min(REQUEST_TIMEOUT_MS, left()));
         try {
           return await fn(model, ctl.signal);
         } catch (e) {
@@ -193,6 +204,7 @@ export class GeminiLlm implements Llm {
           }
           // A timeout won't get faster on the same model: move on to the fallback.
           if (!transient(e) || /abort|timeout|deadline/i.test(String((e as Error)?.message ?? e)) || attempt === RETRY_DELAYS_MS.length) break;
+          if (left() < RETRY_DELAYS_MS[attempt] + 1_500) break;
           await sleep(RETRY_DELAYS_MS[attempt]);
         } finally {
           clearTimeout(timer);
@@ -238,10 +250,12 @@ export class GeminiLlm implements Llm {
     const config = (model: string, abortSignal: AbortSignal) => ({
       systemInstruction: system, temperature: 0.8, topP: 0.95, maxOutputTokens: 2048, safetySettings: SAFETY_SETTINGS, abortSignal, ...thinking(model, ThinkingLevel.LOW),
     });
+    const deadline = Date.now() + this.replyBudgetMs;
     const ctl = new AbortController();
+    const stopAtDeadline = setTimeout(() => ctl.abort(), this.replyBudgetMs);
     let sentAny = false;
     try {
-      const stream = await this.withRetry((model) => this.ai.models.generateContentStream({ model, contents, config: config(model, ctl.signal) }));
+      const stream = await this.withRetry((model) => this.ai.models.generateContentStream({ model, contents, config: config(model, ctl.signal) }), this.models, deadline);
       const it = stream[Symbol.asyncIterator]();
       for (;;) {
         // Some runtimes stall on streamed responses; never wait forever for the first words.
@@ -253,16 +267,18 @@ export class GeminiLlm implements Llm {
           yield r.value.text;
         }
       }
+      clearTimeout(stopAtDeadline);
       if (sentAny) return;
     } catch (e) {
       ctl.abort();
+      clearTimeout(stopAtDeadline);
       if (sentAny) throw e; // words already reached the person: let the caller handle it
       // A permanent error (bad key, unknown model, blocked request) won't be fixed by asking again.
       if (!transient(e) && !/first chunk timeout/.test(String((e as Error)?.message ?? e))) throw e;
       console.warn('streamed reply failed; trying a one-shot request', (e as Error).message);
     }
     // Retries are only possible before the first word was sent: one-shot request (works everywhere).
-    const res = await this.withRetry((model, abortSignal) => this.ai.models.generateContent({ model, contents, config: config(model, abortSignal) }));
+    const res = await this.withRetry((model, abortSignal) => this.ai.models.generateContent({ model, contents, config: config(model, abortSignal) }), this.models, deadline);
     const text = (res.text ?? '').trim();
     if (text) yield text;
   }
