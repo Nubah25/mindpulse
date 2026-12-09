@@ -33,7 +33,7 @@ function fakeJamendo(n = 15, opts: { fail?: boolean; delayMs?: number } = {}) {
     const tag = url.searchParams.get('fuzzytags') ?? url.searchParams.get('search') ?? 'x';
     const results = Array.from({ length: n }, (_, i) => ({
       id: `${tag}-${i}`, name: `Song ${tag} ${i}`, artist_name: 'Artist', duration: 180, image: 'https://img.example/a.jpg',
-      audio: `https://stream.example/${tag}-${i}.mp3`, shareurl: `https://www.jamendo.com/track/${i}`,
+      audio: `https://stream.example/${tag}-${i}.mp3`, shareurl: i === 0 ? 'javascript:alert(1)' : `https://www.jamendo.com/track/${i}`,
       license_ccurl: 'http://creativecommons.org/licenses/by-nc/3.0/', musicinfo: { vocalinstrumental: 'instrumental' },
     }));
     return new Response(JSON.stringify({ headers: { status: 'success' }, results }), { status: 200 });
@@ -72,6 +72,8 @@ describe('mood mix', () => {
     const energies = res.body.tracks.map((t: { energy: number }) => t.energy);
     expect(energies).toEqual([...energies].sort((a, b) => a - b));
     expect(res.body.tracks[0].licence).toBe('CC BY-NC 3.0');
+    // Links that aren't plain web links never reach the page.
+    expect(res.body.tracks.every((t: { pageUrl: string | null }) => t.pageUrl === null || /^https:\/\//.test(t.pageUrl))).toBe(true);
     expect(calls.every((u) => u.searchParams.get('client_id') === 'test-client')).toBe(true);
     // Cached: the same mood again doesn't call Jamendo.
     const before = calls.length;

@@ -230,15 +230,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (!q) return;
       failed.current = new Set();
       setYoutube(null);
-      if (opts.mood !== undefined) {
-        endSession(false);
-        if (opts.mood) {
-          const s = { id: null as string | null, mood: opts.mood, played: new Set<string>(), seconds: 0, asked: false } as NonNullable<typeof session.current>;
-          s.pending = call(api.POST('/music/sessions', { body: { mood: opts.mood, fallback: !!opts.fallback } }))
-            .then((r) => (s.id = r.id))
-            .catch(() => null);
-          session.current = s;
-        }
+      // A new list ends the previous listening session; a mood list starts a new one.
+      endSession(false);
+      if (opts.mood) {
+        const s = { id: null as string | null, mood: opts.mood, played: new Set<string>(), seconds: 0, asked: false } as NonNullable<typeof session.current>;
+        s.pending = call(api.POST('/music/sessions', { body: { mood: opts.mood, fallback: !!opts.fallback } }))
+          .then((r) => (s.id = r.id))
+          .catch(() => null);
+        session.current = s;
       }
       load(q);
     },

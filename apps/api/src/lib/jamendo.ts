@@ -32,6 +32,9 @@ export function licenceName(url: string | undefined): string | null {
   return m ? `CC ${m[1].toUpperCase()} ${m[2]}` : null;
 }
 
+/** Only plain web links are kept (never javascript:, data: or other schemes). */
+const httpUrl = (u: string | undefined | null) => (u && /^https?:\/\/[^\s]+$/i.test(u) ? u.slice(0, 1000) : null);
+
 function toTrack(t: JamendoTrack, mood: MusicMood | null, energy: number): CatalogueTrack {
   return {
     source: 'jamendo',
@@ -39,10 +42,10 @@ function toTrack(t: JamendoTrack, mood: MusicMood | null, energy: number): Catal
     title: t.name.slice(0, 200),
     artist: t.artist_name.slice(0, 200),
     durationSec: Number.isFinite(t.duration) ? Math.round(t.duration) : null,
-    artworkUrl: t.image || t.album_image || null,
-    streamUrl: t.audio,
+    artworkUrl: httpUrl(t.image) ?? httpUrl(t.album_image),
+    streamUrl: httpUrl(t.audio),
     licence: licenceName(t.license_ccurl),
-    pageUrl: t.shareurl ?? null,
+    pageUrl: httpUrl(t.shareurl),
     moodTags: mood ? [mood] : [],
     energy,
     instrumental: t.musicinfo?.vocalinstrumental === 'instrumental',
@@ -60,7 +63,7 @@ async function query(params: Record<string, string>, mood: MusicMood | null, ene
   if (!res.ok) throw new Error(`Jamendo ${res.status}`);
   const body = (await res.json()) as { headers?: { status?: string; error_message?: string }; results?: JamendoTrack[] };
   if (body.headers?.status && body.headers.status !== 'success') throw new Error(`Jamendo: ${body.headers.error_message ?? body.headers.status}`);
-  const tracks = (body.results ?? []).filter((t) => t.audio).map((t) => toTrack(t, mood, energy));
+  const tracks = (body.results ?? []).map((t) => toTrack(t, mood, energy)).filter((t) => t.streamUrl);
   cache.set(key, { at: Date.now(), tracks });
   if (cache.size > 500) cache.delete(cache.keys().next().value!);
   return tracks;
