@@ -76,6 +76,22 @@ of listening, the app asks once, optionally, how the person feels now. After at 
 - **Phone.** The music takes audio focus and keeps playing with the screen off.
 - **Web.** Media Session shows the title and artwork on the lock screen and responds to media keys.
 
+## Speed (live, 10 Dec 2026)
+
+Each mix writes one `music_timing` log line with durations only, no personal data.
+
+| Step | Typical (warm) | Notes |
+|---|---|---|
+| Jamendo (all stages in parallel) | 0.4–0.6 s | 3 s timeout → bundled tracks |
+| Person's context (support check, favourites, ratings, recent plays) | 0.2–0.5 s | one parallel round |
+| Saving the mix's tracks | 0 s on a warm instance, 0.2–0.5 s otherwise | one SQL statement; each instance remembers saved tracks |
+| **Whole mix, server side** | **0.9–1.5 s** | 1.2–2 s as seen from Bangladesh |
+
+A request that lands on a **new serverless instance** can take 4–6 s, because opening the first database
+connection is slow (one small query has taken about 2 s). That is the hosting's cold start, not Jamendo. Using
+Neon's **pooled** connection string (`-pooler` host, with `?pgbouncer=true` for Prisma, and the direct URL
+kept for migrations) usually shortens it. Check this in the Vercel and Neon dashboards.
+
 ## Limits
 
 - 50 playlists per person.
