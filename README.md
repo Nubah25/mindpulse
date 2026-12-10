@@ -239,6 +239,7 @@ npm run test:unit   # scoring rules, encryption, crisis matching (no DB)
 npm test            # + Supertest integration tests against mindpulse_test
 
 cd apps/web
+npm run test:unit   # player queue, SSE decoding, every string in English and Bangla (no server needed)
 npx playwright install chromium   # once
 npm run test:e2e    # browser tests; needs the API running on :4000 with the seed loaded
 
@@ -255,7 +256,9 @@ cd apps/ai && python -m venv .venv && .venv/Scripts/pip install -r requirements.
 .venv/Scripts/python -m pytest -q tests
 ```
 
-CI runs all of these, including the cross-platform test against a seeded Postgres and a running API.
+CI runs all of these, including the cross-platform test against a seeded Postgres and a running API. Of the
+browser tests, CI runs the accessibility scan (`e2e/a11y.spec.ts`) and the music flow (`e2e/music.spec.ts`);
+run the full `npm run test:e2e` locally before a release.
 
 ## Accessibility
 

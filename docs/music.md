@@ -131,7 +131,8 @@ All endpoints are under `/api/v1/music`, for patients only, and documented in
   - Plus the chat music card in `companion.test.ts`.
 - **Web:**
   - `test/queue.test.mjs` for the player queue.
-  - `e2e/music.spec.ts` for the full flow.
+  - `e2e/music.spec.ts` for the full flow (runs in CI).
+  - `test/i18n.test.mjs`: every string in English and Bangla, matching placeholders, mobile in sync.
   - The Music pages in the axe scan (`e2e/a11y.spec.ts`).
 - **Mobile:** `test/music_test.dart` covers the queue, screens, playlists, the "how do you feel now?"
   question, 320/360 px at 100/130/200 % text, and tap-target, label and contrast checks in light and dark.
