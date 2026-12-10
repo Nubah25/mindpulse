@@ -42,7 +42,7 @@ const limit = (what: string) => new HttpError(409, `You've reached the limit for
  * found again for another mood picks up that mood). Each database round trip costs ~0.4 s from a serverless
  * function, so this matters: a mix brings in 30–40 tracks.
  */
-export async function upsertTracks(list: CatalogueTrack[]): Promise<MusicTrack[]> {
+async function upsertRows(list: CatalogueTrack[]): Promise<MusicTrack[]> {
   if (!list.length) return [];
   // One row per track (the same Jamendo track can come back for two stages): merge their moods.
   const unique = new Map<string, CatalogueTrack>();
@@ -66,6 +66,35 @@ export async function upsertTracks(list: CatalogueTrack[]): Promise<MusicTrack[]
               mood_tags::text[] AS "moodTags", energy, instrumental, created_at AS "createdAt", updated_at AS "updatedAt"`;
   const byKey = new Map(rows.map((r) => [`${r.source}:${r.externalId}`, r as unknown as MusicTrack]));
   return list.map((t) => byKey.get(`${t.source}:${t.externalId}`)!).filter((r, i, a) => r && a.indexOf(r) === i);
+}
+
+/**
+ * Tracks this server instance already knows are saved (with their moods). A warm instance then answers a
+ * mix without writing anything; only new tracks, or known ones found for a new mood, go to the database.
+ * Catalogue rows are never deleted, so a remembered row stays valid.
+ */
+const known = new Map<string, MusicTrack>();
+const KNOWN_MAX = 5000;
+export const _forgetKnownTracks = () => known.clear();
+
+export async function upsertTracks(list: CatalogueTrack[]): Promise<MusicTrack[]> {
+  const key = (t: { source: string; externalId: string }) => `${t.source}:${t.externalId}`;
+  const todo = list.filter((t) => {
+    const k = known.get(key(t));
+    return !k || t.moodTags.some((m) => !k.moodTags.includes(m));
+  });
+  if (todo.length) {
+    for (const r of await upsertRows(todo)) {
+      if (known.size >= KNOWN_MAX) known.delete(known.keys().next().value!);
+      known.set(key(r), r);
+    }
+  }
+  const out: MusicTrack[] = [];
+  for (const t of list) {
+    const r = known.get(key(t));
+    if (r && !out.includes(r)) out.push(r);
+  }
+  return out;
 }
 
 type Personal = { favourites: Set<string>; opinions: Map<string, string> };

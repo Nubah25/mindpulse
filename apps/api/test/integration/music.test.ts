@@ -166,6 +166,15 @@ describe('saving catalogue tracks', () => {
     expect(again.map((r) => r.id)).toEqual([first[1].id, first[0].id]); // same rows, caller's order
     expect([...again[0].moodTags].sort()).toEqual(['happy', 'low']);
     expect(await prisma.musicTrack.count({ where: { externalId: { in: ['u1', 'u2'] } } })).toBe(2);
+
+    // Tracks this instance already saved (with these moods) need no database write at all.
+    const spy = vi.spyOn(prisma, '$queryRaw');
+    const cached = await upsertTracks([t('u1', ['low']), t('u2', ['happy'])]);
+    expect(cached.map((r) => r.id)).toEqual([first[0].id, first[1].id]);
+    expect(spy).not.toHaveBeenCalled();
+    await upsertTracks([t('u1', ['happy'])]); // a new mood for a known track does write
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
   });
 });
 

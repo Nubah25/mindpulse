@@ -2,6 +2,7 @@ import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
+import { _forgetKnownTracks } from '../src/routes/music';
 
 export const app = createApp();
 export const api = () => request(app);
@@ -11,6 +12,7 @@ export async function resetDb() {
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} CASCADE`);
+  _forgetKnownTracks(); // the tables were emptied, so this process's memory of saved tracks is stale
 }
 
 let n = 0;
