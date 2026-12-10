@@ -14,6 +14,8 @@ playwright-report/
 .api-smoke.log
 # Flutter web build of packages/games/embed (npm run build:games -w apps/web)
 apps/web/public/games/
+# Android app copied in by the deploy workflow for the public /download page (never committed)
+apps/web/public/download/
 .flutter-plugins
 .flutter-plugins-dependencies
 

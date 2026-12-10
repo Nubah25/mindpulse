@@ -70,6 +70,11 @@ export function AuthPage() {
           </p>
         </form>
       </Card>
+      <p className="text-center">
+        <Link to="/download" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 font-medium text-sage-700 underline dark:text-sage-200">
+          <span aria-hidden>📱</span> {t('download.link')}
+        </Link>
+      </p>
       <Disclaimer />
       <AppVersion />
     </div>

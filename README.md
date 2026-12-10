@@ -157,10 +157,18 @@ Generate an encryption key with:
 
 ## Getting the Android app
 
-Every push to `main` that passes CI builds the app and publishes it on the
-**[android-latest release](https://github.com/Nubah25/mindpulse/releases/tag/android-latest)** as `MindPulse.apk`
-(it connects to the live site). On an Android phone: download it, open it, and allow installing from that
-source when asked. The build number and commit are shown at the bottom of *Settings*.
+**Public download (no GitHub account needed): https://mindpulse-care.vercel.app/download**. It's also linked
+as *Get the Android app* on the sign-in page. Open it on an Android phone (7.0 or newer), tap *Download*, open
+the file, and allow installing from that source when asked. The app connects to the live site. The build
+number and commit are shown at the bottom of *Settings*.
+
+How it stays current:
+1. Every push to `main` that passes CI builds the app (`android-release` workflow) and publishes it on the
+   private [android-latest release](https://github.com/Nubah25/mindpulse/releases/tag/android-latest), with an
+   `app.json` (version, build, size, date).
+2. That workflow then starts a site deploy, which copies both files into the site at `/download/`.
+
+The repository stays private; only the app file is public.
 
 To build it yourself: `cd apps/mobile && flutter build apk --release --dart-define=API_BASE_URL=https://mindpulse-care.vercel.app/api/v1`
 (on an 8 GB machine, close other heavy apps first — Gradle needs ~3 GB).

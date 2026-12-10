@@ -43,7 +43,7 @@ test.describe.configure({ timeout: 300_000 });
 for (const theme of ['light', 'dark'] as const) {
   test(`public pages have no WCAG 2.2 AA violations (${theme})`, async ({ page }) => {
     await page.goto('/login');
-    const all = [...(await scan(page, '/login', theme)), ...(await scan(page, '/register', theme))];
+    const all = [...(await scan(page, '/login', theme)), ...(await scan(page, '/register', theme)), ...(await scan(page, '/download', theme))];
     report(all);
     expect(all).toEqual([]);
   });

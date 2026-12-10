@@ -634,5 +634,26 @@
       "confirm": "Delete your listening history and ratings?",
       "done": "Music history deleted."
     }
+  },
+  "download": {
+    "title": "MindPulse for Android",
+    "subtitle": "The MindPulse app for your phone: check-ins, journal, companion, games and music.",
+    "button": "Download for Android",
+    "buttonSize": "Download for Android ({{mb}} MB)",
+    "version": "Version {{version}} · build {{build}} · updated {{date}}",
+    "missing": "The Android app isn't available to download yet. Please check again soon, or use MindPulse in your browser.",
+    "onComputer": "On a computer? Open this address on your Android phone:",
+    "howTitle": "How to install",
+    "steps": {
+      "1": "Open this page on your Android phone and tap Download.",
+      "2": "When the download finishes, tap the file (or open it from Downloads).",
+      "3": "If Android asks, allow installing apps from this source (your browser or Files), then go back.",
+      "4": "Tap Install. If Play Protect warns about an unknown app, tap “More details”, then “Install anyway”.",
+      "5": "Open MindPulse and sign in with your account, or create one."
+    },
+    "whyWarning": "Android shows a warning because the app isn't on the Play Store yet. It comes from the MindPulse team and connects only to mindpulse-care.vercel.app.",
+    "requirements": "Needs Android 7 or newer. There is no iPhone app yet — on an iPhone, use MindPulse in Safari.",
+    "useWeb": "Use MindPulse in your browser instead",
+    "link": "Get the Android app"
   }
 }

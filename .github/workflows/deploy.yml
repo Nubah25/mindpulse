@@ -8,7 +8,13 @@ on:
     workflows: [ci]
     types: [completed]
     branches: [main]
+  # Also run by android-release once a new APK is published, so the public download is always the newest.
   workflow_dispatch: {}
+
+# Reading the (private) repository's release, to copy the Android app into the site.
+permissions:
+  contents: read
+  actions: read
 
 concurrency:
   group: deploy-production
@@ -27,21 +33,42 @@ jobs:
         env: { TOKEN: "${{ secrets.VERCEL_TOKEN }}" }
         run: |
           if [ -z "$TOKEN" ]; then echo "::notice::VERCEL_TOKEN secret not set — skipping deploy"; echo "ready=false" >> "$GITHUB_OUTPUT"; else echo "ready=true" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.token.outputs.ready == 'true'
+      # Started by android-release: only deploy if this commit passed CI. If CI is still running for a newer
+      # push, that push's own deploy follows and picks up the new APK anyway.
+      - id: tested
+        if: steps.token.outputs.ready == 'true' && github.event_name == 'workflow_dispatch'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          ok=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&status=success&per_page=1" --jq '.total_count')
+          if [ "$ok" = "0" ]; then echo "::notice::CI has not passed for ${{ github.sha }} yet — its own deploy will follow"; echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.token.outputs.ready == 'true' && steps.tested.outputs.skip != 'true'
         uses: actions/checkout@v5
         with:
           # Deploy exactly the commit CI tested.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - if: steps.token.outputs.ready == 'true'
+      - if: steps.token.outputs.ready == 'true' && steps.tested.outputs.skip != 'true'
         uses: actions/setup-node@v5
         with: { node-version: 22 }
       # Vercel can't run Flutter, so the games are built here and uploaded with the source.
-      - if: steps.token.outputs.ready == 'true'
+      - if: steps.token.outputs.ready == 'true' && steps.tested.outputs.skip != 'true'
         uses: subosito/flutter-action@v2
         with: { channel: stable }
-      - if: steps.token.outputs.ready == 'true'
+      - if: steps.token.outputs.ready == 'true' && steps.tested.outputs.skip != 'true'
         run: flutter build web --release --base-href /games/ --no-web-resources-cdn --no-wasm-dry-run -o ../../../apps/web/public/games
         working-directory: packages/games/embed
-      - if: steps.token.outputs.ready == 'true'
+      # The public download (https://mindpulse-care.vercel.app/download): the newest APK from the private
+      # "android-latest" release, served by the site itself — testers need no GitHub account.
+      - if: steps.token.outputs.ready == 'true' && steps.tested.outputs.skip != 'true'
+        name: Add the Android app to the site
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p apps/web/public/download
+          if gh release download android-latest -R "${{ github.repository }}" -p MindPulse.apk -D apps/web/public/download --clobber; then
+            gh release download android-latest -R "${{ github.repository }}" -p app.json -D apps/web/public/download --clobber || true
+            ls -la apps/web/public/download
+          else
+            echo "::warning::No Android release yet — the download page will say so"
+          fi
+      - if: steps.token.outputs.ready == 'true' && steps.tested.outputs.skip != 'true'
         name: Deploy to Vercel (production)
         run: npx --yes vercel@latest deploy --prod --yes --token "${{ secrets.VERCEL_TOKEN }}"

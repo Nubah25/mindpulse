@@ -16,6 +16,7 @@ function page<K extends string>(load: () => Promise<Record<K, React.ComponentTyp
   return Object.assign(C, { preload: load });
 }
 const SignupPage = page(() => import('./pages/SignupPage'), 'SignupPage');
+const Download = page(() => import('./pages/Download'), 'Download');
 const Onboarding = page(() => import('./pages/patient/Onboarding'), 'Onboarding');
 const CheckIn = page(() => import('./pages/patient/CheckIn'), 'CheckIn');
 const Journal = page(() => import('./pages/patient/Journal'), 'Journal');
@@ -84,6 +85,8 @@ function RootRedirect() {
 
 export const router = createBrowserRouter([
   { path: '/', element: <RootRedirect /> },
+  // Public, signed in or not: the Android app download.
+  { path: '/download', element: L(<Download />) },
   {
     element: <PublicOnly />,
     children: [
