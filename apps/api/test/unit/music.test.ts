@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MusicMood } from '@prisma/client';
 import { BUNDLED, MOODS, MOOD_CONFIG, STARTERS, buildMix, bundledFor, energyDirection, improved, moodFromCheckin, moodFromEmotions, moodFromText, wantsMusic } from '../../src/lib/music';
-import { licenceName } from '../../src/lib/jamendo';
+import { darkTitle, decodeEntities, licenceName } from '../../src/lib/jamendo';
 import { youtubeId } from '../../src/routes/music';
 
 type T = { id: string; energy: number; instrumental: boolean; moodTags: MusicMood[] };
@@ -115,6 +115,17 @@ describe('links and licences', () => {
     expect(youtubeId('https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ')).toBeNull();
     expect(youtubeId('javascript:alert(1)//youtube.com/watch?v=dQw4w9WgXcQ')).toBeNull();
     expect(youtubeId('not a url')).toBeNull();
+  });
+
+  it('decodes HTML-encoded names from Jamendo', () => {
+    expect(decodeEntities('Bessonn&amp;sa')).toBe('Bessonn&sa');
+    expect(decodeEntities('Don&#39;t &quot;stop&quot; &#x263A;')).toBe(`Don't "stop" ☺`);
+    expect(decodeEntities('&bogus; plain')).toBe('&bogus; plain');
+  });
+
+  it('never recommends songs whose titles dwell on sadness, death or self-harm', () => {
+    for (const t of ['I Carry Your Heart With Me- Sad Romantic Piano', 'Tears in Rain', 'Dying Light', 'Bad Intentions', 'Lonely Nights', 'Kill the Lights']) expect(darkTitle(t)).toBe(true);
+    for (const t of ['Soft Morning', 'Cosmic Inspiration', 'Lofi Chillout Hip Hop Beat', 'Ambient Future', 'Painting the Sky', 'Hello', 'Diesel']) expect(darkTitle(t)).toBe(false);
   });
 
   it('names Creative Commons licences', () => {

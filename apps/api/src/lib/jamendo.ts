@@ -32,6 +32,25 @@ export function licenceName(url: string | undefined): string | null {
   return m ? `CC ${m[1].toUpperCase()} ${m[2]}` : null;
 }
 
+/** Jamendo sends some names HTML-encoded ("Bessonn&amp;sa"). */
+export function decodeEntities(s: string): string {
+  const named: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' };
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+    if (e[0] === '#') {
+      const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : m;
+    }
+    return named[e.toLowerCase()] ?? m;
+  });
+}
+
+/**
+ * A mental-health app shouldn't recommend songs whose titles dwell on sadness, death or self-harm, whatever
+ * the mood (the iso principle lifts low moods; it never deepens them).
+ */
+const DARK_TITLE = /\b(sad|sadness|sorrow|cry|crying|tears?|grief|grieving|mourn\w*|funeral|death|dead|die|dying|suicid\w*|kill\w*|murder\w*|blood|bloody|pain|painful|hurt\w*|depress\w*|hopeless\w*|lonel\w*|despair|misery|miserable|hate|hell|broken|self[- ]?harm|cutting|overdose|bad intentions)\b/i;
+export const darkTitle = (title: string) => DARK_TITLE.test(title);
+
 /** Only plain web links are kept (never javascript:, data: or other schemes). */
 const httpUrl = (u: string | undefined | null) => (u && /^https?:\/\/[^\s]+$/i.test(u) ? u.slice(0, 1000) : null);
 
@@ -39,8 +58,8 @@ function toTrack(t: JamendoTrack, mood: MusicMood | null, energy: number): Catal
   return {
     source: 'jamendo',
     externalId: String(t.id),
-    title: t.name.slice(0, 200),
-    artist: t.artist_name.slice(0, 200),
+    title: decodeEntities(t.name).slice(0, 200),
+    artist: decodeEntities(t.artist_name).slice(0, 200),
     durationSec: Number.isFinite(t.duration) ? Math.round(t.duration) : null,
     artworkUrl: httpUrl(t.image) ?? httpUrl(t.album_image),
     streamUrl: httpUrl(t.audio),
@@ -63,7 +82,7 @@ async function query(params: Record<string, string>, mood: MusicMood | null, ene
   if (!res.ok) throw new Error(`Jamendo ${res.status}`);
   const body = (await res.json()) as { headers?: { status?: string; error_message?: string }; results?: JamendoTrack[] };
   if (body.headers?.status && body.headers.status !== 'success') throw new Error(`Jamendo: ${body.headers.error_message ?? body.headers.status}`);
-  const tracks = (body.results ?? []).map((t) => toTrack(t, mood, energy)).filter((t) => t.streamUrl);
+  const tracks = (body.results ?? []).map((t) => toTrack(t, mood, energy)).filter((t) => t.streamUrl && !darkTitle(t.title));
   cache.set(key, { at: Date.now(), tracks });
   if (cache.size > 500) cache.delete(cache.keys().next().value!);
   return tracks;
