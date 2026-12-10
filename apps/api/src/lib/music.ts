@@ -165,12 +165,24 @@ export function buildMix<T extends { id: string; energy: number; instrumental: b
 const MUSIC_WORDS = /\b(music|songs?|playlist|tunes?|gaan|gan|gaana|songit|sangeet)\b|গান|সঙ্গীত|মিউজিক|প্লেলিস্ট/i;
 const YES = /^\s*(yes|yeah|yep|sure|ok(ay)?|please|go on|why not|hm+ ok|ha+|haa?n?|hya|hae|ji|thik ache|accha|হ্যাঁ|হ্যা|জি|ঠিক আছে|আচ্ছা|ওকে)\b|^\s*(হ্যাঁ|হ্যা|জি|ঠিক আছে|আচ্ছা|ওকে)/i;
 export const mentionsMusic = (text: string) => MUSIC_WORDS.test(text);
+/** "I don't want music", "stop the songs", "gaan shunte chai na", "গান ভালো লাগছে না" — no card. */
+const NO_MUSIC = new RegExp(
+  [
+    String.raw`\b(don'?t|do not|doesn'?t|no|not|never|hate|stop|without|turn off|no more)\b[^.!?]{0,25}\b(music|songs?|playlist|tunes?)\b`,
+    String.raw`\b(music|songs?)\b[^.!?]{0,15}\b(annoy\w*|irritat\w*|doesn'?t help|won'?t help|makes? it worse)`,
+    String.raw`\b(gaan|gan)\b[^.!?]{0,20}\b(na|nah|lagbe na|valo lage na|bhalo lage na)\b`,
+    // Bangla "না" as its own word (not inside a word like শোনাও).
+    String.raw`(গান|মিউজিক)[^.!?।]{0,20}\s(না|লাগবে না)(?=$|\s|[.!?।])`,
+  ].join('|'),
+  'i',
+);
 
 /**
  * Should the chat show a music card? Only when the person asked for music, or said yes right after the
  * companion offered some. (Never on a safety reply — the crisis path doesn't call this.)
  */
 export function wantsMusic(userText: string, previousAssistant: string | null): boolean {
+  if (NO_MUSIC.test(userText)) return false;
   if (mentionsMusic(userText)) return true;
   return !!previousAssistant && mentionsMusic(previousAssistant) && YES.test(userText) && userText.trim().split(/\s+/).length <= 6;
 }

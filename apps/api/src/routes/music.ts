@@ -165,17 +165,23 @@ musicRouter.get(
     const q = z.object({ mood, instrumental: z.enum(['true', 'false']).optional() }).parse(req.query);
     const userId = req.user!.id;
     const instrumental = q.instrumental ? q.instrumental === 'true' : MOOD_CONFIG[q.mood].instrumental;
+    // Timing only (no user data), to see where a slow mix spends its time on the live site.
+    const t0 = Date.now();
+    const marks: Record<string, number> = {};
+    const mark = <T>(name: string, p: Promise<T>) => p.finally(() => { marks[name] = Date.now() - t0; });
     // Everything in one parallel round (the support check included); Jamendo is fetched alongside.
     const [support, live, favRows, opRows, recentRows] = await Promise.all([
-      needsSupport(userId),
-      liveCatalogue(q.mood, instrumental),
+      mark('support', needsSupport(userId)),
+      mark('jamendo', liveCatalogue(q.mood, instrumental)),
       prisma.favoriteTrack.findMany({ where: { userId }, include: { track: true }, orderBy: { createdAt: 'desc' }, take: 300 }),
       prisma.trackOpinion.findMany({ where: { userId }, include: { track: true } }),
       prisma.listenSession.findMany({ where: { userId }, orderBy: { startedAt: 'desc' }, take: 3, select: { trackIds: true } }),
     ]);
     if (support) return res.json({ mood: q.mood, instrumental, source: 'fallback', tracks: [], support });
     // Live tracks first; bundled ones fill any gap (and are the whole catalogue in fallback mode).
+    marks.context = Date.now() - t0;
     const catalogue = await upsertTracks([...(live ?? []), ...bundledFor(q.mood, instrumental)]);
+    marks.upsert = Date.now() - t0;
     // YouTube tracks can't play in a queue, so they stay out of mixes.
     const playable = (t: MusicTrack) => t.source !== 'youtube';
     const mix = buildMix({
@@ -188,7 +194,10 @@ musicRouter.get(
       recent: new Set(recentRows.flatMap((r) => r.trackIds)),
     });
     res.set('Cache-Control', 'private, no-store');
-    res.json({ mood: q.mood, instrumental, source: live ? 'live' : 'fallback', tracks: await withPersonal(userId, mix), support: null });
+    const tracks = await withPersonal(userId, mix);
+    marks.total = Date.now() - t0;
+    console.log(JSON.stringify({ event: 'music_timing', mood: q.mood, instrumental, source: live ? 'live' : 'fallback', live: live?.length ?? 0, ...marks }));
+    res.json({ mood: q.mood, instrumental, source: live ? 'live' : 'fallback', tracks, support: null });
   }),
 );
 

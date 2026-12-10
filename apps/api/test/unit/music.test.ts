@@ -101,6 +101,10 @@ describe('music card in chat', () => {
     expect(wantsMusic('yes please', 'Would a short walk help?')).toBe(false);
     expect(wantsMusic('yes', null)).toBe(false);
     expect(wantsMusic('I had a long day at work', 'How was your day?')).toBe(false);
+    // Saying no to music never shows a card.
+    for (const no of ["I don't want any music right now", 'please stop the songs', 'I hate music', 'music just annoys me', 'gaan shunte chai na', 'gan lagbe na', 'এখন গান শুনতে চাই না']) {
+      expect(wantsMusic(no, 'Would some calm music help?')).toBe(false);
+    }
   });
 });
 
