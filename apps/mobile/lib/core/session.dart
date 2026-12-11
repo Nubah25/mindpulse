@@ -19,12 +19,30 @@ abstract class TokenStore {
 class SecureTokenStore implements TokenStore {
   static const _key = 'mp.refreshToken';
   final _storage = const FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+
+  /// Secure storage can stall or throw on some phones — e.g. when Android restores the app's data from a
+  /// backup but not the matching key. Never let that stop the app from opening: treat it as "signed out"
+  /// and clear the unreadable data so the next sign-in starts clean.
   @override
-  Future<String?> read() => _storage.read(key: _key);
+  Future<String?> read() async {
+    try {
+      return await _storage.read(key: _key).timeout(const Duration(seconds: 5));
+    } catch (_) {
+      try {
+        await _storage.deleteAll().timeout(const Duration(seconds: 5));
+      } catch (_) {}
+      return null;
+    }
+  }
+
   @override
   Future<void> write(String token) => _storage.write(key: _key, value: token);
   @override
-  Future<void> clear() => _storage.delete(key: _key);
+  Future<void> clear() async {
+    try {
+      await _storage.delete(key: _key).timeout(const Duration(seconds: 5));
+    } catch (_) {}
+  }
 }
 
 /// Typed API surface (generated from the OpenAPI contract) plus token handling.
@@ -199,9 +217,16 @@ class SessionNotifier extends AsyncNotifier<Me?> {
   @override
   Future<Me?> build() async {
     _api.onSignedOut = () => state = const AsyncData(null);
-    if (!await _api.hasSession()) return null;
-    if (!await _api.refresh()) return null;
-    return _api.profile.getProfile();
+    // Opening the app must never hang on a spinner: if anything here fails or takes too long (no signal,
+    // a slow first request to the server), show the sign-in screen. The saved session is kept, so the
+    // next launch signs in by itself again.
+    try {
+      if (!await _api.hasSession().timeout(const Duration(seconds: 8))) return null;
+      if (!await _api.refresh().timeout(const Duration(seconds: 20))) return null;
+      return await _api.profile.getProfile().timeout(const Duration(seconds: 20));
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<Me> signIn(String email, String password) async {

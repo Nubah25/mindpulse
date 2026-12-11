@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -45,7 +47,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: _SessionListenable(ref),
     redirect: (context, state) => redirectFor(ref.read(sessionProvider), state.matchedLocation),
     routes: [
-      GoRoute(path: '/splash', builder: (_, __) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
+      GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, __) => const AuthScreen()),
       GoRoute(path: '/register', builder: (_, __) => const SignupScreen()),
       GoRoute(path: '/onboarding', builder: (_, __) => const OnboardingScreen()),
@@ -75,3 +77,43 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// While the app checks the saved sign-in: the name and a spinner, then a reassuring line if it's slow
+/// (the first request after the server has been idle can take a few seconds).
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> {
+  bool slow = false;
+  late final Timer _timer = Timer(const Duration(seconds: 6), () => setState(() => slow = true));
+
+  @override
+  void initState() {
+    super.initState();
+    _timer; // start it
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('MindPulse', style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(height: 24),
+            const CircularProgressIndicator(),
+            if (slow) ...[
+              const SizedBox(height: 16),
+              const Padding(padding: EdgeInsets.symmetric(horizontal: 32), child: Text('Connecting… this can take a few seconds.', textAlign: TextAlign.center)),
+            ],
+          ]),
+        ),
+      );
+}

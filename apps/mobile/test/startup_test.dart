@@ -1,0 +1,112 @@
+// Opening the app: it must always reach a usable screen — never a spinner forever, never a blank screen —
+// even when secure storage fails or stalls, or the network is slow or down.
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mindpulse_api/api.dart' show Me;
+import 'package:mindpulse/core/router.dart';
+import 'package:mindpulse/core/session.dart';
+import 'package:mindpulse/main.dart';
+
+class _ThrowingStore implements TokenStore {
+  @override
+  Future<String?> read() async => throw PlatformException(code: 'Exception', message: 'javax.crypto.AEADBadTagException');
+  @override
+  Future<void> write(String token) async {}
+  @override
+  Future<void> clear() async {}
+}
+
+class _HangingStore implements TokenStore {
+  @override
+  Future<String?> read() => Completer<String?>().future; // never answers
+  @override
+  Future<void> write(String token) async {}
+  @override
+  Future<void> clear() async {}
+}
+
+class _SavedSession implements TokenStore {
+  @override
+  Future<String?> read() async => 'saved-refresh-token';
+  @override
+  Future<void> write(String token) async {}
+  @override
+  Future<void> clear() async {}
+}
+
+/// Reads the session the way the app does at launch; fake time moves on while we wait.
+Future<AsyncValue<Me?>> launch(WidgetTester tester, TokenStore store, {http.Client? client}) async {
+  final api = Api(basePath: 'http://test/api/v1', store: store, inner: client ?? MockClient((_) async => http.Response('{}', 500)));
+  final container = ProviderContainer(overrides: [apiProvider.overrideWithValue(api)]);
+  addTearDown(container.dispose);
+  container.listen(sessionProvider, (_, __) {});
+  for (var i = 0; i < 60 && container.read(sessionProvider).isLoading; i++) {
+    await tester.pump(const Duration(seconds: 1));
+  }
+  return container.read(sessionProvider);
+}
+
+void main() {
+  testWidgets('unreadable secure storage (e.g. restored from a backup) → sign-in screen, not a stuck spinner', (tester) async {
+    final s = await launch(tester, _ThrowingStore());
+    expect(s, isA<AsyncData<Me?>>());
+    expect(s.value, isNull);
+    expect(redirectFor(s, '/splash'), '/login');
+  });
+
+  testWidgets('secure storage that never answers → sign-in screen within seconds', (tester) async {
+    final s = await launch(tester, _HangingStore());
+    expect(s.isLoading, isFalse);
+    expect(redirectFor(s, '/splash'), '/login');
+  });
+
+  testWidgets('a saved session but no network (request never returns) → sign-in screen, not forever loading', (tester) async {
+    final s = await launch(tester, _SavedSession(), client: MockClient((_) => Completer<http.Response>().future));
+    expect(s.isLoading, isFalse);
+    expect(redirectFor(s, '/splash'), '/login');
+  });
+
+  testWidgets('a saved session and the server says no → sign-in screen', (tester) async {
+    final s = await launch(tester, _SavedSession(), client: MockClient((_) async => http.Response('{"error":{"code":"unauthenticated","message":"x"}}', 401)));
+    expect(redirectFor(s, '/splash'), '/login');
+  });
+
+  testWidgets('the loading screen shows the name, and says it is connecting when slow', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: SplashScreen()));
+    expect(find.text('MindPulse'), findsOneWidget);
+    expect(find.textContaining('Connecting'), findsNothing);
+    await tester.pump(const Duration(seconds: 7));
+    expect(find.textContaining('Connecting'), findsOneWidget);
+  });
+
+  testWidgets('a startup failure shows a readable message instead of a blank screen', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: StartupProblem(message: 'Unable to load asset: assets/i18n/en.json')));
+    expect(find.text('Something went wrong'), findsOneWidget);
+    expect(find.text('Unable to load asset: assets/i18n/en.json'), findsOneWidget);
+  });
+
+  group('SecureTokenStore', () {
+    const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+    final calls = <String>[];
+    setUp(() {
+      calls.clear();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        if (call.method == 'read') throw PlatformException(code: 'Exception', message: 'javax.crypto.AEADBadTagException');
+        return null;
+      });
+    });
+    tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+
+    test('an unreadable token counts as signed out, and the broken data is cleared', () async {
+      expect(await SecureTokenStore().read(), isNull);
+      expect(calls, containsAllInOrder(['read', 'deleteAll']));
+    });
+  });
+}

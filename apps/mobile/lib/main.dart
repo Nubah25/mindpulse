@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,13 +10,47 @@ import 'core/router.dart';
 import 'core/theme.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  final i18n = await I18n.load();
-  final prefs = await SharedPreferences.getInstance();
-  runApp(ProviderScope(
-    overrides: [i18nProvider.overrideWithValue(i18n), prefsProvider.overrideWithValue(prefs)],
-    child: const MindPulseApp(),
-  ));
+  runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    // In a release build a widget that fails to build is drawn as a plain grey box. Show a readable message
+    // instead, so a tester can say what went wrong.
+    ErrorWidget.builder = (details) => StartupProblem(message: details.exceptionAsString());
+    try {
+      final i18n = await I18n.load();
+      final prefs = await SharedPreferences.getInstance();
+      runApp(ProviderScope(
+        overrides: [i18nProvider.overrideWithValue(i18n), prefsProvider.overrideWithValue(prefs)],
+        child: const MindPulseApp(),
+      ));
+    } catch (e) {
+      // Never a blank screen: if the app can't even load its text or settings, say so.
+      runApp(MaterialApp(debugShowCheckedModeBanner: false, home: StartupProblem(message: '$e')));
+    }
+  }, (error, stack) => debugPrint('MindPulse: uncaught error: $error $stack'));
+}
+
+/// Shown instead of a blank or grey screen when something fails while the app starts.
+class StartupProblem extends StatelessWidget {
+  const StartupProblem({super.key, required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: const Color(0xFFFBF9F5),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Something went wrong', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Color(0xFF1F2A2E))),
+              const SizedBox(height: 8),
+              const Text('Please close MindPulse and open it again. If this keeps happening, send this message to the MindPulse team:',
+                  style: TextStyle(fontSize: 16, color: Color(0xFF1F2A2E))),
+              const SizedBox(height: 12),
+              SelectableText(message, style: const TextStyle(fontSize: 13, color: Color(0xFF4A5A60))),
+            ]),
+          ),
+        ),
+      );
 }
 
 class MindPulseApp extends ConsumerWidget {
