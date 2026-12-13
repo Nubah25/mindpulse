@@ -42,7 +42,8 @@
     "safebox": "Safe Box",
     "home": "Home",
     "profile": "Profile",
-    "music": "Music"
+    "music": "Music",
+    "weeklyProgress": "Weekly Progress"
   },
   "onboarding": {
     "age": "Age",
@@ -655,5 +656,133 @@
     "requirements": "Needs Android 7 or newer. There is no iPhone app yet — on an iPhone, use MindPulse in Safari.",
     "useWeb": "Use MindPulse in your browser instead",
     "link": "Get the Android app"
+  },
+  "weeklyProgress": {
+    "title": "Weekly Progress",
+    "subtitle": "5 quick questions once a week — notice how you've been feeling.",
+    "intro": "Take a minute to look back on the past 7 days. There are no right or wrong answers.",
+    "start": "Start",
+    "back": "Back",
+    "next": {
+      "encourage": "Nice work checking in. Want to keep the good feeling going?",
+      "extra_support": "It might help to slow down a little this week.",
+      "professional": "Talking to a counselor or doctor could really help. You don't have to wait until things get worse."
+    },
+    "finish": "See my week",
+    "saving": "Saving…",
+    "progress": "Question {{n}} of {{total}}",
+    "progressShort": "{{n}}/{{total}}",
+    "sleepDetail": "Mostly:",
+    "sleepDetailHint": "Optional — tap one if it fits.",
+    "safetyLead": "One more question, because your answers show this week has been hard. It's okay to answer honestly — there's no wrong answer, and support is here if you need it.",
+    "card": {
+      "title": "Your week in 5 questions",
+      "body": "Under a minute. It helps you notice patterns over time.",
+      "start": "Start",
+      "done": "Done for this week",
+      "next": "Next one {{when}}"
+    },
+    "offline": "Saved — we'll update your results when you're online.",
+    "offlinePending": "Your answers are saved on this phone and will be sent when you're back online.",
+    "already": "You've already done this week's Weekly Progress.",
+    "thisWeek": "This week",
+    "bands": {
+      "low": "Doing okay",
+      "moderate": "Some signs to watch",
+      "high": "Having a hard time"
+    },
+    "trend": {
+      "improving": "A bit better than last week",
+      "stable": "About the same as last week",
+      "worsening": "A bit harder than last week",
+      "first_week": "Your first week — this is your starting point",
+      "welcome_back": "Welcome back — good to see you"
+    },
+    "areas": {
+      "wp_overall": "Overall",
+      "wp_sleep": "Sleep",
+      "wp_interest": "Interest",
+      "wp_energy": "Energy",
+      "wp_mood": "Mood"
+    },
+    "hardest": "Hardest this week: {{area}}",
+    "improved": "Improved most: {{area}}",
+    "fiveAreas": "Five areas",
+    "thisVsLast": "This week compared with last week (shorter is easier)",
+    "lastWeek": "Last week",
+    "noLastWeek": "No answer last week",
+    "chart": "Your last 12 weeks",
+    "chartHint": "Lower is easier. Missed weeks are simply gaps.",
+    "chartTable": "Weekly totals",
+    "missed": "No answer",
+    "week": "Week of {{date}}",
+    "notesTitle": "Patterns we noticed",
+    "notes": {
+      "core_mood_signs": "Your mood or interest in things was low this week. Be gentle with yourself — small, kind steps count.",
+      "persistent_low_mood": "Your mood has been low for a couple of weeks. Talking to someone you trust, or a counselor, can really help.",
+      "sleep_change_pattern": "Your sleep has been hard for a few weeks. Small routines can help — want to try the wind-down mix?",
+      "energy_function_pattern": "Your energy has been low for a few weeks. Short breaks and one small step at a time can make the day easier.",
+      "sustained_high": "The last two weeks have been hard. You don't have to handle this alone.",
+      "worsening_streak": "Things have felt a bit harder each week lately. It might help to talk it through with someone."
+    },
+    "sleepChips": {
+      "too_little": "sleeping too little",
+      "too_much": "sleeping too much",
+      "broken": "broken sleep"
+    },
+    "sleepNote": "Mostly {{chip}}.",
+    "nextTitle": "A next step",
+    "actions": {
+      "game": "Play a calming game",
+      "music": "Listen to a mix",
+      "safebox": "Open your Safe Box",
+      "chat": "Talk it through",
+      "support": "Talk to someone now",
+      "report": "Share a report with a counselor",
+      "monthly": "Take the monthly check now"
+    },
+    "phq9Early": "We've moved your monthly check forward so you can take it now.",
+    "disclaimer": "Weekly Progress helps you notice patterns in how you've been feeling. It isn't a diagnosis. If you're struggling, talking to a counselor or doctor can help — and support is always one tap away.",
+    "supportLink": "Get support now",
+    "gentle": {
+      "title": "We're here for you",
+      "body": "You don't have to say more. If things feel heavy, these can help.",
+      "helplines": "See helplines",
+      "safebox": "Open your Safe Box",
+      "close": "Close"
+    },
+    "empty": "Your Weekly Progress will appear here after your first week.",
+    "historyTitle": "Your progress",
+    "intro_sheet": {
+      "title": "Check-ins are now Weekly Progress",
+      "body": "Just 5 questions once a week. When should we remind you?",
+      "save": "Save",
+      "later": "Not now"
+    },
+    "reminder": {
+      "title": "Weekly Progress reminder",
+      "day": "Day",
+      "time": "Time",
+      "push": "Remind me with a notification",
+      "pushOff": "The Weekly Progress card on Home still shows when it's time.",
+      "saved": "Reminder saved."
+    },
+    "days": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "notification": {
+      "title": "Your Weekly Progress",
+      "body": "5 quick questions about your week — under a minute.",
+      "nudge": "Whenever you're ready — your Weekly Progress is waiting."
+    },
+    "signupReminder": "When should we remind you about Weekly Progress?",
+    "nextQuestion": "Next",
+    "retry": "Try again"
   }
 }
