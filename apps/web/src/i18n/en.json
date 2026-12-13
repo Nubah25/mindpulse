@@ -31,7 +31,6 @@
   },
   "nav": {
     "today": "Today",
-    "checkin": "Check-in",
     "journal": "Journal",
     "chat": "Companion",
     "games": "Games",
@@ -83,29 +82,11 @@
   },
   "dashboard": {
     "greeting": "Hello, {{name}}",
-    "todayCheckin": "Today's check-in",
     "comingSoon": "Coming in the next phase",
-    "trend": {
-      "improving": "▼ Improving",
-      "stable": "● Stable",
-      "worsening": "▲ Harder week"
-    },
     "morning": "Good morning",
     "afternoon": "Good afternoon",
     "evening": "Good evening",
-    "thisWeek": "This week",
-    "trendNote": {
-      "improving": "Routine score is steadier than last week",
-      "stable": "Routine score is about the same as last week",
-      "worsening": "Routine score dipped compared with last week — go gently",
-      "none": "Check in on a few days and your week will show here"
-    },
-    "weekChart": "Routine score, last 7 days — taller is steadier",
-    "noCheckin": "No check-in",
-    "notDone": "Not done yet · takes 30 seconds",
-    "done": "Done for today ✓",
     "start": "Start",
-    "again": "Check in again",
     "quick": "Quick access",
     "quickItems": {
       "journal": "Journal",
@@ -123,7 +104,7 @@
     "dark": "Dark",
     "system": "System",
     "deleteAccount": "Delete my data",
-    "deleteBody": "This permanently removes your account and everything in it: check-ins, journal, chats, games, medicines, prescription files and your emergency contacts. It cannot be undone.",
+    "deleteBody": "This permanently removes your account and everything in it: Weekly Progress, journal, chats, games, medicines, prescription files and your emergency contacts. It cannot be undone.",
     "deletePhoneNote": "Your Safe Box lives only on your phone — deleting from the app also clears it there.",
     "deletePassword": "Your password",
     "deleteType": "Type DELETE to confirm",
@@ -191,7 +172,7 @@
   "risk": {
     "title": "How things have been",
     "today": "Today looks like",
-    "noData": "Check in for a few days and your trend will appear here.",
+    "noData": "Use the app for a few days — journal, games or a chat — and your trend will appear here.",
     "labels": {
       "low": "a good stretch",
       "moderate": "steady",
@@ -231,32 +212,6 @@
     "save": "Save content",
     "saved": "Saved",
     "invalidJson": "That is not valid JSON."
-  },
-  "checkin": {
-    "title": "Check-in",
-    "daily": "Daily",
-    "weekly": "Weekly",
-    "weeklyTitle": "Weekly check-in",
-    "weeklyIntro": "Over the last week, how often have you been bothered by any of the following?",
-    "weeklyScale": "0 Not at all · 1 Several days · 2 More than half the days · 3 Nearly every day",
-    "tags": {
-      "mood": "Mood · PHQ-2",
-      "anxiety": "Anxiety · GAD-2",
-      "energy": "Energy · PHQ-9",
-      "safety": "Safety item"
-    },
-    "safetyNote": "Any answer above 0 opens Emergency Support right away.",
-    "submitDaily": "Submit check-in",
-    "submitWeekly": "Submit weekly check-in",
-    "hours": "{{n}}h",
-    "yes": "Yes",
-    "some": "Some",
-    "no": "No",
-    "answerAll": "Please answer every question.",
-    "savedDaily": "Thanks — today's check-in is saved.",
-    "savedWeekly": "Thanks — your weekly check-in is saved.",
-    "doneToday": "You've already checked in today. You can check in again if things changed.",
-    "weeklyNotDue": "Your last weekly check-in was {{when}}. You can still answer again if things changed."
   },
   "journal": {
     "title": "Journal",
@@ -427,7 +382,7 @@
     "subtitle": "A slightly longer look at the last two weeks — 16 quick questions. It helps you and MindPulse see how things are changing.",
     "prompt": "Over the last 2 weeks, how often have you been bothered by:",
     "progress": "Question {{n}} of {{total}}",
-    "notDue": "Your next monthly check is on {{date}}. Daily and weekly check-ins keep things up to date until then.",
+    "notDue": "Your next monthly check is on {{date}}. Weekly Progress keeps things up to date until then.",
     "start": "Start",
     "finish": "Finish",
     "homeTitle": "Your monthly check is ready",
@@ -633,7 +588,7 @@
   },
   "download": {
     "title": "MindPulse for Android",
-    "subtitle": "The MindPulse app for your phone: check-ins, journal, companion, games and music.",
+    "subtitle": "The MindPulse app for your phone: Weekly Progress, journal, companion, games and music.",
     "button": "Download for Android",
     "buttonSize": "Download for Android ({{mb}} MB)",
     "version": "Version {{version}} · build {{build}} · updated {{date}}",
@@ -659,7 +614,7 @@
     "start": "Start",
     "back": "Back",
     "next": {
-      "encourage": "Nice work checking in. Want to keep the good feeling going?",
+      "encourage": "Nice work taking a minute for yourself. Want to keep the good feeling going?",
       "extra_support": "It might help to slow down a little this week.",
       "professional": "Talking to a counselor or doctor could really help. You don't have to wait until things get worse."
     },

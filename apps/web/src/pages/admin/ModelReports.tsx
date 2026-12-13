@@ -21,7 +21,7 @@ const FEATURE_LABEL: Record<string, string> = {
   has_journal: 'wrote in the journal', has_voice: 'recorded a voice note', has_games: 'played a game', has_chat: 'chatted', has_late_night: 'any activity',
   // Older versions (history only)
   lvl7_routine: '7-day routine level', lvl7_mood: '7-day mood level', lvl_routine: 'routine (level)', lvl_mood: 'mood (level)', lvl_sleep: 'sleep & late-night (level)',
-  z_routine: 'routine vs own fortnight', z_mood: 'mood vs own fortnight', z_sleep: 'sleep vs own fortnight', missed_checkin: 'missed check-in',
+  z_routine: 'routine vs own fortnight', z_mood: 'mood vs own fortnight', z_sleep: 'sleep vs own fortnight', missed_checkin: 'unanswered days (retired)',
 };
 const f2 = (n: number | null | undefined) => (n == null ? '—' : n.toFixed(2));
 const pc = (n: number | null | undefined) => (n == null ? '—' : `${Math.round(n * 100)}%`);
@@ -42,7 +42,7 @@ export function ModelReports() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageTitle subtitle="The daily risk index combines transparent rules with a machine-learning model. The model can only raise a day’s band, never lower it. It uses journal tone, voice, games, chat (the safety classifier’s verdict, never the text) and late-night activity — no daily check-in data. Patients only ever see a soft label.">Model reports</PageTitle>
+        <PageTitle subtitle="The daily risk index combines transparent rules with a machine-learning model. The model can only raise a day’s band, never lower it. It uses journal tone, voice, games, chat (the safety classifier’s verdict, never the text) and late-night activity. Weekly Progress answers are only the outcome the model is trained and checked against, never an input. Patients only ever see a soft label.">Model reports</PageTitle>
         <Button onClick={() => evaluate.mutate()} disabled={evaluate.isPending}>{evaluate.isPending ? 'Evaluating…' : 'Re-evaluate on live data'}</Button>
       </div>
       <ErrorText error={evaluate.error} />
@@ -92,7 +92,7 @@ export function ModelReports() {
 
       <Card className="space-y-3">
         <h2 className="font-semibold">Validation against real Weekly Progress answers</h2>
-        <p className="text-sm text-ink-500">Each scored day is paired with the person’s next Weekly Progress (total 5 or more = “some signs to watch” or harder). Runs every Monday on a long-running server, or with the button above. Older rows were checked against the old weekly check-in.</p>
+        <p className="text-sm text-ink-500">Each scored day is paired with the person’s next Weekly Progress (total 5 or more = “some signs to watch” or harder). Runs every Monday on a long-running server, or with the button above. Older rows were checked against the retired weekly questions.</p>
         {evals.length === 0 ? <p className="text-ink-500">No evaluations yet.</p> : (
           <table className="w-full text-left text-sm">
             <thead className="text-ink-500"><tr><th className="py-2 font-medium">When</th><th className="py-2 text-right font-medium">Days</th><th className="py-2 text-right font-medium">People</th><th className="py-2 text-right font-medium">ML AUC</th><th className="py-2 text-right font-medium">Rules AUC</th><th className="py-2 text-right font-medium">Brier</th></tr></thead>

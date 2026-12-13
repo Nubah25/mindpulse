@@ -92,7 +92,7 @@ assessmentsRouter.post(
     const info = await dueInfo(userId);
     // A few days' grace so someone who opens it slightly early isn't turned away; never twice a week.
     if (info.lastAt && Date.now() - info.lastAt.getTime() < (MONTHLY_INTERVAL_DAYS - 3) * DAY) {
-      throw new HttpError(409, 'Your monthly check-in isn’t due yet', 'not_due');
+      throw new HttpError(409, 'Your monthly check isn’t due yet', 'not_due');
     }
     const prev = await prisma.assessment.findFirst({ where: { userId, kind: 'monthly' }, orderBy: { createdAt: 'desc' }, select: { phq9Score: true, gad7Score: true } });
     const v = monthlyVerdict({ phq9: phq.total, gad7: gad.total }, prev ? { phq9: prev.phq9Score, gad7: prev.gad7Score } : null);

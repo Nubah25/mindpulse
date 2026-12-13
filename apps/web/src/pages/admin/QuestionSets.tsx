@@ -7,7 +7,7 @@ type QSet = Schemas['AdminQuestionSet'];
 type Opt = { value: number | string | boolean; label: string; labelBn?: string };
 const TYPE_LABEL: Record<string, string> = {
   weekly_progress: 'Weekly Progress', baseline: 'Sign-up screening', monthly_phq9: 'Monthly PHQ-9', monthly_gad7: 'Monthly GAD-7', monthly_extra: 'Monthly extra',
-  daily: 'Daily check-in (legacy)', weekly: 'Weekly check-in (legacy)',
+  daily: 'Retired: routine questions (before Weekly Progress)', weekly: 'Retired: weekly questions (before Weekly Progress)',
 };
 /** Weekly Progress first, the legacy check-in sets last. */
 const ORDER = ['weekly_progress', 'baseline', 'monthly_phq9', 'monthly_gad7', 'monthly_extra', 'weekly', 'daily'];
