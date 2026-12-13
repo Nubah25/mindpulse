@@ -11,14 +11,18 @@ async function snap(page: Page, name: string) {
 
 test('the sign-up form has exactly the agreed fields and one Create Account button', async ({ page }) => {
   await page.goto('/register');
-  for (const label of ['Full name', 'Age', 'Email', 'Password', 'Name', 'Relationship', 'Phone', 'Bedtime', 'Wake-up time']) {
+  // The Weekly Progress reminder (day + time) replaced bedtime / wake-up time.
+  for (const label of ['Full name', 'Age', 'Email', 'Password', 'Name', 'Relationship', 'Phone', 'Day', 'Time']) {
     await expect(page.getByLabel(label, { exact: true })).toBeVisible();
   }
   await expect(page.getByRole('radio', { name: 'Student' })).toBeVisible(); // profession
   await expect(page.getByRole('button', { name: '+ Add medication' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Add prescription/ })).toBeVisible();
   // Removed questions are gone.
-  for (const gone of [/allerg/i, /who can you talk to/i, /diagnosed/i, /what would you like help with/i, /remind you/i, /keep the audio/i, /counselor/i, /anonymous/i]) {
+  // The one reminder question asked now is about Weekly Progress (bedtime / wake-up time are gone).
+  await expect(page.getByText('When should we remind you about Weekly Progress?')).toBeVisible();
+  await expect(page.getByText(/bedtime|wake-up/i)).toHaveCount(0);
+  for (const gone of [/allerg/i, /who can you talk to/i, /diagnosed/i, /what would you like help with/i, /keep the audio/i, /counselor/i, /anonymous/i]) {
     await expect(page.getByText(gone)).toHaveCount(0);
   }
   await expect(page.getByRole('button', { name: 'Create Account' })).toHaveCount(1);
@@ -58,8 +62,9 @@ test('several emergency contacts and medications are saved; the screening then l
   await page.getByLabel('Relationship').nth(1).fill('Friend');
   await page.getByLabel('Phone').nth(1).fill('+8801798765432');
   await page.getByRole('radio', { name: 'Student' }).click();
-  await page.getByLabel('Bedtime').fill('23:30');
-  await page.getByLabel('Wake-up time').fill('07:00');
+  // When to be reminded about Weekly Progress: Friday at 21:00.
+  await page.getByLabel('Day').selectOption({ label: 'Friday' });
+  await page.getByLabel('Time').fill('21:00');
   await page.getByRole('button', { name: '+ Add medication' }).click();
   await page.getByLabel('Medication 1', { exact: true }).fill('Sertraline 50mg');
   await page.getByRole('button', { name: '+ Add medication' }).click();
@@ -84,6 +89,11 @@ test('several emergency contacts and medications are saved; the screening then l
   await expect(page.getByText('Vitamin D3')).toBeVisible();
   await expect(page.getByText('rx-1.jpg')).toBeVisible();
   await expect(page.getByText('rx-2.pdf')).toBeVisible();
+
+  // The Weekly Progress reminder chosen at sign-up was saved.
+  await page.goto('/app/settings');
+  await expect(page.getByLabel('Day').first()).toHaveValue('5');
+  await expect(page.getByLabel('Time').first()).toHaveValue('21:00');
 });
 
 test('a self-harm answer in the screening opens Emergency Support with every contact, and it stays on Today until acknowledged', async ({ page }) => {

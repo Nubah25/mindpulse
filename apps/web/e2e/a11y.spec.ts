@@ -10,7 +10,7 @@ const ADMIN = { email: 'admin@mindpulse.dev', password: process.env.E2E_ADMIN_PA
 const REVIEWER = { email: 'reviewer@mindpulse.dev', password: process.env.E2E_REVIEWER_PASSWORD ?? 'MindPulse!2026' };
 const PATIENT = { email: 'ayesha@demo.mindpulse.dev', password: 'MindPulse!2026' };
 
-const PATIENT_PAGES = ['/app', '/app/checkin', '/app/journal', '/app/chat', '/app/safebox', '/app/games', '/app/music', '/app/music?tab=favourites', '/app/music?tab=playlists', '/app/medicine', '/app/reports', '/app/monthly', '/app/settings', '/app/support'];
+const PATIENT_PAGES = ['/app', '/app/weekly-progress', '/app/weekly-progress/start', '/app/journal', '/app/chat', '/app/safebox', '/app/games', '/app/music', '/app/music?tab=favourites', '/app/music?tab=playlists', '/app/medicine', '/app/reports', '/app/monthly', '/app/settings', '/app/support'];
 const ADMIN_PAGES = ['/admin', '/admin/questions', '/admin/games', '/admin/medicine', '/admin/crisis', '/admin/analytics', '/admin/moderation', '/admin/models', '/admin/audit'];
 const REVIEWER_PAGES = ['/admin/medicine', '/admin/prescriptions'];
 
