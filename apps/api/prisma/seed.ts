@@ -55,7 +55,7 @@ async function seedStatic() {
   for (const s of QUESTION_SETS) {
     const set = await prisma.questionSet.create({
       data: {
-        type: s.type, version: 1, isActive: true,
+        type: s.type, version: 1, isActive: 'isActive' in s ? s.isActive : true, scoringKey: 'scoringKey' in s ? s.scoringKey : null,
         questions: {
           create: s.questions.map((q, i) => ({
             order: i + 1, key: q.key, text: q.text, textBn: q.textBn ?? null, answerType: q.answerType,
@@ -209,7 +209,7 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
       };
       const routine = routineScore(ans, p.sleep).total;
       const id = randomUUID();
-      checkins.push({ id, userId, setId: sets.daily.id, kind: 'daily', submittedAt: at, createdAt: at, source: rand() < 0.7 ? 'mobile' : 'web', totalScore: routine });
+      checkins.push({ id, userId, setId: sets.daily.id, kind: 'daily', legacy: true, submittedAt: at, createdAt: at, source: rand() < 0.7 ? 'mobile' : 'web', totalScore: routine });
       const vals = [ans.sleepHours, ans.mood, ans.meals, ans.activity, ans.wentOutOrTalked];
       sets.daily.questions.forEach((q, i) => answers.push({ checkinId: id, questionId: q.id, value: vals[i] }));
     }
@@ -218,7 +218,7 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
       const items = distribute(Math.round(clamp((1 - w) * 13 + noise(1.5), 0, 12)), 5, true);
       const scored = scoreWeekly(items);
       const id = randomUUID();
-      checkins.push({ id, userId, setId: sets.weekly.id, kind: 'weekly', submittedAt: at, createdAt: at, source: 'mobile', totalScore: scored.total, band: scored.band, trend: weeklyTrend(scored.total, prevWeekly) });
+      checkins.push({ id, userId, setId: sets.weekly.id, kind: 'weekly', legacy: true, submittedAt: at, createdAt: at, source: 'mobile', totalScore: scored.total, band: scored.band, trend: weeklyTrend(scored.total, prevWeekly) });
       sets.weekly.questions.forEach((q, i) => answers.push({ checkinId: id, questionId: q.id, value: items[i] }));
       prevWeekly = scored.total;
     }

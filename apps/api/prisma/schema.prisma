@@ -38,8 +38,9 @@ enum Platform {
 }
 
 enum QuestionSetType {
-  daily
-  weekly
+  daily // legacy (removed Dec 2026)
+  weekly // legacy, replaced by weekly_progress
+  weekly_progress
   baseline
   monthly_phq9
   monthly_gad7
@@ -54,9 +55,12 @@ enum AnswerType {
   yes_no
 }
 
+/// The `checkins` table keeps its name: it now holds Weekly Progress records (kind = weekly_progress) and,
+/// marked `legacy`, the old daily and weekly check-ins (kept readable for reports and export).
 enum CheckinKind {
-  daily
-  weekly
+  daily // legacy
+  weekly // legacy
+  weekly_progress
 }
 
 enum Source {
@@ -100,6 +104,8 @@ enum SupportTrigger {
   severe_baseline
   crisis_words
   late_night_distress
+  weekly_progress_safety // the Weekly Progress safety follow-up (yes / I'd rather not say)
+  weekly_progress_pattern // high band, or a possible depression-related pattern over several weeks
 }
 
 enum SupportLevel {
@@ -219,21 +225,34 @@ model RefreshToken {
 }
 
 model PatientProfile {
-  userId            String      @id @map("user_id") @db.Uuid
-  displayName       String      @map("display_name") // full name
-  age               Int?
-  occupation        Occupation? // "Profession" in the sign-up form (optional)
-  bedtime           String? // "HH:mm" local (optional)
-  wakeTime          String?     @map("wake_time") // "HH:mm" local (optional)
-  usualSleepHours   Float?      @map("usual_sleep_hours") // derived from bedtime → wake time
-  timezone          String      @default("Asia/Dhaka")
-  country           String      @default("BD")
-  language          Language    @default(en)
+  userId             String      @id @map("user_id") @db.Uuid
+  displayName        String      @map("display_name") // full name
+  age                Int?
+  occupation         Occupation? // "Profession" in the sign-up form (optional)
+  bedtime            String? // "HH:mm" local (optional)
+  wakeTime           String?     @map("wake_time") // "HH:mm" local (optional)
+  usualSleepHours    Float?      @map("usual_sleep_hours") // derived from bedtime → wake time
+  timezone           String      @default("Asia/Dhaka")
+  country            String      @default("BD")
+  language           Language    @default(en)
   /// Companion reply language: auto (follow how they write), bn or en.
-  replyLanguagePref String      @default("auto") @map("reply_language_pref")
-  onboardedAt       DateTime?   @map("onboarded_at") // set when the short screening is done
-  createdAt         DateTime    @default(now()) @map("created_at")
-  updatedAt         DateTime    @updatedAt @map("updated_at")
+  replyLanguagePref  String      @default("auto") @map("reply_language_pref")
+  onboardedAt        DateTime?   @map("onboarded_at") // set when the short screening is done
+  // ── Weekly Progress reminder (in the person's own time zone above) ──
+  /// 0 = Sunday … 6 = Saturday.
+  weeklyReminderDay  Int         @default(0) @map("weekly_reminder_day")
+  /// "HH:mm", local time.
+  weeklyReminderTime String      @default("20:00") @map("weekly_reminder_time")
+  weeklyPushEnabled  Boolean     @default(true) @map("weekly_push_enabled")
+  /// Idempotency for the reminder job: the cycle (due-since time) each push was sent for.
+  lastReminderSentAt DateTime?   @map("last_reminder_sent_at")
+  nudgeSentAt        DateTime?   @map("nudge_sent_at")
+  /// Set once the person has seen "Check-ins are now Weekly Progress" (existing users only).
+  weeklyIntroSeenAt  DateTime?   @map("weekly_intro_seen_at")
+  /// A worrying Weekly Progress brings the monthly PHQ-9 forward to this date.
+  phq9DueEarlyAt     DateTime?   @map("phq9_due_early_at")
+  createdAt          DateTime    @default(now()) @map("created_at")
+  updatedAt          DateTime    @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -287,12 +306,14 @@ model Device {
 // ───────────────────────── Assessments & check-ins ─────────────────────────
 
 model QuestionSet {
-  id        String          @id @default(uuid()) @db.Uuid
-  type      QuestionSetType
-  version   Int
-  isActive  Boolean         @default(false) @map("is_active")
-  createdAt DateTime        @default(now()) @map("created_at")
-  updatedAt DateTime        @updatedAt @map("updated_at")
+  id         String          @id @default(uuid()) @db.Uuid
+  type       QuestionSetType
+  version    Int
+  isActive   Boolean         @default(false) @map("is_active")
+  /// Locked scoring for this family of versions (e.g. "wp-v1"); wording edits keep it, so weeks stay comparable.
+  scoringKey String?         @map("scoring_key")
+  createdAt  DateTime        @default(now()) @map("created_at")
+  updatedAt  DateTime        @updatedAt @map("updated_at")
 
   questions Question[]
   checkins  Checkin[]
@@ -323,22 +344,41 @@ model Question {
 }
 
 model Checkin {
-  id          String      @id @default(uuid()) @db.Uuid
-  userId      String      @map("user_id") @db.Uuid
-  setId       String      @map("set_id") @db.Uuid
-  kind        CheckinKind
-  submittedAt DateTime    @default(now()) @map("submitted_at")
-  source      Source
-  totalScore  Float       @map("total_score")
-  band        String?
-  trend       Verdict?
-  createdAt   DateTime    @default(now()) @map("created_at")
-  updatedAt   DateTime    @updatedAt @map("updated_at")
+  id            String      @id @default(uuid()) @db.Uuid
+  userId        String      @map("user_id") @db.Uuid
+  setId         String      @map("set_id") @db.Uuid
+  kind          CheckinKind
+  submittedAt   DateTime    @default(now()) @map("submitted_at")
+  source        Source
+  totalScore    Float       @map("total_score")
+  band          String?
+  trend         Verdict?
+  /// Old daily and weekly check-ins: kept for reports and export, never scored again.
+  legacy        Boolean     @default(false)
+  // ── Weekly Progress (kind = weekly_progress) ──
+  /// Scoring key of the question set (e.g. "wp-v1"); scores are only compared within the same key.
+  scoringKey    String?     @map("scoring_key")
+  /// item key → score (0–3), as scored on the server.
+  scores        Json?
+  coreMoodScore Int?        @map("core_mood_score")
+  /// Pattern flags, e.g. core_mood_signs, persistent_low_mood, sleep_change_pattern.
+  flags         String[]    @default([])
+  /// Optional sleep detail (too_little | too_much | broken); never scored.
+  sleepChip     String?     @map("sleep_chip")
+  /// Safety follow-up answer when it was asked: no | yes | declined.
+  safetyAnswer  String?     @map("safety_answer")
+  /// The week this answer covers, and the cycle it completes (one record per user per cycle).
+  periodStart   DateTime?   @map("period_start")
+  periodEnd     DateTime?   @map("period_end")
+  cycleStart    DateTime?   @map("cycle_start")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
 
   user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   set     QuestionSet     @relation(fields: [setId], references: [id])
   answers CheckinAnswer[]
 
+  @@unique([userId, cycleStart])
   @@index([userId, createdAt])
   @@index([userId, kind, submittedAt])
   @@map("checkins")

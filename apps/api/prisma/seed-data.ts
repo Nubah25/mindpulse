@@ -44,6 +44,44 @@ export const WEEKLY: SeedQuestion[] = [
   },
 ];
 
+// Weekly Progress, scoring key wp-v1 (replaces the daily and weekly check-ins). Same wording as the
+// 20261213120100_weekly_progress_data migration, which adds it to existing databases.
+// Bangla wording: to be reviewed by a native speaker.
+export const WP_INTRO = 'Take a minute to look back on the past 7 days. There are no right or wrong answers.';
+export const WP_INTRO_BN = 'এক মিনিট সময় নিয়ে গত ৭ দিনের কথা ভাবুন। এখানে কোনো উত্তরই ভুল বা ঠিক নয়।';
+export const WEEKLY_PROGRESS: SeedQuestion[] = [
+  {
+    key: 'wp_overall', text: 'Over the past 7 days, how would you rate your overall mental and emotional health?',
+    textBn: 'গত ৭ দিনে আপনার সামগ্রিক মানসিক ও আবেগের অবস্থা কেমন ছিল?', answerType: 'choice',
+    options: [{ value: 0, label: 'Good', labelBn: 'ভালো' }, { value: 1, label: 'Okay', labelBn: 'মোটামুটি' }, { value: 2, label: 'Not so good', labelBn: 'খুব একটা ভালো না' }, { value: 3, label: 'Poor', labelBn: 'খারাপ' }],
+  },
+  {
+    key: 'wp_sleep', text: 'Over the past 7 days, how often did you have trouble with sleep — falling asleep, staying asleep, waking too early, or sleeping much more than usual?',
+    textBn: 'গত ৭ দিনে কতবার ঘুম নিয়ে সমস্যা হয়েছে — ঘুম আসতে দেরি, ঘুম ভেঙে যাওয়া, খুব ভোরে উঠে পড়া, বা স্বাভাবিকের চেয়ে অনেক বেশি ঘুমানো?', answerType: 'likert_0_3', options: LIKERT_0_3,
+  },
+  {
+    key: 'wp_interest', text: 'Over the past 7 days, how often did you have little interest or pleasure in doing things you usually enjoy?',
+    textBn: 'গত ৭ দিনে কতবার এমন হয়েছে যে সাধারণত যা করতে ভালো লাগে, তাতে আগ্রহ বা আনন্দ কম পেয়েছেন?', answerType: 'likert_0_3', options: LIKERT_0_3,
+  },
+  {
+    key: 'wp_energy', text: 'Over the past 7 days, how often did you feel tired or low on energy, so that studying, work or daily tasks felt hard to get through?',
+    textBn: 'গত ৭ দিনে কতবার এতটা ক্লান্ত বা শক্তিহীন লেগেছে যে পড়াশোনা, কাজ বা প্রতিদিনের কাজ শেষ করা কঠিন মনে হয়েছে?', answerType: 'likert_0_3', options: LIKERT_0_3,
+  },
+  {
+    key: 'wp_mood', text: 'Over the past 7 days, how often did you feel down, sad, or hopeless?',
+    textBn: 'গত ৭ দিনে কতবার মন খারাপ, দুঃখ বা হতাশা লেগেছে?', answerType: 'likert_0_3', options: LIKERT_0_3,
+  },
+  {
+    key: 'wp_sleep_detail', text: 'Mostly:', textBn: 'বেশিরভাগ সময়:', answerType: 'choice',
+    options: [{ value: 'too_little', label: 'Sleeping too little', labelBn: 'খুব কম ঘুম' }, { value: 'too_much', label: 'Sleeping too much', labelBn: 'খুব বেশি ঘুম' }, { value: 'broken', label: 'Broken sleep', labelBn: 'ঘুম বারবার ভেঙে যাওয়া' }],
+  },
+  {
+    key: 'wp_safety', text: "In the past 7 days, have you had thoughts that you'd be better off dead, or of hurting yourself?",
+    textBn: 'গত ৭ দিনে কি কখনো মনে হয়েছে যে মরে গেলে ভালো হতো, বা নিজেকে আঘাত করার কথা ভেবেছেন?', answerType: 'choice', isSafetyItem: true,
+    options: [{ value: 'no', label: 'No', labelBn: 'না' }, { value: 'yes', label: 'Yes', labelBn: 'হ্যাঁ' }, { value: 'declined', label: "I'd rather not say", labelBn: 'বলতে চাই না' }],
+  },
+];
+
 // PHQ-9 and GAD-7 (public-domain instruments). Bangla text intentionally left empty:
 // use a published, validated Bangla translation rather than an ad-hoc one.
 export const PHQ9: SeedQuestion[] = [
@@ -78,8 +116,10 @@ export const MONTHLY_EXTRA: SeedQuestion[] = [
 export const BASELINE: SeedQuestion[] = [PHQ9[0], PHQ9[1], GAD7[0], GAD7[1], PHQ9[8]];
 
 export const QUESTION_SETS = [
-  { type: 'daily', questions: DAILY },
-  { type: 'weekly', questions: WEEKLY },
+  // Legacy (inactive): kept so old check-ins stay readable.
+  { type: 'daily', questions: DAILY, isActive: false },
+  { type: 'weekly', questions: WEEKLY, isActive: false },
+  { type: 'weekly_progress', questions: WEEKLY_PROGRESS, scoringKey: 'wp-v1' },
   // Sign-up screening: PHQ-4 (PHQ-2 + GAD-2) plus the PHQ-9 self-harm item, asked last.
   { type: 'baseline', questions: BASELINE },
   { type: 'monthly_phq9', questions: PHQ9 },
