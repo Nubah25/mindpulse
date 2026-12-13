@@ -47,7 +47,7 @@ on focus).
 | 2 (wk 3–4) | React patient + admin shells, Flutter app shell, onboarding end to end on both, Emergency Support | **done** (mobile analyzed and widget-tested; not yet run on a phone) |
 | 3a (wk 5–6) | Gemini companion + crisis pipeline, rule-based risk index + nightly job, game-session logging, admin crisis/helpline/game-content editors | **done** (mobile analyzed and widget-tested; not yet run on a phone) |
 | 3b (wk 5–6) | The 10 Flame games (packages/games) + web embed | **done** (web embed tested in Chrome; mobile not yet run on a phone) |
-| 4 (wk 7–8) | Voice journal, Safe Box, check-ins with escalation | **done** (web + mobile; mobile tested with widget tests and in a browser preview, not yet on a phone) |
+| 4 (wk 7–8) | Voice journal, Safe Box, check-ins with escalation (since replaced by Weekly Progress) | **done** (web + mobile; mobile tested with widget tests and in a browser preview, not yet on a phone) |
 | 5 (wk 9–10) | Medicine workflow, reminders, monthly assessments, reports/PDF | **done** (two-person medicine approval, pharmacist prescription queue, monthly PHQ-9/GAD-7, Progress + PDF on web and mobile) |
 | 6 (wk 11–12) | ML risk v2, analytics, realtime, full test suite, security pass | **done** (scikit-learn risk model v2 with rules-v1 fallback, admin analytics/moderation/model reports/audit log/question-set editor, Socket.IO sync between phone and web, cross-platform + security tests) |
 | 7 (wrap-up) | Definition of done: medicine on mobile, reminder jobs, push | **done** (mobile Medicine screen with Taken/Skipped, phone-side dose reminders with action buttons, 15-minute reminder jobs, FCM HTTP v1 sender — needs your Firebase keys to deliver) |
@@ -116,8 +116,9 @@ Shared strings: edit `apps/web/src/i18n/*.json`, then `npm run sync:i18n`.
   offline and with any hosting, and follow edits made on the web.
 - **From the server (spec §10).** The long-running API (`npm run dev` / `start` / Docker) runs a job every
   15 minutes: it pushes each medicine dose when it's due and marks it *missed* if nobody answers within 2
-  hours; nudges a daily check-in at 20:00 local if it isn't done; and announces the weekly / monthly check at
-  10:00 local on the day it becomes due (then weekly while it's open — never daily). Vercel can't run these
+  hours; sends the Weekly Progress reminder on the person's chosen day and time once it is due (7 days after
+  the last one), with at most one gentle nudge 24 hours later and never during quiet hours (22:00–08:00);
+  and announces the monthly check at 10:00 local on the day it becomes due. There is no daily reminder. Vercel can't run these
   timers, so on the hosted demo the phone's own reminders do the work.
 - **FCM delivery** needs a Firebase project: set `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` and `FCM_PRIVATE_KEY`
   (from *Project settings → Service accounts → Generate new private key*). Without them pushes are a dry run.
@@ -204,13 +205,17 @@ About ten minutes, on the live site or a local stack. Use the demo accounts belo
 1. **Sign up on the phone** (or `/register` on the web): name, age, email, an emergency contact, the
    disclaimer, then the 5-question screening. Answering the self-harm question above *Not at all* opens
    Emergency Support straight away — try it once to see the helplines and the *Call my trusted person* button.
-2. **Daily check-in** on the phone (*Check-in* tab), then **play a game** (*Home → Calming games*),
-   **record a voice journal** (*Home → Journal*, mic button) and **chat** with the companion.
-3. **Log in on the web** with the same account: Today shows the check-in, *This week*, the soft risk label;
-   *Journal*, *Chat* and *Progress* show what you did on the phone. With a local stack, keep both open:
+2. **Play a game** on the phone (*Home → Calming games*), **record a voice journal** (*Home → Journal*,
+   mic button) and **chat** with the companion. In *Settings*, pick the day and time for your Weekly
+   Progress reminder.
+3. **Log in on the web** with the same account: Today shows the soft risk label; *Journal*, *Chat* and
+   *Progress* show what you did on the phone. With a local stack, keep both open:
    changes on one appear on the other within a second (realtime sync).
-4. **Weekly check-in, question 5 above 0** on either device → Emergency Support opens on that device, and
-   the other device shows it as soon as it refreshes.
+4. **Weekly Progress** (*Weekly Progress* tab) — five questions about the past 7 days, under a minute. A new
+   account is first due a week after sign-up, so use `rafi@` or `nadia@` (both due on a fresh seed). Pick
+   *Not so good* for mood and the gentle safety question appears; **Yes** opens Emergency Support at once on
+   that device, and the other device shows it as soon as it refreshes. The result shows the week's band,
+   the trend, a 12-week chart and the not-a-diagnosis note.
 5. **Medicines:** on the phone, *Home → Medicines → Add a medicine* with a reminder a minute from now. The
    notification arrives with **Taken / Skipped**; the answer shows on the web's Medicines page.
 6. **Admin (web, `admin@mindpulse.dev`):** *Medicine library → New medicine → Submit for review*. Then sign
@@ -254,8 +259,9 @@ npm run test:e2e    # browser tests; needs the API running on :4000 with the see
 cd apps/mobile && flutter test     # widget tests
 cd packages/games && flutter test  # plays each game to the end and checks its metrics
 
-# Cross-platform (spec §11): a check-in made with the mobile API client is returned by the web endpoints,
-# and weekly Q5 > 0 from the phone reaches the web as an emergency. Needs the API running:
+# Cross-platform: Weekly Progress reminder settings made with the mobile API client are returned by the web
+# endpoints, and "Yes" to the safety question from the phone reaches the web as an emergency. Needs the API
+# running with a fresh seed (Nadia must be due):
 cd apps/mobile && flutter test test/cross_platform_test.dart --dart-define=CROSS_PLATFORM_API=http://localhost:4000/api/v1
 
 # AI service (risk model v2): trains/exports with scikit-learn, tests the endpoint against parity fixtures
@@ -290,8 +296,15 @@ run the full `npm run test:e2e` locally before a release.
   Gemini classifier with structured JSON output. If either says *crisis*, the LLM reply is skipped,
   a fixed human-reviewable safety message is returned with helplines, the trusted-contact button
   and an emergency support event. If the classifier fails, the keyword result stands. Only first
-  name, goals, today's soft band and recent mood are sent as context — never email, phone or contacts
+  name, goals, today's soft band and the latest Weekly Progress (band, trend and themes in everyday
+  words — never a diagnostic label) are sent as context — never email, phone or contacts
   (tested). Conversation history is encrypted at rest and shared across devices.
+- **Weekly Progress** — replaces the old daily and weekly check-ins: five questions once a week (overall,
+  sleep, interest, energy, mood) scored on the server into *Doing okay / Some signs to watch / Having a hard
+  time*, with a trend against the previous week and gentle pattern notes. It is a self-check, not a
+  diagnosis, and every result screen says so. The safety follow-up appears when mood is 2+, overall is
+  *Poor* or the total is 10+; *Yes* always opens Emergency Support. Old check-ins are kept as history and
+  still appear in Progress and the PDF as *Earlier answers*.
 - **Daily risk index** — transparent rules (v1) plus an ML model (v2) that can only *raise* a day's band,
   never lower it; see [docs/risk-model.md](docs/risk-model.md). Patients see only a soft label.
 - **Admin privacy.** Analytics are aggregates only and any figure resting on fewer than 10 people is
