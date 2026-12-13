@@ -79,15 +79,25 @@ describe('analytics: aggregate only, groups under 10 hidden', () => {
     expect(small.body.activeUsers).toBeNull();
     expect(small.body.chatbot).toBeNull();
 
-    // 11 more patients, each with a check-in and a game session → 10+ people active.
+    expect(small.body.weeklyCompletion).toBeNull();
+    expect(small.body.weeklyBands).toBeNull();
+
+    // 11 more patients (onboarded 8 days ago, so one Weekly Progress was due), each with an answer and a game.
+    const wpSet = await prisma.questionSet.findFirstOrThrow({ where: { type: 'weekly_progress' } });
     for (let i = 0; i < 11; i++) {
       const p = await onboarded();
-      await dailyCheckin(p.user.id, 1, 70, 4);
+      await prisma.patientProfile.update({ where: { userId: p.user.id }, data: { onboardedAt: addDays(new Date(), -8) } });
+      await prisma.checkin.create({
+        data: { userId: p.user.id, setId: wpSet.id, kind: 'weekly_progress', source: 'web', totalScore: i < 6 ? 3 : 7, band: i < 6 ? 'low' : 'moderate', scoringKey: 'wp-v1', submittedAt: addDays(new Date(), -1) },
+      });
       await prisma.gameSession.create({ data: { userId: p.user.id, gameId: 'breathsync', startedAt: new Date(), completed: i % 2 === 0, localHour: 20, metrics: {}, source: 'web' } });
     }
     const big = await api().get('/api/v1/admin/analytics?days=30').set(as(admin));
     expect(big.body.activeUsers).toBeGreaterThanOrEqual(11);
-    expect(big.body.checkinCompletion).toBeGreaterThan(0);
+    expect(big.body.weeklyCompletion).toBeGreaterThan(0);
+    expect(big.body.weeklyCompletion).toBeLessThanOrEqual(1);
+    expect(big.body.weeklyBands).toMatchObject({ total: 11, high: null }); // fewer than 10 per band → hidden
+    expect(big.body.weeks.at(-1)).toHaveProperty('weeklyProgress');
     const breath = big.body.games.find((g: { gameId: string }) => g.gameId === 'breathsync');
     expect(breath).toMatchObject({ players: 11, sessions: 11 });
     // Games nobody (or < 10 people) played stay hidden.

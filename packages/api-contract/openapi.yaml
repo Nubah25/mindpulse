@@ -2362,7 +2362,7 @@ components:
         - minGroupSize
         - patients
         - activeUsers
-        - checkinCompletion
+        - weeklyCompletion
         - riskBands
         - games
         - chatbot
@@ -2389,11 +2389,16 @@ components:
           $ref: "#/components/schemas/NullableCount"
         activeUsers:
           $ref: "#/components/schemas/NullableCount"
-        checkinCompletion:
+        weeklyCompletion:
           type:
             - number
             - "null"
-          description: Share (0–1) of possible daily check-ins that were done
+          description: Share (0–1) of due Weekly Progress weeks that were answered
+        weeklyBands:
+          description: Each person's latest Weekly Progress band in the period (patterns, not a diagnosis)
+          oneOf:
+            - $ref: "#/components/schemas/RiskBandCounts"
+            - type: "null"
         riskBands:
           oneOf:
             - $ref: "#/components/schemas/RiskBandCounts"
@@ -2473,14 +2478,15 @@ components:
       required:
         - weekStart
         - activeUsers
-        - checkins
+        - weeklyProgress
       properties:
         weekStart:
           type: string
           format: date
         activeUsers:
           $ref: "#/components/schemas/NullableCount"
-        checkins:
+        weeklyProgress:
+          description: Weekly Progress answers that week
           $ref: "#/components/schemas/NullableCount"
     ModerationFlag:
       type: object
@@ -2686,6 +2692,14 @@ components:
           type: integer
         isActive:
           type: boolean
+        scoringKey:
+          type:
+            - string
+            - "null"
+          description: Locked scoring shared by wording versions (e.g. wp-v1); scores are only compared within one key
+        legacy:
+          type: boolean
+          description: The old daily / weekly check-in sets, kept so past answers stay readable (not editable)
         createdAt:
           type: string
           format: date-time

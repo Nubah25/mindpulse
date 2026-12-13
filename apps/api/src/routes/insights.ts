@@ -48,7 +48,7 @@ insightsRouter.get(
     const from = addDays(to, -days);
     const patient = { role: 'patient' as const, status: 'active' as const, deletedAt: null };
 
-    const [patients, active, checkinRows, risk, games, chat, weeks, music] = await Promise.all([
+    const [patients, active, wpRows, risk, games, chat, weeks, music, wpBands] = await Promise.all([
       prisma.user.count({ where: { ...patient, profile: { onboardedAt: { not: null } } } }),
       prisma.$queryRaw<{ n: bigint }[]>`
         SELECT COUNT(DISTINCT u)::bigint AS n FROM (
@@ -58,18 +58,23 @@ insightsRouter.get(
           UNION SELECT c.user_id FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id
                 WHERE m.role = 'user' AND m.created_at >= ${from}
         ) a`,
-      // Daily check-ins done vs days each onboarded patient could have done one in the period.
+      // Weekly Progress done vs the weeks each onboarded patient was due in the period (the first is due a
+      // week after onboarding, then weekly).
       prisma.$queryRaw<{ users: bigint; done: bigint; possible: number }[]>`
-        SELECT COUNT(*)::bigint AS users,
-               COALESCE(SUM(done), 0)::bigint AS done,
-               COALESCE(SUM(GREATEST(1, CEIL(EXTRACT(EPOCH FROM (${to}::timestamptz - GREATEST(p.onboarded_at, ${from}::timestamptz))) / 86400))), 0)::float AS possible
-        FROM patient_profiles p
-        JOIN users u ON u.id = p.user_id AND u.role = 'patient' AND u.status = 'active' AND u.deleted_at IS NULL
-        LEFT JOIN LATERAL (
-          SELECT COUNT(DISTINCT (c.submitted_at AT TIME ZONE COALESCE(p.timezone, 'Asia/Dhaka'))::date) AS done
-          FROM checkins c WHERE c.user_id = p.user_id AND c.kind = 'daily' AND c.submitted_at >= ${from}
-        ) d ON TRUE
-        WHERE p.onboarded_at IS NOT NULL AND p.onboarded_at < ${to}`,
+        SELECT COUNT(*) FILTER (WHERE due_weeks > 0)::bigint AS users,
+               COALESCE(SUM(LEAST(done, due_weeks)), 0)::bigint AS done,
+               COALESCE(SUM(due_weeks), 0)::float AS possible
+        FROM (
+          SELECT p.user_id,
+                 CASE WHEN p.onboarded_at + interval '7 days' > ${to}::timestamptz THEN 0
+                      ELSE FLOOR(EXTRACT(EPOCH FROM (${to}::timestamptz - GREATEST(p.onboarded_at + interval '7 days', ${from}::timestamptz))) / 604800) + 1
+                 END AS due_weeks,
+                 (SELECT COUNT(*) FROM checkins c
+                   WHERE c.user_id = p.user_id AND c.kind = 'weekly_progress' AND NOT c.legacy AND c.submitted_at >= ${from}) AS done
+          FROM patient_profiles p
+          JOIN users u ON u.id = p.user_id AND u.role = 'patient' AND u.status = 'active' AND u.deleted_at IS NULL
+          WHERE p.onboarded_at IS NOT NULL AND p.onboarded_at < ${to}
+        ) x`,
       // Each person's most recent band in the period.
       prisma.$queryRaw<{ band: string; n: bigint }[]>`
         SELECT band::text, COUNT(*)::bigint AS n FROM (
@@ -86,16 +91,24 @@ insightsRouter.get(
                COUNT(DISTINCT c.user_id)::bigint AS users, COUNT(*) FILTER (WHERE m.crisis_flag)::bigint AS flagged
         FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id
         WHERE m.role = 'user' AND m.created_at >= ${from}`,
-      prisma.$queryRaw<{ week: Date; users: bigint; checkins: bigint }[]>`
-        SELECT date_trunc('week', submitted_at) AS week, COUNT(DISTINCT user_id)::bigint AS users, COUNT(*)::bigint AS checkins
-        FROM checkins WHERE kind = 'daily' AND submitted_at >= ${from}
+      prisma.$queryRaw<{ week: Date; users: bigint; answers: bigint }[]>`
+        SELECT date_trunc('week', submitted_at) AS week, COUNT(DISTINCT user_id)::bigint AS users, COUNT(*)::bigint AS answers
+        FROM checkins WHERE kind = 'weekly_progress' AND NOT legacy AND submitted_at >= ${from}
         GROUP BY 1 ORDER BY 1`,
       musicAnalytics(from),
+      // Each person's latest Weekly Progress band in the period (never a diagnosis; aggregates only).
+      prisma.$queryRaw<{ band: string; n: bigint }[]>`
+        SELECT band, COUNT(*)::bigint AS n FROM (
+          SELECT DISTINCT ON (user_id) user_id, band FROM checkins
+          WHERE kind = 'weekly_progress' AND NOT legacy AND submitted_at >= ${from} ORDER BY user_id, submitted_at DESC
+        ) latest GROUP BY band`,
     ]);
 
     const n = (x: bigint | number | undefined) => Number(x ?? 0);
     const activeUsers = n(active[0]?.n);
-    const c = checkinRows[0];
+    const c = wpRows[0];
+    const wpCounts = Object.fromEntries(wpBands.map((r) => [r.band, n(r.n)]));
+    const wpTotal = Object.values(wpCounts).reduce((s, x) => s + x, 0);
     const bandCounts = Object.fromEntries(risk.map((r) => [r.band, n(r.n)]));
     const bandTotal = Object.values(bandCounts).reduce((s, x) => s + x, 0);
     const ch = chat[0];
@@ -106,7 +119,14 @@ insightsRouter.get(
       minGroupSize: MIN_GROUP,
       patients: k(patients, patients),
       activeUsers: k(activeUsers, activeUsers),
-      checkinCompletion: k(n(c?.users), c && c.possible > 0 ? Math.round((n(c.done) / c.possible) * 1000) / 1000 : 0),
+      // Share (0–1) of due Weekly Progress weeks that were answered.
+      weeklyCompletion: k(n(c?.users), c && c.possible > 0 ? Math.min(1, Math.round((n(c.done) / c.possible) * 1000) / 1000) : 0),
+      weeklyBands: k(wpTotal, {
+        low: k(wpCounts.low ?? 0, wpCounts.low ?? 0),
+        moderate: k(wpCounts.moderate ?? 0, wpCounts.moderate ?? 0),
+        high: k(wpCounts.high ?? 0, wpCounts.high ?? 0),
+        total: wpTotal,
+      }),
       riskBands: k(bandTotal, {
         low: k(bandCounts.low ?? 0, bandCounts.low ?? 0),
         moderate: k(bandCounts.moderate ?? 0, bandCounts.moderate ?? 0),
@@ -128,7 +148,7 @@ insightsRouter.get(
         improvedRate: k(music.answeredUsers, music.answeredCount ? Math.round((music.improvedCount / music.answeredCount) * 1000) / 1000 : 0),
         fallbackRate: musicSessions ? Math.round((music.rows.reduce((s, r) => s + n(r.fallback), 0) / musicSessions) * 1000) / 1000 : 0,
       }),
-      weeks: weeks.map((w) => ({ weekStart: ymd(w.week), activeUsers: k(n(w.users), n(w.users)), checkins: k(n(w.users), n(w.checkins)) })),
+      weeks: weeks.map((w) => ({ weekStart: ymd(w.week), activeUsers: k(n(w.users), n(w.users)), weeklyProgress: k(n(w.users), n(w.answers)) })),
     });
   }),
 );
@@ -296,6 +316,9 @@ insightsRouter.get(
         type: s.type,
         version: s.version,
         isActive: s.isActive,
+        // Locked scoring for this family of versions (e.g. wp-v1); old daily/weekly sets are legacy.
+        scoringKey: s.scoringKey,
+        legacy: s.type === 'daily' || s.type === 'weekly',
         createdAt: s.createdAt,
         // How many submissions use this version (check-ins, or assessments for PHQ-9/GAD-7 sets).
         uses: s._count.checkins + Math.max(0, ...s.questions.map((q) => answeredByQ.get(q.id) ?? 0)),

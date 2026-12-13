@@ -1535,8 +1535,10 @@ export interface components {
             minGroupSize: number;
             patients: components["schemas"]["NullableCount"];
             activeUsers: components["schemas"]["NullableCount"];
-            /** @description Share (0–1) of possible daily check-ins that were done */
-            checkinCompletion: number | null;
+            /** @description Share (0–1) of due Weekly Progress weeks that were answered */
+            weeklyCompletion: number | null;
+            /** @description Each person's latest Weekly Progress band in the period (patterns, not a diagnosis) */
+            weeklyBands?: components["schemas"]["RiskBandCounts"] | null;
             riskBands: components["schemas"]["RiskBandCounts"] | null;
             games: components["schemas"]["GameUsage"][];
             chatbot: components["schemas"]["ChatbotVolume"] | null;
@@ -1567,7 +1569,8 @@ export interface components {
             /** Format: date */
             weekStart: string;
             activeUsers: components["schemas"]["NullableCount"];
-            checkins: components["schemas"]["NullableCount"];
+            /** @description Weekly Progress answers that week */
+            weeklyProgress: components["schemas"]["NullableCount"];
         };
         ModerationFlag: {
             /** Format: uuid */
@@ -1644,6 +1647,10 @@ export interface components {
             type: string;
             version: number;
             isActive: boolean;
+            /** @description Locked scoring shared by wording versions (e.g. wp-v1); scores are only compared within one key */
+            scoringKey?: string | null;
+            /** @description The old daily / weekly check-in sets, kept so past answers stay readable (not editable) */
+            legacy?: boolean;
             /** Format: date-time */
             createdAt: string;
             /** @description Submissions that used this version */
