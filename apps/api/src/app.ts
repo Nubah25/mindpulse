@@ -26,6 +26,7 @@ import { assessmentsRouter } from './routes/assessments';
 import { reportsRouter } from './routes/reports';
 import { insightsRouter } from './routes/insights';
 import { musicRouter } from './routes/music';
+import { weeklyProgressRouter } from './routes/weeklyProgress';
 import { notifyOnWrite, realtimeEnabled } from './lib/realtime';
 
 export function createApp() {
@@ -69,6 +70,7 @@ export function createApp() {
   v1.use(chatRouter);
   v1.use(riskRouter);
   v1.use(checkinsRouter);
+  v1.use(weeklyProgressRouter);
   v1.use(journalRouter);
   v1.use(safeboxRouter);
   v1.use(musicRouter);

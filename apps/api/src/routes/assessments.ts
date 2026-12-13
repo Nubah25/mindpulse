@@ -26,9 +26,21 @@ const questionDto = (q: { id: string; key: string; order: number; text: string; 
 });
 const setDto = (s: Awaited<ReturnType<typeof activeQuestionSet>>) => ({ id: s.id, type: s.type, version: s.version, questions: s.questions.map(questionDto) });
 
-async function dueInfo(userId: string) {
-  const last = await prisma.assessment.findFirst({ where: { userId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
-  const nextDueAt = last ? new Date(last.createdAt.getTime() + MONTHLY_INTERVAL_DAYS * DAY) : new Date();
+/**
+ * Monthly due date: 30 days after the last assessment. A worrying Weekly Progress result can bring it forward
+ * (phq9DueEarlyAt); that only counts until the next assessment is done.
+ */
+export function monthlyDueAt(lastAt: Date | null, earlyAt: Date | null | undefined, now = new Date()): Date {
+  const regular = lastAt ? new Date(lastAt.getTime() + MONTHLY_INTERVAL_DAYS * DAY) : now;
+  return earlyAt && (!lastAt || earlyAt > lastAt) && earlyAt < regular ? earlyAt : regular;
+}
+
+export async function dueInfo(userId: string) {
+  const [last, profile] = await Promise.all([
+    prisma.assessment.findFirst({ where: { userId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }),
+    prisma.patientProfile.findUnique({ where: { userId }, select: { phq9DueEarlyAt: true } }),
+  ]);
+  const nextDueAt = monthlyDueAt(last?.createdAt ?? null, profile?.phq9DueEarlyAt);
   return { due: nextDueAt.getTime() <= Date.now(), nextDueAt, lastAt: last?.createdAt ?? null };
 }
 

@@ -142,6 +142,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * @deprecated
+         * @description Old check-in endpoint, kept for one release. kind=daily → 410 Gone (the daily check-in was removed); kind=weekly → the five Weekly Progress questions (alias). Use /weekly-progress.
+         */
         get: operations["getNextCheckin"];
         put?: never;
         post?: never;
@@ -158,6 +162,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Past records, including legacy daily and weekly check-ins (kept for history). */
         get: operations["listCheckins"];
         put?: never;
         /** @description Weekly Q5 > 0 returns an emergency supportEvent. */
@@ -1425,6 +1430,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/weekly-progress/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWeeklyProgressStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/weekly-progress/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWeeklyProgressQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/weekly-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Scored on the server only (never send scores). The safety follow-up is required when mood ≥ 2, overall = Poor (3), or total ≥ 10; "yes" opens Emergency Support (an emergency support event). */
+        post: operations["submitWeeklyProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/weekly-progress/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWeeklyProgressHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/reminders/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWeeklyReminder"];
+        put: operations["updateWeeklyReminder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2279,6 +2365,129 @@ export interface components {
             improvedRate: number | null;
             fallbackRate: number;
         };
+        WpScores: {
+            wp_overall: number;
+            wp_sleep: number;
+            wp_interest: number;
+            wp_energy: number;
+            wp_mood: number;
+        };
+        WeeklyReminder: {
+            /** @description 0 = Sunday … 6 = Saturday */
+            day: number;
+            /** @description HH:mm, local time */
+            time: string;
+            pushEnabled: boolean;
+            timezone: string;
+        };
+        WeeklyProgressStatus: {
+            due: boolean;
+            /** Format: date-time */
+            dueSince?: string | null;
+            /** Format: date-time */
+            nextDueAt: string;
+            /** Format: date-time */
+            lastCompletedAt?: string | null;
+            /** @description Show "Check-ins are now Weekly Progress" once (existing users only) */
+            showIntro: boolean;
+            reminder: components["schemas"]["WeeklyReminder"];
+        };
+        WpQuestion: {
+            id: string;
+            key: string;
+            order: number;
+            text: string;
+            textBn?: string | null;
+            answerType: string;
+            options?: unknown;
+            showWhen?: unknown;
+        };
+        WeeklyProgressQuestions: {
+            setId: string;
+            version: number;
+            scoringKey: string;
+            intro: {
+                en?: string;
+                bn?: string;
+            };
+            questions: components["schemas"]["WpQuestion"][];
+            sleepDetail?: components["schemas"]["WpQuestion"] | null;
+            safety: components["schemas"]["WpQuestion"];
+            disclaimer: {
+                en?: string;
+                bn?: string;
+            };
+        };
+        WeeklyProgressSubmit: {
+            setId: string;
+            answers: components["schemas"]["WpScores"];
+            /** @enum {string|null} */
+            sleepDetail?: "too_little" | "too_much" | "broken" | null;
+            /** @enum {string|null} */
+            safety?: "no" | "yes" | "declined" | null;
+            /** @enum {string} */
+            source?: "mobile" | "web";
+            /**
+             * Format: date-time
+             * @description When it was answered, if submitted later (offline); kept if within the last 7 days
+             */
+            answeredAt?: string;
+        };
+        WeeklyProgressRecord: {
+            id: string;
+            /** Format: date-time */
+            submittedAt: string;
+            scoringKey?: string;
+            /** @description MindPulse's own tracking score, 0–15 (not a diagnostic score) */
+            total: number;
+            /** @enum {string} */
+            band: "low" | "moderate" | "high";
+            coreMoodScore?: number;
+            scores: components["schemas"]["WpScores"];
+            /** @enum {string} */
+            trend: "improving" | "stable" | "worsening" | "first_week" | "welcome_back";
+            flags: ("core_mood_signs" | "persistent_low_mood" | "sleep_change_pattern" | "energy_function_pattern" | "sustained_high" | "worsening_streak")[];
+            sleepChip?: string | null;
+            safetyAnswer?: string | null;
+        };
+        WeeklyProgressResult: {
+            record: components["schemas"]["WeeklyProgressRecord"];
+            previous?: {
+                /** Format: date-time */
+                submittedAt?: string;
+                total?: number;
+                band?: string;
+                scores?: components["schemas"]["WpScores"];
+            } | null;
+            areas: {
+                hardest?: string | null;
+                improved?: string | null;
+            };
+            /** @enum {string} */
+            nextStep: "encourage" | "extra_support" | "professional";
+            /** @description The monthly check was brought forward */
+            phq9Early: boolean;
+            supportEvent?: components["schemas"]["SupportEvent"] | null;
+            disclaimer: {
+                en?: string;
+                bn?: string;
+            };
+        };
+        WeeklyProgressHistory: {
+            scoringKey: string;
+            bands: {
+                low?: number[];
+                moderate?: number[];
+                high?: number[];
+            };
+            weeks: {
+                /** Format: date-time */
+                weekStart: string;
+                /** Format: date-time */
+                weekEnd: string;
+                record: components["schemas"]["WeeklyProgressRecord"] | null;
+            }[];
+        };
     };
     responses: {
         /** @description Error */
@@ -2562,12 +2771,13 @@ export interface operations {
                     "application/json": components["schemas"]["CheckinNext"];
                 };
             };
+            410: components["responses"]["Error"];
         };
     };
     listCheckins: {
         parameters: {
             query?: {
-                kind?: "daily" | "weekly";
+                kind?: "daily" | "weekly" | "weekly_progress";
                 days?: number;
             };
             header?: never;
@@ -4835,6 +5045,147 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    getWeeklyProgressStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether this week's Weekly Progress is due, and the reminder settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyProgressStatus"];
+                };
+            };
+        };
+    };
+    getWeeklyProgressQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The active question set (English and Bangla), the follow-up rules and the disclaimer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyProgressQuestions"];
+                };
+            };
+        };
+    };
+    submitWeeklyProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeeklyProgressSubmit"];
+            };
+        };
+        responses: {
+            /** @description The scored week, trend, pattern flags, next step and any support event */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyProgressResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getWeeklyProgressHistory: {
+        parameters: {
+            query?: {
+                weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One slot per week, oldest first; a missed week is null (a neutral gap) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyProgressHistory"];
+                };
+            };
+        };
+    };
+    getWeeklyReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reminder day (0 = Sunday), local time, push on/off, time zone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyReminder"];
+                };
+            };
+        };
+    };
+    updateWeeklyReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    day?: number;
+                    time?: string;
+                    pushEnabled?: boolean;
+                    timezone?: string;
+                    /** @description The one-time "Check-ins are now Weekly Progress" sheet was shown */
+                    introSeen?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyReminder"];
+                };
+            };
+            400: components["responses"]["Error"];
         };
     };
 }

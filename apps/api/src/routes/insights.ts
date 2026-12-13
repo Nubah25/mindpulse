@@ -348,7 +348,8 @@ insightsRouter.post(
       const latest = await tx.questionSet.findFirst({ where: { type: base.type as QuestionSetType }, orderBy: { version: 'desc' } });
       await tx.questionSet.updateMany({ where: { type: base.type, isActive: true }, data: { isActive: false } });
       return tx.questionSet.create({
-        data: { type: base.type, version: (latest?.version ?? base.version) + 1, isActive: true, questions: { create: questions } },
+        // Wording edits keep the scoring key (e.g. wp-v1): keys, order and option scores can't change, so weeks stay comparable.
+        data: { type: base.type, version: (latest?.version ?? base.version) + 1, isActive: true, scoringKey: base.scoringKey, questions: { create: questions } },
         include: setInclude,
       });
     });

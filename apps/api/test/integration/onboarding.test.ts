@@ -12,7 +12,7 @@ beforeAll(async () => {
   for (const s of QUESTION_SETS) {
     await prisma.questionSet.create({
       data: {
-        type: s.type, version: 1, isActive: true,
+        type: s.type, version: 1, isActive: 'isActive' in s ? s.isActive : true, scoringKey: 'scoringKey' in s ? s.scoringKey : null,
         questions: {
           create: s.questions.map((q, i) => ({
             order: i + 1, key: q.key, text: q.text, answerType: q.answerType,
@@ -106,10 +106,11 @@ describe('GET /question-sets/:type/active', () => {
     expect(set.questions.map((q) => q.key)).toEqual(['phq9_1', 'phq9_2', 'gad7_1', 'gad7_2', 'phq9_9']);
     expect(set.questions[4]).toMatchObject({ key: 'phq9_9', isSafetyItem: true });
   });
-  it('returns the daily set exactly as specified', async () => {
+  it('returns the Weekly Progress set exactly as specified; the daily set is no longer active', async () => {
     const p = await registerPatient();
-    const res = await api().get('/api/v1/question-sets/daily/active').set('Authorization', `Bearer ${p.accessToken}`);
-    expect(res.body.questions.map((q: { key: string }) => q.key)).toEqual(['sleep_hours', 'mood', 'meals', 'activity', 'contact']);
+    const res = await api().get('/api/v1/question-sets/weekly_progress/active').set('Authorization', `Bearer ${p.accessToken}`);
+    expect(res.body.questions.map((q: { key: string }) => q.key)).toEqual(['wp_overall', 'wp_sleep', 'wp_interest', 'wp_energy', 'wp_mood', 'wp_sleep_detail', 'wp_safety']);
+    expect((await api().get('/api/v1/question-sets/daily/active').set('Authorization', `Bearer ${p.accessToken}`)).status).toBe(404);
   });
 });
 

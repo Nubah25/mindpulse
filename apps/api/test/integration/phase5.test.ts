@@ -14,7 +14,7 @@ beforeAll(async () => {
   for (const s of QUESTION_SETS) {
     await prisma.questionSet.create({
       data: {
-        type: s.type, version: 1, isActive: true,
+        type: s.type, version: 1, isActive: 'isActive' in s ? s.isActive : true, scoringKey: 'scoringKey' in s ? s.scoringKey : null,
         questions: {
           create: s.questions.map((q, i) => ({
             order: i + 1, key: q.key, text: q.text, answerType: q.answerType,
@@ -197,9 +197,16 @@ describe('monthly assessments', () => {
 describe('progress report', () => {
   it('summarises the period in soft labels and counts — never scores — and exports a PDF', async () => {
     const p = await onboardedPatient({ fullName: 'Nadia Karim', bedtime: '23:00', wakeTime: '07:00' });
-    const daily = (await api().get('/api/v1/checkins/next?kind=daily').set(as(p))).body.set as { id: string; questions: { id: string; key: string }[] };
+    // A daily check-in from before Weekly Progress: kept as legacy history, and still in the report.
+    const dailySet = await prisma.questionSet.findFirstOrThrow({ where: { type: 'daily' }, include: { questions: true } });
     const v: Record<string, unknown> = { sleep_hours: 7, mood: 4, meals: 'yes', activity: 'some', contact: true };
-    await api().post('/api/v1/checkins').set(as(p)).send({ kind: 'daily', setId: daily.id, answers: daily.questions.map((q) => ({ questionId: q.id, value: v[q.key] })) });
+    await prisma.checkin.create({
+      data: {
+        userId: p.user.id, setId: dailySet.id, kind: 'daily', legacy: true, source: 'mobile', totalScore: 80,
+        answers: { create: dailySet.questions.map((q) => ({ questionId: q.id, value: v[q.key] as never })) },
+      },
+    });
+    expect((await api().get('/api/v1/checkins/next?kind=daily').set(as(p))).status).toBe(410);
     await api().post('/api/v1/journal/text').set(as(p)).send({ text: 'A calm and good day, I feel lighter.' });
 
     const r = await api().get('/api/v1/reports/summary?period=week').set(as(p));

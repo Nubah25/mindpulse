@@ -22,6 +22,9 @@ tags:
   - name: auth
   - name: profile
   - name: checkins
+    description: Old check-in endpoints (deprecated; daily returns 410)
+  - name: weekly-progress
+    description: Weekly Progress — five questions once a week; patterns, not a diagnosis
   - name: assessments
   - name: journal
   - name: games
@@ -264,6 +267,8 @@ paths:
       tags:
         - checkins
       operationId: getNextCheckin
+      deprecated: true
+      description: "Old check-in endpoint, kept for one release. kind=daily → 410 Gone (the daily check-in was removed); kind=weekly → the five Weekly Progress questions (alias). Use /weekly-progress."
       parameters:
         - name: kind
           in: query
@@ -280,11 +285,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CheckinNext"
+        "410":
+          $ref: "#/components/responses/Error"
   /checkins:
     get:
       tags:
         - checkins
       operationId: listCheckins
+      description: Past records, including legacy daily and weekly check-ins (kept for history).
       parameters:
         - name: kind
           in: query
@@ -293,6 +301,7 @@ paths:
             enum:
               - daily
               - weekly
+              - weekly_progress
         - name: days
           in: query
           schema:
@@ -2176,6 +2185,121 @@ paths:
       responses:
         "204":
           description: Listening sessions and opinions deleted
+  /weekly-progress/status:
+    get:
+      tags:
+        - weekly-progress
+      operationId: getWeeklyProgressStatus
+      responses:
+        "200":
+          description: Whether this week's Weekly Progress is due, and the reminder settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyProgressStatus"
+  /weekly-progress/questions:
+    get:
+      tags:
+        - weekly-progress
+      operationId: getWeeklyProgressQuestions
+      responses:
+        "200":
+          description: The active question set (English and Bangla), the follow-up rules and the disclaimer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyProgressQuestions"
+  /weekly-progress:
+    post:
+      tags:
+        - weekly-progress
+      operationId: submitWeeklyProgress
+      description: Scored on the server only (never send scores). The safety follow-up is required when mood ≥ 2, overall = Poor (3), or total ≥ 10; "yes" opens Emergency Support (an emergency support event).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WeeklyProgressSubmit"
+      responses:
+        "201":
+          description: The scored week, trend, pattern flags, next step and any support event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyProgressResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+  /weekly-progress/history:
+    get:
+      tags:
+        - weekly-progress
+      operationId: getWeeklyProgressHistory
+      parameters:
+        - name: weeks
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 52
+            default: 12
+      responses:
+        "200":
+          description: One slot per week, oldest first; a missed week is null (a neutral gap)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyProgressHistory"
+  /me/reminders/weekly:
+    get:
+      tags:
+        - weekly-progress
+      operationId: getWeeklyReminder
+      responses:
+        "200":
+          description: Reminder day (0 = Sunday), local time, push on/off, time zone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyReminder"
+    put:
+      tags:
+        - weekly-progress
+      operationId: updateWeeklyReminder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                day:
+                  type: integer
+                  minimum: 0
+                  maximum: 6
+                time:
+                  type: string
+                  pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+                pushEnabled:
+                  type: boolean
+                timezone:
+                  type: string
+                introSeen:
+                  type: boolean
+                  description: The one-time "Check-ins are now Weekly Progress" sheet was shown
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyReminder"
+        "400":
+          $ref: "#/components/responses/Error"
 components:
   securitySchemes:
     bearerAuth:
@@ -4558,3 +4682,338 @@ components:
           description: Share of answered sessions where the mood after was better
         fallbackRate:
           type: number
+    WpScores:
+      type: object
+      required:
+        - wp_overall
+        - wp_sleep
+        - wp_interest
+        - wp_energy
+        - wp_mood
+      properties:
+        wp_overall:
+          type: integer
+          minimum: 0
+          maximum: 3
+        wp_sleep:
+          type: integer
+          minimum: 0
+          maximum: 3
+        wp_interest:
+          type: integer
+          minimum: 0
+          maximum: 3
+        wp_energy:
+          type: integer
+          minimum: 0
+          maximum: 3
+        wp_mood:
+          type: integer
+          minimum: 0
+          maximum: 3
+    WeeklyReminder:
+      type: object
+      required:
+        - day
+        - time
+        - pushEnabled
+        - timezone
+      properties:
+        day:
+          type: integer
+          description: 0 = Sunday … 6 = Saturday
+        time:
+          type: string
+          description: HH:mm, local time
+        pushEnabled:
+          type: boolean
+        timezone:
+          type: string
+    WeeklyProgressStatus:
+      type: object
+      required:
+        - due
+        - nextDueAt
+        - showIntro
+        - reminder
+      properties:
+        due:
+          type: boolean
+        dueSince:
+          type:
+            - string
+            - "null"
+          format: date-time
+        nextDueAt:
+          type: string
+          format: date-time
+        lastCompletedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        showIntro:
+          type: boolean
+          description: Show "Check-ins are now Weekly Progress" once (existing users only)
+        reminder:
+          $ref: "#/components/schemas/WeeklyReminder"
+    WpQuestion:
+      type: object
+      required:
+        - id
+        - key
+        - order
+        - text
+        - answerType
+      properties:
+        id:
+          type: string
+        key:
+          type: string
+        order:
+          type: integer
+        text:
+          type: string
+        textBn:
+          type:
+            - string
+            - "null"
+        answerType:
+          type: string
+        options: {}
+        showWhen: {}
+    WeeklyProgressQuestions:
+      type: object
+      required:
+        - setId
+        - version
+        - scoringKey
+        - intro
+        - questions
+        - safety
+        - disclaimer
+      properties:
+        setId:
+          type: string
+        version:
+          type: integer
+        scoringKey:
+          type: string
+        intro:
+          type: object
+          properties:
+            en:
+              type: string
+            bn:
+              type: string
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WpQuestion"
+        sleepDetail:
+          oneOf:
+            - $ref: "#/components/schemas/WpQuestion"
+            - type: "null"
+        safety:
+          $ref: "#/components/schemas/WpQuestion"
+        disclaimer:
+          type: object
+          properties:
+            en:
+              type: string
+            bn:
+              type: string
+    WeeklyProgressSubmit:
+      type: object
+      required:
+        - setId
+        - answers
+      properties:
+        setId:
+          type: string
+        answers:
+          $ref: "#/components/schemas/WpScores"
+        sleepDetail:
+          type:
+            - string
+            - "null"
+          enum:
+            - too_little
+            - too_much
+            - broken
+            - null
+        safety:
+          type:
+            - string
+            - "null"
+          enum:
+            - "no"
+            - "yes"
+            - declined
+            - null
+        source:
+          type: string
+          enum:
+            - mobile
+            - web
+        answeredAt:
+          type: string
+          format: date-time
+          description: When it was answered, if submitted later (offline); kept if within the last 7 days
+    WeeklyProgressRecord:
+      type: object
+      required:
+        - id
+        - submittedAt
+        - total
+        - band
+        - scores
+        - trend
+        - flags
+      properties:
+        id:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        scoringKey:
+          type: string
+        total:
+          type: number
+          description: MindPulse's own tracking score, 0–15 (not a diagnostic score)
+        band:
+          type: string
+          enum:
+            - low
+            - moderate
+            - high
+        coreMoodScore:
+          type: integer
+        scores:
+          $ref: "#/components/schemas/WpScores"
+        trend:
+          type: string
+          enum:
+            - improving
+            - stable
+            - worsening
+            - first_week
+            - welcome_back
+        flags:
+          type: array
+          items:
+            type: string
+            enum:
+              - core_mood_signs
+              - persistent_low_mood
+              - sleep_change_pattern
+              - energy_function_pattern
+              - sustained_high
+              - worsening_streak
+        sleepChip:
+          type:
+            - string
+            - "null"
+        safetyAnswer:
+          type:
+            - string
+            - "null"
+    WeeklyProgressResult:
+      type: object
+      required:
+        - record
+        - nextStep
+        - phq9Early
+        - areas
+        - disclaimer
+      properties:
+        record:
+          $ref: "#/components/schemas/WeeklyProgressRecord"
+        previous:
+          oneOf:
+            - type: object
+              properties:
+                submittedAt:
+                  type: string
+                  format: date-time
+                total:
+                  type: number
+                band:
+                  type: string
+                scores:
+                  $ref: "#/components/schemas/WpScores"
+            - type: "null"
+        areas:
+          type: object
+          properties:
+            hardest:
+              type:
+                - string
+                - "null"
+            improved:
+              type:
+                - string
+                - "null"
+        nextStep:
+          type: string
+          enum:
+            - encourage
+            - extra_support
+            - professional
+        phq9Early:
+          type: boolean
+          description: The monthly check was brought forward
+        supportEvent:
+          oneOf:
+            - $ref: "#/components/schemas/SupportEvent"
+            - type: "null"
+        disclaimer:
+          type: object
+          properties:
+            en:
+              type: string
+            bn:
+              type: string
+    WeeklyProgressHistory:
+      type: object
+      required:
+        - scoringKey
+        - bands
+        - weeks
+      properties:
+        scoringKey:
+          type: string
+        bands:
+          type: object
+          properties:
+            low:
+              type: array
+              items:
+                type: integer
+            moderate:
+              type: array
+              items:
+                type: integer
+            high:
+              type: array
+              items:
+                type: integer
+        weeks:
+          type: array
+          items:
+            type: object
+            required:
+              - weekStart
+              - weekEnd
+              - record
+            properties:
+              weekStart:
+                type: string
+                format: date-time
+              weekEnd:
+                type: string
+                format: date-time
+              record:
+                oneOf:
+                  - $ref: "#/components/schemas/WeeklyProgressRecord"
+                  - type: "null"

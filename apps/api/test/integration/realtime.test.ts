@@ -15,10 +15,10 @@ const sockets: Socket[] = [];
 
 beforeAll(async () => {
   await resetDb();
-  for (const s of QUESTION_SETS.filter((q) => q.type === 'daily')) {
+  for (const s of QUESTION_SETS.filter((q) => q.type === 'weekly_progress')) {
     await prisma.questionSet.create({
       data: {
-        type: s.type, version: 1, isActive: true,
+        type: s.type, version: 1, isActive: true, scoringKey: 'wp-v1',
         questions: { create: s.questions.map((q, i) => ({ order: i + 1, key: q.key, text: q.text, answerType: q.answerType, options: (q.options ?? undefined) as Prisma.InputJsonValue | undefined })) },
       },
     });
@@ -53,12 +53,12 @@ describe('realtime sync (Socket.IO, room user:{id})', () => {
 
     const got = new Promise<{ topic: string }>((r) => phone.on('data.changed', r));
     // "Web" client writes over plain HTTP.
-    const set = (await request(url).get('/api/v1/question-sets/daily/active').set('Authorization', `Bearer ${a.accessToken}`)).body;
-    const values: Record<string, unknown> = { sleep_hours: 7, mood: 4, meals: 'yes', activity: 'some', contact: true };
-    const res = await request(url).post('/api/v1/checkins').set('Authorization', `Bearer ${a.accessToken}`)
-      .send({ kind: 'daily', source: 'web', setId: set.id, answers: set.questions.map((q: { id: string; key: string }) => ({ questionId: q.id, value: values[q.key] })) });
+    await prisma.patientProfile.update({ where: { userId: a.user.id }, data: { onboardedAt: new Date(Date.now() - 8 * 86_400_000) } });
+    const q = (await request(url).get('/api/v1/weekly-progress/questions').set('Authorization', `Bearer ${a.accessToken}`)).body;
+    const res = await request(url).post('/api/v1/weekly-progress').set('Authorization', `Bearer ${a.accessToken}`)
+      .send({ source: 'web', setId: q.setId, answers: { wp_overall: 1, wp_sleep: 0, wp_interest: 1, wp_energy: 1, wp_mood: 0 } });
     expect(res.status).toBe(201);
-    expect((await got).topic).toBe('checkins');
+    expect((await got).topic).toBe('weekly-progress');
     await new Promise((r) => setTimeout(r, 200));
     expect(otherEvents).toHaveLength(0);
   });

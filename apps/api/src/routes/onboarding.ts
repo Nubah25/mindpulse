@@ -22,7 +22,7 @@ export async function activeQuestionSet(type: QuestionSetType) {
   return set;
 }
 
-const SET_TYPES = ['daily', 'weekly', 'baseline', 'monthly_phq9', 'monthly_gad7', 'monthly_extra'] as const;
+const SET_TYPES = ['daily', 'weekly', 'weekly_progress', 'baseline', 'monthly_phq9', 'monthly_gad7', 'monthly_extra'] as const;
 
 onboardingRouter.get(
   '/question-sets/:type/active',

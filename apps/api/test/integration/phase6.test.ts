@@ -17,7 +17,7 @@ beforeAll(async () => {
   for (const s of QUESTION_SETS) {
     await prisma.questionSet.create({
       data: {
-        type: s.type, version: 1, isActive: true,
+        type: s.type, version: 1, isActive: 'isActive' in s ? s.isActive : true, scoringKey: 'scoringKey' in s ? s.scoringKey : null,
         questions: {
           create: s.questions.map((q, i) => ({
             order: i + 1, key: q.key, text: q.text, answerType: q.answerType,
@@ -40,7 +40,7 @@ async function onboarded() {
 }
 
 async function dailyCheckin(userId: string, daysAgo: number, routine: number, mood: number, sleep = 8) {
-  const set = await prisma.questionSet.findFirstOrThrow({ where: { type: 'daily', isActive: true }, include: { questions: true } });
+  const set = await prisma.questionSet.findFirstOrThrow({ where: { type: 'daily' }, include: { questions: true } }); // legacy set (inactive); Phase 3 removes daily inputs from the risk index
   const day = ymd(addDays(dateOnly(localParts('Asia/Dhaka').date), -daysAgo));
   const vals: Record<string, unknown> = { sleep_hours: sleep, mood, meals: 'yes', activity: 'yes', contact: true };
   await prisma.checkin.create({
@@ -113,33 +113,38 @@ describe('moderation queue', () => {
 });
 
 describe('question-set editor (versioned)', () => {
-  it('a wording edit creates and activates a new version; past answers keep the old one; a stale form gets 409', async () => {
+  it('a wording edit creates and activates a new version with the same locked scoring (wp-v1); past answers keep the old wording', async () => {
+    type QSet = { id: string; version: number; questions: { id: string; key: string; text: string; options: { value: number | string; label: string }[] }[] };
+    const v1 = (await api().get('/api/v1/question-sets/weekly_progress/active').set(as(await onboarded()))).body as QSet;
+    const answers = { wp_overall: 0, wp_sleep: 0, wp_interest: 0, wp_energy: 0, wp_mood: 0 };
     const p = await onboarded();
-    const v1 = (await api().get('/api/v1/question-sets/weekly/active').set(as(p))).body as { id: string; version: number; questions: { id: string; key: string; text: string; options: { value: number; label: string }[] }[] };
-    const sub = await api().post('/api/v1/checkins').set(as(p)).send({ kind: 'weekly', source: 'web', setId: v1.id, answers: v1.questions.map((q) => ({ questionId: q.id, value: 0 })) });
+    await prisma.patientProfile.update({ where: { userId: p.user.id }, data: { onboardedAt: new Date(Date.now() - 8 * 86_400_000) } });
+    const sub = await api().post('/api/v1/weekly-progress').set(as(p)).send({ setId: v1.id, answers });
     expect(sub.status).toBe(201);
 
     const edits = v1.questions.map((q, i) => ({ key: q.key, text: i === 0 ? `${q.text} (this week)` : q.text, options: q.options }));
-    // Option values are fixed (scoring depends on them).
-    const badOptions = edits.map((e, i) => (i === 0 ? { ...e, options: e.options.map((o) => ({ ...o, value: o.value + 1 })) } : e));
+    // Option values are fixed (scoring depends on them), and every question must be sent.
+    const badOptions = edits.map((e, i) => (i === 1 ? { ...e, options: e.options.map((o) => ({ ...o, value: Number(o.value) + 1 })) } : e));
     expect((await api().post(`/api/v1/admin/question-sets/${v1.id}/versions`).set(as(admin)).send({ questions: badOptions })).status).toBe(422);
     expect((await api().post(`/api/v1/admin/question-sets/${v1.id}/versions`).set(as(admin)).send({ questions: edits.slice(1) })).status).toBe(422);
 
     const created = await api().post(`/api/v1/admin/question-sets/${v1.id}/versions`).set(as(admin)).send({ questions: edits });
     expect(created.status).toBe(201);
-    expect(created.body).toMatchObject({ type: 'weekly', version: v1.version + 1, isActive: true });
-    const v2 = (await api().get('/api/v1/question-sets/weekly/active').set(as(p))).body;
-    expect(v2.id).toBe(created.body.id);
-    expect(v2.questions[0].text).toMatch(/\(this week\)$/);
+    expect(created.body).toMatchObject({ type: 'weekly_progress', version: v1.version + 1, isActive: true });
+    expect((await prisma.questionSet.findUniqueOrThrow({ where: { id: created.body.id } })).scoringKey).toBe('wp-v1');
+    const q = (await api().get('/api/v1/weekly-progress/questions').set(as(p))).body;
+    expect(q.setId).toBe(created.body.id);
+    expect(q.questions[0].text).toMatch(/\(this week\)$/);
 
-    // The old check-in still points at version 1 and its original wording.
-    const old = await prisma.checkin.findUniqueOrThrow({ where: { id: sub.body.checkin.id }, include: { set: true } });
+    // The earlier answer still points at version 1 and its original wording.
+    const old = await prisma.checkin.findUniqueOrThrow({ where: { id: sub.body.record.id }, include: { set: true } });
     expect(old.set.version).toBe(v1.version);
     expect((await prisma.question.findFirstOrThrow({ where: { setId: v1.id, order: 1 } })).text).toBe(v1.questions[0].text);
 
-    // A form loaded before the edit is refused rather than scored against the wrong wording.
-    const stale = await api().post('/api/v1/checkins').set(as(p)).send({ kind: 'weekly', source: 'web', setId: v1.id, answers: v1.questions.map((q) => ({ questionId: q.id, value: 0 })) });
-    expect(stale.status).toBe(409);
+    // A form loaded before a wording-only edit is still scored (same scoring key), so nobody loses their answers.
+    const p2 = await onboarded();
+    await prisma.patientProfile.update({ where: { userId: p2.user.id }, data: { onboardedAt: new Date(Date.now() - 8 * 86_400_000) } });
+    expect((await api().post('/api/v1/weekly-progress').set(as(p2)).send({ setId: v1.id, answers })).status).toBe(201);
     // Only the active version can be edited; and it's audit-logged.
     expect((await api().post(`/api/v1/admin/question-sets/${v1.id}/versions`).set(as(admin)).send({ questions: edits })).status).toBe(409);
     expect(await prisma.auditLog.count({ where: { action: 'new_version', entityType: 'question_set', entityId: created.body.id } })).toBe(1);
