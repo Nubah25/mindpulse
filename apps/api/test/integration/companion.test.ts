@@ -209,6 +209,28 @@ describe('reliable conversation context', () => {
   });
 });
 
+describe('Weekly Progress as private context (never a label)', () => {
+  it('the latest Weekly Progress reaches the companion as band, trend and themes in plain words', async () => {
+    const { p, send } = await newChat();
+    await send('hi');
+    expect(fake.replyCalls.at(-1)!.system).not.toMatch(/weekly self-check/); // nothing yet → nothing said
+
+    const set = await prisma.questionSet.create({ data: { type: 'weekly_progress', version: 950, isActive: false, scoringKey: 'wp-v1' } });
+    await prisma.checkin.create({
+      data: {
+        userId: p.user.id, setId: set.id, kind: 'weekly_progress', source: 'web', scoringKey: 'wp-v1', totalScore: 11, band: 'high',
+        trend: 'worsening', flags: ['core_mood_signs', 'sleep_change_pattern'], submittedAt: new Date(Date.now() - 2 * 86_400_000),
+      },
+    });
+    await send('I am tired of everything');
+    const { system } = fake.replyCalls.at(-1)!;
+    expect(system).toMatch(/weekly self-check, their past week was hard — harder than the week before/);
+    expect(system).toMatch(/less interest in things or feeling down, unsettled sleep for a few weeks/);
+    expect(system).toMatch(/never label or diagnose/);
+    expect(system).not.toMatch(/depress|core_mood_signs|11|daily check-in/i);
+  });
+});
+
 describe('the safety gate (classifier and reply run in parallel)', () => {
   /** Real HTTP server so the order and timing of SSE events can be observed. */
   async function sseRun(content: string) {

@@ -17,7 +17,7 @@ import { assessText, FALLBACK_MESSAGE, keywordAssessment, SAFETY_MESSAGE } from 
 import { normalizeUserText } from '../lib/normalize';
 import { detectLanguage, uiLang, type Lang } from '../lib/language';
 import { getLlm, prepareHistory, type ChatTurn, type RiskLevel, type TurnAnalysis } from '../lib/llm';
-import { companionSystem, turnLanguageHint } from '../lib/companion';
+import { companionSystem, turnLanguageHint, type CompanionContext } from '../lib/companion';
 import { loadMemories, rememberFacts } from '../lib/companionMemory';
 import { chatTimer, type ReplyStats } from '../lib/timing';
 import { createSupportEvent, pushSupportBackup, type SupportEventDto } from '../lib/support';
@@ -42,7 +42,7 @@ const chatLimiter = rateLimit({
 const HISTORY_TURNS = 30; // ≈15 exchanges of context
 
 /** Kept for callers/tests: the companion's full instruction without a per-turn analysis. */
-export function systemPrompt(ctx: { name: string; band: string | null; mood: number | null; language: 'en' | 'bn' }) {
+export function systemPrompt(ctx: { name: string; band: string | null; weekly?: CompanionContext['weekly']; language: 'en' | 'bn' }) {
   return companionSystem({ ...ctx, localHour: 12, memories: [] }, null);
 }
 
@@ -54,25 +54,25 @@ const SAFEBOX_PRIORITY: SafeBoxKind[] = ['photo', 'voice', 'note', 'playlist'];
 
 async function chatContext(userId: string) {
   // One parallel round trip instead of three sequential ones (each costs ~0.5 s from a serverless host).
-  const [profile, risk, lastDaily, safeboxKinds, memories] = await Promise.all([
+  const [profile, risk, lastWeek, safeboxKinds, memories] = await Promise.all([
     prisma.patientProfile.findUnique({ where: { userId } }),
     prisma.dailyRiskIndex.findFirst({ where: { userId }, orderBy: { date: 'desc' }, select: { band: true, date: true } }),
+    // Their latest Weekly Progress, if from the last 3 weeks (band, trend and pattern flags only).
     prisma.checkin.findFirst({
-      where: { userId, kind: 'daily' },
+      where: { userId, kind: 'weekly_progress', legacy: false, submittedAt: { gte: new Date(Date.now() - 21 * 86_400_000) } },
       orderBy: { submittedAt: 'desc' },
-      include: { answers: { include: { question: { select: { key: true } } } } },
+      select: { band: true, trend: true, flags: true },
     }),
     prisma.safeboxItemMeta.findMany({ where: { userId }, select: { kind: true }, distinct: ['kind'] }),
     loadMemories(userId),
   ]);
   const local = localParts(profile?.timezone ?? 'Asia/Dhaka');
-  const mood = lastDaily?.answers.find((a) => a.question.key === 'mood')?.value;
   // Only use the risk band if it is recent (today or yesterday).
   const fresh = risk && Date.now() - risk.date.getTime() < 2 * 86_400_000;
   return {
     name: profile?.displayName?.trim().split(/\s+/)[0] || 'Friend', // first name only — no email/phone/contacts ever
     band: fresh ? risk!.band : null,
-    mood: typeof mood === 'number' ? mood : null,
+    weekly: lastWeek ? { band: lastWeek.band, trend: lastWeek.trend, flags: lastWeek.flags } : null,
     language: (profile?.language ?? 'en') as 'en' | 'bn',
     localHour: local.hour,
     safeboxKinds: new Set(safeboxKinds.map((k) => k.kind)),

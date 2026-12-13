@@ -143,12 +143,44 @@ export function turnLanguageHint(pref: string, recent: Lang[], lastWordCount = 1
   return 'Reply language for this turn: English.';
 }
 
+const WEEK_BAND: Record<string, string> = {
+  low: 'their past week seemed to go okay',
+  moderate: 'their past week had some harder moments',
+  high: 'their past week was hard',
+};
+const WEEK_TREND: Record<string, string> = {
+  improving: 'a little better than the week before',
+  stable: 'about the same as the week before',
+  worsening: 'harder than the week before',
+};
+const WEEK_FLAG: Record<string, string> = {
+  core_mood_signs: 'less interest in things or feeling down',
+  persistent_low_mood: 'low mood for a few weeks',
+  sleep_change_pattern: 'unsettled sleep for a few weeks',
+  energy_function_pattern: 'low energy for a few weeks',
+  sustained_high: 'a few hard weeks in a row',
+  worsening_streak: 'things feeling harder week after week',
+};
+
+/**
+ * One private line about their latest Weekly Progress, in everyday words. It is a self-check, not a
+ * diagnosis: no condition names, no scores — just enough for the companion to be gentle and attentive.
+ */
+export function weeklyNote(w: CompanionContext['weekly']): string | null {
+  if (!w?.band || !WEEK_BAND[w.band]) return null;
+  const parts = [`From their own weekly self-check, ${WEEK_BAND[w.band]}`];
+  if (w.trend && WEEK_TREND[w.trend]) parts.push(` — ${WEEK_TREND[w.trend]}`);
+  const themes = w.flags.map((f) => WEEK_FLAG[f]).filter(Boolean);
+  if (themes.length) parts.push(`; it mentioned ${themes.join(', ')}`);
+  return `${parts.join('')}. Don't bring this up unless it fits; never label or diagnose.`;
+}
+
 export interface CompanionContext {
   name: string;
   /** Today's soft label from the daily risk index (never shown as a number). */
   band: string | null;
-  /** Latest daily check-in mood, 1–5. */
-  mood: number | null;
+  /** Their latest Weekly Progress (last 3 weeks): band, trend and pattern flags. Never a diagnosis. */
+  weekly?: { band: string | null; trend: string | null; flags: string[] } | null;
   /** App language setting — used only when the message itself doesn't show a language. */
   language: 'en' | 'bn';
   localHour: number;
@@ -164,7 +196,8 @@ export function companionSystem(ctx: CompanionContext, analysis: TurnAnalysis | 
   notes.push(`Their first name is ${ctx.name} (use it rarely).`);
   if (ctx.localHour >= 0 && ctx.localHour < 4) notes.push('It is the middle of the night where they are — be extra gentle; rest may help.');
   if (ctx.band) notes.push(`Today seems ${ctx.band === 'high' ? 'like a tougher day for them' : ctx.band === 'moderate' ? 'steady' : 'like a good stretch'}.`);
-  if (ctx.mood) notes.push(`Their latest daily check-in mood was ${ctx.mood}/5.`);
+  const week = weeklyNote(ctx.weekly);
+  if (week) notes.push(week);
   if (ctx.memories.length) {
     notes.push('What they have told you helps them / about themselves. If one of these fits how they feel right now, offer it as a gentle option in THIS reply (never list these back):');
     for (const m of ctx.memories) notes.push(`- ${m.fact}`);
