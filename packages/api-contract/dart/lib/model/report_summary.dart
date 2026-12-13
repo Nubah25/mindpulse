@@ -17,10 +17,8 @@ class ReportSummary {
     required this.from,
     required this.to,
     required this.name,
-    required this.checkins,
-    required this.routine,
-    this.mood,
-    this.sleepHours,
+    required this.weeklyProgress,
+    required this.earlier,
     required this.dayLabels,
     required this.journal,
     required this.games,
@@ -36,13 +34,9 @@ class ReportSummary {
 
   String name;
 
-  ReportSummaryCheckins checkins;
+  ReportSummaryWeeklyProgress weeklyProgress;
 
-  ReportSummaryRoutine routine;
-
-  String? mood;
-
-  num? sleepHours;
+  ReportSummaryEarlier? earlier;
 
   ReportSummaryDayLabels dayLabels;
 
@@ -60,10 +54,8 @@ class ReportSummary {
     other.from == from &&
     other.to == to &&
     other.name == name &&
-    other.checkins == checkins &&
-    other.routine == routine &&
-    other.mood == mood &&
-    other.sleepHours == sleepHours &&
+    other.weeklyProgress == weeklyProgress &&
+    other.earlier == earlier &&
     other.dayLabels == dayLabels &&
     other.journal == journal &&
     other.games == games &&
@@ -77,10 +69,8 @@ class ReportSummary {
     (from.hashCode) +
     (to.hashCode) +
     (name.hashCode) +
-    (checkins.hashCode) +
-    (routine.hashCode) +
-    (mood == null ? 0 : mood!.hashCode) +
-    (sleepHours == null ? 0 : sleepHours!.hashCode) +
+    (weeklyProgress.hashCode) +
+    (earlier == null ? 0 : earlier!.hashCode) +
     (dayLabels.hashCode) +
     (journal.hashCode) +
     (games.hashCode) +
@@ -88,7 +78,7 @@ class ReportSummary {
     (monthlyCheck.hashCode);
 
   @override
-  String toString() => 'ReportSummary[period=$period, from=$from, to=$to, name=$name, checkins=$checkins, routine=$routine, mood=$mood, sleepHours=$sleepHours, dayLabels=$dayLabels, journal=$journal, games=$games, medicine=$medicine, monthlyCheck=$monthlyCheck]';
+  String toString() => 'ReportSummary[period=$period, from=$from, to=$to, name=$name, weeklyProgress=$weeklyProgress, earlier=$earlier, dayLabels=$dayLabels, journal=$journal, games=$games, medicine=$medicine, monthlyCheck=$monthlyCheck]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -96,17 +86,11 @@ class ReportSummary {
       json[r'from'] = _dateFormatter.format(this.from);
       json[r'to'] = _dateFormatter.format(this.to);
       json[r'name'] = this.name;
-      json[r'checkins'] = this.checkins;
-      json[r'routine'] = this.routine;
-    if (this.mood != null) {
-      json[r'mood'] = this.mood;
+      json[r'weeklyProgress'] = this.weeklyProgress;
+    if (this.earlier != null) {
+      json[r'earlier'] = this.earlier;
     } else {
-      json[r'mood'] = null;
-    }
-    if (this.sleepHours != null) {
-      json[r'sleepHours'] = this.sleepHours;
-    } else {
-      json[r'sleepHours'] = null;
+      json[r'earlier'] = null;
     }
       json[r'dayLabels'] = this.dayLabels;
       json[r'journal'] = this.journal;
@@ -139,10 +123,9 @@ class ReportSummary {
         assert(json[r'to'] != null, 'Required key "ReportSummary[to]" has a null value in JSON.');
         assert(json.containsKey(r'name'), 'Required key "ReportSummary[name]" is missing from JSON.');
         assert(json[r'name'] != null, 'Required key "ReportSummary[name]" has a null value in JSON.');
-        assert(json.containsKey(r'checkins'), 'Required key "ReportSummary[checkins]" is missing from JSON.');
-        assert(json[r'checkins'] != null, 'Required key "ReportSummary[checkins]" has a null value in JSON.');
-        assert(json.containsKey(r'routine'), 'Required key "ReportSummary[routine]" is missing from JSON.');
-        assert(json[r'routine'] != null, 'Required key "ReportSummary[routine]" has a null value in JSON.');
+        assert(json.containsKey(r'weeklyProgress'), 'Required key "ReportSummary[weeklyProgress]" is missing from JSON.');
+        assert(json[r'weeklyProgress'] != null, 'Required key "ReportSummary[weeklyProgress]" has a null value in JSON.');
+        assert(json.containsKey(r'earlier'), 'Required key "ReportSummary[earlier]" is missing from JSON.');
         assert(json.containsKey(r'dayLabels'), 'Required key "ReportSummary[dayLabels]" is missing from JSON.');
         assert(json[r'dayLabels'] != null, 'Required key "ReportSummary[dayLabels]" has a null value in JSON.');
         assert(json.containsKey(r'journal'), 'Required key "ReportSummary[journal]" is missing from JSON.');
@@ -159,12 +142,8 @@ class ReportSummary {
         from: mapDateTime(json, r'from', r'')!,
         to: mapDateTime(json, r'to', r'')!,
         name: mapValueOfType<String>(json, r'name')!,
-        checkins: ReportSummaryCheckins.fromJson(json[r'checkins'])!,
-        routine: ReportSummaryRoutine.fromJson(json[r'routine'])!,
-        mood: mapValueOfType<String>(json, r'mood'),
-        sleepHours: json[r'sleepHours'] == null
-            ? null
-            : num.parse('${json[r'sleepHours']}'),
+        weeklyProgress: ReportSummaryWeeklyProgress.fromJson(json[r'weeklyProgress'])!,
+        earlier: ReportSummaryEarlier.fromJson(json[r'earlier']),
         dayLabels: ReportSummaryDayLabels.fromJson(json[r'dayLabels'])!,
         journal: ReportSummaryJournal.fromJson(json[r'journal'])!,
         games: ReportSummaryGames.fromJson(json[r'games'])!,
@@ -221,8 +200,8 @@ class ReportSummary {
     'from',
     'to',
     'name',
-    'checkins',
-    'routine',
+    'weeklyProgress',
+    'earlier',
     'dayLabels',
     'journal',
     'games',

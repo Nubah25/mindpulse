@@ -61,9 +61,12 @@ h.FakeApi fakeApi() {
       };
   f.routes['GET /reports/summary'] = (r) => {
         'period': r.url.queryParameters['period'] ?? 'week', 'from': '2026-12-01', 'to': '2026-12-08', 'name': 'Ayesha',
-        'checkins': {'daily': 5, 'days': 7, 'weekly': 1, 'weeklyTrend': 'stable'},
-        'routine': {'trend': 'improving', 'days': [for (var i = 1; i <= 7; i++) {'date': '2026-12-0$i', 'routine': i.isEven ? null : 60 + i}]},
-        'mood': 'good', 'sleepHours': 7.5,
+        'weeklyProgress': {
+          'latest': {'submittedAt': '2026-12-07T14:00:00.000Z', 'band': 'low', 'trend': 'improving'},
+          'weeksAnswered': 3,
+          'weeks': [for (var i = 1; i <= 3; i++) {'date': '2026-11-2$i', 'total': 3, 'band': 'low'}],
+        },
+        'earlier': {'daily': 40, 'weekly': 6, 'from': '2026-09-01', 'to': '2026-12-12', 'mood': 'good', 'sleepHours': 7.5},
         'dayLabels': {'goodStretch': 4, 'steady': 2, 'tougher': 1},
         'journal': {'entries': 3, 'calm': 2, 'okay': 1, 'low': 0},
         'games': {'sessions': 6, 'completed': 5, 'favourite': 'BreathSync'},

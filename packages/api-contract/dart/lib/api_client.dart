@@ -399,10 +399,10 @@ class ApiClient {
           return ReorderPlaylistRequest.fromJson(value);
         case 'ReportSummary':
           return ReportSummary.fromJson(value);
-        case 'ReportSummaryCheckins':
-          return ReportSummaryCheckins.fromJson(value);
         case 'ReportSummaryDayLabels':
           return ReportSummaryDayLabels.fromJson(value);
+        case 'ReportSummaryEarlier':
+          return ReportSummaryEarlier.fromJson(value);
         case 'ReportSummaryGames':
           return ReportSummaryGames.fromJson(value);
         case 'ReportSummaryJournal':
@@ -411,10 +411,12 @@ class ApiClient {
           return ReportSummaryMedicine.fromJson(value);
         case 'ReportSummaryMonthlyCheck':
           return ReportSummaryMonthlyCheck.fromJson(value);
-        case 'ReportSummaryRoutine':
-          return ReportSummaryRoutine.fromJson(value);
-        case 'ReportSummaryRoutineDaysInner':
-          return ReportSummaryRoutineDaysInner.fromJson(value);
+        case 'ReportSummaryWeeklyProgress':
+          return ReportSummaryWeeklyProgress.fromJson(value);
+        case 'ReportSummaryWeeklyProgressLatest':
+          return ReportSummaryWeeklyProgressLatest.fromJson(value);
+        case 'ReportSummaryWeeklyProgressWeeksInner':
+          return ReportSummaryWeeklyProgressWeeksInner.fromJson(value);
         case 'RespondReminderRequest':
           return RespondReminderRequest.fromJson(value);
         case 'ReturnMedicineRequest':

@@ -55,7 +55,7 @@ export function areasOf(s: Scores, prev?: Scores | null) {
 const label = (o: Option, lang: string) => (lang === 'bn' && o.labelBn ? o.labelBn : o.label);
 const qText = (q: Question, lang: string) => (lang === 'bn' && q.textBn ? q.textBn : q.text);
 
-function Disclaimer() {
+export function Disclaimer() {
   const { t } = useTranslation();
   return (
     <p className="rounded-2xl bg-sand-100 px-4 py-3 text-sm text-ink-700 dark:bg-ink-950 dark:text-sand-200">

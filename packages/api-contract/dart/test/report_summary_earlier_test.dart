@@ -11,18 +11,13 @@
 import 'package:mindpulse_api/api.dart';
 import 'package:test/test.dart';
 
-// tests for ReportSummaryCheckins
+// tests for ReportSummaryEarlier
 void main() {
-  // final instance = ReportSummaryCheckins();
+  // final instance = ReportSummaryEarlier();
 
-  group('test ReportSummaryCheckins', () {
+  group('test ReportSummaryEarlier', () {
     // int daily
     test('to test the property `daily`', () async {
-      // TODO
-    });
-
-    // int days
-    test('to test the property `days`', () async {
       // TODO
     });
 
@@ -31,8 +26,23 @@ void main() {
       // TODO
     });
 
-    // String weeklyTrend
-    test('to test the property `weeklyTrend`', () async {
+    // DateTime from
+    test('to test the property `from`', () async {
+      // TODO
+    });
+
+    // DateTime to
+    test('to test the property `to`', () async {
+      // TODO
+    });
+
+    // String mood
+    test('to test the property `mood`', () async {
+      // TODO
+    });
+
+    // num sleepHours
+    test('to test the property `sleepHours`', () async {
       // TODO
     });
 

@@ -2,7 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, authFetch, call, type Schemas } from '../../api/client';
+import { Link } from 'react-router-dom';
 import { Button, Card, ErrorText, Segmented, Spinner, cx } from '../../components/ui';
+import { Disclaimer } from './WeeklyProgress';
 
 type Report = Schemas['ReportSummary'];
 
@@ -54,31 +56,25 @@ export function Progress() {
 }
 
 function Body({ r, fmt }: { r: Report; fmt(d?: string | null): string }) {
-  const { t, i18n } = useTranslation();
-  const days = r.routine.days;
+  const { t } = useTranslation();
+  const wp = r.weeklyProgress;
+  const e = r.earlier;
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Card className="space-y-3 md:col-span-2">
-        <h2 className="font-semibold">{t('progress.routine')}</h2>
-        <p className="text-ink-700 dark:text-sand-200">
-          {t('progress.checkins', { n: r.checkins.daily, days: r.checkins.days })} · {t(`progress.routineTrend.${r.routine.trend ?? 'none'}`)}
-        </p>
-        <div className="flex h-28 items-end gap-[3px]" role="img" aria-label={t('progress.chart')}>
-          {days.map((d, i) => (
-            <div key={d.date} className="flex h-full flex-1 flex-col justify-end" title={`${new Date(d.date).toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric' })}: ${d.routine ?? t('progress.noCheckin')}`}>
-              <div className={cx('w-full rounded-t-[4px]', d.routine == null ? 'bg-sand-200 dark:bg-ink-700' : i === days.length - 1 ? 'bg-sage-600' : 'bg-sage-300')} style={{ height: d.routine == null ? '4%' : `${Math.max(6, d.routine)}%` }} />
-            </div>
-          ))}
-        </div>
-        <p className="text-xs text-ink-500">{t('progress.chart')}</p>
-        <table className="sr-only">
-          <caption>{t('progress.chart')}</caption>
-          <tbody>{days.map((d) => <tr key={d.date}><th scope="row">{d.date}</th><td>{d.routine ?? t('progress.noCheckin')}</td></tr>)}</tbody>
-        </table>
-        <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-700 dark:text-sand-200">
-          {r.sleepHours != null && <span>{t('progress.sleep', { n: r.sleepHours })}</span>}
-          {r.mood && <span>{t('progress.mood', { mood: t(`progress.moods.${r.mood}`) })}</span>}
-        </div>
+        <h2 className="font-semibold">{t('weeklyProgress.title')}</h2>
+        {wp.latest ? (
+          <>
+            <p className="text-lg font-medium">{t('progress.latestWeek', { band: t(`weeklyProgress.bands.${wp.latest.band ?? 'low'}`) })}</p>
+            <p className="text-ink-700 dark:text-sand-200">
+              {wp.latest.trend ? `${t(`weeklyProgress.trend.${wp.latest.trend}`)} · ` : ''}{t('progress.weeksAnswered', { n: wp.weeksAnswered })}
+            </p>
+          </>
+        ) : (
+          <p className="text-ink-700 dark:text-sand-200">{t('weeklyProgress.empty')}</p>
+        )}
+        <Link to="/app/weekly-progress" className="inline-flex min-h-11 items-center font-medium text-sage-700 underline underline-offset-4 hover:text-sage-800 dark:text-sage-100">{t('progress.seeWeekly')} →</Link>
+        <Disclaimer />
       </Card>
 
       <Tile title={t('progress.days')}>
@@ -105,6 +101,15 @@ function Body({ r, fmt }: { r: Report; fmt(d?: string | null): string }) {
       <Tile title={t('progress.medicine')}>
         <p>{r.medicine ? t('progress.medicineN', { taken: r.medicine.daysAllTaken, total: r.medicine.daysWithDoses }) : t('progress.noMedicine')}</p>
       </Tile>
+
+      {e && (
+        <Tile title={t('progress.earlier')}>
+          <p>{t('progress.earlierBody', { n: e.daily + e.weekly, from: fmt(e.from), to: fmt(e.to) })}</p>
+          <p className="text-sm text-ink-500 dark:text-sand-200">
+            {[e.mood && t('progress.mood', { mood: t(`progress.moods.${e.mood}`) }), e.sleepHours != null && t('progress.sleep', { n: e.sleepHours })].filter(Boolean).join(' · ')}
+          </p>
+        </Tile>
+      )}
     </div>
   );
 }

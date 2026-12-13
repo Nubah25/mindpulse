@@ -12,10 +12,8 @@ Name | Type | Description | Notes
 **from** | [**DateTime**](DateTime.md) |  | 
 **to** | [**DateTime**](DateTime.md) |  | 
 **name** | **String** |  | 
-**checkins** | [**ReportSummaryCheckins**](ReportSummaryCheckins.md) |  | 
-**routine** | [**ReportSummaryRoutine**](ReportSummaryRoutine.md) |  | 
-**mood** | **String** |  | [optional] 
-**sleepHours** | **num** |  | [optional] 
+**weeklyProgress** | [**ReportSummaryWeeklyProgress**](ReportSummaryWeeklyProgress.md) |  | 
+**earlier** | [**ReportSummaryEarlier**](ReportSummaryEarlier.md) |  | 
 **dayLabels** | [**ReportSummaryDayLabels**](ReportSummaryDayLabels.md) |  | 
 **journal** | [**ReportSummaryJournal**](ReportSummaryJournal.md) |  | 
 **games** | [**ReportSummaryGames**](ReportSummaryGames.md) |  | 

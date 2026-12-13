@@ -2216,22 +2216,34 @@ export interface components {
             /** Format: date */
             to: string;
             name: string;
-            checkins: {
-                daily: number;
-                days: number;
-                weekly: number;
-                weeklyTrend?: string | null;
-            };
-            routine: {
-                trend?: string | null;
-                days: {
+            /** @description Weekly Progress over the last 12 weeks (a self-check, not a diagnosis). No scores shown to the person beyond the chart. */
+            weeklyProgress: {
+                latest: {
+                    /** Format: date-time */
+                    submittedAt: string;
+                    band: ("low" | "moderate" | "high") | null;
+                    /** @description Compared with the week before; null for a first week or after a break. */
+                    trend: ("improving" | "stable" | "worsening") | null;
+                } | null;
+                weeksAnswered: number;
+                weeks: {
                     /** Format: date */
                     date: string;
-                    routine?: number | null;
+                    total: number;
+                    band: ("low" | "moderate" | "high") | null;
                 }[];
             };
-            mood?: string | null;
-            sleepHours?: number | null;
+            /** @description Daily and weekly check-ins from before Weekly Progress, kept as history. */
+            earlier: {
+                daily: number;
+                weekly: number;
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                mood?: string | null;
+                sleepHours?: number | null;
+            } | null;
             dayLabels: {
                 goodStretch: number;
                 steady: number;

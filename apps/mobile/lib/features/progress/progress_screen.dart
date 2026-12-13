@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -11,6 +12,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../music/music_api.dart';
+import '../weekly_progress/wp_widgets.dart';
 
 final reportProvider = FutureProvider.autoDispose.family<ReportSummary, String>((ref, period) async {
   ref.watch(dataVersionProvider);
@@ -96,15 +98,20 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
   List<Widget> _body(BuildContext context, ReportSummary r, Translate t) {
     String date(DateTime? d) => d == null ? '' : '${d.toLocal().day}/${d.toLocal().month}';
     final verdict = r.monthlyCheck.lastVerdict;
+    final wp = r.weeklyProgress;
     return [
-      _Section(title: t('progress.routine'), children: [
-        Text('${t('progress.checkins', {'n': r.checkins.daily, 'days': r.checkins.days})} · ${t('progress.routineTrend.${r.routine.trend ?? 'none'}')}'),
-        const SizedBox(height: 12),
-        _RoutineChart(days: r.routine.days, label: t('progress.chart'), none: t('progress.noCheckin')),
-        const SizedBox(height: 6),
-        Text(t('progress.chart'), style: Theme.of(context).textTheme.bodySmall),
-        if (r.sleepHours != null) Text(t('progress.sleep', {'n': r.sleepHours})),
-        if (r.mood != null) Text(t('progress.mood', {'mood': t('progress.moods.${r.mood}')})),
+      _Section(title: t('weeklyProgress.title'), children: [
+        if (wp.latest case final l?) ...[
+          Text(t('progress.latestWeek', {'band': t('weeklyProgress.bands.${l.band ?? 'low'}')}), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text([if (l.trend != null) t('weeklyProgress.trend.${l.trend}'), t('progress.weeksAnswered', {'n': wp.weeksAnswered})].join(' · ')),
+        ] else
+          Text(t('weeklyProgress.empty')),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(onPressed: () => context.go('/weekly-progress'), child: Text(t('progress.seeWeekly'))),
+        ),
+        const WpDisclaimer(),
       ]),
       _Section(title: t('progress.days'), children: [
         _Row(t('progress.goodStretch'), t('progress.daysN', {'n': r.dayLabels.goodStretch}), MpColors.sageLight),
@@ -127,6 +134,12 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
       _Section(title: t('progress.medicine'), children: [
         Text(r.medicine != null ? t('progress.medicineN', {'taken': r.medicine!.daysAllTaken, 'total': r.medicine!.daysWithDoses}) : t('progress.noMedicine')),
       ]),
+      if (r.earlier case final e?)
+        _Section(title: t('progress.earlier'), children: [
+          Text(t('progress.earlierBody', {'n': e.daily + e.weekly, 'from': date(e.from), 'to': date(e.to)})),
+          if (e.mood != null) Text(t('progress.mood', {'mood': t('progress.moods.${e.mood}')}), style: Theme.of(context).textTheme.bodySmall),
+          if (e.sleepHours != null) Text(t('progress.sleep', {'n': e.sleepHours}), style: Theme.of(context).textTheme.bodySmall),
+        ]),
     ];
   }
 }
@@ -165,38 +178,4 @@ class _Row extends StatelessWidget {
           Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
         ]),
       );
-}
-
-/// One bar per day; taller = steadier routine. Days without a check-in show a stub.
-class _RoutineChart extends StatelessWidget {
-  const _RoutineChart({required this.days, required this.label, required this.none});
-  final List<ReportSummaryRoutineDaysInner> days;
-  final String label, none;
-
-  @override
-  Widget build(BuildContext context) {
-    final summary = days.map((d) => '${d.date.day}/${d.date.month}: ${d.routine ?? none}').join(', ');
-    return Semantics(
-      label: '$label. $summary',
-      excludeSemantics: true,
-      child: SizedBox(
-        height: 96,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          for (var i = 0; i < days.length; i++)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 1),
-                child: Container(
-                  height: days[i].routine == null ? 4 : 96 * (days[i].routine!.clamp(6, 100) / 100),
-                  decoration: BoxDecoration(
-                    color: days[i].routine == null ? const Color(0xFFE9E2D3) : (i == days.length - 1 ? MpColors.sage : const Color(0xFF9CC5B5)),
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                  ),
-                ),
-              ),
-            ),
-        ]),
-      ),
-    );
-  }
 }

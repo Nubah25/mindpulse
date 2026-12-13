@@ -37,13 +37,12 @@ Map<String, dynamic> _report(String period) => {
       'from': '2026-12-01',
       'to': '2026-12-08',
       'name': 'Test',
-      'checkins': {'daily': 5, 'days': period == 'week' ? 7 : 30, 'weekly': 1, 'weeklyTrend': 'stable'},
-      'routine': {
-        'trend': 'improving',
-        'days': [for (var i = 1; i <= 7; i++) {'date': '2026-12-0$i', 'routine': i.isEven ? null : 60 + i}],
+      'weeklyProgress': {
+        'latest': {'submittedAt': '2026-12-07T14:00:00.000Z', 'band': 'moderate', 'trend': period == 'week' ? 'improving' : 'stable'},
+        'weeksAnswered': 9,
+        'weeks': [for (var i = 1; i <= 9; i++) {'date': '2026-10-0$i', 'total': 4 + i % 4, 'band': 'moderate'}],
       },
-      'mood': 'good',
-      'sleepHours': 7.5,
+      'earlier': {'daily': 40, 'weekly': 6, 'from': '2026-09-01', 'to': '2026-12-12', 'mood': 'good', 'sleepHours': 7.5},
       'dayLabels': {'goodStretch': 4, 'steady': 2, 'tougher': 1},
       'journal': {'entries': 3, 'calm': 2, 'okay': 1, 'low': 0},
       'games': {'sessions': 6, 'completed': 5, 'favourite': 'BreathSync'},
@@ -121,17 +120,22 @@ void main() {
       fake.routes['GET /reports/summary'] = (r) => _report(r.url.queryParameters['period'] ?? 'week');
       await h.pumpScreen(tester, fake, const ProgressScreen());
 
-      expect(find.textContaining('5 check-ins in 7 days'), findsOneWidget);
-      expect(find.textContaining('Steadier than the period before'), findsOneWidget);
+      expect(find.text('Latest week: Some signs to watch'), findsOneWidget);
+      expect(find.text('A bit better than last week · 9 of the last 12 weeks answered'), findsOneWidget);
+      expect(find.textContaining("isn't a diagnosis"), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Earlier answers (before Weekly Progress)'), 200);
+      expect(find.text('46 answers, 1/9 – 12/12'), findsOneWidget); // the old check-ins stay as history
+      expect(find.text('Usual mood: good'), findsOneWidget);
       expect(find.text('Last result: improving'), findsOneWidget);
       expect(find.text('Most often: BreathSync'), findsOneWidget);
       expect(find.text('No reminders set'), findsOneWidget);
-      expect(find.textContaining(RegExp(r'risk|depression|\b\d+ ?/ ?(27|21|100)\b', caseSensitive: false)), findsNothing);
+      expect(find.textContaining(RegExp(r'risk|depress|check-?in|daily|\b\d+ ?/ ?(27|21|100|15)\b', caseSensitive: false)), findsNothing);
 
+      await tester.scrollUntilVisible(find.text('Last 30 days'), -200);
       await tester.tap(find.text('Last 30 days'));
       await tester.pumpAndSettle();
       expect(fake.requests.last.url.queryParameters['period'], 'month');
-      expect(find.textContaining('5 check-ins in 30 days'), findsOneWidget);
+      expect(find.text('About the same as last week · 9 of the last 12 weeks answered'), findsOneWidget);
     });
 
     testWidgets('realtime: a data.changed bump refetches what is on screen', (tester) async {

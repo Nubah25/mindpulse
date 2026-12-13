@@ -449,16 +449,6 @@
     "month": "Last 30 days",
     "download": "Download PDF",
     "downloading": "Preparing…",
-    "routine": "Daily routine",
-    "checkins": "{{n}} check-ins in {{days}} days",
-    "routineTrend": {
-      "improving": "Steadier than the period before",
-      "stable": "About the same as the period before",
-      "worsening": "Less steady than the period before",
-      "none": "Check in on a few more days to see a trend"
-    },
-    "chart": "Routine each day — taller is steadier",
-    "noCheckin": "no check-in",
     "sleep": "Average sleep: {{n}} hours",
     "mood": "Usual mood: {{mood}}",
     "moods": {
@@ -490,7 +480,12 @@
     },
     "noComparison": "No comparison yet",
     "nextDue": "Next one: {{date}}",
-    "share": "You can download this summary and choose to share it with a doctor or counsellor."
+    "share": "You can download this summary and choose to share it with a doctor or counsellor.",
+    "latestWeek": "Latest week: {{band}}",
+    "weeksAnswered": "{{n}} of the last 12 weeks answered",
+    "seeWeekly": "See your 12-week chart",
+    "earlier": "Earlier answers (before Weekly Progress)",
+    "earlierBody": "{{n}} answers, {{from}} – {{to}}"
   },
   "music": {
     "title": "Music",

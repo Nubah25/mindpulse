@@ -11,18 +11,23 @@
 import 'package:mindpulse_api/api.dart';
 import 'package:test/test.dart';
 
-// tests for ReportSummaryRoutine
+// tests for ReportSummaryWeeklyProgressWeeksInner
 void main() {
-  // final instance = ReportSummaryRoutine();
+  // final instance = ReportSummaryWeeklyProgressWeeksInner();
 
-  group('test ReportSummaryRoutine', () {
-    // String trend
-    test('to test the property `trend`', () async {
+  group('test ReportSummaryWeeklyProgressWeeksInner', () {
+    // DateTime date
+    test('to test the property `date`', () async {
       // TODO
     });
 
-    // List<ReportSummaryRoutineDaysInner> days (default value: const [])
-    test('to test the property `days`', () async {
+    // num total
+    test('to test the property `total`', () async {
+      // TODO
+    });
+
+    // String band
+    test('to test the property `band`', () async {
       // TODO
     });
 

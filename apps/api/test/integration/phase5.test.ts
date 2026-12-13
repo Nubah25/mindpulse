@@ -209,15 +209,30 @@ describe('progress report', () => {
     expect((await api().get('/api/v1/checkins/next?kind=daily').set(as(p))).status).toBe(410);
     await api().post('/api/v1/journal/text').set(as(p)).send({ text: 'A calm and good day, I feel lighter.' });
 
-    const r = await api().get('/api/v1/reports/summary?period=week').set(as(p));
+    let r = await api().get('/api/v1/reports/summary?period=week').set(as(p));
     expect(r.status).toBe(200);
+    expect(r.body.weeklyProgress).toEqual({ latest: null, weeksAnswered: 0, weeks: [] });
+
+    // Two Weekly Progress weeks: latest band and trend, and the 12-week list.
+    const wpSet = await prisma.questionSet.findFirstOrThrow({ where: { type: 'weekly_progress', isActive: true } });
+    for (const [daysAgo, total, band, trend] of [[9, 8, 'moderate', null], [2, 4, 'low', 'improving']] as const) {
+      await prisma.checkin.create({
+        data: { userId: p.user.id, setId: wpSet.id, kind: 'weekly_progress', source: 'web', scoringKey: 'wp-v1', totalScore: total, band, trend, submittedAt: new Date(Date.now() - daysAgo * 86_400_000) },
+      });
+    }
+    r = await api().get('/api/v1/reports/summary?period=week').set(as(p));
     expect(r.body).toMatchObject({
-      period: 'week', name: 'Nadia Karim', checkins: { daily: 1, days: 7 }, mood: 'good', sleepHours: 7,
+      period: 'week', name: 'Nadia Karim',
+      weeklyProgress: { latest: { band: 'low', trend: 'improving' }, weeksAnswered: 2, weeks: [{ total: 8, band: 'moderate' }, { total: 4, band: 'low' }] },
+      // The old daily check-in is still there, as history.
+      earlier: { daily: 1, weekly: 0, mood: 'good', sleepHours: 7 },
       journal: { entries: 1, calm: 1 }, monthlyCheck: { lastVerdict: null },
     });
-    expect(r.body.routine.days).toHaveLength(7);
-    expect(JSON.stringify(r.body)).not.toMatch(/phq|gad|score/i);
-    expect((await api().get('/api/v1/reports/monthly').set(as(p))).body.routine.days).toHaveLength(30);
+    expect(r.body).not.toHaveProperty('routine');
+    expect(r.body).not.toHaveProperty('checkins');
+    expect(JSON.stringify(r.body)).not.toMatch(/phq|gad|score|depress/i);
+    // The month view shows the same 12 weeks.
+    expect((await api().get('/api/v1/reports/monthly').set(as(p))).body.weeklyProgress.weeksAnswered).toBe(2);
 
     const pdf = await api().get('/api/v1/reports/export.pdf?period=month').set(as(p)).buffer(true).parse((res, cb) => {
       const chunks: Buffer[] = [];

@@ -10,6 +10,8 @@ import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { localParts } from '../lib/time';
 import { MONTHLY_INTERVAL_DAYS } from './assessments';
+import { DISCLAIMER } from './weeklyProgress';
+import type { Band } from '../lib/weeklyProgress';
 
 export const reportsRouter = Router();
 reportsRouter.use('/reports', requireAuth, requireRole('patient'));
@@ -24,20 +26,24 @@ export async function buildReport(userId: string, period: Period) {
   const days = period === 'week' ? 7 : 30;
   const to = new Date();
   const from = new Date(to.getTime() - days * DAY);
-  const prevFrom = new Date(from.getTime() - days * DAY);
 
   const profile = await prisma.patientProfile.findUnique({ where: { userId } });
   if (!profile) throw new HttpError(404, 'Profile not found', 'not_found');
   const tz = profile.timezone || 'Asia/Dhaka';
 
-  const [daily, prevDaily, weekly, risk, journal, games, doses, monthly, lastAssessment] = await Promise.all([
+  const [weeks, legacy, risk, journal, games, doses, monthly, lastAssessment] = await Promise.all([
+    // Weekly Progress: the last 12 weeks (whatever the period), newest last.
     prisma.checkin.findMany({
-      where: { userId, kind: 'daily', submittedAt: { gte: from } },
+      where: { userId, kind: 'weekly_progress', legacy: false, submittedAt: { gte: new Date(to.getTime() - 12 * 7 * DAY) } },
       orderBy: { submittedAt: 'asc' },
-      include: { answers: { include: { question: { select: { key: true } } } } },
+      select: { submittedAt: true, totalScore: true, band: true, trend: true },
     }),
-    prisma.checkin.findMany({ where: { userId, kind: 'daily', submittedAt: { gte: prevFrom, lt: from } }, select: { totalScore: true } }),
-    prisma.checkin.findMany({ where: { userId, kind: 'weekly', submittedAt: { gte: from } }, orderBy: { submittedAt: 'desc' }, select: { trend: true } }),
+    // Earlier daily and weekly check-ins (before Weekly Progress) — kept and summarised, never dropped.
+    prisma.checkin.findMany({
+      where: { userId, legacy: true },
+      orderBy: { submittedAt: 'asc' },
+      select: { kind: true, submittedAt: true, answers: { select: { value: true, question: { select: { key: true } } } } },
+    }),
     prisma.dailyRiskIndex.findMany({ where: { userId, date: { gte: new Date(from.toISOString().slice(0, 10)) } }, select: { band: true } }),
     prisma.journalEntry.findMany({ where: { userId, deletedAt: null, createdAt: { gte: from } }, select: { sentimentScore: true } }),
     prisma.gameSession.findMany({ where: { userId, startedAt: { gte: from } }, select: { gameId: true, completed: true, game: { select: { title: true } } } }),
@@ -46,30 +52,36 @@ export async function buildReport(userId: string, period: Period) {
     prisma.assessment.findFirst({ where: { userId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }),
   ]);
 
-  // Daily check-ins: one routine score per local day (average if checked in twice).
-  const byDay = new Map<string, number[]>();
+  // Weekly Progress: latest band and trend, how many of the last 12 weeks were answered, and the totals.
+  const latest = weeks.at(-1) ?? null;
+  const weeklyProgress = {
+    latest: latest ? { submittedAt: latest.submittedAt, band: latest.band as Band | null, trend: latest.trend } : null,
+    weeksAnswered: weeks.length,
+    weeks: weeks.map((w) => ({ date: localParts(tz, w.submittedAt).date, total: w.totalScore, band: w.band as Band | null })),
+  };
+
+  // Earlier answers (the old check-ins, before Weekly Progress): counts, dates, usual mood and sleep — history stays visible.
   const moods: number[] = [];
   const sleeps: number[] = [];
-  for (const c of daily) {
-    const d = localParts(tz, c.submittedAt).date;
-    byDay.set(d, [...(byDay.get(d) ?? []), c.totalScore]);
+  for (const c of legacy) {
+    if (c.kind !== 'daily') continue;
     for (const a of c.answers) {
       if (a.question.key === 'mood' && typeof a.value === 'number') moods.push(a.value);
       if (a.question.key === 'sleep_hours' && typeof a.value === 'number') sleeps.push(a.value);
     }
   }
-  const routineDays = [...Array(days)].map((_, i) => {
-    const d = localParts(tz, new Date(to.getTime() - (days - 1 - i) * DAY)).date;
-    const v = byDay.get(d);
-    return { date: d, routine: v ? Math.round(avg(v)!) : null };
-  });
-  const cur = avg(daily.map((c) => c.totalScore));
-  const prev = avg(prevDaily.map((c) => c.totalScore));
-  const routineTrend: 'improving' | 'stable' | 'worsening' | null = cur != null && prev != null && daily.length >= 2 && prevDaily.length >= 2
-    ? cur - prev >= 5 ? 'improving' : cur - prev <= -5 ? 'worsening' : 'stable'
+  const moodAvg = avg(moods);
+  const earlier = legacy.length
+    ? {
+        daily: legacy.filter((c) => c.kind === 'daily').length,
+        weekly: legacy.filter((c) => c.kind === 'weekly').length,
+        from: localParts(tz, legacy[0].submittedAt).date,
+        to: localParts(tz, legacy.at(-1)!.submittedAt).date,
+        mood: moodAvg == null ? null : MOODS[Math.min(4, Math.max(0, Math.round(moodAvg) - 1))],
+        sleepHours: sleeps.length ? Math.round(avg(sleeps)! * 2) / 2 : null,
+      }
     : null;
 
-  const moodAvg = avg(moods);
   const bands = { low: 0, moderate: 0, high: 0 };
   for (const r of risk) bands[r.band]++;
 
@@ -101,10 +113,8 @@ export async function buildReport(userId: string, period: Period) {
     from: localParts(tz, from).date,
     to: localParts(tz, to).date,
     name: profile.displayName,
-    checkins: { daily: daily.length, days, weekly: weekly.length, weeklyTrend: weekly[0]?.trend ?? null },
-    routine: { trend: routineTrend, days: routineDays },
-    mood: moodAvg == null ? null : MOODS[Math.min(4, Math.max(0, Math.round(moodAvg) - 1))],
-    sleepHours: sleeps.length ? Math.round(avg(sleeps)! * 2) / 2 : null,
+    weeklyProgress,
+    earlier,
     dayLabels: { goodStretch: bands.low, steady: bands.moderate, tougher: bands.high },
     journal: { entries: journal.length, ...jm },
     games: { sessions: games.length, completed: games.filter((g) => g.completed).length, favourite },
@@ -130,6 +140,8 @@ reportsRouter.get(
 
 type Report = Awaited<ReturnType<typeof buildReport>>;
 const TREND = { improving: 'Improving', stable: 'Steady', worsening: 'A harder stretch' } as const;
+const WEEK_TREND = { improving: 'A bit better than last week', stable: 'About the same as last week', worsening: 'A bit harder than last week' } as const;
+const BAND: Record<string, string> = { low: 'Doing okay', moderate: 'Some signs to watch', high: 'Having a hard time' };
 const SAGE = '#2F6F6A';
 const INK = '#1D2329';
 const MUTED = '#5B6670';
@@ -149,31 +161,43 @@ async function writePdf(res: Response, r: Report) {
   const section = (title: string) => doc.moveDown(0.6).fillColor(SAGE).fontSize(14).font('Helvetica-Bold').text(title).moveDown(0.2).fillColor(INK).fontSize(11).font('Helvetica');
   const line = (label: string, value: string) => doc.font('Helvetica-Bold').text(`${label}: `, { continued: true }).font('Helvetica').text(value);
 
-  section('Daily routine');
-  line('Check-ins', `${r.checkins.daily} of ${r.checkins.days} days`);
-  line('Routine compared with the period before', r.routine.trend ? TREND[r.routine.trend] : 'Not enough check-ins yet');
-  if (r.sleepHours != null) line('Average sleep', `${r.sleepHours} hours`);
-  if (r.mood) line('Usual mood', r.mood);
-  // Routine score per day, as bars (taller = steadier routine).
-  const x0 = 50, y0 = doc.y + 70, w = (495 - 10) / r.routine.days.length;
-  r.routine.days.forEach((d, i) => {
-    const h = d.routine == null ? 2 : Math.max(3, (d.routine / 100) * 60);
-    doc.rect(x0 + i * w + 1, y0 - h, Math.max(2, w - 2), h).fill(d.routine == null ? '#E8DFCF' : i === r.routine.days.length - 1 ? SAGE : '#8FBDB0');
-  });
-  doc.fillColor(MUTED).fontSize(9).text('Routine each day — taller is steadier; pale = no check-in', x0, y0 + 6);
-  doc.x = 50;
-  doc.moveDown(0.5).fillColor(INK).fontSize(11);
+  section('Weekly Progress');
+  const wp = r.weeklyProgress;
+  if (!wp.latest) {
+    doc.text('Your Weekly Progress will appear here after your first week.');
+  } else {
+    line('Latest week', `${BAND[wp.latest.band ?? 'low'] ?? 'Done'} (${wp.latest.submittedAt.toISOString().slice(0, 10)})`);
+    line('Compared with the week before', wp.latest.trend ? WEEK_TREND[wp.latest.trend] : 'Your first week, or a fresh start after a break');
+    line('Weeks answered', `${wp.weeksAnswered} of the last 12`);
+    // One bar per answered week (0–15; taller = harder week), oldest first.
+    const x0 = 50, y0 = doc.y + 70, w = 495 / 12;
+    wp.weeks.forEach((wk, i) => {
+      const h = Math.max(3, (wk.total / 15) * 60);
+      doc.rect(x0 + i * w + 2, y0 - h, w - 4, h).fill(wk.band === 'high' ? '#C98B8B' : wk.band === 'moderate' ? '#D8B676' : '#8FBDB0');
+    });
+    doc.fillColor(MUTED).fontSize(9).text('Each answered week, oldest first — taller means a harder week', x0, y0 + 6);
+    doc.x = 50;
+    doc.moveDown(0.3).fillColor(MUTED).fontSize(9).text(DISCLAIMER.en);
+    doc.fillColor(INK).fontSize(11);
+  }
 
   section('How days felt');
   line('A good stretch', `${r.dayLabels.goodStretch} days`);
   line('Steady', `${r.dayLabels.steady} days`);
   line('A tougher day', `${r.dayLabels.tougher} days`);
-  if (r.checkins.weekly) line('Weekly check-in', r.checkins.weeklyTrend ? TREND[r.checkins.weeklyTrend] : 'Done');
 
   section('Journal, games and medicines');
   line('Journal entries', r.journal.entries ? `${r.journal.entries} (calm ${r.journal.calm}, okay ${r.journal.okay}, low ${r.journal.low})` : 'None');
   line('Calming games', r.games.sessions ? `${r.games.sessions} sessions${r.games.favourite ? `, most often ${r.games.favourite}` : ''}` : 'None');
   line('Medicines', r.medicine ? `all doses taken on ${r.medicine.daysAllTaken} of ${r.medicine.daysWithDoses} days` : 'No reminders set');
+
+  if (r.earlier) {
+    section('Earlier answers (before Weekly Progress)');
+    line('Dates', `${r.earlier.from} to ${r.earlier.to}`);
+    line('Answers', String(r.earlier.daily + r.earlier.weekly));
+    if (r.earlier.mood) line('Usual mood then', r.earlier.mood);
+    if (r.earlier.sleepHours != null) line('Average sleep then', `${r.earlier.sleepHours} hours`);
+  }
 
   section('Monthly check');
   line('Last result', r.monthlyCheck.lastVerdict ? TREND[r.monthlyCheck.lastVerdict] : 'No comparison yet');

@@ -1,4 +1,4 @@
-# mindpulse_api.model.ReportSummaryCheckins
+# mindpulse_api.model.ReportSummaryWeeklyProgress
 
 ## Load the model package
 ```dart
@@ -8,10 +8,9 @@ import 'package:mindpulse_api/api.dart';
 ## Properties
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**daily** | **int** |  | 
-**days** | **int** |  | 
-**weekly** | **int** |  | 
-**weeklyTrend** | **String** |  | [optional] 
+**latest** | [**ReportSummaryWeeklyProgressLatest**](ReportSummaryWeeklyProgressLatest.md) |  | 
+**weeksAnswered** | **int** |  | 
+**weeks** | [**List<ReportSummaryWeeklyProgressWeeksInner>**](ReportSummaryWeeklyProgressWeeksInner.md) |  | [default to const []]
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 
