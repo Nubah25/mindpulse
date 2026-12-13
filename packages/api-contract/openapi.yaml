@@ -2558,6 +2558,10 @@ components:
       properties:
         active:
           type: string
+          description: The ML model version in use, or the rules version when the model is off
+        rules:
+          type: string
+          description: The transparent rules version (rules-v2 since the daily check-in was removed)
         usage:
           type: array
           items:

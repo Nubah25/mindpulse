@@ -260,7 +260,7 @@ cd apps/mobile && flutter test test/cross_platform_test.dart --dart-define=CROSS
 
 # AI service (risk model v2): trains/exports with scikit-learn, tests the endpoint against parity fixtures
 cd apps/ai && python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # (.venv/bin on macOS/Linux)
-.venv/Scripts/python -m app.train     # retrain → apps/api/src/risk/model-v2.json + test fixtures
+.venv/Scripts/python -m app.train     # retrain → apps/api/src/risk/risk-model.json + test fixtures
 .venv/Scripts/python -m pytest -q tests
 ```
 

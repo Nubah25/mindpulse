@@ -1598,7 +1598,10 @@ export interface components {
             createdAt: string;
         };
         ModelReports: {
+            /** @description The ML model version in use, or the rules version when the model is off */
             active: string;
+            /** @description The transparent rules version (rules-v2 since the daily check-in was removed) */
+            rules?: string;
             usage: {
                 modelVersion: string;
                 days: number;

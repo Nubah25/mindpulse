@@ -43,10 +43,11 @@ test('admin: analytics hide small groups, model reports show v2, audit log and q
   await expect(admin.getByText(/@/)).toHaveCount(0); // no emails anywhere
 
   await nav.getByRole('link', { name: 'Model reports' }).click();
-  await expect(admin.getByText(/^ml-v2/).first()).toBeVisible();
+  await expect(admin.getByText(/^ml-v3/).first()).toBeVisible();
+  await expect(admin.getByText(/What changed in ml-v3/)).toBeVisible();
   await expect(admin.getByText('Logistic regression (exported)')).toBeVisible();
   await admin.getByRole('button', { name: 'Re-evaluate on live data' }).click();
-  await expect(admin.getByRole('heading', { name: 'Validation against real weekly check-ins' })).toBeVisible();
+  await expect(admin.getByRole('heading', { name: 'Validation against real Weekly Progress answers' })).toBeVisible();
 
   // Question-set editor: change the wording → a new active version.
   await nav.getByRole('link', { name: 'Question sets' }).click();
