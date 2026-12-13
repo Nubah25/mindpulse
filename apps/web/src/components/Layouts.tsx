@@ -33,7 +33,7 @@ export function PatientLayout() {
     idle(() => prefetchPatientPages());
   }, []);
   const items = [
-    ['/app', 'today'], ['/app/checkin', 'checkin'], ['/app/journal', 'journal'], ['/app/chat', 'chat'], ['/app/safebox', 'safebox'],
+    ['/app', 'today'], ['/app/weekly-progress', 'weeklyProgress'], ['/app/journal', 'journal'], ['/app/chat', 'chat'], ['/app/safebox', 'safebox'],
     ['/app/games', 'games'], ['/app/music', 'music'], ['/app/medicine', 'medicine'], ['/app/reports', 'reports'], ['/app/settings', 'settings'],
   ] as const;
   return (
@@ -72,7 +72,7 @@ export function PatientLayout() {
 function TabBar() {
   const { t } = useTranslation();
   const tabs = [
-    ['/app', 'home', '🏠'], ['/app/checkin', 'checkin', '✅'], ['/app/chat', 'chat', '💬'], ['/app/safebox', 'safebox', '🔒'], ['/app/settings', 'profile', '👤'],
+    ['/app', 'home', '🏠'], ['/app/weekly-progress', 'weeklyProgress', '🗓️'], ['/app/chat', 'chat', '💬'], ['/app/safebox', 'safebox', '🔒'], ['/app/settings', 'profile', '👤'],
   ] as const;
   return (
     <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-sand-200 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur dark:border-ink-700 dark:bg-ink-950/95 md:hidden">

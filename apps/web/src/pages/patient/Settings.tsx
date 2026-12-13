@@ -6,6 +6,7 @@ import { api, call, tokens } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { AppVersion, Button, Card, Choice, Disclaimer, ErrorText, Field, Input } from '../../components/ui';
 import { applyTheme, getTheme, type Theme } from '../../components/theme';
+import { WeeklyReminderSettings } from '../../weeklyProgress/shared';
 
 export function Settings() {
   const { t, i18n } = useTranslation();
@@ -39,6 +40,7 @@ export function Settings() {
         </div>
       </Card>
       <ErrorText error={save.error} />
+      <WeeklyReminderSettings />
       <CompanionMemory />
       <MusicHistory />
       <DeleteAccount />

@@ -18,7 +18,8 @@ function page<K extends string>(load: () => Promise<Record<K, React.ComponentTyp
 const SignupPage = page(() => import('./pages/SignupPage'), 'SignupPage');
 const Download = page(() => import('./pages/Download'), 'Download');
 const Onboarding = page(() => import('./pages/patient/Onboarding'), 'Onboarding');
-const CheckIn = page(() => import('./pages/patient/CheckIn'), 'CheckIn');
+const WeeklyProgress = page(() => import('./pages/patient/WeeklyProgress'), 'WeeklyProgress');
+const WeeklyProgressFlow = page(() => import('./pages/patient/WeeklyProgress'), 'WeeklyProgressFlow');
 const Journal = page(() => import('./pages/patient/Journal'), 'Journal');
 const SafeBox = page(() => import('./pages/patient/SafeBox'), 'SafeBox');
 const Chat = page(() => import('./pages/patient/Chat'), 'Chat');
@@ -31,7 +32,7 @@ const Settings = page(() => import('./pages/patient/Settings'), 'Settings');
 
 /** Warm the patient pages in the background once the first screen is up. */
 export function prefetchPatientPages() {
-  for (const p of [CheckIn, Journal, Chat, SafeBox, Games, Music, Medicine, Progress, MonthlyCheck, Settings]) void p.preload().catch(() => undefined);
+  for (const p of [WeeklyProgress, Journal, Chat, SafeBox, Games, Music, Medicine, Progress, MonthlyCheck, Settings]) void p.preload().catch(() => undefined);
 }
 
 // Staff-only screens are split out so patients never download them.
@@ -104,7 +105,10 @@ export const router = createBrowserRouter([
         element: <PatientLayout />,
         children: [
           { index: true, element: <Dashboard /> },
-          { path: 'checkin', element: L(<CheckIn />) },
+          { path: 'weekly-progress', element: L(<WeeklyProgress />) },
+          { path: 'weekly-progress/start', element: L(<WeeklyProgressFlow />) },
+          // Check-ins became Weekly Progress: old links land on the new page.
+          { path: 'checkin', element: <Navigate to="/app/weekly-progress" replace /> },
           { path: 'journal', element: L(<Journal />) },
           { path: 'safebox', element: L(<SafeBox />) },
           { path: 'chat', element: L(<Chat />) },

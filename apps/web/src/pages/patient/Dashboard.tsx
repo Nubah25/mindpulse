@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { api, call, type Schemas } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { Card, cx } from '../../components/ui';
+import { WeeklyIntroDialog, WeeklyProgressCard, useWpStatus } from '../../weeklyProgress/shared';
 
 // The chart library is large; load it only when there is a trend to draw.
 const RiskTrend = lazy(() => import('../../components/RiskTrend').then((m) => ({ default: m.RiskTrend })));
@@ -22,8 +23,7 @@ export function Dashboard() {
   const support = useQuery({ queryKey: ['support', 'emergency'], queryFn: () => call(api.GET('/support/emergency', { params: { query: {} } })) });
   const today = useQuery({ queryKey: ['risk', 'today'], queryFn: () => call(api.GET('/risk/today')) });
   const trend = useQuery({ queryKey: ['risk', 'daily'], queryFn: () => call(api.GET('/risk/daily', { params: { query: {} } })) });
-  const daily = useQuery({ queryKey: ['checkins', 'daily', 14], queryFn: () => call(api.GET('/checkins', { params: { query: { kind: 'daily', days: 14 } } })) });
-  const next = useQuery({ queryKey: ['checkin', 'next', 'daily'], queryFn: () => call(api.GET('/checkins/next', { params: { query: { kind: 'daily' } } })) });
+  const wp = useWpStatus();
   const monthly = useQuery({ queryKey: ['assessments', 'due'], queryFn: () => call(api.GET('/assessments/due')) });
   const pending = support.data?.pendingEvents ?? [];
   // Safety net (§7.8): an emergency event that was never shown — e.g. weekly Q5 > 0 answered on the
@@ -33,7 +33,6 @@ export function Dashboard() {
   const band = today.data?.band as 'low' | 'moderate' | 'high' | null | undefined;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t('dashboard.morning') : hour < 17 ? t('dashboard.afternoon') : t('dashboard.evening');
-  const doneToday = next.data ? !next.data.due : false;
 
   return (
     <div className="space-y-6">
@@ -61,18 +60,12 @@ export function Dashboard() {
         </div>
       )}
 
+      {/* "Your week in 5 questions" — at the top while it's due; existing users see the one-time intro. */}
+      <WeeklyProgressCard />
+      {wp.data?.showIntro && <WeeklyIntroDialog status={wp.data} />}
+
       <div className="grid gap-4 md:grid-cols-2">
-        <ThisWeek rows={daily.data} />
         <div className="space-y-4">
-          <Card className="flex items-center gap-3 !p-5">
-            <div className="flex-1">
-              <h2 className="font-semibold">{t('dashboard.todayCheckin')}</h2>
-              <p className="mt-0.5 text-sm text-ink-500 dark:text-sand-200">{doneToday ? t('dashboard.done') : t('dashboard.notDone')}</p>
-            </div>
-            <Link to="/app/checkin" className="inline-flex min-h-11 items-center rounded-full bg-sage-600 px-5 font-medium text-white hover:bg-sage-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-300">
-              {doneToday ? t('dashboard.again') : t('dashboard.start')}
-            </Link>
-          </Card>
           <Card className="flex items-center gap-3 !p-5">
             <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sage-50 text-xl dark:bg-sage-900">🎵</span>
             <div className="flex-1">
@@ -124,7 +117,6 @@ export function Dashboard() {
   );
 }
 
-/** "This week": daily routine scores for the last 7 days vs the 7 before. */
 function ThisWeek({ rows }: { rows?: Schemas['CheckinSummary'][] }) {
   const { t, i18n } = useTranslation();
   const byDay = new Map<string, number[]>();

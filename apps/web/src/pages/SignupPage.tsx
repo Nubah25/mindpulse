@@ -7,8 +7,9 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
 import { Button, Card, Choice, Disclaimer, ErrorText, Field, Input } from '../components/ui';
 import { uploadPrescription } from './patient/Medicine';
+import { api, call } from '../api/client';
+import { ReminderFields, browserTimeZone } from '../weeklyProgress/shared';
 
-const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_UPLOAD = 5 * 1024 * 1024;
 
 const schema = z
@@ -26,8 +27,6 @@ const schema = z
     email: z.string().trim().email('Enter a valid email address'),
     password: z.string().min(8, 'At least 8 characters'),
     occupation: z.enum(['student', 'work', 'other']).optional(),
-    bedtime: z.union([z.literal(''), z.string().regex(HHMM)]).optional(),
-    wakeTime: z.union([z.literal(''), z.string().regex(HHMM)]).optional(),
     contacts: z
       .array(
         z.object({
@@ -40,7 +39,7 @@ const schema = z
     medications: z.array(z.object({ name: z.string().trim().max(120) })),
     acceptedDisclaimer: z.literal(true, { error: 'Please read and accept this to continue' }),
   })
-  .refine((v) => !v.bedtime === !v.wakeTime, { message: 'Add both bedtime and wake-up time, or leave both empty', path: ['wakeTime'] });
+;
 type FormIn = z.input<typeof schema>;
 type Form = z.output<typeof schema>;
 
@@ -53,11 +52,14 @@ export function SignupPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Weekly Progress reminder: Sunday 20:00 by default (bedtime / wake time are no longer asked).
+  const [reminderDay, setReminderDay] = useState(0);
+  const [reminderTime, setReminderTime] = useState('20:00');
 
   const form = useForm<FormIn, unknown, Form>({
     resolver: zodResolver(schema),
     defaultValues: {
-      fullName: '', email: '', password: '', bedtime: '', wakeTime: '',
+      fullName: '', email: '', password: '',
       contacts: [{ name: '', relation: '', phone: '' }], medications: [],
       acceptedDisclaimer: false as unknown as true,
     },
@@ -82,14 +84,14 @@ export function SignupPage() {
         fullName: v.fullName.trim(),
         age: v.age,
         occupation: v.occupation,
-        bedtime: v.bedtime || undefined,
-        wakeTime: v.wakeTime || undefined,
         emergencyContacts: v.contacts.map((c) => ({ name: c.name.trim(), relation: c.relation.trim(), phone: c.phone.trim() })),
         medications: v.medications.map((m) => m.name.trim()).filter(Boolean),
         acceptedDisclaimer: true,
         language: i18n.language === 'bn' ? 'bn' : 'en',
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dhaka',
       });
+      // The Weekly Progress reminder they chose (changeable in Settings); never blocks sign-up.
+      await call(api.PUT('/me/reminders/weekly', { body: { day: reminderDay, time: reminderTime, timezone: browserTimeZone() } })).catch(() => undefined);
       // Prescriptions go up with the new session; any that fail can be added again from Medicines.
       for (const f of files) await uploadPrescription(f).catch(() => undefined);
       nav(me.onboarded ? '/app' : '/onboarding', { replace: true });
@@ -166,15 +168,8 @@ export function SignupPage() {
           )} />
 
           <fieldset>
-            <legend className="mb-2 text-sm font-medium">{t('signup.sleep')} {optional}</legend>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label={t('signup.bedtime')} htmlFor="bedtime">
-                <Input id="bedtime" type="time" {...register('bedtime')} />
-              </Field>
-              <Field label={t('signup.wakeTime')} htmlFor="wakeTime" error={errors.wakeTime?.message}>
-                <Input id="wakeTime" type="time" {...register('wakeTime')} />
-              </Field>
-            </div>
+            <legend className="mb-2 text-sm font-medium">{t('weeklyProgress.signupReminder')}</legend>
+            <ReminderFields day={reminderDay} time={reminderTime} onDay={setReminderDay} onTime={setReminderTime} idPrefix="signup-reminder" />
           </fieldset>
 
           <Section title={<>{t('signup.medications')} {optional}</>}>
