@@ -8,6 +8,21 @@ import 'package:timezone/timezone.dart' as tz;
 /// A tap on Taken / Skipped in a dose notification. `time` is the dose's local HH:mm.
 typedef DoseAction = Future<void> Function(String prescriptionId, String time, String status);
 
+/// Opens a screen when a notification is tapped (set by the app once its router exists).
+void Function(String route)? onNotificationRoute;
+
+/// Weekly Progress notifications use fixed ids (one reminder + one nudge per cycle, never stacking).
+const wpReminderId = 7700001;
+const wpNudgeId = 7700002;
+const wpPayload = 'weekly_progress';
+
+/// One Weekly Progress notification to schedule on the phone.
+class WeeklyNote {
+  WeeklyNote(this.at, this.title, this.body);
+  final DateTime at;
+  final String title, body;
+}
+
 /// Dose reminders scheduled on the phone itself (spec §7.6). They repeat daily at each reminder
 /// time, work offline and on any hosting, and carry Taken / Skipped buttons that are logged to the
 /// API. Server push (FCM) is a second channel when it's configured.
@@ -17,6 +32,10 @@ abstract class DoseNotifier {
   Future<void> sync(List<Prescription> prescriptions, String timezone, {required String takenLabel, required String skipLabel});
   /// Cancel every scheduled reminder (sign-out / delete my data).
   Future<void> clear();
+  /// Replace the Weekly Progress reminder and nudge (null = none) for this cycle.
+  Future<void> scheduleWeekly({WeeklyNote? reminder, WeeklyNote? nudge});
+  /// Cancel the Weekly Progress reminder and nudge (done this week, or push turned off).
+  Future<void> cancelWeekly();
 }
 
 /// Used on the web and in tests.
@@ -30,6 +49,12 @@ class NoopDoseNotifier implements DoseNotifier {
   bool cleared = false;
   @override
   Future<void> clear() async => cleared = true;
+  final weekly = <({WeeklyNote? reminder, WeeklyNote? nudge})>[];
+  int weeklyCancelled = 0;
+  @override
+  Future<void> scheduleWeekly({WeeklyNote? reminder, WeeklyNote? nudge}) async => weekly.add((reminder: reminder, nudge: nudge));
+  @override
+  Future<void> cancelWeekly() async => weeklyCancelled++;
 }
 
 class LocalDoseNotifier implements DoseNotifier {
@@ -58,12 +83,18 @@ class LocalDoseNotifier implements DoseNotifier {
         ),
       ),
       onDidReceiveNotificationResponse: (r) {
+        if (r.payload == wpPayload) return onNotificationRoute?.call('/weekly-progress/start'); // straight to question 1
         final parts = (r.payload ?? '').split('|');
         final status = r.actionId;
         if (parts.length == 2 && (status == 'taken' || status == 'skipped')) onAction(parts[0], parts[1], status!);
       },
     );
     _ready = true;
+    // Opened by tapping a Weekly Progress notification while the app was closed.
+    final launch = await _plugin.getNotificationAppLaunchDetails();
+    if (launch?.didNotificationLaunchApp == true && launch?.notificationResponse?.payload == wpPayload) {
+      onNotificationRoute?.call('/weekly-progress/start');
+    }
   }
 
   @override
@@ -75,7 +106,10 @@ class LocalDoseNotifier implements DoseNotifier {
       await android?.requestNotificationsPermission();
       await ios?.requestPermissions(alert: true, sound: true);
     }
-    await _plugin.cancelAll();
+    // Replace only the dose reminders — never the Weekly Progress ones.
+    for (final p in await _plugin.pendingNotificationRequests()) {
+      if (p.id != wpReminderId && p.id != wpNudgeId) await _plugin.cancel(id: p.id);
+    }
     final location = _location(timezone);
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -115,6 +149,38 @@ class LocalDoseNotifier implements DoseNotifier {
     if (_ready) await _plugin.cancelAll();
   }
 
+  @override
+  Future<void> scheduleWeekly({WeeklyNote? reminder, WeeklyNote? nudge}) async {
+    if (!_ready) return;
+    await cancelWeekly();
+    if (reminder == null && nudge == null) return;
+    await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+    await _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(alert: true, sound: true);
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails('weekly_progress', 'Weekly Progress', channelDescription: 'Your weekly 5-question reminder'),
+      iOS: DarwinNotificationDetails(),
+    );
+    for (final (id, note) in [(wpReminderId, reminder), (wpNudgeId, nudge)]) {
+      if (note == null) continue;
+      await _plugin.zonedSchedule(
+        id: id,
+        scheduledDate: tz.TZDateTime.from(note.at, tz.UTC),
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: note.title,
+        body: note.body,
+        payload: wpPayload,
+      );
+    }
+  }
+
+  @override
+  Future<void> cancelWeekly() async {
+    if (!_ready) return;
+    await _plugin.cancel(id: wpReminderId);
+    await _plugin.cancel(id: wpNudgeId);
+  }
+
   tz.Location _location(String name) {
     try {
       return tz.getLocation(name);
@@ -130,7 +196,7 @@ int notificationId(String prescriptionId, String time) {
   for (final c in '$prescriptionId|$time'.codeUnits) {
     h = (h * 31 + c) & 0x7fffffff;
   }
-  return h;
+  return h == wpReminderId || h == wpNudgeId ? h + 3 : h; // never collide with Weekly Progress
 }
 
 final doseNotifierProvider = Provider<DoseNotifier>((_) => kIsWeb ? NoopDoseNotifier() : LocalDoseNotifier());
