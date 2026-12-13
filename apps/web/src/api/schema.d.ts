@@ -2452,6 +2452,8 @@ export interface components {
             flags: ("core_mood_signs" | "persistent_low_mood" | "sleep_change_pattern" | "energy_function_pattern" | "sustained_high" | "worsening_streak")[];
             sleepChip?: string | null;
             safetyAnswer?: string | null;
+            /** @enum {string} */
+            nextStep?: "encourage" | "extra_support" | "professional";
         };
         WeeklyProgressResult: {
             record: components["schemas"]["WeeklyProgressRecord"];

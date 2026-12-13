@@ -67,6 +67,8 @@ Name | Type | Description  | Notes
 
 
 
+Old check-in endpoint, kept for one release. kind=daily → 410 Gone (the daily check-in was removed); kind=weekly → the five Weekly Progress questions (alias). Use /weekly-progress.
+
 ### Example
 ```dart
 import 'package:mindpulse_api/api.dart';
@@ -113,6 +115,8 @@ Name | Type | Description  | Notes
 > List<CheckinSummary> listCheckins(kind, days)
 
 
+
+Past records, including legacy daily and weekly check-ins (kept for history).
 
 ### Example
 ```dart

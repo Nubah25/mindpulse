@@ -65,7 +65,10 @@ class CheckinsApi {
     return null;
   }
 
-  /// Performs an HTTP 'GET /checkins/next' operation and returns the [Response].
+  /// Old check-in endpoint, kept for one release. kind=daily → 410 Gone (the daily check-in was removed); kind=weekly → the five Weekly Progress questions (alias). Use /weekly-progress.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
   /// Parameters:
   ///
   /// * [String] kind (required):
@@ -97,6 +100,8 @@ class CheckinsApi {
     );
   }
 
+  /// Old check-in endpoint, kept for one release. kind=daily → 410 Gone (the daily check-in was removed); kind=weekly → the five Weekly Progress questions (alias). Use /weekly-progress.
+  ///
   /// Parameters:
   ///
   /// * [String] kind (required):
@@ -115,7 +120,10 @@ class CheckinsApi {
     return null;
   }
 
-  /// Performs an HTTP 'GET /checkins' operation and returns the [Response].
+  /// Past records, including legacy daily and weekly check-ins (kept for history).
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
   /// Parameters:
   ///
   /// * [String] kind:
@@ -154,6 +162,8 @@ class CheckinsApi {
     );
   }
 
+  /// Past records, including legacy daily and weekly check-ins (kept for history).
+  ///
   /// Parameters:
   ///
   /// * [String] kind:

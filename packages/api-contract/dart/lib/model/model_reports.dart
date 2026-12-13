@@ -14,11 +14,22 @@ class ModelReports {
   /// Returns a new [ModelReports] instance.
   ModelReports({
     required this.active,
+    this.rules,
     this.usage = const [],
     this.reports = const [],
   });
 
+  /// The ML model version in use, or the rules version when the model is off
   String active;
+
+  /// The transparent rules version (rules-v2 since the daily check-in was removed)
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  String? rules;
 
   List<ModelReportsUsageInner> usage;
 
@@ -27,6 +38,7 @@ class ModelReports {
   @override
   bool operator ==(Object other) => identical(this, other) || other is ModelReports &&
     other.active == active &&
+    other.rules == rules &&
     _deepEquality.equals(other.usage, usage) &&
     _deepEquality.equals(other.reports, reports);
 
@@ -34,15 +46,21 @@ class ModelReports {
   int get hashCode =>
     // ignore: unnecessary_parenthesis
     (active.hashCode) +
+    (rules == null ? 0 : rules!.hashCode) +
     (usage.hashCode) +
     (reports.hashCode);
 
   @override
-  String toString() => 'ModelReports[active=$active, usage=$usage, reports=$reports]';
+  String toString() => 'ModelReports[active=$active, rules=$rules, usage=$usage, reports=$reports]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
       json[r'active'] = this.active;
+    if (this.rules != null) {
+      json[r'rules'] = this.rules;
+    } else {
+      json[r'rules'] = null;
+    }
       json[r'usage'] = this.usage;
       json[r'reports'] = this.reports;
     return json;
@@ -70,6 +88,7 @@ class ModelReports {
 
       return ModelReports(
         active: mapValueOfType<String>(json, r'active')!,
+        rules: mapValueOfType<String>(json, r'rules'),
         usage: ModelReportsUsageInner.listFromJson(json[r'usage']),
         reports: ModelReport.listFromJson(json[r'reports']),
       );

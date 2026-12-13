@@ -457,6 +457,36 @@ class ApiClient {
           return TrackRef.fromJson(value);
         case 'UpdateListenSessionRequest':
           return UpdateListenSessionRequest.fromJson(value);
+        case 'UpdateWeeklyReminderRequest':
+          return UpdateWeeklyReminderRequest.fromJson(value);
+        case 'WeeklyProgressHistory':
+          return WeeklyProgressHistory.fromJson(value);
+        case 'WeeklyProgressHistoryBands':
+          return WeeklyProgressHistoryBands.fromJson(value);
+        case 'WeeklyProgressHistoryWeeksInner':
+          return WeeklyProgressHistoryWeeksInner.fromJson(value);
+        case 'WeeklyProgressQuestions':
+          return WeeklyProgressQuestions.fromJson(value);
+        case 'WeeklyProgressQuestionsIntro':
+          return WeeklyProgressQuestionsIntro.fromJson(value);
+        case 'WeeklyProgressRecord':
+          return WeeklyProgressRecord.fromJson(value);
+        case 'WeeklyProgressResult':
+          return WeeklyProgressResult.fromJson(value);
+        case 'WeeklyProgressResultAreas':
+          return WeeklyProgressResultAreas.fromJson(value);
+        case 'WeeklyProgressResultPrevious':
+          return WeeklyProgressResultPrevious.fromJson(value);
+        case 'WeeklyProgressStatus':
+          return WeeklyProgressStatus.fromJson(value);
+        case 'WeeklyProgressSubmit':
+          return WeeklyProgressSubmit.fromJson(value);
+        case 'WeeklyReminder':
+          return WeeklyReminder.fromJson(value);
+        case 'WpQuestion':
+          return WpQuestion.fromJson(value);
+        case 'WpScores':
+          return WpScores.fromJson(value);
         default:
           dynamic match;
           if (value is List && (match = _regList.firstMatch(targetType)?.group(1)) != null) {

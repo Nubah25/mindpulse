@@ -42,6 +42,7 @@ part 'api/realtime_api.dart';
 part 'api/risk_api.dart';
 part 'api/safebox_api.dart';
 part 'api/support_api.dart';
+part 'api/weekly_progress_api.dart';
 
 part 'model/add_playlist_item201_response.dart';
 part 'model/add_youtube_favorite_request.dart';
@@ -180,6 +181,21 @@ part 'model/submit_onboarding201_response_assessment.dart';
 part 'model/support_event.dart';
 part 'model/track_ref.dart';
 part 'model/update_listen_session_request.dart';
+part 'model/update_weekly_reminder_request.dart';
+part 'model/weekly_progress_history.dart';
+part 'model/weekly_progress_history_bands.dart';
+part 'model/weekly_progress_history_weeks_inner.dart';
+part 'model/weekly_progress_questions.dart';
+part 'model/weekly_progress_questions_intro.dart';
+part 'model/weekly_progress_record.dart';
+part 'model/weekly_progress_result.dart';
+part 'model/weekly_progress_result_areas.dart';
+part 'model/weekly_progress_result_previous.dart';
+part 'model/weekly_progress_status.dart';
+part 'model/weekly_progress_submit.dart';
+part 'model/weekly_reminder.dart';
+part 'model/wp_question.dart';
+part 'model/wp_scores.dart';
 
 
 /// An [ApiClient] instance that uses the default values obtained from

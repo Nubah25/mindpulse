@@ -149,7 +149,7 @@ describe('trend, patterns and next steps over several weeks', () => {
     expect(r.body.areas).toMatchObject({ improved: 'wp_overall' });
     const h = await api().get('/api/v1/weekly-progress/history?weeks=12').set(as(p));
     expect(h.body.weeks).toHaveLength(12);
-    expect(h.body.weeks.at(-1).record.total).toBe(5);
+    expect(h.body.weeks.at(-1).record).toMatchObject({ total: 5, nextStep: 'extra_support' });
     expect(h.body.weeks.at(-2).record).toBeNull(); // the missed week
     expect(h.body.weeks.at(-3).record.total).toBe(8);
     expect(h.body.bands).toEqual({ low: [0, 4], moderate: [5, 9], high: [10, 15] });

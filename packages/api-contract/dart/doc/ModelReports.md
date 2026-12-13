@@ -8,7 +8,8 @@ import 'package:mindpulse_api/api.dart';
 ## Properties
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**active** | **String** |  | 
+**active** | **String** | The ML model version in use, or the rules version when the model is off | 
+**rules** | **String** | The transparent rules version (rules-v2 since the daily check-in was removed) | [optional] 
 **usage** | [**List<ModelReportsUsageInner>**](ModelReportsUsageInner.md) |  | [default to const []]
 **reports** | [**List<ModelReport>**](ModelReport.md) |  | [default to const []]
 

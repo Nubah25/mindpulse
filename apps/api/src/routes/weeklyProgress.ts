@@ -266,7 +266,7 @@ weeklyProgressRouter.get(
       return {
         weekStart: start,
         weekEnd: end,
-        record: r ? { id: r.id, submittedAt: r.submittedAt, total: r.totalScore, band: r.band, scores: r.scores, trend: r.trend, flags: r.flags, sleepChip: r.sleepChip } : null,
+        record: r ? { id: r.id, submittedAt: r.submittedAt, total: r.totalScore, band: r.band, scores: r.scores, trend: r.trend, flags: r.flags, sleepChip: r.sleepChip, nextStep: nextStepOf(r.band as Band, r.flags) } : null,
       };
     });
     res.json({ scoringKey: set.scoringKey, bands: { low: [0, 4], moderate: [5, 9], high: [10, 15] }, weeks: slots });

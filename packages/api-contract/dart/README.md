@@ -179,6 +179,12 @@ Class | Method | HTTP request | Description
 *SafeboxApi* | [**listSafeboxMeta**](doc//SafeboxApi.md#listsafeboxmeta) | **GET** /safebox/meta | 
 *SupportApi* | [**ackSupportEvent**](doc//SupportApi.md#acksupportevent) | **POST** /support/events/{id}/ack | 
 *SupportApi* | [**getEmergencySupport**](doc//SupportApi.md#getemergencysupport) | **GET** /support/emergency | 
+*WeeklyProgressApi* | [**getWeeklyProgressHistory**](doc//WeeklyProgressApi.md#getweeklyprogresshistory) | **GET** /weekly-progress/history | 
+*WeeklyProgressApi* | [**getWeeklyProgressQuestions**](doc//WeeklyProgressApi.md#getweeklyprogressquestions) | **GET** /weekly-progress/questions | 
+*WeeklyProgressApi* | [**getWeeklyProgressStatus**](doc//WeeklyProgressApi.md#getweeklyprogressstatus) | **GET** /weekly-progress/status | 
+*WeeklyProgressApi* | [**getWeeklyReminder**](doc//WeeklyProgressApi.md#getweeklyreminder) | **GET** /me/reminders/weekly | 
+*WeeklyProgressApi* | [**submitWeeklyProgress**](doc//WeeklyProgressApi.md#submitweeklyprogress) | **POST** /weekly-progress | 
+*WeeklyProgressApi* | [**updateWeeklyReminder**](doc//WeeklyProgressApi.md#updateweeklyreminder) | **PUT** /me/reminders/weekly | 
 
 
 ## Documentation For Models
@@ -320,6 +326,21 @@ Class | Method | HTTP request | Description
  - [SupportEvent](doc//SupportEvent.md)
  - [TrackRef](doc//TrackRef.md)
  - [UpdateListenSessionRequest](doc//UpdateListenSessionRequest.md)
+ - [UpdateWeeklyReminderRequest](doc//UpdateWeeklyReminderRequest.md)
+ - [WeeklyProgressHistory](doc//WeeklyProgressHistory.md)
+ - [WeeklyProgressHistoryBands](doc//WeeklyProgressHistoryBands.md)
+ - [WeeklyProgressHistoryWeeksInner](doc//WeeklyProgressHistoryWeeksInner.md)
+ - [WeeklyProgressQuestions](doc//WeeklyProgressQuestions.md)
+ - [WeeklyProgressQuestionsIntro](doc//WeeklyProgressQuestionsIntro.md)
+ - [WeeklyProgressRecord](doc//WeeklyProgressRecord.md)
+ - [WeeklyProgressResult](doc//WeeklyProgressResult.md)
+ - [WeeklyProgressResultAreas](doc//WeeklyProgressResultAreas.md)
+ - [WeeklyProgressResultPrevious](doc//WeeklyProgressResultPrevious.md)
+ - [WeeklyProgressStatus](doc//WeeklyProgressStatus.md)
+ - [WeeklyProgressSubmit](doc//WeeklyProgressSubmit.md)
+ - [WeeklyReminder](doc//WeeklyReminder.md)
+ - [WpQuestion](doc//WpQuestion.md)
+ - [WpScores](doc//WpScores.md)
 
 
 ## Documentation For Authorization

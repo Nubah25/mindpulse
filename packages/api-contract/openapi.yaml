@@ -4922,6 +4922,12 @@ components:
           type:
             - string
             - "null"
+        nextStep:
+          type: string
+          enum:
+            - encourage
+            - extra_support
+            - professional
     WeeklyProgressResult:
       type: object
       required:
