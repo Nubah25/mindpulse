@@ -75,7 +75,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/safebox', builder: (_, __) => const SafeBoxScreen()),
           GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),
           GoRoute(path: '/games', builder: (_, __) => const GamesScreen()),
-          GoRoute(path: '/music', builder: (_, state) => MusicScreen(key: ValueKey(state.uri.query), initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0)),
+          GoRoute(path: '/music', builder: (_, state) => MusicScreen(key: ValueKey(state.uri.query), initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0, initialMood: state.uri.queryParameters['mood'])),
           GoRoute(path: '/music/playlist/:id', builder: (_, state) => PlaylistScreen(id: state.pathParameters['id']!)),
           GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
         ],

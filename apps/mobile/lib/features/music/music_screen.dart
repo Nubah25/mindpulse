@@ -13,8 +13,10 @@ String songs(Translate t, int n) => t('music.songs_other', {'count': n});
 
 /// Music for your mood: For you · Favourites · Playlists.
 class MusicScreen extends ConsumerWidget {
-  const MusicScreen({super.key, this.initialTab = 0});
+  const MusicScreen({super.key, this.initialTab = 0, this.initialMood});
   final int initialTab;
+  /// e.g. "tired" from a Weekly Progress next step (wind-down mix).
+  final String? initialMood;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,7 +38,7 @@ class MusicScreen extends ConsumerWidget {
           Tab(text: t('music.tabs.favourites')),
           Tab(text: t('music.tabs.playlists')),
         ]),
-        const Expanded(child: TabBarView(children: [ForYouTab(), FavouritesTab(), PlaylistsTab()])),
+        Expanded(child: TabBarView(children: [ForYouTab(initialMood: initialMood), const FavouritesTab(), const PlaylistsTab()])),
       ]),
     );
   }
@@ -214,14 +216,17 @@ class _TrackMenuState extends ConsumerState<TrackMenu> {
 // ───────────── For you ─────────────
 
 class ForYouTab extends ConsumerStatefulWidget {
-  const ForYouTab({super.key});
+  const ForYouTab({super.key, this.initialMood});
+  final String? initialMood;
   @override
   ConsumerState<ForYouTab> createState() => _ForYouTabState();
 }
 
 class _ForYouTabState extends ConsumerState<ForYouTab> {
-  String? mood;
+  late String? mood = _known(widget.initialMood);
   bool? instrumental;
+
+  static String? _known(String? m) => const ['low', 'anxious', 'angry', 'tired', 'neutral', 'happy'].contains(m) ? m : null;
 
   @override
   Widget build(BuildContext context) {
@@ -238,7 +243,7 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
           children: [
             Text(t('music.howFeeling'), style: Theme.of(context).textTheme.titleMedium),
-            if (mood == null && info.suggested != null) Text(t('music.fromCheckin'), style: Theme.of(context).textTheme.bodySmall),
+            if (mood == null && info.suggested != null) Text(t('music.fromLastPick'), style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final m in musicMoods)

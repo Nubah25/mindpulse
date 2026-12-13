@@ -177,7 +177,9 @@ function ForYou() {
   const p = usePlayer();
   const qc = useQueryClient();
   const moods = useQuery({ queryKey: keys.moods, queryFn: () => call(api.GET('/music/moods')) });
-  const [mood, setMood] = useState<Mood | null>(null);
+  const [params] = useSearchParams();
+  // ?mood=tired from a Weekly Progress next step opens that mix (e.g. the wind-down one).
+  const [mood, setMood] = useState<Mood | null>(() => (MOODS as readonly string[]).includes(params.get('mood') ?? '') ? (params.get('mood') as Mood) : null);
   const [instrumental, setInstrumental] = useState<boolean | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const chosen: Mood = mood ?? moods.data?.suggested ?? 'neutral';
@@ -196,13 +198,13 @@ function ForYou() {
   if (moods.isPending) return <Spinner />;
   if (moods.error) return <ErrorText error={moods.error} />;
   const tracks = mix.data?.tracks ?? [];
-  const fromCheckin = !mood && moods.data.suggested;
+  const fromLastPick = !mood && moods.data.suggested;
 
   return (
     <div className="space-y-5">
       <fieldset>
         <legend className="text-lg font-semibold">{t('music.howFeeling')}</legend>
-        {fromCheckin && <p className="text-sm text-ink-500 dark:text-sand-200">{t('music.fromCheckin')}</p>}
+        {fromLastPick && <p className="text-sm text-ink-500 dark:text-sand-200">{t('music.fromLastPick')}</p>}
         <div role="radiogroup" aria-label={t('music.howFeeling')} className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {MOODS.map((m) => (
             <button key={m} role="radio" aria-checked={chosen === m} onClick={() => { setMood(m); setInstrumental(null); setNotice(null); }}

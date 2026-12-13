@@ -2294,7 +2294,11 @@ export interface components {
                 instrumental: boolean;
             }[];
             suggested: components["schemas"]["MusicMood"] | null;
-            suggestedFrom?: string | null;
+            /**
+             * @description Where the suggestion came from — the last mood picked in Music (within 14 days).
+             * @enum {string|null}
+             */
+            suggestedFrom?: "last_pick" | null;
             /** @enum {string} */
             catalogue: "jamendo" | "bundled";
         };

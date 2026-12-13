@@ -1,6 +1,6 @@
 /**
  * Music for your mood (patients only).
- *   GET    /music/moods                         the six moods + today's suggestion (from the daily check-in)
+ *   GET    /music/moods                         the six moods + a suggestion (the last Music pick, if recent)
  *   GET    /music/mix?mood=&instrumental=       a 20-track mood mix (Jamendo, else the bundled tracks)
  *   GET    /music/search?q=&page=               free catalogue search
  *   POST   /music/youtube                       save a YouTube link as a favourite (plays in YouTube's player)
@@ -22,7 +22,7 @@ import { Prisma, type MusicMood, type MusicTrack } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth, requireRole } from '../middleware/auth';
-import { BUNDLED, MOODS, MOOD_CONFIG, STARTERS, buildMix, bundledFor, improved, moodFromCheckin, type CatalogueTrack } from '../lib/music';
+import { BUNDLED, MOODS, MOOD_CONFIG, STARTERS, buildMix, bundledFor, improved, type CatalogueTrack } from '../lib/music';
 import { jamendoEnabled, moodTracks, searchTracks } from '../lib/jamendo';
 import { addDays } from '../lib/time';
 
@@ -149,15 +149,14 @@ async function needsSupport(userId: string) {
 
 // ───────────── Moods & mix ─────────────
 
+/** The mood picked last time in Music (within 14 days), so the page starts where the person left off. */
 async function suggestedMood(userId: string): Promise<MusicMood | null> {
-  const c = await prisma.checkin.findFirst({
-    where: { userId, kind: 'daily', submittedAt: { gte: addDays(new Date(), -1) } },
-    orderBy: { submittedAt: 'desc' },
-    select: { answers: { select: { value: true, question: { select: { key: true } } } } },
+  const last = await prisma.listenSession.findFirst({
+    where: { userId, startedAt: { gte: addDays(new Date(), -14) } },
+    orderBy: { startedAt: 'desc' },
+    select: { mood: true },
   });
-  if (!c) return null;
-  const v = (k: string) => c.answers.find((a) => a.question.key === k)?.value;
-  return moodFromCheckin(v('mood') as number | undefined, v('sleep_hours') as number | undefined);
+  return last?.mood ?? null;
 }
 
 musicRouter.get(
@@ -167,7 +166,7 @@ musicRouter.get(
     res.json({
       moods: MOODS.map((m) => ({ key: m, emoji: MOOD_CONFIG[m].emoji, instrumental: MOOD_CONFIG[m].instrumental })),
       suggested,
-      suggestedFrom: suggested ? 'checkin' : null,
+      suggestedFrom: suggested ? 'last_pick' : null,
       catalogue: jamendoEnabled() ? 'jamendo' : 'bundled',
     });
   }),

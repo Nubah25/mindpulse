@@ -501,7 +501,7 @@
       "playlists": "Playlists"
     },
     "howFeeling": "How are you feeling?",
-    "fromCheckin": "Based on today's check-in",
+    "fromLastPick": "Your last pick",
     "change": "Change",
     "moods": {
       "low": "Sad / low",

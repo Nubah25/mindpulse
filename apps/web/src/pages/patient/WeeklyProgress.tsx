@@ -159,7 +159,7 @@ function NextStep({ nextStep, flags, phq9Early }: { nextStep: string; flags: str
   const sleep = flags.includes('sleep_change_pattern');
   const actions: [string, string][] =
     nextStep === 'encourage' ? [['game', '/app/games'], ['music', '/app/music']]
-      : nextStep === 'extra_support' ? [['safebox', '/app/safebox'], sleep ? ['music', '/app/music'] : ['game', '/app/games'], ['chat', '/app/chat']]
+      : nextStep === 'extra_support' ? [['safebox', '/app/safebox'], sleep ? ['music', '/app/music?mood=tired'] : ['game', '/app/games'], ['chat', '/app/chat']]
         : [['support', '/app/support'], ['report', '/app/reports'], ...(phq9Early ? [['monthly', '/app/monthly'] as [string, string]] : []), ['chat', '/app/chat']];
   return (
     <Card className="space-y-3">

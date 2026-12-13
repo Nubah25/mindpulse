@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MusicMood } from '@prisma/client';
-import { BUNDLED, MOODS, MOOD_CONFIG, STARTERS, buildMix, bundledFor, energyDirection, improved, moodFromCheckin, moodFromEmotions, moodFromText, wantsMusic } from '../../src/lib/music';
+import { BUNDLED, MOODS, MOOD_CONFIG, STARTERS, buildMix, bundledFor, energyDirection, improved, moodFromEmotions, moodFromText, wantsMusic } from '../../src/lib/music';
 import { darkTitle, decodeEntities, licenceName } from '../../src/lib/jamendo';
 import { youtubeId } from '../../src/routes/music';
 
@@ -26,12 +26,7 @@ describe('mood → music mapping', () => {
     for (const s of STARTERS) for (const id of s.trackIds) expect(BUNDLED.some((t) => t.externalId === id)).toBe(true);
   });
 
-  it('reads moods from the daily check-in, the companion and plain words (EN / BN / Banglish)', () => {
-    expect(moodFromCheckin(1)).toBe('low');
-    expect(moodFromCheckin(3)).toBe('neutral');
-    expect(moodFromCheckin(5)).toBe('happy');
-    expect(moodFromCheckin(2, 4)).toBe('tired');
-    expect(moodFromCheckin(undefined)).toBeNull();
+  it('reads moods from the companion and plain words (EN / BN / Banglish)', () => {
     expect(moodFromEmotions(['stress'])).toBe('anxious');
     expect(moodFromEmotions(['sadness', 'anger'])).toBe('angry');
     expect(moodFromEmotions(['neutral'])).toBe('neutral');

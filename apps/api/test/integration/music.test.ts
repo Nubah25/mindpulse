@@ -3,6 +3,7 @@ import { prisma } from '../../src/lib/prisma';
 import { _clearJamendoCache } from '../../src/lib/jamendo';
 import { LIMITS, upsertTracks } from '../../src/routes/music';
 import { api, createStaff, registerPatient, resetDb } from '../helpers';
+import { addDays } from '../../src/lib/time';
 
 const as = (t: { accessToken: string }) => ({ Authorization: `Bearer ${t.accessToken}` });
 const realFetch = globalThis.fetch;
@@ -95,25 +96,16 @@ describe('mood mix', () => {
     expect(Date.now() - t).toBeLessThan(3000 + 1500); // gave up at the 3 s limit
   });
 
-  it('suggests a mood from today’s daily check-in', async () => {
+  it('suggests the last Music pick (not a check-in), and nothing for a first visit', async () => {
     const p = await registerPatient();
-    const set = await prisma.questionSet.create({
-      data: {
-        type: 'daily', version: 900, isActive: false,
-        questions: { create: [{ order: 1, key: 'mood', text: 'Mood', answerType: 'faces' }, { order: 2, key: 'sleep_hours', text: 'Sleep', answerType: 'slider' }] },
-      },
-      include: { questions: true },
-    });
-    const q = (k: string) => set.questions.find((x) => x.key === k)!.id;
-    await prisma.checkin.create({
-      data: {
-        userId: p.user.id, setId: set.id, kind: 'daily', source: 'web', totalScore: 40,
-        answers: { create: [{ questionId: q('mood'), value: 1 }, { questionId: q('sleep_hours'), value: 8 }] },
-      },
-    });
-    const res = await api().get('/api/v1/music/moods').set(as(p));
-    expect(res.body.suggested).toBe('low');
-    expect(res.body.suggestedFrom).toBe('checkin');
+    let res = await api().get('/api/v1/music/moods').set(as(p));
+    expect(res.body.suggested).toBeNull();
+    expect(res.body.suggestedFrom).toBeNull();
+    await prisma.listenSession.create({ data: { userId: p.user.id, mood: 'anxious', startedAt: addDays(new Date(), -3) } });
+    await prisma.listenSession.create({ data: { userId: p.user.id, mood: 'tired', startedAt: addDays(new Date(), -1) } });
+    res = await api().get('/api/v1/music/moods').set(as(p));
+    expect(res.body.suggested).toBe('tired');
+    expect(res.body.suggestedFrom).toBe('last_pick');
   });
 
   it('safety first: with an unacknowledged emergency, the mix is empty and points to support', async () => {

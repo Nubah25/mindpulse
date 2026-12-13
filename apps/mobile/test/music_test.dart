@@ -60,7 +60,7 @@ h.FakeApi musicApi({String? supportEventId}) {
   final f = h.FakeApi();
   f.routes['GET /music/moods'] = (_) => {
         'moods': [for (final m in musicMoods) {'key': m, 'emoji': moodEmoji[m], 'instrumental': m == 'anxious' || m == 'tired'}],
-        'suggested': 'low', 'suggestedFrom': 'checkin', 'catalogue': 'bundled',
+        'suggested': 'low', 'suggestedFrom': 'last_pick', 'catalogue': 'bundled',
       };
   f.routes['GET /music/mix'] = (r) => {
         'mood': r.url.queryParameters['mood'], 'instrumental': false, 'source': 'fallback',
@@ -137,10 +137,17 @@ void main() {
     });
   });
 
-  testWidgets('For you: suggested mood from the check-in, play all starts a session, the mini-player follows the queue', (tester) async {
+  testWidgets('?mood=tired (a Weekly Progress next step) opens the wind-down mix instead of the last pick', (tester) async {
+    final api = musicApi();
+    await pumpMusic(tester, api, const MusicScreen(initialMood: 'tired'));
+    expect(find.text('Your last pick'), findsNothing);
+    expect(api.requests.any((r) => r.url.path.endsWith('/music/mix') && r.url.queryParameters['mood'] == 'tired'), isTrue);
+  });
+
+  testWidgets('For you: suggested mood from the last pick, play all starts a session, the mini-player follows the queue', (tester) async {
     final api = musicApi();
     final audio = await pumpMusic(tester, api, const MusicScreen());
-    expect(find.text('Based on today\'s check-in'), findsOneWidget);
+    expect(find.text('Your last pick'), findsOneWidget);
     expect(find.text('Song t1'), findsOneWidget);
     expect(api.requests.any((r) => r.url.path.endsWith('/music/mix') && r.url.queryParameters['mood'] == 'low'), isTrue);
 

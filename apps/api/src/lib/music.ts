@@ -33,13 +33,6 @@ export const MOOD_CONFIG: Record<MusicMood, MoodConfig> = {
 const VALENCE: Record<MusicMood, number> = { low: 0, anxious: 0, angry: 0, tired: 1, neutral: 2, happy: 3 };
 export const improved = (before: MusicMood, after: MusicMood) => VALENCE[after] > VALENCE[before];
 
-/** Today's daily check-in (1–5 face, hours slept) → a suggested mood. */
-export function moodFromCheckin(face: number | undefined, sleepHours?: number): MusicMood | null {
-  if (typeof face !== 'number') return null;
-  if (face <= 3 && typeof sleepHours === 'number' && sleepHours < 5) return 'tired';
-  return face <= 2 ? 'low' : face === 3 ? 'neutral' : 'happy';
-}
-
 /** The companion's reading of a message → a mood for the music card. */
 export function moodFromEmotions(emotions: readonly string[]): MusicMood {
   const has = (...e: string[]) => e.some((x) => emotions.includes(x));
