@@ -15,7 +15,7 @@ class AnalyticsWeek {
   AnalyticsWeek({
     required this.weekStart,
     required this.activeUsers,
-    required this.checkins,
+    required this.weeklyProgress,
   });
 
   DateTime weekStart;
@@ -23,24 +23,24 @@ class AnalyticsWeek {
   /// Null when fewer than 10 people are behind the number.
   int? activeUsers;
 
-  /// Null when fewer than 10 people are behind the number.
-  int? checkins;
+  /// Weekly Progress answers that week
+  int? weeklyProgress;
 
   @override
   bool operator ==(Object other) => identical(this, other) || other is AnalyticsWeek &&
     other.weekStart == weekStart &&
     other.activeUsers == activeUsers &&
-    other.checkins == checkins;
+    other.weeklyProgress == weeklyProgress;
 
   @override
   int get hashCode =>
     // ignore: unnecessary_parenthesis
     (weekStart.hashCode) +
     (activeUsers == null ? 0 : activeUsers!.hashCode) +
-    (checkins == null ? 0 : checkins!.hashCode);
+    (weeklyProgress == null ? 0 : weeklyProgress!.hashCode);
 
   @override
-  String toString() => 'AnalyticsWeek[weekStart=$weekStart, activeUsers=$activeUsers, checkins=$checkins]';
+  String toString() => 'AnalyticsWeek[weekStart=$weekStart, activeUsers=$activeUsers, weeklyProgress=$weeklyProgress]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -50,10 +50,10 @@ class AnalyticsWeek {
     } else {
       json[r'activeUsers'] = null;
     }
-    if (this.checkins != null) {
-      json[r'checkins'] = this.checkins;
+    if (this.weeklyProgress != null) {
+      json[r'weeklyProgress'] = this.weeklyProgress;
     } else {
-      json[r'checkins'] = null;
+      json[r'weeklyProgress'] = null;
     }
     return json;
   }
@@ -72,14 +72,14 @@ class AnalyticsWeek {
         assert(json.containsKey(r'weekStart'), 'Required key "AnalyticsWeek[weekStart]" is missing from JSON.');
         assert(json[r'weekStart'] != null, 'Required key "AnalyticsWeek[weekStart]" has a null value in JSON.');
         assert(json.containsKey(r'activeUsers'), 'Required key "AnalyticsWeek[activeUsers]" is missing from JSON.');
-        assert(json.containsKey(r'checkins'), 'Required key "AnalyticsWeek[checkins]" is missing from JSON.');
+        assert(json.containsKey(r'weeklyProgress'), 'Required key "AnalyticsWeek[weeklyProgress]" is missing from JSON.');
         return true;
       }());
 
       return AnalyticsWeek(
         weekStart: mapDateTime(json, r'weekStart', r'')!,
         activeUsers: mapValueOfType<int>(json, r'activeUsers'),
-        checkins: mapValueOfType<int>(json, r'checkins'),
+        weeklyProgress: mapValueOfType<int>(json, r'weeklyProgress'),
       );
     }
     return null;
@@ -129,7 +129,7 @@ class AnalyticsWeek {
   static const requiredKeys = <String>{
     'weekStart',
     'activeUsers',
-    'checkins',
+    'weeklyProgress',
   };
 }
 

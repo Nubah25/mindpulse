@@ -12,6 +12,8 @@ Name | Type | Description | Notes
 **type** | **String** |  | 
 **version** | **int** |  | 
 **isActive** | **bool** |  | 
+**scoringKey** | **String** | Locked scoring shared by wording versions (e.g. wp-v1); scores are only compared within one key | [optional] 
+**legacy** | **bool** | The old daily / weekly check-in sets, kept so past answers stay readable (not editable) | [optional] 
 **createdAt** | [**DateTime**](DateTime.md) |  | 
 **uses** | **int** | Submissions that used this version | 
 **questions** | [**List<AdminQuestion>**](AdminQuestion.md) |  | [default to const []]

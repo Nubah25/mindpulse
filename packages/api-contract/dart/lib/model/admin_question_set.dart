@@ -17,6 +17,8 @@ class AdminQuestionSet {
     required this.type,
     required this.version,
     required this.isActive,
+    this.scoringKey,
+    this.legacy,
     required this.createdAt,
     required this.uses,
     this.questions = const [],
@@ -29,6 +31,18 @@ class AdminQuestionSet {
   int version;
 
   bool isActive;
+
+  /// Locked scoring shared by wording versions (e.g. wp-v1); scores are only compared within one key
+  String? scoringKey;
+
+  /// The old daily / weekly check-in sets, kept so past answers stay readable (not editable)
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  bool? legacy;
 
   DateTime createdAt;
 
@@ -43,6 +57,8 @@ class AdminQuestionSet {
     other.type == type &&
     other.version == version &&
     other.isActive == isActive &&
+    other.scoringKey == scoringKey &&
+    other.legacy == legacy &&
     other.createdAt == createdAt &&
     other.uses == uses &&
     _deepEquality.equals(other.questions, questions);
@@ -54,12 +70,14 @@ class AdminQuestionSet {
     (type.hashCode) +
     (version.hashCode) +
     (isActive.hashCode) +
+    (scoringKey == null ? 0 : scoringKey!.hashCode) +
+    (legacy == null ? 0 : legacy!.hashCode) +
     (createdAt.hashCode) +
     (uses.hashCode) +
     (questions.hashCode);
 
   @override
-  String toString() => 'AdminQuestionSet[id=$id, type=$type, version=$version, isActive=$isActive, createdAt=$createdAt, uses=$uses, questions=$questions]';
+  String toString() => 'AdminQuestionSet[id=$id, type=$type, version=$version, isActive=$isActive, scoringKey=$scoringKey, legacy=$legacy, createdAt=$createdAt, uses=$uses, questions=$questions]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -67,6 +85,16 @@ class AdminQuestionSet {
       json[r'type'] = this.type;
       json[r'version'] = this.version;
       json[r'isActive'] = this.isActive;
+    if (this.scoringKey != null) {
+      json[r'scoringKey'] = this.scoringKey;
+    } else {
+      json[r'scoringKey'] = null;
+    }
+    if (this.legacy != null) {
+      json[r'legacy'] = this.legacy;
+    } else {
+      json[r'legacy'] = null;
+    }
       json[r'createdAt'] = this.createdAt.toUtc().toIso8601String();
       json[r'uses'] = this.uses;
       json[r'questions'] = this.questions;
@@ -106,6 +134,8 @@ class AdminQuestionSet {
         type: mapValueOfType<String>(json, r'type')!,
         version: mapValueOfType<int>(json, r'version')!,
         isActive: mapValueOfType<bool>(json, r'isActive')!,
+        scoringKey: mapValueOfType<String>(json, r'scoringKey'),
+        legacy: mapValueOfType<bool>(json, r'legacy'),
         createdAt: mapDateTime(json, r'createdAt', r'')!,
         uses: mapValueOfType<int>(json, r'uses')!,
         questions: AdminQuestion.listFromJson(json[r'questions']),

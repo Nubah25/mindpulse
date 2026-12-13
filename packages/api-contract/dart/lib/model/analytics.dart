@@ -17,7 +17,8 @@ class Analytics {
     required this.minGroupSize,
     required this.patients,
     required this.activeUsers,
-    required this.checkinCompletion,
+    required this.weeklyCompletion,
+    this.weeklyBands,
     required this.riskBands,
     this.games = const [],
     required this.chatbot,
@@ -35,8 +36,11 @@ class Analytics {
   /// Null when fewer than 10 people are behind the number.
   int? activeUsers;
 
-  /// Share (0–1) of possible daily check-ins that were done
-  num? checkinCompletion;
+  /// Share (0–1) of due Weekly Progress weeks that were answered
+  num? weeklyCompletion;
+
+  /// Each person's latest Weekly Progress band in the period (patterns, not a diagnosis)
+  RiskBandCounts? weeklyBands;
 
   RiskBandCounts? riskBands;
 
@@ -54,7 +58,8 @@ class Analytics {
     other.minGroupSize == minGroupSize &&
     other.patients == patients &&
     other.activeUsers == activeUsers &&
-    other.checkinCompletion == checkinCompletion &&
+    other.weeklyCompletion == weeklyCompletion &&
+    other.weeklyBands == weeklyBands &&
     other.riskBands == riskBands &&
     _deepEquality.equals(other.games, games) &&
     other.chatbot == chatbot &&
@@ -68,7 +73,8 @@ class Analytics {
     (minGroupSize.hashCode) +
     (patients == null ? 0 : patients!.hashCode) +
     (activeUsers == null ? 0 : activeUsers!.hashCode) +
-    (checkinCompletion == null ? 0 : checkinCompletion!.hashCode) +
+    (weeklyCompletion == null ? 0 : weeklyCompletion!.hashCode) +
+    (weeklyBands == null ? 0 : weeklyBands!.hashCode) +
     (riskBands == null ? 0 : riskBands!.hashCode) +
     (games.hashCode) +
     (chatbot == null ? 0 : chatbot!.hashCode) +
@@ -76,7 +82,7 @@ class Analytics {
     (weeks.hashCode);
 
   @override
-  String toString() => 'Analytics[period=$period, minGroupSize=$minGroupSize, patients=$patients, activeUsers=$activeUsers, checkinCompletion=$checkinCompletion, riskBands=$riskBands, games=$games, chatbot=$chatbot, music=$music, weeks=$weeks]';
+  String toString() => 'Analytics[period=$period, minGroupSize=$minGroupSize, patients=$patients, activeUsers=$activeUsers, weeklyCompletion=$weeklyCompletion, weeklyBands=$weeklyBands, riskBands=$riskBands, games=$games, chatbot=$chatbot, music=$music, weeks=$weeks]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -92,10 +98,15 @@ class Analytics {
     } else {
       json[r'activeUsers'] = null;
     }
-    if (this.checkinCompletion != null) {
-      json[r'checkinCompletion'] = this.checkinCompletion;
+    if (this.weeklyCompletion != null) {
+      json[r'weeklyCompletion'] = this.weeklyCompletion;
     } else {
-      json[r'checkinCompletion'] = null;
+      json[r'weeklyCompletion'] = null;
+    }
+    if (this.weeklyBands != null) {
+      json[r'weeklyBands'] = this.weeklyBands;
+    } else {
+      json[r'weeklyBands'] = null;
     }
     if (this.riskBands != null) {
       json[r'riskBands'] = this.riskBands;
@@ -134,7 +145,7 @@ class Analytics {
         assert(json[r'minGroupSize'] != null, 'Required key "Analytics[minGroupSize]" has a null value in JSON.');
         assert(json.containsKey(r'patients'), 'Required key "Analytics[patients]" is missing from JSON.');
         assert(json.containsKey(r'activeUsers'), 'Required key "Analytics[activeUsers]" is missing from JSON.');
-        assert(json.containsKey(r'checkinCompletion'), 'Required key "Analytics[checkinCompletion]" is missing from JSON.');
+        assert(json.containsKey(r'weeklyCompletion'), 'Required key "Analytics[weeklyCompletion]" is missing from JSON.');
         assert(json.containsKey(r'riskBands'), 'Required key "Analytics[riskBands]" is missing from JSON.');
         assert(json.containsKey(r'games'), 'Required key "Analytics[games]" is missing from JSON.');
         assert(json[r'games'] != null, 'Required key "Analytics[games]" has a null value in JSON.');
@@ -149,9 +160,10 @@ class Analytics {
         minGroupSize: mapValueOfType<int>(json, r'minGroupSize')!,
         patients: mapValueOfType<int>(json, r'patients'),
         activeUsers: mapValueOfType<int>(json, r'activeUsers'),
-        checkinCompletion: json[r'checkinCompletion'] == null
+        weeklyCompletion: json[r'weeklyCompletion'] == null
             ? null
-            : num.parse('${json[r'checkinCompletion']}'),
+            : num.parse('${json[r'weeklyCompletion']}'),
+        weeklyBands: RiskBandCounts.fromJson(json[r'weeklyBands']),
         riskBands: RiskBandCounts.fromJson(json[r'riskBands']),
         games: GameUsage.listFromJson(json[r'games']),
         chatbot: ChatbotVolume.fromJson(json[r'chatbot']),
@@ -208,7 +220,7 @@ class Analytics {
     'minGroupSize',
     'patients',
     'activeUsers',
-    'checkinCompletion',
+    'weeklyCompletion',
     'riskBands',
     'games',
     'chatbot',
