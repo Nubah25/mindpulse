@@ -1,43 +1,47 @@
-"""Feature vector for the ML risk model (v2).
+"""Feature vector for the ML risk model (v3 — no daily check-in data).
 
 This MUST stay in step with `apps/api/src/risk/ml.ts`: the API scores with the exported
-coefficients in-process, and `fixtures.json` (written by `train.py`) is checked by a vitest
+coefficients in-process, and `ml-fixtures.json` (written by `train.py`) is checked by a vitest
 test so the two implementations can't drift apart silently.
 
-A day is described by the same six "strain" components as rules-v1 (higher = more strain):
-routine, mood, journal, voice, games, sleep. For each component the model sees
-  z_<c>   - today against the person's own previous 14 days (same z as rules-v1)
+The daily check-in was removed (Weekly Progress replaced it), so a day is described by the
+five "strain" components that remain (higher = more strain), the same as rules-v2:
+  journal    - journal tone (sentiment, absolutist words, first-person focus)
+  voice      - voice-note features (flat pitch, slow speech, long pauses)
+  games      - game metrics (not finishing, negative bias, slow or uneven play)
+  chat       - share of that day's chat messages the safety classifier marked concern/crisis
+  late_night - activity between 01:00 and 04:00 (journal, games, chat), 0–3
+For each component the model sees
+  z_<c>   - today against the person's own previous 14 days (same z as rules-v2)
   lvl_<c> - today against a fixed reference (absolute level; this is what catches slow drift)
   has_<c> - whether there was data today
-plus a 7-day average level for routine and mood, and a missed-check-in flag.
+plus a 7-day average level for journal and games.
 """
 from __future__ import annotations
 
 from typing import Mapping, Optional, Sequence
 
-COMPONENTS = ("routine", "mood", "journal", "voice", "games", "sleep")
+COMPONENTS = ("journal", "voice", "games", "chat", "late_night")
 
 # Same numbers as REFERENCE in apps/api/src/risk/rules.ts
 REFERENCE = {
-    "routine": (35.0, 20.0),
-    "mood": (1.5, 1.0),
     "journal": (0.0, 0.6),
     "voice": (0.0, 0.5),
     "games": (0.3, 0.25),
-    "sleep": (1.0, 1.5),
+    "chat": (0.05, 0.25),
+    "late_night": (0.2, 0.8),
 }
 MIN_BASELINE_DAYS = 4
 SD_FLOOR_FRACTION = 0.5
 Z_CAP = 3.0
 DRIFT_DAYS = 7
-DRIFT_COMPONENTS = ("routine", "mood")
+DRIFT_COMPONENTS = ("journal", "games")
 
 FEATURE_NAMES = (
     [f"z_{c}" for c in COMPONENTS]
     + [f"lvl_{c}" for c in COMPONENTS]
     + [f"has_{c}" for c in COMPONENTS]
     + [f"lvl7_{c}" for c in DRIFT_COMPONENTS]
-    + ["missed_checkin"]
 )
 
 Day = Mapping[str, float]
@@ -66,10 +70,9 @@ def level(c: str, value: float) -> float:
     return _clamp((value - neutral) / scale, -Z_CAP, Z_CAP)
 
 
-def featurize(today: Day, history: Sequence[Day], missed_checkin: bool) -> Optional[list[float]]:
+def featurize(today: Day, history: Sequence[Day]) -> Optional[list[float]]:
     """history: up to 14 previous days, oldest first. Returns None when today has no data at all."""
-    present = [c for c in COMPONENTS if today.get(c) is not None]
-    if not present and not missed_checkin:
+    if not any(today.get(c) is not None for c in COMPONENTS):
         return None
     z, lvl, has = [], [], []
     for c in COMPONENTS:
@@ -86,5 +89,4 @@ def featurize(today: Day, history: Sequence[Day], missed_checkin: bool) -> Optio
     for c in DRIFT_COMPONENTS:
         vals = [level(c, d[c]) for d in window if d.get(c) is not None]
         drift.append(sum(vals) / len(vals) if vals else 0.0)
-    missed = 1.0 if missed_checkin and today.get("routine") is None else 0.0
-    return [round(x, 6) for x in z + lvl + has + drift] + [missed]
+    return [round(x, 6) for x in z + lvl + has + drift]

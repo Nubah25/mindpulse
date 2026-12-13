@@ -112,7 +112,7 @@ jobs:
           curl -sf localhost:5173/api/v1/realtime | grep -q '"enabled":true'
           curl -sf -X POST localhost:5173/api/v1/auth/login -H 'content-type: application/json' \
             -d '{"email":"nadia@demo.mindpulse.dev","password":"MindPulse!2026"}' | grep -q accessToken
-          curl -sf localhost:8000/health | grep -q '"model":"ml-v2'
+          curl -sf localhost:8000/health | grep -q '"model":"ml-v3'
       - if: failure()
         run: docker compose -f infra/docker-compose.yml logs --tail 100
   # Spec §11 accessibility: every web page, light and dark, against WCAG 2.2 AA with axe.

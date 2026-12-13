@@ -1,0 +1,139 @@
+{
+  "name": "risk-ml",
+  "version": "ml-v3.0",
+  "algorithm": "logistic_regression",
+  "trainedAt": "2026-12-13T14:27:04+00:00",
+  "bands": {
+    "moderateFrom": 0.5,
+    "highFrom": 0.8
+  },
+  "label": "next Weekly Progress (within 7 days) total >= 5 (moderate band or higher)",
+  "change": "Daily check-in removed (replaced by Weekly Progress): the routine, mood and missed-check-in inputs and the sleep-hours part of the sleep signal are gone. Added chat (share of messages the safety classifier marked concern/crisis); sleep became late-night activity. Rules re-weighted (rules-v2); label is now the next Weekly Progress total >= 5.",
+  "featureNames": [
+    "z_journal",
+    "z_voice",
+    "z_games",
+    "z_chat",
+    "z_late_night",
+    "lvl_journal",
+    "lvl_voice",
+    "lvl_games",
+    "lvl_chat",
+    "lvl_late_night",
+    "has_journal",
+    "has_voice",
+    "has_games",
+    "has_chat",
+    "has_late_night",
+    "lvl7_journal",
+    "lvl7_games"
+  ],
+  "mean": [
+    0.055077,
+    0.002319,
+    0.035043,
+    0.057168,
+    -0.00401,
+    0.108291,
+    0.004971,
+    0.026469,
+    0.124273,
+    -0.17072,
+    0.368777,
+    0.156599,
+    0.659646,
+    0.414821,
+    1.0,
+    0.24849,
+    0.035894
+  ],
+  "scale": [
+    0.702068,
+    0.23533,
+    0.872045,
+    0.645076,
+    0.610433,
+    0.667971,
+    0.182882,
+    0.732914,
+    0.556845,
+    0.309872,
+    0.482473,
+    0.363422,
+    0.473828,
+    0.492691,
+    1.0,
+    0.908868,
+    0.609582
+  ],
+  "coef": [
+    -0.223531,
+    -0.072905,
+    -0.462789,
+    -0.19888,
+    -0.224839,
+    0.353864,
+    0.164835,
+    0.540948,
+    0.337527,
+    0.236795,
+    -0.011855,
+    0.017333,
+    0.042921,
+    -0.060481,
+    0.0,
+    0.886983,
+    0.325363
+  ],
+  "intercept": 1.16735,
+  "metrics": {
+    "data": "synthetic cohort, same generative story as the demo seed (no daily check-ins)",
+    "people": 400,
+    "trainRows": 16571,
+    "testRows": 5490,
+    "testPeople": 100,
+    "prevalence": 0.6887,
+    "logisticRegression": {
+      "auc": 0.8208,
+      "brier": 0.1535,
+      "accuracy": 0.775,
+      "precisionHigh": 0.9103,
+      "recallHigh": 0.5428
+    },
+    "gradientBoosting": {
+      "auc": 0.823,
+      "brier": 0.1526,
+      "accuracy": 0.7811,
+      "precisionHigh": 0.9199,
+      "recallHigh": 0.5715
+    },
+    "rulesAuc": 0.5642,
+    "rulesVersion": "rules-v2",
+    "topFeatures": [
+      {
+        "feature": "lvl7_journal",
+        "weight": 0.887
+      },
+      {
+        "feature": "lvl_games",
+        "weight": 0.541
+      },
+      {
+        "feature": "z_games",
+        "weight": -0.463
+      },
+      {
+        "feature": "lvl_journal",
+        "weight": 0.354
+      },
+      {
+        "feature": "lvl_chat",
+        "weight": 0.338
+      },
+      {
+        "feature": "lvl7_games",
+        "weight": 0.325
+      }
+    ]
+  }
+}
