@@ -2,20 +2,19 @@
  * Reminder jobs (spec §10), run every 15 minutes by the long-running server:
  *   - medicine: push each dose when it's due (with Taken / Skipped actions in the app); a dose not
  *     answered within 2 hours becomes `missed`
- *   - daily check-in: a gentle nudge at 20:00 local if today's check-in isn't done
- *   - weekly / monthly: "your check is ready" at 10:00 local on the day it becomes due, then once a
- *     week while it's still open — never daily nagging
+ *   - Weekly Progress: one reminder at the person's chosen day and time once it's due, then at most one
+ *     gentle nudge 24 h later (outside 22:00–08:00) — never more than two per week, never stacking
+ *   - monthly: "your check is ready" at 10:00 local on the day it becomes due, then once a week while open
  * Each function is plain and takes `now`, so tests drive the clock.
  */
 import { prisma } from '../lib/prisma';
 import { dateOnly, localParts } from '../lib/time';
 import { notifyUser } from '../lib/push';
 import { ensureReminders, MISSED_AFTER_MS } from '../routes/medicine';
-import { MONTHLY_INTERVAL_DAYS } from '../routes/assessments';
+import { monthlyDueAt } from '../routes/assessments';
+import { dueSince, reminderAction } from '../lib/weeklyProgress';
 
 const DAY = 86_400_000;
-const WEEK = 7 * DAY;
-export const CHECKIN_NUDGE_HOUR = 20;
 export const DUE_NUDGE_HOUR = 10;
 const WINDOW_MIN = 15; // the cron interval: each local quarter-hour is handled exactly once
 
@@ -27,7 +26,10 @@ const inWindow = (tz: string, now: Date, hour: number) => {
 async function patients() {
   return prisma.patientProfile.findMany({
     where: { onboardedAt: { not: null }, user: { status: 'active', deletedAt: null, role: 'patient' } },
-    select: { userId: true, timezone: true, onboardedAt: true },
+    select: {
+      userId: true, timezone: true, onboardedAt: true, phq9DueEarlyAt: true,
+      weeklyReminderDay: true, weeklyReminderTime: true, weeklyPushEnabled: true, lastReminderSentAt: true, nudgeSentAt: true,
+    },
   });
 }
 
@@ -67,16 +69,38 @@ export async function runMedicineReminders(now = new Date()) {
   return sent;
 }
 
-/** 20:00 local: a nudge for anyone who hasn't done today's check-in. */
-export async function runCheckinNudges(now = new Date()) {
+export const WP_REMINDER = { title: 'Your Weekly Progress', body: '5 quick questions about your week — under a minute.' };
+export const WP_NUDGE = { title: 'Your Weekly Progress', body: "Whenever you're ready — your Weekly Progress is waiting." };
+
+/**
+ * Weekly Progress reminders. Idempotent: each send is claimed with a conditional update first
+ * (last_reminder_sent_at / nudge_sent_at for this cycle), so overlapping runs never send twice.
+ */
+export async function runWeeklyProgressReminders(now = new Date()) {
   let sent = 0;
   for (const p of await patients()) {
+    if (!p.weeklyPushEnabled) continue; // the in-app card still shows
     const tz = p.timezone || 'Asia/Dhaka';
-    if (!inWindow(tz, now, CHECKIN_NUDGE_HOUR)) continue;
-    const today = localParts(tz, now).date;
-    const last = await prisma.checkin.findFirst({ where: { userId: p.userId, kind: 'daily' }, orderBy: { submittedAt: 'desc' }, select: { submittedAt: true } });
-    if (last && localParts(tz, last.submittedAt).date === today) continue;
-    await notifyUser(p.userId, { title: 'A minute for yourself?', body: 'Your daily check-in takes about a minute.', data: { type: 'checkin', kind: 'daily' } });
+    const last = await prisma.checkin.findFirst({
+      where: { userId: p.userId, kind: 'weekly_progress', legacy: false }, orderBy: { submittedAt: 'desc' }, select: { submittedAt: true },
+    });
+    const due = dueSince(last?.submittedAt ?? null, p.onboardedAt!);
+    const action = reminderAction({
+      now, due, tz, day: p.weeklyReminderDay, time: p.weeklyReminderTime, lastReminderSentAt: p.lastReminderSentAt, nudgeSentAt: p.nudgeSentAt,
+    });
+    if (!action) continue;
+    const claimed = action === 'reminder'
+      ? await prisma.patientProfile.updateMany({
+          where: { userId: p.userId, OR: [{ lastReminderSentAt: null }, { lastReminderSentAt: { lt: due } }] },
+          data: { lastReminderSentAt: now },
+        })
+      : await prisma.patientProfile.updateMany({
+          where: { userId: p.userId, lastReminderSentAt: { gte: due }, OR: [{ nudgeSentAt: null }, { nudgeSentAt: { lt: due } }] },
+          data: { nudgeSentAt: now },
+        });
+    if (claimed.count !== 1) continue;
+    // Tapping opens straight to question 1.
+    await notifyUser(p.userId, { ...(action === 'reminder' ? WP_REMINDER : WP_NUDGE), data: { type: 'weekly_progress', action } });
     sent++;
   }
   return sent;
@@ -88,24 +112,16 @@ export function dueToday(dueDate: string, today: string) {
   return days >= 0 && days % 7 === 0;
 }
 
-/** 10:00 local: weekly and monthly checks on the day they become due (then weekly while still open). */
+/** 10:00 local: the monthly check on the day it becomes due (then weekly while still open). */
 export async function runDueNudges(now = new Date()) {
   let sent = 0;
   for (const p of await patients()) {
     const tz = p.timezone || 'Asia/Dhaka';
     if (!inWindow(tz, now, DUE_NUDGE_HOUR)) continue;
     const today = localParts(tz, now).date;
-    const [weekly, monthly] = await Promise.all([
-      prisma.checkin.findFirst({ where: { userId: p.userId, kind: 'weekly' }, orderBy: { submittedAt: 'desc' }, select: { submittedAt: true } }),
-      prisma.assessment.findFirst({ where: { userId: p.userId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }),
-    ]);
-    // Same due rules as GET /checkins/next (weekly, 12 h grace) and GET /assessments/due (30 days).
-    const weeklyDue = weekly ? new Date(weekly.submittedAt.getTime() + WEEK - 12 * 3_600_000) : new Date(p.onboardedAt!.getTime() + WEEK);
-    if (dueToday(localParts(tz, weeklyDue).date, today)) {
-      await notifyUser(p.userId, { title: 'Your weekly check-in is ready', body: 'Five short questions about the past week.', data: { type: 'checkin', kind: 'weekly' } });
-      sent++;
-    }
-    const monthlyDue = new Date((monthly?.createdAt ?? p.onboardedAt!).getTime() + MONTHLY_INTERVAL_DAYS * DAY);
+    const monthly = await prisma.assessment.findFirst({ where: { userId: p.userId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
+    // Same due rule as GET /assessments/due (30 days, or earlier after a worrying Weekly Progress).
+    const monthlyDue = monthlyDueAt(monthly?.createdAt ?? p.onboardedAt!, p.phq9DueEarlyAt);
     if (dueToday(localParts(tz, monthlyDue).date, today)) {
       await notifyUser(p.userId, { title: 'Your monthly check is ready', body: 'About 3 minutes · 16 questions.', data: { type: 'monthly' } });
       sent++;

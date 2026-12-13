@@ -3,8 +3,8 @@ import crypto from 'crypto';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../src/lib/prisma';
 import { notifyUser, sentPushes, setPushFetch } from '../../src/lib/push';
-import { dueToday, runCheckinNudges, runDueNudges, runMedicineReminders } from '../../src/jobs/reminders';
-import { localParts } from '../../src/lib/time';
+import { dueToday, runDueNudges, runMedicineReminders, runWeeklyProgressReminders } from '../../src/jobs/reminders';
+import { addDays, localParts, weekdayOf } from '../../src/lib/time';
 import { QUESTION_SETS } from '../../prisma/seed-data';
 import { api, registerPatient, resetDb } from '../helpers';
 
@@ -16,7 +16,7 @@ const pushesFor = (userId: string) => sentPushes.filter((p) => p.userId === user
 
 beforeAll(async () => {
   await resetDb();
-  for (const s of QUESTION_SETS.filter((q) => q.type === 'daily')) {
+  for (const s of QUESTION_SETS.filter((q) => q.type === 'weekly_progress')) {
     await prisma.questionSet.create({
       data: { type: s.type, version: 1, isActive: true, questions: { create: s.questions.map((q, i) => ({ order: i + 1, key: q.key, text: q.text, answerType: q.answerType, options: (q.options ?? undefined) as Prisma.InputJsonValue | undefined })) } },
     });
@@ -58,28 +58,76 @@ describe('medicine reminders job', () => {
   });
 });
 
-describe('check-in and due nudges', () => {
-  it('20:00 local nudge only for people who have not checked in today', async () => {
-    const a = await patient();
-    const b = await patient();
+describe('Weekly Progress reminders and the monthly notice', () => {
+  it('no daily check-in reminder fires for anyone any more', async () => {
+    const a = await patient(1); // onboarded yesterday: not due for Weekly Progress yet
     const today = localParts('Asia/Dhaka').date;
-    const set = await prisma.questionSet.findFirstOrThrow({ where: { type: 'daily', isActive: true } });
-    await prisma.checkin.create({ data: { userId: b.user.id, setId: set.id, kind: 'daily', source: 'web', submittedAt: dhaka(today, '09:00'), totalScore: 70 } });
-
-    expect(await runCheckinNudges(dhaka(today, '19:50'))).toBe(0); // not the window
-    await runCheckinNudges(dhaka(today, '20:05'));
-    expect(pushesFor(a.user.id).map((x) => x.msg.data?.kind)).toEqual(['daily']);
-    expect(pushesFor(b.user.id)).toHaveLength(0);
+    for (const t of ['10:03', '20:05', '20:20']) {
+      await runWeeklyProgressReminders(dhaka(today, t));
+      await runDueNudges(dhaka(today, t));
+    }
+    expect(pushesFor(a.user.id)).toEqual([]);
+    expect(sentPushes.filter((x) => x.msg.data?.kind === 'daily')).toEqual([]);
   });
 
-  it('weekly check is announced on the day it becomes due (10:00 local), not every day', async () => {
-    const p = await patient(7); // onboarded exactly a week ago → weekly due today
+  it('one reminder at the chosen day and time, one nudge 24 h later, never more — and none if push is off or it is done', async () => {
+    const today = localParts('Asia/Dhaka').date;
+    const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const p = await patient(10); // due since 3 days ago
+    await prisma.patientProfile.update({ where: { userId: p.user.id }, data: { weeklyReminderDay: weekdayOf(yesterday), weeklyReminderTime: '20:00' } });
+
+    await runWeeklyProgressReminders(dhaka(yesterday, '19:50'));
+    expect(pushesFor(p.user.id)).toHaveLength(0); // not yet
+    await runWeeklyProgressReminders(dhaka(yesterday, '20:05'));
+    await runWeeklyProgressReminders(dhaka(yesterday, '20:20')); // a second run never sends again
+    expect(pushesFor(p.user.id).map((x) => [x.msg.title, x.msg.body, x.msg.data?.type])).toEqual([
+      ['Your Weekly Progress', '5 quick questions about your week — under a minute.', 'weekly_progress'],
+    ]);
+    await runWeeklyProgressReminders(dhaka(today, '19:00')); // under 24 h
+    expect(pushesFor(p.user.id)).toHaveLength(1);
+    await runWeeklyProgressReminders(dhaka(today, '20:10'));
+    await runWeeklyProgressReminders(dhaka(today, '21:00'));
+    expect(pushesFor(p.user.id).map((x) => x.msg.body)).toEqual([
+      '5 quick questions about your week — under a minute.',
+      "Whenever you're ready — your Weekly Progress is waiting.",
+    ]);
+    // Two a week at most: nothing more while it's still open.
+    await runWeeklyProgressReminders(addDays(dhaka(today, '20:10'), 2));
+    expect(pushesFor(p.user.id)).toHaveLength(2);
+
+    // Push turned off: nothing (the in-app card still shows).
+    const off = await patient(10);
+    await prisma.patientProfile.update({ where: { userId: off.user.id }, data: { weeklyReminderDay: weekdayOf(yesterday), weeklyPushEnabled: false } });
+    await runWeeklyProgressReminders(dhaka(yesterday, '20:05'));
+    expect(pushesFor(off.user.id)).toHaveLength(0);
+
+    // Done this week: not due, so no reminder.
+    const done = await patient(10);
+    await prisma.patientProfile.update({ where: { userId: done.user.id }, data: { weeklyReminderDay: weekdayOf(yesterday) } });
+    const wp = await prisma.questionSet.findFirstOrThrow({ where: { type: 'weekly_progress' } });
+    await prisma.checkin.create({ data: { userId: done.user.id, setId: wp.id, kind: 'weekly_progress', source: 'web', submittedAt: dhaka(yesterday, '09:00'), totalScore: 3, band: 'low', scoringKey: 'wp-v1' } });
+    await runWeeklyProgressReminders(dhaka(yesterday, '20:05'));
+    expect(pushesFor(done.user.id)).toHaveLength(0);
+  });
+
+  it('the nudge waits out quiet hours (22:00–08:00)', async () => {
+    const today = localParts('Asia/Dhaka').date;
+    const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const p = await patient(10);
+    await prisma.patientProfile.update({ where: { userId: p.user.id }, data: { weeklyReminderDay: weekdayOf(yesterday), weeklyReminderTime: '22:30' } });
+    await runWeeklyProgressReminders(dhaka(yesterday, '22:35'));
+    expect(pushesFor(p.user.id)).toHaveLength(1);
+    await runWeeklyProgressReminders(dhaka(today, '22:40')); // 24 h later, but quiet hours
+    expect(pushesFor(p.user.id)).toHaveLength(1);
+    await runWeeklyProgressReminders(addDays(dhaka(today, '08:05'), 1)); // next morning
+    expect(pushesFor(p.user.id)).toHaveLength(2);
+  });
+
+  it('the monthly check is still announced on the day it becomes due (10:00 local)', async () => {
+    const p = await patient(30);
     const today = localParts('Asia/Dhaka').date;
     await runDueNudges(dhaka(today, '10:03'));
-    expect(pushesFor(p.user.id).map((x) => x.msg.title)).toContain('Your weekly check-in is ready');
-    const q = await patient(9); // due two days ago → quiet today
-    await runDueNudges(dhaka(today, '10:03'));
-    expect(pushesFor(q.user.id)).toHaveLength(0);
+    expect(pushesFor(p.user.id).map((x) => x.msg.title)).toEqual(['Your monthly check is ready']);
   });
 
   it('dueToday: the due date, then every 7 days while still open', () => {

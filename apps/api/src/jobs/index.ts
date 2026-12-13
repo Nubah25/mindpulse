@@ -7,7 +7,7 @@ import { prisma } from '../lib/prisma';
 import { addDays, dateOnly, localParts, ymd } from '../lib/time';
 import { computeDailyRisk } from '../risk/engine';
 import { ensureBundledModelReport, evaluateModel } from '../lib/modelReports';
-import { runCheckinNudges, runDueNudges, runMedicineReminders } from './reminders';
+import { runDueNudges, runMedicineReminders, runWeeklyProgressReminders } from './reminders';
 
 /** Nightly risk index at 02:30 in each user's own time zone, for the day that just ended. */
 export async function runNightlyRisk(now = new Date()) {
@@ -36,11 +36,11 @@ export function startJobs() {
       .then((n) => n && console.log(`[jobs] nightly risk computed for ${n} user(s)`))
       .catch((e) => console.error('[jobs] nightly risk', e));
   });
-  // Every 15 minutes (spec §10): medicine doses, the 20:00 check-in nudge, 10:00 weekly/monthly notices.
+  // Every 15 minutes (spec §10): medicine doses, Weekly Progress reminders, the 10:00 monthly notice.
   cron.schedule('*/15 * * * *', () => {
     const now = new Date();
-    Promise.all([runMedicineReminders(now), runCheckinNudges(now), runDueNudges(now)])
-      .then(([m, c, d]) => m + c + d && console.log(`[jobs] reminders: ${m} medicine, ${c} check-in, ${d} due`))
+    Promise.all([runMedicineReminders(now), runWeeklyProgressReminders(now), runDueNudges(now)])
+      .then(([m, w, d]) => m + w + d && console.log(`[jobs] reminders: ${m} medicine, ${w} weekly progress, ${d} monthly`))
       .catch((e) => console.error('[jobs] reminders', e));
   });
   // Weekly (spec §10): re-evaluate the risk model against real weekly scores → model_reports.
