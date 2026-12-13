@@ -23,6 +23,10 @@ import { audit } from '../lib/audit';
 import { decrypt, sha256 } from '../lib/crypto';
 import { addDays, ymd } from '../lib/time';
 import { ensureBundledModelReport, evaluateModel } from '../lib/modelReports';
+import { bundledModel } from '../risk/ml';
+import { MODEL_VERSION as RULES_VERSION } from '../risk/rules';
+
+const scoreMlEnabled = () => !!bundledModel && process.env.RISK_MODEL !== 'rules' && process.env.RISK_MODEL !== 'rules-v1';
 import { musicAnalytics } from './music';
 
 export const insightsRouter = Router();
@@ -211,7 +215,9 @@ insightsRouter.get(
       prisma.dailyRiskIndex.groupBy({ by: ['modelVersion'], _count: true, where: { date: { gte: addDays(new Date(), -30) } } }),
     ]);
     res.json({
-      active: process.env.RISK_MODEL === 'rules-v1' ? 'rules-v1' : (rows.find((r) => r.modelName === 'risk-ml-v2')?.version ?? 'rules-v1'),
+      // The ML model in use, or the transparent rules when it's switched off (RISK_MODEL=rules) or unavailable.
+      active: scoreMlEnabled() ? bundledModel!.version : RULES_VERSION,
+      rules: RULES_VERSION,
       usage: usage.map((u) => ({ modelVersion: u.modelVersion, days: u._count })),
       reports: rows.map(reportDto),
     });

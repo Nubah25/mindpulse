@@ -1,5 +1,10 @@
 /**
- * Daily risk index v1 — transparent rules (spec §7.7). Pure functions only.
+ * Daily risk index v2 — transparent rules (spec §7.7). Pure functions only.
+ *
+ * v2 (December 2026): the daily check-in was removed (Weekly Progress replaced it), so the routine and
+ * mood components and the "missed check-in" signal are gone. The index runs on the signals that remain:
+ * journal tone, voice, games, chat (the share of messages the safety classifier marked concern/crisis)
+ * and late-night activity — re-weighted to sum to 1.
  *
  * Each component is a daily "strain" value where HIGHER = more strain. Today's
  * value is turned into a z-score against the person's own previous 14 days
@@ -11,25 +16,23 @@
  */
 import { riskBand, type RiskBand } from '../scoring';
 
-export const WEIGHTS = { routine: 0.25, mood: 0.2, journal: 0.2, voice: 0.1, games: 0.15, sleep: 0.1 } as const;
+export const WEIGHTS = { journal: 0.3, voice: 0.15, games: 0.25, chat: 0.15, late_night: 0.15 } as const;
 export type Component = keyof typeof WEIGHTS;
 export type DayFeatures = Partial<Record<Component, number>>;
 
 /** Used when there are fewer than MIN_BASELINE_DAYS of history for a component. */
 export const REFERENCE: Record<Component, { neutral: number; scale: number }> = {
-  routine: { neutral: 35, scale: 20 }, // 100 − routine score
-  mood: { neutral: 1.5, scale: 1 }, // 5 − mood (0..4)
   journal: { neutral: 0, scale: 0.6 },
   voice: { neutral: 0, scale: 0.5 },
   games: { neutral: 0.3, scale: 0.25 },
-  sleep: { neutral: 1, scale: 1.5 }, // hours off usual + late-night activity
+  chat: { neutral: 0.05, scale: 0.25 }, // share of the day's messages marked concern/crisis
+  late_night: { neutral: 0.2, scale: 0.8 }, // activities between 01:00 and 04:00, 0–3
 };
 
 export const MIN_BASELINE_DAYS = 4;
 const SD_FLOOR_FRACTION = 0.5; // of the reference scale, so a very regular fortnight doesn't make small changes look extreme
 const Z_CAP = 3;
-export const MISSED_CHECKIN_Z = 0.3; // a missed check-in is a signal, never a penalty
-export const MODEL_VERSION = 'rules-v1';
+export const MODEL_VERSION = 'rules-v2';
 
 const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 const sd = (xs: number[]) => {
@@ -51,13 +54,11 @@ export interface RiskResult {
   score: number;
   band: RiskBand;
   combinedZ: number;
-  components: Partial<Record<Component, { value: number; z: number; weight: number; basis: 'personal' | 'reference' }>> & {
-    missedCheckin?: boolean;
-  };
+  components: Partial<Record<Component, { value: number; z: number; weight: number; basis: 'personal' | 'reference' }>>;
 }
 
 /** Returns null when there is no data at all for the day. */
-export function computeRisk(today: DayFeatures, history: DayFeatures[], opts: { missedCheckin: boolean }): RiskResult | null {
+export function computeRisk(today: DayFeatures, history: DayFeatures[]): RiskResult | null {
   const components: RiskResult['components'] = {};
   let wSum = 0;
   let zSum = 0;
@@ -69,12 +70,6 @@ export function computeRisk(today: DayFeatures, history: DayFeatures[], opts: { 
     components[c] = { value: round(v), z: round(z), weight: WEIGHTS[c], basis };
     wSum += WEIGHTS[c];
     zSum += WEIGHTS[c] * z;
-  }
-  if (opts.missedCheckin && !components.routine) {
-    // A missed check-in stands in for the routine component as a mild signal (spec: signal, never a penalty).
-    components.missedCheckin = true;
-    wSum += WEIGHTS.routine;
-    zSum += WEIGHTS.routine * MISSED_CHECKIN_Z;
   }
   if (wSum === 0) return null;
   const combinedZ = zSum / wSum;

@@ -24,6 +24,7 @@ import { createSupportEvent, pushSupportBackup, type SupportEventDto } from '../
 import { localParts } from '../lib/time';
 import { isLateNight } from '../scoring';
 import { emergencyPayload } from './support';
+import { recomputeTodaySafe } from '../risk/engine';
 import { moodFromEmotions, moodFromText, wantsMusic } from '../lib/music';
 
 export const chatRouter = Router();
@@ -237,6 +238,8 @@ chatRouter.post(
         .then((memory) => (memory?.memories.length ? rememberFacts(userId, memory.memories) : undefined))
         .catch((e) => console.warn('memory save failed', (e as Error).message)),
     );
+    // Chat is a risk-index signal (the classifier's verdict only, never the text): refresh today's index.
+    waitUntil(writes.then(() => recomputeTodaySafe(userId)).catch(() => undefined));
 
     // A music card (a mood mix the app can play) — only when they asked for music or said yes to the
     // companion's offer, and never on a risky turn.

@@ -1,16 +1,16 @@
 /**
- * Daily risk index v2: a logistic-regression model trained with scikit-learn on a synthetic
- * cohort (apps/ai/app/train.py) and exported as plain coefficients in model-v2.json, so it runs
+ * Daily risk index, ML part: a logistic-regression model trained with scikit-learn on a synthetic
+ * cohort (apps/ai/app/train.py) and exported as plain coefficients in risk-model.json, so it runs
  * in-process on any host. The feature vector MUST match apps/ai/app/features.py; a parity test
  * (test/unit/ml.test.ts) checks this against fixtures the Python trainer writes.
  *
- * It predicts the chance that the person's next weekly check-in comes back moderate or worse.
- * It adds what rules-v1 can't see — absolute levels and a 7-day drift — and the engine uses it
- * only to RAISE a day's band, never to lower what the transparent rules gave.
+ * v3 has no daily check-in inputs. It predicts the chance that the person's next Weekly Progress comes
+ * back moderate or higher. It adds what the rules can't see — absolute levels and a 7-day drift — and
+ * the engine uses it only to RAISE a day's band, never to lower what the transparent rules gave.
  */
 import { componentZ, REFERENCE, WEIGHTS, type Component, type DayFeatures } from './rules';
 import { riskBand, type RiskBand } from '../scoring';
-import modelJson from './model-v2.json';
+import modelJson from './risk-model.json';
 
 export interface MlModel {
   name: string;
@@ -18,6 +18,8 @@ export interface MlModel {
   algorithm: string;
   trainedAt: string;
   label: string;
+  /** What changed in this version, and why (shown in model reports). */
+  change?: string;
   featureNames: string[];
   mean: number[];
   scale: number[];
@@ -27,7 +29,7 @@ export interface MlModel {
 }
 
 const COMPONENTS = Object.keys(WEIGHTS) as Component[];
-const DRIFT_COMPONENTS: Component[] = ['routine', 'mood'];
+const DRIFT_COMPONENTS: Component[] = ['journal', 'games'];
 const DRIFT_DAYS = 7;
 const Z_CAP = 3;
 const MIN_AUC = 0.7; // never switch on a model that didn't clear this on held-out people
@@ -37,7 +39,6 @@ export const FEATURE_NAMES = [
   ...COMPONENTS.map((c) => `lvl_${c}`),
   ...COMPONENTS.map((c) => `has_${c}`),
   ...DRIFT_COMPONENTS.map((c) => `lvl7_${c}`),
-  'missed_checkin',
 ];
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
@@ -46,8 +47,8 @@ const level = (c: Component, v: number) => clamp((v - REFERENCE[c].neutral) / RE
 const has = (d: DayFeatures, c: Component) => d[c] !== undefined && d[c] !== null && Number.isFinite(d[c]);
 
 /** history: previous days, oldest first (up to 14). Null when there's nothing to score. */
-export function featurize(today: DayFeatures, history: DayFeatures[], missedCheckin: boolean): number[] | null {
-  if (!COMPONENTS.some((c) => has(today, c)) && !missedCheckin) return null;
+export function featurize(today: DayFeatures, history: DayFeatures[]): number[] | null {
+  if (!COMPONENTS.some((c) => has(today, c))) return null;
   const z: number[] = [];
   const lvl: number[] = [];
   const present: number[] = [];
@@ -67,8 +68,7 @@ export function featurize(today: DayFeatures, history: DayFeatures[], missedChec
     const vals = window.filter((d) => has(d, c)).map((d) => level(c, d[c]!));
     return vals.length ? vals.reduce((s, x) => s + x, 0) / vals.length : 0;
   });
-  const missed = missedCheckin && !has(today, 'routine') ? 1 : 0;
-  return [...z, ...lvl, ...present, ...drift].map(r6).concat(missed);
+  return [...z, ...lvl, ...present, ...drift].map(r6);
 }
 
 export function predict(model: MlModel, x: number[]) {
@@ -111,10 +111,10 @@ export interface MlResult {
   band: RiskBand;
 }
 
-/** v2 for one day; null if switched off (RISK_MODEL=rules-v1), unavailable, or no data. */
-export function scoreMl(today: DayFeatures, history: DayFeatures[], missedCheckin: boolean, model = bundledModel): MlResult | null {
-  if (!model || process.env.RISK_MODEL === 'rules-v1') return null;
-  const x = featurize(today, history, missedCheckin);
+/** The ML score for one day; null if switched off (RISK_MODEL=rules, or the old rules-v1), unavailable, or no data. */
+export function scoreMl(today: DayFeatures, history: DayFeatures[], model = bundledModel): MlResult | null {
+  if (!model || process.env.RISK_MODEL === 'rules' || process.env.RISK_MODEL === 'rules-v1') return null;
+  const x = featurize(today, history);
   if (!x) return null;
   const p = predict(model, x);
   const score = probabilityToScore(p);

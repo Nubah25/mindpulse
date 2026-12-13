@@ -8,6 +8,7 @@ import { runNightlyRisk } from '../../src/jobs';
 import { addDays, dateOnly, localParts, ymd } from '../../src/lib/time';
 import { CRISIS_KEYWORDS, GAMES, HELPLINES, QUESTION_SETS } from '../../prisma/seed-data';
 import { FakeLlm } from '../fakeLlm';
+import { encrypt } from '../../src/lib/crypto';
 import { api, createStaff, registerPatient, resetDb } from '../helpers';
 
 let dailySet: { id: string; questions: { id: string; key: string }[] };
@@ -19,7 +20,7 @@ beforeAll(async () => {
   await prisma.game.createMany({ data: GAMES.map((g) => ({ ...g, config: g.config as Prisma.InputJsonValue })) });
   const daily = QUESTION_SETS.find((s) => s.type === 'daily')!;
   dailySet = await prisma.questionSet.create({
-    data: { type: 'daily', version: 1, isActive: true, questions: { create: daily.questions.map((q, i) => ({ order: i + 1, key: q.key, text: q.text, answerType: q.answerType })) } },
+    data: { type: 'daily', version: 1, isActive: false, questions: { create: daily.questions.map((q, i) => ({ order: i + 1, key: q.key, text: q.text, answerType: q.answerType })) } },
     include: { questions: { orderBy: { order: 'asc' } } },
   });
   invalidateKeywordCache();
@@ -39,25 +40,50 @@ async function onboardedPatient() {
   return { ...p, auth: { Authorization: `Bearer ${p.accessToken}` } };
 }
 
-/** A daily check-in N days ago (Dhaka noon) with the given routine score and mood. */
-async function daily(userId: string, daysAgo: number, routine: number, mood: number, sleep = 8) {
+/** A legacy daily check-in N days ago (kept for history; must no longer affect the risk index). */
+async function legacyDaily(userId: string, daysAgo: number, routine: number) {
   const day = ymd(addDays(dateOnly(localParts('Asia/Dhaka').date), -daysAgo));
-  const at = new Date(`${day}T06:00:00.000Z`); // 12:00 in Dhaka
-  const vals: Record<string, unknown> = { sleep_hours: sleep, mood, meals: 'yes', activity: 'yes', contact: true };
   await prisma.checkin.create({
-    data: {
-      userId, setId: dailySet.id, kind: 'daily', source: 'mobile', submittedAt: at, totalScore: routine,
-      answers: { create: dailySet.questions.map((q) => ({ questionId: q.id, value: vals[q.key] as Prisma.InputJsonValue })) },
-    },
+    data: { userId, setId: dailySet.id, kind: 'daily', legacy: true, source: 'mobile', submittedAt: new Date(`${day}T06:00:00.000Z`), totalScore: routine },
   });
-  return day;
 }
 
-describe('daily risk index (rules-v1 + ML v2)', () => {
+/**
+ * One day of activity N days ago (Dhaka noon): a journal entry (tone), a game session (strain) and chat
+ * messages, `flagged` of which the safety classifier marked concern. Late-night (02:00) activity optional.
+ */
+async function day(userId: string, daysAgo: number, o: { sentiment: number; absolutist?: number; selfBlame: number; completed?: boolean; chat?: number; flagged?: number; lateNight?: number }) {
+  const ymdDay = ymd(addDays(dateOnly(localParts('Asia/Dhaka').date), -daysAgo));
+  const at = new Date(`${ymdDay}T06:00:00.000Z`); // 12:00 in Dhaka
+  await prisma.journalEntry.create({
+    data: { userId, type: 'text', text: encrypt('a day'), source: 'mobile', createdAt: at, sentimentScore: o.sentiment, absolutistCount: o.absolutist ?? 0, firstPersonRatio: 0.08 },
+  });
+  await prisma.gameSession.create({
+    data: { userId, gameId: 'echo_dialogue', startedAt: at, endedAt: at, completed: o.completed ?? true, localHour: 12, metrics: { selfBlameShare: o.selfBlame } },
+  });
+  const n = o.chat ?? 2;
+  if (n) {
+    await prisma.chatConversation.create({
+      data: {
+        userId, source: 'mobile', startedAt: at,
+        messages: { create: Array.from({ length: n }, (_, i) => ({ role: 'user' as const, content: encrypt('hi'), createdAt: at, riskLevel: i < (o.flagged ?? 0) ? 'concern' : 'none' })) },
+      },
+    });
+  }
+  for (let i = 0; i < (o.lateNight ?? 0); i++) {
+    await prisma.gameSession.create({ data: { userId, gameId: 'breathsync', startedAt: new Date(`${ymdDay}T20:00:00.000Z`), completed: true, localHour: 2, metrics: {} } });
+  }
+  return ymdDay;
+}
+const STEADY = { sentiment: 0.5, selfBlame: 0.1, chat: 2, flagged: 0 };
+const HARD = { sentiment: -0.6, absolutist: 3, selfBlame: 0.9, completed: false, chat: 3, flagged: 3 };
+const HEAVY_USUAL = { sentiment: -0.5, absolutist: 2, selfBlame: 0.8, completed: false, chat: 2, flagged: 1 };
+
+describe('daily risk index (rules-v2 + ML v3, no daily check-in data)', () => {
   it('a steady fortnight then a much harder day → high band, explained components, one extra-support event', async () => {
     const p = await onboardedPatient();
-    for (let d = 14; d >= 1; d--) await daily(p.user.id, d, d % 2 ? 72 : 68, 4);
-    const today = await daily(p.user.id, 0, 25, 1, 4);
+    for (let d = 14; d >= 1; d--) await day(p.user.id, d, STEADY);
+    const today = await day(p.user.id, 0, HARD);
 
     const r = await computeDailyRisk(p.user.id);
     expect(r).toMatchObject({ date: today, band: 'high' });
@@ -65,10 +91,11 @@ describe('daily risk index (rules-v1 + ML v2)', () => {
 
     const row = await prisma.dailyRiskIndex.findFirstOrThrow({ where: { userId: p.user.id, date: dateOnly(today) } });
     const comps = row.components as Record<string, { basis: string; z: number }>;
-    expect(Object.keys(comps)).toEqual(expect.arrayContaining(['routine', 'mood', 'sleep']));
-    expect(comps.routine.basis).toBe('personal');
-    expect(row.modelVersion).toMatch(/^ml-v2/);
-    expect(row.components).toMatchObject({ rulesV1: { band: 'high' }, ml: { version: row.modelVersion } });
+    expect(Object.keys(comps)).toEqual(expect.arrayContaining(['journal', 'games', 'chat', 'late_night']));
+    expect(Object.keys(comps)).not.toEqual(expect.arrayContaining(['routine']));
+    expect(comps.journal.basis).toBe('personal');
+    expect(row.modelVersion).toMatch(/^ml-v3/);
+    expect(row.components).toMatchObject({ rules: { version: 'rules-v2', band: 'high' }, ml: { version: row.modelVersion } });
 
     // Recomputing the same day doesn't create a second event.
     const again = await computeDailyRisk(p.user.id);
@@ -78,7 +105,7 @@ describe('daily risk index (rules-v1 + ML v2)', () => {
 
   it('a typical day is low; patients see only soft labels', async () => {
     const p = await onboardedPatient();
-    for (let d = 14; d >= 0; d--) await daily(p.user.id, d, d % 2 ? 72 : 68, 4);
+    for (let d = 14; d >= 0; d--) await day(p.user.id, d, STEADY);
     const res = await api().get('/api/v1/risk/today').set(p.auth);
     expect(res.body).toMatchObject({ band: 'low', label: 'a good stretch' });
     expect(res.body.nextStep).toBeTruthy();
@@ -89,26 +116,46 @@ describe('daily risk index (rules-v1 + ML v2)', () => {
     expect(trend.body.at(-1)).toMatchObject({ band: 'low', label: 'a good stretch' });
   });
 
-  it('slow drift: a steadily hard fortnight looks "typical" to rules-v1, but ML v2 raises the band', async () => {
+  it('old daily check-ins (legacy) no longer change the index at all', async () => {
+    const a = await onboardedPatient();
+    const b = await onboardedPatient();
+    for (let d = 14; d >= 0; d--) {
+      await day(a.user.id, d, STEADY);
+      await day(b.user.id, d, STEADY);
+      await legacyDaily(b.user.id, d, d === 0 ? 5 : 90); // a terrible "routine" today — ignored
+    }
+    const ra = await computeDailyRisk(a.user.id, undefined, { createEvents: false });
+    const rb = await computeDailyRisk(b.user.id, undefined, { createEvents: false });
+    expect(rb!.score).toBe(ra!.score);
+    expect(rb!.band).toBe('low');
+  });
+
+  it('a day with no activity at all has no index (never a "missed check-in" penalty)', async () => {
     const p = await onboardedPatient();
-    for (let d = 14; d >= 0; d--) await daily(p.user.id, d, d % 2 ? 22 : 18, 1, 3);
+    for (let d = 14; d >= 1; d--) await day(p.user.id, d, STEADY);
+    expect(await computeDailyRisk(p.user.id, undefined, { createEvents: false })).toBeNull();
+  });
+
+  it('slow drift: a steadily hard fortnight looks "typical" to the rules, but the ML model raises the band', async () => {
+    const p = await onboardedPatient();
+    for (let d = 14; d >= 0; d--) await day(p.user.id, d, HEAVY_USUAL);
     const r = await computeDailyRisk(p.user.id, undefined, { createEvents: false });
     const row = await prisma.dailyRiskIndex.findFirstOrThrow({ where: { userId: p.user.id, date: dateOnly(r!.date) } });
-    const c = row.components as { rulesV1: { band: string; score: number }; ml: { score: number } };
-    expect(c.rulesV1.band).toBe('low'); // same as their own last 14 days
-    expect(c.ml.score).toBeGreaterThan(c.rulesV1.score);
+    const c = row.components as { rules: { band: string; score: number }; ml: { score: number } };
+    expect(c.rules.band).toBe('low'); // same as their own last 14 days
+    expect(c.ml.score).toBeGreaterThan(c.rules.score);
     expect(r!.band).not.toBe('low');
     expect(row.score).toBe(c.ml.score);
   });
 
-  it('RISK_MODEL=rules-v1 switches the ML model off', async () => {
-    process.env.RISK_MODEL = 'rules-v1';
+  it('RISK_MODEL=rules switches the ML model off', async () => {
+    process.env.RISK_MODEL = 'rules';
     try {
       const p = await onboardedPatient();
-      for (let d = 14; d >= 0; d--) await daily(p.user.id, d, d % 2 ? 22 : 18, 1, 3);
+      for (let d = 14; d >= 0; d--) await day(p.user.id, d, HEAVY_USUAL);
       const r = await computeDailyRisk(p.user.id, undefined, { createEvents: false });
       const row = await prisma.dailyRiskIndex.findFirstOrThrow({ where: { userId: p.user.id, date: dateOnly(r!.date) } });
-      expect(row.modelVersion).toBe('rules-v1');
+      expect(row.modelVersion).toBe('rules-v2');
       expect(r!.band).toBe('low');
     } finally {
       delete process.env.RISK_MODEL;
@@ -117,7 +164,7 @@ describe('daily risk index (rules-v1 + ML v2)', () => {
 
   it('nightly job computes yesterday only for users at 02:xx local time', async () => {
     const p = await onboardedPatient();
-    await daily(p.user.id, 1, 70, 4);
+    await day(p.user.id, 0, STEADY); // the run below is at 02:30 tomorrow, so it scores today
     const at0230Dhaka = new Date(`${localParts('Asia/Dhaka').date}T20:30:00.000Z`); // 02:30 next day in Dhaka (UTC+6)
     const notNow = new Date(`${localParts('Asia/Dhaka').date}T06:30:00.000Z`); // 12:30 Dhaka
     expect(await runNightlyRisk(notNow)).toBe(0);

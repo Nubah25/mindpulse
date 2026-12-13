@@ -1,14 +1,16 @@
 /**
  * model_reports (spec §7.7, §10): one row for the trained model (its held-out metrics from the
- * Python trainer) and one row per re-evaluation against this database's own weekly check-ins.
+ * Python trainer, including what changed) and one row per re-evaluation against this database's own
+ * Weekly Progress answers. Older rows (risk-ml-v2, scored against weekly check-ins) stay as history.
  */
 import { prisma } from './prisma';
 import { addDays, ymd } from './time';
 import { bundledModel } from '../risk/ml';
+import { MODEL_VERSION as RULES_VERSION } from '../risk/rules';
 
-export const TRAINED_NAME = 'risk-ml-v2';
-export const EVAL_NAME = 'risk-ml-v2-eval';
-const LABEL_THRESHOLD = 5; // weekly total ≥ 5 = moderate band or worse (same label as training)
+export const TRAINED_NAME = 'risk-ml';
+export const EVAL_NAME = 'risk-ml-eval';
+const LABEL_THRESHOLD = 5; // Weekly Progress total ≥ 5 = moderate band or higher (same label as training)
 
 /** Record the bundled model's training report once per version. */
 export async function ensureBundledModelReport() {
@@ -21,7 +23,10 @@ export async function ensureBundledModelReport() {
       modelName: TRAINED_NAME,
       version: m.version,
       trainedAt: new Date(m.trainedAt),
-      metrics: { kind: 'training', algorithm: m.algorithm, label: m.label, features: m.featureNames.length, ...m.metrics },
+      metrics: {
+        kind: 'training', algorithm: m.algorithm, label: m.label, features: m.featureNames.length, featureNames: m.featureNames,
+        rules: RULES_VERSION, ...(m.change && { change: m.change }), ...m.metrics,
+      },
     },
   });
 }
@@ -46,17 +51,18 @@ export function auc(scores: number[], labels: number[]) {
 }
 
 /**
- * Validate against real weekly scores (spec §7.7): every stored day that has an ML probability is
- * paired with the person's next weekly check-in within 7 days. Aggregates only.
+ * Validate against real Weekly Progress totals (spec §7.7): every stored day that has an ML probability
+ * from the current model family is paired with the person's next Weekly Progress within 7 days.
+ * Aggregates only.
  */
 export async function evaluateModel(days = 90) {
   const since = addDays(new Date(), -days);
   const rows = await prisma.dailyRiskIndex.findMany({
-    where: { date: { gte: since }, modelVersion: { startsWith: 'ml-v2' } },
+    where: { date: { gte: since }, modelVersion: { startsWith: (bundledModel?.version ?? 'ml-v3').split('.')[0] } },
     select: { userId: true, date: true, components: true },
   });
   const weekly = await prisma.checkin.findMany({
-    where: { kind: 'weekly', submittedAt: { gte: since } },
+    where: { kind: 'weekly_progress', legacy: false, submittedAt: { gte: since } },
     select: { userId: true, submittedAt: true, totalScore: true },
     orderBy: { submittedAt: 'asc' },
   });
@@ -72,14 +78,15 @@ export async function evaluateModel(days = 90) {
   const y: number[] = [];
   const users = new Set<string>();
   for (const r of rows) {
-    const c = r.components as { ml?: { p?: number }; rulesV1?: { score?: number } };
-    if (typeof c.ml?.p !== 'number' || typeof c.rulesV1?.score !== 'number') continue;
+    const c = r.components as { ml?: { p?: number }; rules?: { score?: number }; rulesV1?: { score?: number } };
+    const rulesScore = c.rules?.score ?? c.rulesV1?.score;
+    if (typeof c.ml?.p !== 'number' || typeof rulesScore !== 'number') continue;
     const d = ymd(r.date);
     const end = ymd(addDays(r.date, 7));
     const next = byUser.get(r.userId)?.find((w) => w.day > d && w.day <= end);
     if (!next) continue;
     ml.push(c.ml.p);
-    v1.push(c.rulesV1.score);
+    v1.push(rulesScore);
     y.push(next.total >= LABEL_THRESHOLD ? 1 : 0);
     users.add(r.userId);
   }
@@ -87,12 +94,13 @@ export async function evaluateModel(days = 90) {
   const brier = y.length ? Math.round((ml.reduce((s, p, i) => s + (p - y[i]) ** 2, 0) / y.length) * 10_000) / 10_000 : null;
   const metrics = {
     kind: 'evaluation',
-    data: `this database, last ${days} days, against each person's next weekly check-in`,
+    data: `this database, last ${days} days, against each person's next Weekly Progress`,
     rows: y.length,
     people: users.size,
     prevalence: y.length ? Math.round((positives / y.length) * 10_000) / 10_000 : null,
     mlAuc: auc(ml, y),
-    rulesV1Auc: auc(v1, y),
+    rulesAuc: auc(v1, y),
+    rules: RULES_VERSION,
     brier,
     ...(y.length < 30 && { note: 'Fewer than 30 labelled days, so these numbers are not reliable yet.' }),
   };

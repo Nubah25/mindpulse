@@ -39,13 +39,23 @@ async function onboarded() {
   return p;
 }
 
+/** A day of journal + game + chat activity that's steadily hard for this person (the risk index's signals). */
+async function hardDay(userId: string, daysAgo: number) {
+  const at = new Date(`${ymd(addDays(dateOnly(localParts('Asia/Dhaka').date), -daysAgo))}T06:00:00.000Z`);
+  await prisma.journalEntry.create({ data: { userId, type: 'text', text: encrypt('a day'), source: 'mobile', createdAt: at, sentimentScore: -0.5, absolutistCount: 2, firstPersonRatio: 0.08 } });
+  await prisma.gameSession.create({ data: { userId, gameId: 'echo_dialogue', startedAt: at, completed: false, localHour: 12, metrics: { selfBlameShare: 0.8 } } });
+  await prisma.chatConversation.create({
+    data: { userId, source: 'mobile', startedAt: at, messages: { create: [{ role: 'user', content: encrypt('hi'), createdAt: at, riskLevel: 'concern' }, { role: 'user', content: encrypt('hi'), createdAt: at, riskLevel: 'none' }] } },
+  });
+}
+
 async function dailyCheckin(userId: string, daysAgo: number, routine: number, mood: number, sleep = 8) {
   const set = await prisma.questionSet.findFirstOrThrow({ where: { type: 'daily' }, include: { questions: true } }); // legacy set (inactive); Phase 3 removes daily inputs from the risk index
   const day = ymd(addDays(dateOnly(localParts('Asia/Dhaka').date), -daysAgo));
   const vals: Record<string, unknown> = { sleep_hours: sleep, mood, meals: 'yes', activity: 'yes', contact: true };
   await prisma.checkin.create({
     data: {
-      userId, setId: set.id, kind: 'daily', source: 'mobile', submittedAt: new Date(`${day}T06:00:00.000Z`), totalScore: routine,
+      userId, setId: set.id, kind: 'daily', legacy: true, source: 'mobile', submittedAt: new Date(`${day}T06:00:00.000Z`), totalScore: routine,
       answers: { create: set.questions.map((q) => ({ questionId: q.id, value: vals[q.key] as Prisma.InputJsonValue })) },
     },
   });
@@ -154,11 +164,17 @@ describe('question-set editor (versioned)', () => {
 describe('model reports & audit log', () => {
   it('lists the trained model, re-evaluates on demand, and the audit log pages newest first', async () => {
     const r = await api().get('/api/v1/admin/model-reports').set(as(admin));
-    expect(r.body.active).toMatch(/^ml-v2/);
-    expect(r.body.reports.find((x: { modelName: string }) => x.modelName === 'risk-ml-v2').metrics.logisticRegression.auc).toBeGreaterThan(0.7);
+    expect(r.body.active).toMatch(/^ml-v3/);
+    expect(r.body.rules).toBe('rules-v2');
+    const training = r.body.reports.find((x: { modelName: string }) => x.modelName === 'risk-ml');
+    expect(training.metrics.logisticRegression.auc).toBeGreaterThan(0.7);
+    // The report records what changed and why (the daily check-in was removed).
+    expect(training.metrics.change).toMatch(/Daily check-in removed/);
+    expect(training.metrics.featureNames.join()).not.toMatch(/routine|mood|missed_checkin/);
     const ev = await api().post('/api/v1/admin/model-reports/evaluate').set(as(admin));
     expect(ev.status).toBe(201);
-    expect(ev.body).toMatchObject({ modelName: 'risk-ml-v2-eval', metrics: { kind: 'evaluation' } });
+    expect(ev.body).toMatchObject({ modelName: 'risk-ml-eval', metrics: { kind: 'evaluation', rules: 'rules-v2' } });
+    expect(ev.body.metrics.data).toMatch(/Weekly Progress/);
 
     const page1 = await api().get('/api/v1/admin/audit-logs?limit=2').set(as(admin));
     expect(page1.body.items).toHaveLength(2);
@@ -180,7 +196,7 @@ describe('model reports & audit log', () => {
 describe('ML-only highs nudge at most once a week', () => {
   it('a steadily hard fortnight → one extra-support event, not one per day', async () => {
     const p = await onboarded();
-    for (let d = 16; d >= 0; d--) await dailyCheckin(p.user.id, d, d % 2 ? 22 : 18, 1, 3);
+    for (let d = 16; d >= 0; d--) await hardDay(p.user.id, d);
     const today = localParts('Asia/Dhaka').date;
     const yesterday = ymd(addDays(dateOnly(today), -1));
     const first = await computeDailyRisk(p.user.id, yesterday);
