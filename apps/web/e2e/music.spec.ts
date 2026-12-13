@@ -39,7 +39,10 @@ test('music for your mood, favourites and playlists', async ({ page }) => {
   const firstTitle = (await favButtons.first().getAttribute('aria-label'))!.replace(/^Add (.*) to favourites$/, '$1');
   await favButtons.first().click();
   await expect(page.getByRole('button', { name: `Remove ${firstTitle} from favourites` })).toBeVisible();
-  await page.getByRole('button', { name: /^Add .* to favourites$/ }).first().click();
+  const second = page.getByRole('button', { name: /^Add .* to favourites$/ }).first();
+  const secondTitle = (await second.getAttribute('aria-label'))!.replace(/^Add (.*) to favourites$/, '$1');
+  await second.click();
+  await expect(page.getByRole('button', { name: `Remove ${secondTitle} from favourites` })).toBeVisible(); // saved
   await page.getByRole('tab', { name: 'Favourites' }).click();
   await expect(page.getByRole('list', { name: 'Favourites' }).getByRole('listitem')).toHaveCount(2);
 
