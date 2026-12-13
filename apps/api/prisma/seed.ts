@@ -13,12 +13,17 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { encrypt } from '../src/lib/crypto';
 import { routineScore, scoreWeekly, weeklyTrend, phq9Band, gad7Band, monthlyVerdict, scoreBaseline, type YesSomeNo } from '../src/scoring';
 import { computeDailyRisk } from '../src/risk/engine';
+import { SCORING_KEY, WP_ITEMS, flagsOf, safetyFollowUpNeeded, score as scoreWp, trendOf, type Scores, type WeekRecord } from '../src/lib/weeklyProgress';
 import { ensureBundledModelReport, evaluateModel } from '../src/lib/modelReports';
 import { CRISIS_KEYWORDS, GAMES, HELPLINES, MEDICINES, QUESTION_SETS } from './seed-data';
 
 const prisma = new PrismaClient();
 export const DEMO_PASSWORD = 'MindPulse!2026';
-const DAYS = 42;
+/** Days of history: the old daily/weekly check-ins first (legacy), then 12 weeks of Weekly Progress. */
+const DAYS = 120;
+/** The daily risk index is computed for the most recent days only (enough for charts and the model). */
+const RISK_DAYS = 42;
+const WP_WEEKS = 12;
 
 // Deterministic PRNG so demo charts look the same on every machine.
 let seed = 299;
@@ -32,6 +37,8 @@ const daysAgo = (n: number, hour = 21) => {
   d.setUTCDate(d.getUTCDate() - n);
   return d;
 };
+/** Today's demo activity happens "a little while ago", never later today. */
+const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000);
 /** Spread `total` over `n` items of 0–3 (optionally forcing the last item to 0). */
 function distribute(total: number, n: number, lastZero = false) {
   const items = Array(n).fill(0);
@@ -80,12 +87,14 @@ interface Persona {
   plays: string[]; // games this persona tends to play (seed history only — not a profile field)
   wellStart: number; wellEnd: number; // 0 = struggling … 1 = well
   baseline: [number, number]; monthly: [number, number];
+  /** Days since their last Weekly Progress: more than 7 → it is due now (the demo needs Rafi and Nadia due). */
+  lastWp: number;
 }
 
 const PERSONAS: Persona[] = [
-  { email: 'ayesha@demo.mindpulse.dev', fullName: 'Ayesha Rahman', age: 21, occupation: 'student', bedtime: '23:30', wakeTime: '07:00', sleep: 7.5, medicines: [], plays: ['breathsync', 'lantern_drift'], wellStart: 0.35, wellEnd: 0.75, baseline: [14, 12], monthly: [8, 7] },
-  { email: 'rafi@demo.mindpulse.dev', fullName: 'Rafi Hasan', age: 27, occupation: 'work', bedtime: '00:00', wakeTime: '07:00', sleep: 7, medicines: ['Vitamin D3'], plays: ['grounding_54321', 'soundscape_weaver'], wellStart: 0.6, wellEnd: 0.62, baseline: [7, 8], monthly: [8, 7] },
-  { email: 'nadia@demo.mindpulse.dev', fullName: 'Nadia Karim', age: 23, occupation: 'student', bedtime: '23:00', wakeTime: '07:00', sleep: 8, medicines: ['Sertraline 50mg'], plays: ['tiny_steps_garden', 'gratitude_constellation'], wellStart: 0.72, wellEnd: 0.4, baseline: [6, 5], monthly: [12, 10] },
+  { email: 'ayesha@demo.mindpulse.dev', fullName: 'Ayesha Rahman', age: 21, occupation: 'student', bedtime: '23:30', wakeTime: '07:00', sleep: 7.5, medicines: [], plays: ['breathsync', 'lantern_drift'], wellStart: 0.35, wellEnd: 0.75, baseline: [14, 12], monthly: [8, 7], lastWp: 2 },
+  { email: 'rafi@demo.mindpulse.dev', fullName: 'Rafi Hasan', age: 27, occupation: 'work', bedtime: '00:00', wakeTime: '07:00', sleep: 7, medicines: ['Vitamin D3'], plays: ['grounding_54321', 'soundscape_weaver'], wellStart: 0.6, wellEnd: 0.62, baseline: [7, 8], monthly: [8, 7], lastWp: 9 },
+  { email: 'nadia@demo.mindpulse.dev', fullName: 'Nadia Karim', age: 23, occupation: 'student', bedtime: '23:00', wakeTime: '07:00', sleep: 8, medicines: ['Sertraline 50mg'], plays: ['tiny_steps_garden', 'gratitude_constellation'], wellStart: 0.72, wellEnd: 0.4, baseline: [6, 5], monthly: [12, 10], lastWp: 9 },
 ];
 
 /** Synthetic cohort: same generative story, random paths (some improve, some drift down). */
@@ -100,6 +109,7 @@ function cohort(): Persona[] {
       email: `member${String(i + 1).padStart(2, '0')}@${COHORT_DOMAIN}`, fullName: `Cohort Member ${i + 1}`, age: 18 + Math.floor(rand() * 20),
       occupation: rand() < 0.6 ? 'student' : 'work', bedtime: '23:30', wakeTime: '07:00', sleep: pick([6.5, 7, 7.5, 8]), medicines: [],
       plays: [pick(games), pick(games)], wellStart, wellEnd, baseline: [phq, Math.round(phq * 0.8)], monthly: [Math.round((1 - wellEnd) * 16), Math.round((1 - wellEnd) * 13)],
+      lastWp: Math.floor(rand() * 11),
     };
   });
 }
@@ -177,7 +187,7 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
   await prisma.assessment.create({
     data: {
       userId, kind: 'monthly', phq9Score: mPhq, gad7Score: mGad, phq9Item9: 0, severityBand: `${phq9Band(mPhq)}/${gad7Band(mGad)}`,
-      verdict: mv.verdict as never, createdAt: daysAgo(DAYS - 30),
+      verdict: mv.verdict as never, createdAt: daysAgo(12),
       answers: {
         create: [
           ...phqItems.map((value, i) => ({ questionId: sets.monthly_phq9.questions[i].id, value })),
@@ -192,14 +202,19 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
   const journal: Prisma.JournalEntryCreateManyInput[] = [];
   const sessions: Prisma.GameSessionCreateManyInput[] = [];
   let prevWeekly: number | null = null;
+  // Weekly Progress days (newest = p.lastWp days ago); the old check-ins stop the week before the first one.
+  const wpDays = new Set(Array.from({ length: WP_WEEKS }, (_, i) => p.lastWp + 7 * i));
+  const firstWp = p.lastWp + 7 * (WP_WEEKS - 1);
+  const weeks: WeekRecord[] = []; // newest first, as the scoring rules expect
 
   for (let d = DAYS - 1; d >= 0; d--) {
     const t = (DAYS - 1 - d) / (DAYS - 1);
     const w = clamp(p.wellStart + (p.wellEnd - p.wellStart) * t + noise(0.12), 0, 1);
-    const at = daysAgo(d);
+    const at = d === 0 ? minutesAgo(90) : daysAgo(d);
+    const legacyDay = d > firstWp + 2;
     const missed = rand() < 0.1;
 
-    if (!missed) {
+    if (legacyDay && !missed) {
       const ans = {
         sleepHours: Math.round(clamp(p.sleep + noise(3 * (1 - w)), 2, 12) * 2) / 2,
         mood: clamp(Math.round(1 + w * 4 + noise(0.7)), 1, 5),
@@ -214,7 +229,7 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
       sets.daily.questions.forEach((q, i) => answers.push({ checkinId: id, questionId: q.id, value: vals[i] }));
     }
 
-    if (d % 7 === 0 && d !== DAYS - 1) {
+    if (legacyDay && d % 7 === 0 && d !== DAYS - 1) {
       const items = distribute(Math.round(clamp((1 - w) * 13 + noise(1.5), 0, 12)), 5, true);
       const scored = scoreWeekly(items);
       const id = randomUUID();
@@ -223,7 +238,27 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
       prevWeekly = scored.total;
     }
 
-    if (rand() < 0.3) {
+    // Weekly Progress: five 0–3 answers from the same story, scored by the real rules (trend, flags).
+    if (wpDays.has(d)) {
+      const items = distribute(Math.round(clamp((1 - w) * 14 + noise(1.5), 0, 15)), 5);
+      const scores = Object.fromEntries(WP_ITEMS.map((k, i) => [k, items[i]])) as Scores;
+      const { total, band, coreMoodScore } = scoreWp(scores);
+      const trend = trendOf(total, band, at, weeks);
+      const flags = flagsOf({ submittedAt: at, scores, band, trend, coreMoodScore }, weeks);
+      const id = randomUUID();
+      checkins.push({
+        id, userId, setId: sets.weekly_progress.id, kind: 'weekly_progress', submittedAt: at, createdAt: at, source: rand() < 0.7 ? 'mobile' : 'web',
+        totalScore: total, band, trend: trend === 'first_week' || trend === 'welcome_back' ? null : trend, scoringKey: SCORING_KEY,
+        scores: scores as unknown as Prisma.InputJsonValue, coreMoodScore, flags,
+        safetyAnswer: safetyFollowUpNeeded(scores) ? 'no' : null,
+        periodStart: new Date(at.getTime() - 7 * 86_400_000), periodEnd: at, cycleStart: at,
+      });
+      WP_ITEMS.forEach((k) => answers.push({ checkinId: id, questionId: sets.weekly_progress.questions.find((q) => q.key === k)!.id, value: scores[k] }));
+      weeks.unshift({ submittedAt: at, scoringKey: SCORING_KEY, total, band, scores, trend: trend === 'first_week' || trend === 'welcome_back' ? null : trend, flags });
+    }
+
+    const today = d === 0 && !p.email.endsWith(COHORT_DOMAIN); // demo personas always have something today (risk label)
+    if (today || rand() < 0.3) {
       const text = w > 0.65 ? pick(JOURNAL_GOOD) : w > 0.45 ? pick(JOURNAL_MID) : pick(JOURNAL_LOW);
       journal.push({
         userId, type: 'text', text: encrypt(text), createdAt: at,
@@ -233,11 +268,11 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
       });
     }
 
-    const nGames = rand() < 0.55 ? 1 : 0;
+    const nGames = today || rand() < 0.55 ? 1 : 0;
     for (let g = 0; g < nGames; g++) {
       const gameId = rand() < 0.6 ? pick(p.plays) : pick(GAMES).id;
-      const hour = rand() < 0.08 * (1 - w) ? 2 : 18 + Math.floor(rand() * 4);
-      const start = daysAgo(d, hour);
+      const hour = today ? (minutesAgo(45).getUTCHours() + 6) % 24 : rand() < 0.08 * (1 - w) ? 2 : 18 + Math.floor(rand() * 4);
+      const start = today ? minutesAgo(45) : daysAgo(d, hour);
       sessions.push({
         userId, gameId, startedAt: start, endedAt: new Date(start.getTime() + (120 + rand() * 300) * 1000),
         completed: rand() < 0.75 + w * 0.2, localHour: hour, metrics: gameMetrics(gameId, w), createdAt: start,
@@ -247,9 +282,9 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
   }
 
   // A few short chatbot conversations (for chatbot-volume analytics).
-  const convs = Math.floor(rand() * 4);
+  const convs = Math.floor(rand() * 4) + (p.email.endsWith(COHORT_DOMAIN) ? 0 : 1);
   for (let c = 0; c < convs; c++) {
-    const at = daysAgo(Math.floor(rand() * DAYS), 20);
+    const at = c === 0 && !p.email.endsWith(COHORT_DOMAIN) ? minutesAgo(20) : daysAgo(Math.floor(rand() * RISK_DAYS), 20);
     await prisma.chatConversation.create({
       data: {
         userId, source: rand() < 0.7 ? 'mobile' : 'web', startedAt: at, createdAt: at,
@@ -273,13 +308,13 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
       { userId, localItemId: 'seed-note-1', kind: 'note', title: 'Note from a good day' },
     ],
   });
-  // Real rules-v1 index for every day of history (no support events for the past).
+  // Real rules index for the recent days (no support events for the past).
   let riskDays = 0;
-  for (let d = DAYS - 1; d >= 0; d--) {
+  for (let d = RISK_DAYS - 1; d >= 0; d--) {
     const day = new Date(Date.now() - d * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
     if (await computeDailyRisk(userId, day, { createEvents: false })) riskDays++;
   }
-  return { checkins: checkins.length, journal: journal.length, sessions: sessions.length, riskDays };
+  return { checkins: checkins.length, weeks: weeks.length, journal: journal.length, sessions: sessions.length, riskDays };
 }
 
 async function loadActiveSets() {
@@ -325,7 +360,7 @@ async function main() {
   });
   for (const p of PERSONAS) {
     const r = await seedPersona(p, sets, passwordHash);
-    console.log(`  ${p.email}: ${r.checkins} check-ins, ${r.journal} journal entries, ${r.sessions} game sessions, ${r.riskDays} risk days`);
+    console.log(`  ${p.email}: ${r.weeks} Weekly Progress weeks (+ earlier answers), ${r.journal} journal entries, ${r.sessions} game sessions, ${r.riskDays} risk days`);
   }
   await seedCohort(sets, passwordHash);
   await modelReports();

@@ -79,6 +79,11 @@ test('progress: soft labels only, with a PDF to download; the monthly check says
   await freshPatient(page, 'p5');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Progress', exact: true }).click();
   await expect(page.getByText(/PHQ|GAD/)).toHaveCount(0); // no questionnaire results — the subtitle itself says "never clinical scores"
+  // Weekly Progress, not the old daily routine; a new person sees the friendly empty state and the disclaimer.
+  await expect(page.getByRole('heading', { name: 'Weekly Progress' })).toBeVisible();
+  await expect(page.getByText('Your Weekly Progress will appear here after your first week.')).toBeVisible();
+  await expect(page.getByText(/isn't a diagnosis/)).toBeVisible();
+  await expect(page.getByText(/check-?in|daily routine/i)).toHaveCount(0);
   await page.getByRole('tab', { name: 'Last 30 days' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Download PDF/ }).click();
@@ -86,4 +91,18 @@ test('progress: soft labels only, with a PDF to download; the monthly check says
 
   await page.goto('/app/monthly');
   await expect(page.getByText(/Your next monthly check is on/)).toBeVisible();
+});
+
+test('progress for a demo patient: latest week, trend and the earlier answers kept as history', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('ayesha@demo.mindpulse.dev');
+  await page.getByLabel('Password').fill('MindPulse!2026');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL(/\/app/);
+  await page.goto('/app/reports');
+  await expect(page.getByText(/^Latest week: (Doing okay|Some signs to watch|Having a hard time)$/)).toBeVisible();
+  await expect(page.getByText(/of the last 12 weeks answered/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Earlier answers (before Weekly Progress)' })).toBeVisible();
+  await page.getByRole('link', { name: /See your 12-week chart/ }).click();
+  await expect(page.getByRole('img', { name: 'Your last 12 weeks' })).toBeVisible();
 });
