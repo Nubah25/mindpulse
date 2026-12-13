@@ -25,3 +25,21 @@ export function sleepHoursBetween(bedtime: string, wakeTime: string) {
   const diff = (mins(wakeTime) - mins(bedtime) + 24 * 60) % (24 * 60);
   return Math.round((diff / 60) * 2) / 2; // nearest half hour
 }
+
+/** The UTC instant of a local date and "HH:mm" in a time zone (handles DST by re-checking the offset). */
+export function zonedToUtc(tz: string, ymdLocal: string, hhmm: string): Date {
+  const [y, mo, d] = ymdLocal.split('-').map(Number);
+  const [h, mi] = hhmm.split(':').map(Number);
+  const target = Date.UTC(y, mo - 1, d, h, mi);
+  let guess = target;
+  for (let i = 0; i < 2; i++) {
+    const p = localParts(tz, new Date(guess));
+    const [py, pmo, pd] = p.date.split('-').map(Number);
+    const shownAsUtc = Date.UTC(py, pmo - 1, pd, p.hour, p.minute);
+    guess += target - shownAsUtc;
+  }
+  return new Date(guess);
+}
+
+/** 0 = Sunday … 6 = Saturday, for a local YYYY-MM-DD. */
+export const weekdayOf = (ymdLocal: string) => new Date(`${ymdLocal}T00:00:00.000Z`).getUTCDay();
