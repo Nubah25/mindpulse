@@ -26,6 +26,13 @@ test('music for your mood, favourites and playlists', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Now playing' }).getByText(/^Source: /)).toBeVisible();
   await page.getByRole('button', { name: /Close/ }).first().click();
   await page.goto('/app/music');
+  // The page starts from the last mood picked in Music (never from a check-in).
+  await expect(page.getByText('Your last pick')).toBeVisible();
+  await expect(page.getByRole('radio', { name: /Anxious/ })).toHaveAttribute('aria-checked', 'true');
+  // Switch to a mood not played yet (a mix skips songs just played, so favouriting would reshuffle it).
+  await page.getByRole('radio', { name: /Happy/ }).click();
+  await expect(page.getByRole('radio', { name: /Happy/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('button', { name: /^Play / }).first()).toBeVisible();
 
   // Favourite two songs.
   const favButtons = page.getByRole('button', { name: /^Add .* to favourites$/ });

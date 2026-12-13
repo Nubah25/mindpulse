@@ -86,6 +86,9 @@ npm run seed
 npm run dev                          # API on http://localhost:4000, docs at /api/docs
 ```
 
+Re-seeding wipes everything, so restart the API afterwards (it caches saved music tracks in memory). A fresh
+seed leaves `rafi@` and `nadia@` due for Weekly Progress, which the full e2e run and the cross-platform test use.
+
 Web portal (second terminal): `npm run dev -w apps/web` → http://localhost:5173
 (patients at `/app`, staff at `/admin`; `/api` is proxied to the API).
 
