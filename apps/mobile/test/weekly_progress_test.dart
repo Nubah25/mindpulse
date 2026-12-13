@@ -5,6 +5,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,6 +83,7 @@ Future<void> tapText(WidgetTester tester, String text) async {
 /// Answer the five questions by option label (one tap each).
 Future<void> answerFive(WidgetTester tester, List<String> labels) async {
   for (final l in labels) {
+    await tester.pump(const Duration(milliseconds: 400)); // a person reads the question first (see TapBurst)
     await tester.ensureVisible(find.bySemanticsLabel(l).first);
     await tester.tap(find.bySemanticsLabel(l).first);
     await tester.pumpAndSettle();
@@ -99,6 +101,22 @@ void main() {
   });
 
   group('rules and timing (pure)', () {
+    test('a double tap is one answer: its tail never answers the next question; a deliberate tap after a pause does', () {
+      var now = DateTime(2026, 12, 14, 9);
+      withClock(Clock(() => now), () {
+        final taps = TapBurst();
+        expect(taps.accept(5), isTrue); // answers question 5
+        now = now.add(const Duration(milliseconds: 120));
+        expect(taps.accept(5), isTrue); // same question: changing the answer is fine
+        now = now.add(const Duration(milliseconds: 120));
+        expect(taps.accept(6), isFalse); // the safety question appeared under the finger: ignored
+        now = now.add(const Duration(milliseconds: 200));
+        expect(taps.accept(6), isFalse); // still the same burst
+        now = now.add(const Duration(milliseconds: 600));
+        expect(taps.accept(6), isTrue); // a deliberate tap after a pause
+      });
+    });
+
     test('follow-up rules from the server: sleep detail at sleep ≥ 1; safety at mood ≥ 2, overall Poor or total ≥ 10', () {
       final q = WpQuestions.fromJson(questionsJson());
       Map<String, int> a(int o, int s, int i, int e, int m) => {'wp_overall': o, 'wp_sleep': s, 'wp_interest': i, 'wp_energy': e, 'wp_mood': m};
@@ -210,6 +228,47 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.lastBody('POST', '/weekly-progress')['safety'], 'yes');
       expect(find.text('SUPPORT ev-7'), findsOneWidget);
+    });
+
+    testWidgets('a slow double tap never answers the next question (which appears under the finger) or skips it', (tester) async {
+      final api = wpApi();
+      await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900));
+      await tapText(tester, 'Start');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.bySemanticsLabel('Question 1 of 5'), findsOneWidget);
+      // A double tap: the first answers question 1; question 2 appears 180 ms later and the tail of
+      // the burst (220 ms after the first tap) lands on one of its options.
+      await tester.tap(find.bySemanticsLabel('Okay').first);
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.tap(find.bySemanticsLabel('Okay').first, warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.bySemanticsLabel('Question 2 of 5'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Not at all').first);
+      await tester.pump(const Duration(milliseconds: 600)); // past any pending "next question" timer
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Question 2 of 5'), findsOneWidget); // not skipped to 3
+    });
+
+    testWidgets('a slow double tap on the last question never answers the safety question by accident', (tester) async {
+      final api = wpApi();
+      api.routes['POST /weekly-progress'] = (_) => resultJson();
+      await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900));
+      await tapText(tester, 'Start');
+      await answerFive(tester, ['Good', 'Not at all', 'Not at all', 'Not at all']);
+      await tester.pump(const Duration(milliseconds: 400));
+      // The tail of a double tap on question 5 lands on a safety option right after it appears.
+      await tester.tap(find.bySemanticsLabel('More than half the days').first);
+      await tester.pump(const Duration(milliseconds: 220));
+      expect(find.textContaining('support is here if you need it'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Yes'));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('support is here if you need it'), findsOneWidget); // still asking
+      expect(api.requests.where((r) => r.method == 'POST'), isEmpty); // nothing chosen for them
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.bySemanticsLabel('No'));
+      await tester.pumpAndSettle();
+      expect(api.lastBody('POST', '/weekly-progress')['safety'], 'no');
     });
 
     testWidgets("'I'd rather not say' shows gentle support, nothing forced", (tester) async {

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, call } from '../../api/client';
 import { Button, Card, Choice, ErrorText, Spinner } from '../../components/ui';
+import { useTapBurstGuard } from '../../lib/tapBurst';
 
 /**
  * Step 2 of sign-up: the short screening (PHQ-4 + the PHQ-9 self-harm item), one question at a
@@ -17,6 +18,7 @@ export function Onboarding() {
   const [qIndex, setQIndex] = useState(0);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
+  const accept = useTapBurstGuard();
 
   const baseline = useQuery({ queryKey: ['qs', 'baseline'], queryFn: () => call(api.GET('/question-sets/{type}/active', { params: { path: { type: 'baseline' } } })) });
 
@@ -71,6 +73,8 @@ export function Onboarding() {
             <div role="radiogroup" className="grid gap-3">
               {options.map((o) => (
                 <Choice key={o.value} name={q.key} selected={answers[q.id] === o.value} onClick={() => {
+                  // The tail of a double tap must not answer the question that just appeared under the finger.
+                  if (!accept(qIndex)) return;
                   setAnswers((a) => ({ ...a, [q.id]: o.value }));
                   // Advance only if still on the question just answered — double taps must not skip or overshoot.
                   const at = qIndex;

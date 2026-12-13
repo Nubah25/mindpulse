@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { freshPatient } from './helpers';
+import { freshPatient, readingPause } from './helpers';
 
 /** Weekly Progress on the web: the page, the reminder, the 5 questions, the safety follow-up and the result. */
 
@@ -24,6 +24,7 @@ async function forceDue(page: Page) {
 async function answer(page: Page, labels: string[]) {
   for (const l of labels) {
     const before = await page.getByRole('heading', { level: 1 }).textContent();
+    await readingPause(page);
     await page.getByRole('radio', { name: l, exact: true }).click();
     if (labels.length > 1) await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(before ?? '');
   }
@@ -138,4 +139,40 @@ test(`"I'd rather not say" offers gentle support that can be closed`, async ({ p
   await gentle.getByRole('button', { name: 'Close' }).click();
   await expect(gentle).toHaveCount(0);
   await expect(page.getByText(/isn't a diagnosis/)).toBeVisible();
+});
+
+test('a slow double tap on the last question never answers the safety question by accident', async ({ page }) => {
+  await freshPatient(page, 'wp-burst');
+  await forceDue(page);
+  let posted = 0;
+  await page.route('**/api/v1/weekly-progress', async (route) => {
+    posted++;
+    await route.fulfill({
+      status: 201,
+      json: {
+        record: { id: 'r3', submittedAt: new Date().toISOString(), total: 7, band: 'moderate', scores: { wp_overall: 1, wp_sleep: 0, wp_interest: 1, wp_energy: 1, wp_mood: 2 }, trend: 'first_week', flags: [] },
+        previous: null, areas: {}, nextStep: 'extra_support', phq9Early: false, disclaimer: {}, supportEvent: null,
+      },
+    });
+  });
+  await page.goto('/app/weekly-progress/start');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await answer(page, ['Okay', 'Not at all', 'Several days', 'Several days']);
+  await expect(page.getByRole('img', { name: 'Question 5 of 5' })).toBeVisible();
+  await readingPause(page);
+  // Mood "More than half the days" → the safety question follows, its options where the finger is.
+  const box = (await page.getByRole('radio', { name: 'More than half the days', exact: true }).boundingBox())!;
+  for (let k = 0; k < 3; k++) {
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(120);
+  }
+  await page.waitForTimeout(500);
+  await expect(page.getByText(/support is here if you need it/)).toBeVisible(); // still asking
+  expect(posted).toBe(0); // nothing sent, nothing chosen for them
+  await expect(page).toHaveURL(/\/app\/weekly-progress\/start$/);
+  // A deliberate answer then works.
+  await readingPause(page);
+  await page.getByRole('radio', { name: 'No', exact: true }).click();
+  await expect(page.getByText(/isn't a diagnosis/)).toBeVisible();
+  expect(posted).toBe(1);
 });

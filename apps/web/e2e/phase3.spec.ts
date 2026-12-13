@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { freshPatient, signUp } from './helpers';
+import { freshPatient, signUp, readingPause } from './helpers';
 
 // Runs against the dev API with GEMINI_API_KEY unset, so ordinary chat replies use the
 // fallback path; crisis handling never calls the LLM anyway.
@@ -104,8 +104,23 @@ test('onboarding: rapid repeated taps on an answer never skip a question or blan
   await signUp(page, { prefix: 'tap' });
   for (let i = 1; i <= 5; i++) {
     await expect(page.getByText(`Question ${i} of 5`)).toBeVisible();
+    await readingPause(page);
     await page.getByRole('radio', { name: 'Not at all', exact: true }).click({ clickCount: 3, delay: 20 });
   }
   await expect(page.getByText('Question 5 of 5')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Finish' })).toBeEnabled();
+});
+
+test('onboarding: a slow double tap that lands after the next question appears does not answer it', async ({ page }) => {
+  await signUp(page, { prefix: 'tap2' });
+  await expect(page.getByText('Question 1 of 5')).toBeVisible();
+  const box = (await page.getByRole('radio', { name: 'Not at all', exact: true }).boundingBox())!;
+  // Three taps on one spot, 120 ms apart: the next question appears (after 180 ms) under the finger.
+  for (let k = 0; k < 3; k++) {
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(120);
+  }
+  await page.waitForTimeout(500);
+  await expect(page.getByText('Question 2 of 5')).toBeVisible(); // not skipped to 3
+  await expect(page.locator('[role="radio"][aria-checked="true"]')).toHaveCount(0); // question 2 unanswered
 });

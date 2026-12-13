@@ -29,17 +29,20 @@ class _WpFlowScreenState extends ConsumerState<WpFlowScreen> {
   String? error;
   String? message; // offline / already done
   WpResult? result;
+  final _taps = TapBurst();
 
   void _back() => setState(() => step = step == 6 ? 5 : step - 1);
 
   Future<void> _answer(WpQuestions qs, int index, int value) async {
+    if (!_taps.accept(step)) return; // the tail of a double tap on the previous question
     final q = qs.questions[index];
     setState(() => answers[q.key] = value);
     // The sleep detail is offered (optional) on the same screen when sleep was a problem.
     if (q.key == 'wp_sleep' && qs.sleepDetail != null && ruleApplies(qs.sleepDetail!.showWhen, answers)) return;
     if (q.key == 'wp_sleep') sleepDetail = null;
+    final from = step;
     await Future<void>.delayed(const Duration(milliseconds: 180)); // let the tap register visibly
-    if (mounted) _advance(qs);
+    if (mounted && step == from) _advance(qs); // a second tap on the same question must not advance twice
   }
 
   void _advance(WpQuestions qs) {
@@ -174,7 +177,7 @@ class _WpFlowScreenState extends ConsumerState<WpFlowScreen> {
         Text(qs.safety.label(lang), style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         for (final o in qs.safety.options)
-          ChoiceTile(label: o.text(lang), selected: false, onTap: busy ? () {} : () => _submit(qs, o.value as String)),
+          ChoiceTile(label: o.text(lang), selected: false, onTap: busy ? () {} : () => _taps.accept(6) ? _submit(qs, o.value as String) : null),
         TextButton.icon(onPressed: busy ? null : _back, icon: const Icon(Icons.arrow_back), label: Text(t('weeklyProgress.back'))),
         if (busy) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
         if (error != null) ErrorBanner(error!),

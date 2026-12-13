@@ -22,6 +22,7 @@ export async function signUp(page: Page, opts: { prefix?: string; name?: string;
 export async function screening(page: Page, { item9 = 0 }: { item9?: 0 | 1 } = {}) {
   for (let i = 1; i <= 5; i++) {
     await expect(page.getByText(`Question ${i} of 5`)).toBeVisible();
+    await readingPause(page);
     await page.getByRole('radio', { name: i === 5 && item9 ? 'Several days' : 'Not at all', exact: true }).click();
   }
   await page.getByRole('button', { name: 'Finish' }).click();
@@ -35,3 +36,10 @@ export async function freshPatient(page: Page, prefix = 'p3') {
   await expect(page).toHaveURL(/\/app$/, { timeout: 15_000 });
   return email;
 }
+
+/**
+ * A person reads a question before answering it. The question flows ignore a tap that comes within a
+ * fraction of a second of the previous tap on another question (the tail of a double tap), so tests
+ * that answer one question after another pause like a reader would.
+ */
+export const readingPause = (page: import('@playwright/test').Page) => page.waitForTimeout(400);

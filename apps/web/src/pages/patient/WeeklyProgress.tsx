@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { api, call, ApiError, type Schemas } from '../../api/client';
 import { Button, Card, ErrorText, PageTitle, Spinner, cx } from '../../components/ui';
 import { WeeklyProgressCard, wpKeys } from '../../weeklyProgress/shared';
+import { useTapBurstGuard } from '../../lib/tapBurst';
 
 type Questions = Schemas['WeeklyProgressQuestions'];
 type Question = Schemas['WpQuestion'];
@@ -257,6 +258,7 @@ export function WeeklyProgressFlow() {
   const stepRef = useRef(step);
   stepRef.current = step;
   const sentRef = useRef(false);
+  const accept = useTapBurstGuard();
 
   const submit = useMutation({
     mutationFn: (safety: string | null) =>
@@ -287,6 +289,7 @@ export function WeeklyProgressFlow() {
     send(null);
   };
   const pick = (item: Item, value: number) => {
+    if (!accept(step)) return; // the tail of a double tap on the previous question
     const next = { ...answers, [item]: value };
     const from = step;
     setAnswers(next);
@@ -339,7 +342,7 @@ export function WeeklyProgressFlow() {
       <Card className="space-y-4">
         <p className="text-ink-700 dark:text-sand-200">{t('weeklyProgress.safetyLead')}</p>
         <h1 id="wp-question" ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">{qText(qs.safety, lang)}</h1>
-        <Options options={qs.safety.options as Option[]} lang={lang} value={null} name="wp_safety" onPick={(v) => send(String(v))} disabled={submit.isPending} />
+        <Options options={qs.safety.options as Option[]} lang={lang} value={null} name="wp_safety" onPick={(v) => accept(6) && send(String(v))} disabled={submit.isPending} />
         <Button variant="ghost" onClick={() => setStep(5)} disabled={submit.isPending}>← {t('weeklyProgress.back')}</Button>
         <ErrorText error={submit.error} />
       </Card>,

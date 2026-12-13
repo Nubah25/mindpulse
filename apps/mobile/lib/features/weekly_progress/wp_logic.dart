@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 /// The five scored items, in order (same keys as the API's wp-v1 set).
@@ -67,4 +68,25 @@ tz.TZDateTime nudgeAt(tz.TZDateTime reminder) {
   final r = reminderAt(dueSince, loc, day, time);
   final n = nudgeAt(r);
   return (reminder: r.isAfter(now) ? r : null, nudge: n.isAfter(now) ? n : null);
+}
+
+/// Taps closer together than [window] are one burst (a double or triple tap). On one-question-per-screen
+/// flows the next question appears under the finger, so a stray second tap would answer something the
+/// person never read — even the safety question. A burst belongs to the question it started on; taps in
+/// it that land on a later question are ignored. A deliberate tap after a short pause always counts.
+class TapBurst {
+  TapBurst({this.window = const Duration(milliseconds: 350)});
+  final Duration window;
+  DateTime? _at;
+  Object? _key;
+
+  /// Call first in a tap handler; stop if it returns false.
+  bool accept(Object key) {
+    final now = clock.now();
+    final inBurst = _at != null && now.difference(_at!) < window;
+    final ok = !inBurst || _key == key;
+    _at = now;
+    if (!inBurst) _key = key;
+    return ok;
+  }
 }
