@@ -101,7 +101,7 @@ export function ModelReports() {
                 const m = r.metrics as Evaluation;
                 return (
                   <tr key={r.id} className="border-t border-sand-200 dark:border-ink-700">
-                    <td className="py-2">{new Date(r.createdAt).toLocaleString()}{m.note && <span className="block text-xs text-amber-700">{m.note}</span>}</td>
+                    <td className="py-2">{new Date(r.createdAt).toLocaleString()}{m.note && <span className="block text-xs text-amber-800 dark:text-amber-200">{m.note}</span>}</td>
                     <td className="py-2 text-right tabular-nums">{m.rows}</td><td className="py-2 text-right tabular-nums">{m.people}</td>
                     <td className="py-2 text-right font-semibold tabular-nums">{f2(m.mlAuc)}</td><td className="py-2 text-right tabular-nums">{f2(m.rulesAuc ?? m.rulesV1Auc)}</td><td className="py-2 text-right tabular-nums">{f2(m.brier)}</td>
                   </tr>

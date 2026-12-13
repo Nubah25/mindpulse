@@ -27,7 +27,7 @@ export function Analytics() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Stat label="Active patients" value={num(a.activeUsers)} hint={a.patients != null ? `of ${a.patients} onboarded` : undefined} />
-            <Stat label="Daily check-in completion" value={pct(a.checkinCompletion)} hint="of possible days" />
+            <Stat label="Weekly Progress completion" value={pct(a.weeklyCompletion)} hint="of weeks people were due" />
             <Stat label="Chatbot messages" value={num(a.chatbot?.messages)} hint={a.chatbot ? `${a.chatbot.users} people · ${a.chatbot.flagged} flagged` : undefined} />
             <Stat label="Game sessions" value={num(sumKnown(a.games.map((g) => g.sessions)))} hint="games with 10+ players" />
           </div>
@@ -38,8 +38,12 @@ export function Analytics() {
               {a.riskBands ? <Bands b={a.riskBands} /> : <p className="text-ink-500">{HIDDEN}.</p>}
             </Card>
             <Card className="space-y-4">
-              <h2 className="font-semibold">Daily check-ins per week</h2>
+              <h2 className="font-semibold">Weekly Progress answers per week</h2>
               <WeekBars weeks={a.weeks} />
+            </Card>
+            <Card className="space-y-4">
+              <h2 className="font-semibold">Weekly Progress bands <span className="font-normal text-ink-500">· each person’s latest week (patterns, not a diagnosis)</span></h2>
+              {a.weeklyBands ? <Bands b={a.weeklyBands} /> : <p className="text-ink-500">{HIDDEN}.</p>}
             </Card>
           </div>
 
@@ -128,30 +132,30 @@ function Bands({ b }: { b: { low: number | null; moderate: number | null; high: 
   );
 }
 
-function WeekBars({ weeks }: { weeks: { weekStart: string; activeUsers: number | null; checkins: number | null }[] }): ReactNode {
-  if (!weeks.length) return <p className="text-ink-500">No check-ins in this period.</p>;
-  const max = Math.max(1, ...weeks.map((w) => w.checkins ?? 0));
+function WeekBars({ weeks }: { weeks: { weekStart: string; activeUsers: number | null; weeklyProgress: number | null }[] }): ReactNode {
+  if (!weeks.length) return <p className="text-ink-500">No Weekly Progress answers in this period.</p>;
+  const max = Math.max(1, ...weeks.map((w) => w.weeklyProgress ?? 0));
   const label = (d: string) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   return (
     <>
-      <div className="flex h-40 items-end gap-2" role="img" aria-label="Daily check-ins per week">
+      <div className="flex h-40 items-end gap-2" role="img" aria-label="Weekly Progress answers per week">
         {weeks.map((w) => (
           <div key={w.weekStart} className="group relative flex h-full flex-1 flex-col justify-end">
-            {w.checkins == null ? (
+            {w.weeklyProgress == null ? (
               <div className="h-1 rounded-t bg-sand-200 dark:bg-ink-700" />
             ) : (
-              <div className="rounded-t-[4px] bg-sage-500 transition group-hover:bg-sage-700" style={{ height: `${Math.max(3, (w.checkins / max) * 100)}%` }} />
+              <div className="rounded-t-[4px] bg-sage-500 transition group-hover:bg-sage-700" style={{ height: `${Math.max(3, (w.weeklyProgress / max) * 100)}%` }} />
             )}
             <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink-900 px-2 py-1 text-xs text-white group-hover:block">
-              Week of {label(w.weekStart)}: {w.checkins == null ? HIDDEN : `${w.checkins} check-ins · ${w.activeUsers} people`}
+              Week of {label(w.weekStart)}: {w.weeklyProgress == null ? HIDDEN : `${w.weeklyProgress} answers · ${w.activeUsers} people`}
             </div>
           </div>
         ))}
       </div>
       <div className="flex gap-2 text-xs text-ink-500">{weeks.map((w) => <span key={w.weekStart} className="flex-1 text-center">{label(w.weekStart)}</span>)}</div>
       <table className="sr-only">
-        <caption>Daily check-ins per week</caption>
-        <tbody>{weeks.map((w) => <tr key={w.weekStart}><th scope="row">{w.weekStart}</th><td>{w.checkins ?? HIDDEN}</td></tr>)}</tbody>
+        <caption>Weekly Progress answers per week</caption>
+        <tbody>{weeks.map((w) => <tr key={w.weekStart}><th scope="row">{w.weekStart}</th><td>{w.weeklyProgress ?? HIDDEN}</td></tr>)}</tbody>
       </table>
     </>
   );

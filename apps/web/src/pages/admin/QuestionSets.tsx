@@ -6,8 +6,11 @@ import { Button, Card, ErrorText, Input, PageTitle, Spinner, cx } from '../../co
 type QSet = Schemas['AdminQuestionSet'];
 type Opt = { value: number | string | boolean; label: string; labelBn?: string };
 const TYPE_LABEL: Record<string, string> = {
-  daily: 'Daily check-in', weekly: 'Weekly check-in', baseline: 'Sign-up screening', monthly_phq9: 'Monthly PHQ-9', monthly_gad7: 'Monthly GAD-7', monthly_extra: 'Monthly extra',
+  weekly_progress: 'Weekly Progress', baseline: 'Sign-up screening', monthly_phq9: 'Monthly PHQ-9', monthly_gad7: 'Monthly GAD-7', monthly_extra: 'Monthly extra',
+  daily: 'Daily check-in (legacy)', weekly: 'Weekly check-in (legacy)',
 };
+/** Weekly Progress first, the legacy check-in sets last. */
+const ORDER = ['weekly_progress', 'baseline', 'monthly_phq9', 'monthly_gad7', 'monthly_extra', 'weekly', 'daily'];
 
 /**
  * Versioned question-set editor (spec §8). Saving creates a new version and makes it active; past
@@ -16,8 +19,8 @@ const TYPE_LABEL: Record<string, string> = {
  */
 export function QuestionSets() {
   const q = useQuery({ queryKey: ['admin', 'question-sets'], queryFn: () => call(api.GET('/admin/question-sets')) });
-  const types = useMemo(() => [...new Set(q.data?.map((s) => s.type) ?? [])], [q.data]);
-  const [type, setType] = useState<string>('daily');
+  const types = useMemo(() => [...new Set(q.data?.map((s) => s.type) ?? [])].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)), [q.data]);
+  const [type, setType] = useState<string>('weekly_progress');
   const [saved, setSaved] = useState<number | null>(null); // lives here: the editor remounts on the new version
   if (q.isPending) return <Spinner />;
   if (!q.data) return <ErrorText error={q.error} />;
@@ -37,7 +40,15 @@ export function QuestionSets() {
       <div className="grid gap-6 xl:grid-cols-[1fr_18rem]">
         <div className="space-y-4">
           {saved != null && <p role="status" className="rounded-2xl bg-sage-50 px-4 py-3 text-sm text-sage-800 dark:bg-sage-900 dark:text-sage-50">Saved as version {saved} and now live.</p>}
-          {active ? <Editor key={active.id} set={active} onSaved={setSaved} /> : <p>No active version.</p>}
+          {active?.scoringKey && (
+            <p className="rounded-2xl bg-sand-100 px-4 py-3 text-sm dark:bg-ink-950">
+              Scoring <strong>{active.scoringKey}</strong> is locked: wording and translations can change, but question keys, order and option
+              scores can’t. Every wording version shares this scoring, so weeks stay comparable.
+            </p>
+          )}
+          {active ? <Editor key={active.id} set={active} onSaved={setSaved} />
+            : versions.some((v) => v.legacy) ? <p className="text-ink-700 dark:text-sand-200">Replaced by Weekly Progress. Kept read-only so past answers stay readable in reports and exports.</p>
+              : <p>No active version.</p>}
         </div>
         <Card className="h-fit space-y-2">
           <h2 className="font-semibold">Versions</h2>
