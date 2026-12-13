@@ -31,3 +31,39 @@ test('the mobile app has the same strings as the web (npm run sync:i18n)', () =>
     assert.deepEqual(read(`../../mobile/assets/i18n/${l}.json`), read(`../src/i18n/${l}.json`), `${l}.json out of sync — run npm run sync:i18n`);
   }
 });
+
+// Weekly Progress acceptance: no "Check-In" or "Daily" check-in wording anywhere people can see it.
+const OLD_WORDING = /check-?\s?ins?\b|daily (check|routine)|চেক-ইন|দৈনিক/i;
+// The one intended mention: the one-time sheet that announces the change.
+const ALLOWED_KEYS = new Set(['weeklyProgress.intro_sheet.title']);
+
+test('no check-in or daily check-in wording in any string, in either language', () => {
+  const get = (o, k) => k.split('.').reduce((n, p) => n[p], o);
+  for (const [lang, table] of [['en', en], ['bn', bn]]) {
+    const hits = flat(table).filter((k) => !ALLOWED_KEYS.has(k) && OLD_WORDING.test(String(get(table, k))));
+    assert.deepEqual(hits, [], `${lang}.json still says check-in`);
+  }
+});
+
+test('no check-in wording in text shown by the apps, admin, notifications or the PDF', () => {
+  const root = new URL('../../../', import.meta.url);
+  const walk = (dir, ext) => fs.readdirSync(new URL(dir, root), { withFileTypes: true }).flatMap((d) =>
+    d.isDirectory() ? walk(`${dir}${d.name}/`, ext) : ext.test(d.name) ? [`${dir}${d.name}`] : []);
+  const files = [
+    ...walk('apps/web/src/', /\.tsx$/),
+    ...walk('apps/mobile/lib/', /\.dart$/),
+    ...walk('apps/api/src/jobs/', /\.ts$/),
+    'apps/api/src/routes/reports.ts', 'apps/api/src/routes/assessments.ts', 'apps/api/src/routes/weeklyProgress.ts', 'apps/api/src/lib/push.ts',
+  ];
+  const hits = [];
+  for (const f of files) {
+    const lines = fs.readFileSync(new URL(f, root), 'utf8').split('\n');
+    lines.forEach((line, i) => {
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return; // comments
+      // Quoted text and JSX text only; route paths like '/checkin' and identifiers are fine.
+      const texts = [...line.matchAll(/'([^']*)'|"([^"]*)"|`([^`]*)`|>([^<>{}]+)</g)].map((m) => m.slice(1).find((x) => x != null));
+      if (texts.some((t) => OLD_WORDING.test(t) && !/^\/?[a-z_/]+$/.test(t))) hits.push(`${f}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(hits, []);
+});

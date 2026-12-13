@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:mindpulse/core/i18n.dart';
 import 'package:mindpulse/features/medicine/dose_notifications.dart';
@@ -135,6 +136,32 @@ void main() {
   });
 
   group('the questions', () {
+    test('push deep link: a Weekly Progress notification opens question 1; dose notifications do not navigate', () {
+      expect(routeForNotification(wpPayload), '/weekly-progress/start');
+      expect(routeForNotification('rx-1|2026-12-14T08:00'), isNull);
+      expect(routeForNotification(null), isNull);
+    });
+
+    testWidgets('push deep link: tapping the reminder (app open or cold start) lands on the Weekly Progress questions', (tester) async {
+      final api = wpApi();
+      await h.pumpScreen(tester, api, const Text('HOME'), size: const Size(420, 900), routes: [
+        GoRoute(path: '/weekly-progress/start', builder: (_, __) => const WpFlowScreen()),
+      ]);
+      final router = GoRouter.of(tester.element(find.text('HOME')));
+      final before = onNotificationRoute;
+      onNotificationRoute = router.push;
+      addTearDown(() => onNotificationRoute = before);
+
+      openFromNotification('rx-1|2026-12-14T08:00'); // a medicine dose: stays put
+      await tester.pumpAndSettle();
+      expect(find.text('HOME'), findsOneWidget);
+
+      openFromNotification(wpPayload);
+      await tester.pumpAndSettle();
+      expect(find.byType(WpFlowScreen), findsOneWidget);
+      expect(find.text('Start'), findsOneWidget); // the intro line, then question 1
+    });
+
     testWidgets('one question per screen with dots and Back; sleep detail is optional; scores are never sent', (tester) async {
       final api = wpApi();
       await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900));

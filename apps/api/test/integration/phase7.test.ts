@@ -18,7 +18,7 @@ beforeAll(async () => {
   await resetDb();
   for (const s of QUESTION_SETS.filter((q) => q.type === 'weekly_progress')) {
     await prisma.questionSet.create({
-      data: { type: s.type, version: 1, isActive: true, questions: { create: s.questions.map((q, i) => ({ order: i + 1, key: q.key, text: q.text, answerType: q.answerType, options: (q.options ?? undefined) as Prisma.InputJsonValue | undefined })) } },
+      data: { type: s.type, version: 1, isActive: true, scoringKey: 'wp-v1', questions: { create: s.questions.map((q, i) => ({ order: i + 1, key: q.key, text: q.text, answerType: q.answerType, options: (q.options ?? undefined) as Prisma.InputJsonValue | undefined })) } },
     });
   }
 });
@@ -108,6 +108,45 @@ describe('Weekly Progress reminders and the monthly notice', () => {
     await prisma.checkin.create({ data: { userId: done.user.id, setId: wp.id, kind: 'weekly_progress', source: 'web', submittedAt: dhaka(yesterday, '09:00'), totalScore: 3, band: 'low', scoringKey: 'wp-v1' } });
     await runWeeklyProgressReminders(dhaka(yesterday, '20:05'));
     expect(pushesFor(done.user.id)).toHaveLength(0);
+  });
+
+  it('new user end to end: sign-up → no reminder before day 7 → first reminder → answer → result → quiet again', async () => {
+    const p = await patient(8); // onboarded 8 days ago → due since yesterday (same time of day)
+    const dayOf = (daysAgo: number) => localParts('Asia/Dhaka', new Date(Date.now() - daysAgo * 24 * HOUR)).date;
+    const remindAt = async (day: string) => {
+      await prisma.patientProfile.update({ where: { userId: p.user.id }, data: { weeklyReminderDay: weekdayOf(day), weeklyReminderTime: '20:00', lastReminderSentAt: null, nudgeSentAt: null } });
+      await runWeeklyProgressReminders(dhaka(day, '20:05'));
+    };
+    // Day 6 after sign-up (two days ago): not due yet, so the reminder slot passes silently.
+    await remindAt(dayOf(2));
+    expect(pushesFor(p.user.id)).toHaveLength(0);
+
+    // Day 7+: the first reminder, which deep-links to the questions.
+    await remindAt(dayOf(0));
+    const reminders = pushesFor(p.user.id);
+    expect(reminders).toHaveLength(1);
+    expect(reminders[0].msg.data?.type).toBe('weekly_progress');
+
+    // Answer → result.
+    const status = await api().get('/api/v1/weekly-progress/status').set(as(p));
+    expect(status.body.due).toBe(true);
+    const q = await api().get('/api/v1/weekly-progress/questions').set(as(p));
+    const res = await api().post('/api/v1/weekly-progress').set(as(p)).send({
+      setId: q.body.setId, source: 'mobile', answers: { wp_overall: 1, wp_sleep: 1, wp_interest: 0, wp_energy: 1, wp_mood: 0 },
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.record).toMatchObject({ total: 3, band: 'low', trend: 'first_week' });
+    expect(res.body.nextStep).toBe('encourage');
+    expect(res.body.disclaimer.en).toMatch(/isn't a diagnosis/);
+    expect(JSON.stringify(res.body)).not.toMatch(/depress/i);
+
+    // Done: not due, no further reminder or nudge this week; it shows in the history.
+    expect((await api().get('/api/v1/weekly-progress/status').set(as(p))).body.due).toBe(false);
+    await runWeeklyProgressReminders(addDays(new Date(), 1));
+    expect(pushesFor(p.user.id)).toHaveLength(1);
+    const slots = (await api().get('/api/v1/weekly-progress/history').set(as(p))).body.weeks as { record: { total: number } | null }[];
+    expect(slots).toHaveLength(12); // the 12-week chart, with gaps as null
+    expect(slots.filter((w) => w.record).map((w) => w.record!.total)).toEqual([3]);
   });
 
   it('the nudge waits out quiet hours (22:00–08:00)', async () => {

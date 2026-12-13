@@ -16,6 +16,16 @@ const wpReminderId = 7700001;
 const wpNudgeId = 7700002;
 const wpPayload = 'weekly_progress';
 
+/// Where tapping a notification leads (null = stay put; dose buttons are handled separately).
+/// A Weekly Progress reminder or nudge opens question 1 directly.
+String? routeForNotification(String? payload) => payload == wpPayload ? '/weekly-progress/start' : null;
+
+/// Tap (app running) or launch (app closed) from a notification: deep-link if it has a route.
+void openFromNotification(String? payload) {
+  final route = routeForNotification(payload);
+  if (route != null) onNotificationRoute?.call(route);
+}
+
 /// One Weekly Progress notification to schedule on the phone.
 class WeeklyNote {
   WeeklyNote(this.at, this.title, this.body);
@@ -83,7 +93,7 @@ class LocalDoseNotifier implements DoseNotifier {
         ),
       ),
       onDidReceiveNotificationResponse: (r) {
-        if (r.payload == wpPayload) return onNotificationRoute?.call('/weekly-progress/start'); // straight to question 1
+        if (routeForNotification(r.payload) != null) return openFromNotification(r.payload); // straight to question 1
         final parts = (r.payload ?? '').split('|');
         final status = r.actionId;
         if (parts.length == 2 && (status == 'taken' || status == 'skipped')) onAction(parts[0], parts[1], status!);
@@ -92,9 +102,7 @@ class LocalDoseNotifier implements DoseNotifier {
     _ready = true;
     // Opened by tapping a Weekly Progress notification while the app was closed.
     final launch = await _plugin.getNotificationAppLaunchDetails();
-    if (launch?.didNotificationLaunchApp == true && launch?.notificationResponse?.payload == wpPayload) {
-      onNotificationRoute?.call('/weekly-progress/start');
-    }
+    if (launch?.didNotificationLaunchApp == true) openFromNotification(launch?.notificationResponse?.payload);
   }
 
   @override

@@ -49,13 +49,14 @@ class FakeApi {
 late I18n i18n;
 
 /// [themeMode] renders with the app's real light/dark theme (the accessibility tests need it).
-Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {SafeboxStore? store, ThemeMode? themeMode, Size size = const Size(900, 2400), List<Override> overrides = const []}) async {
+Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {SafeboxStore? store, ThemeMode? themeMode, Size size = const Size(900, 2400), List<Override> overrides = const [], List<RouteBase> routes = const []}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final api = Api(basePath: 'http://test/api/v1', store: _MemoryTokens(), inner: fake.client);
   final router = GoRouter(routes: [
     GoRoute(path: '/', builder: (_, __) => Scaffold(body: screen)),
     GoRoute(path: '/support', builder: (_, s) => Scaffold(body: Text('SUPPORT ${s.uri.queryParameters['event']}'))),
+    ...routes,
   ]);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
