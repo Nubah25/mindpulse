@@ -8,7 +8,6 @@ import 'package:mindpulse_api/api.dart';
 import '../features/auth/auth_screen.dart';
 import '../features/auth/signup_screen.dart';
 import '../features/chat/chat_screen.dart';
-import '../features/checkin/checkin_screen.dart';
 import '../features/journal/journal_screen.dart';
 import '../features/safebox/safebox_screen.dart';
 import '../features/games/games_screen.dart';
@@ -21,6 +20,9 @@ import '../features/progress/monthly_screen.dart';
 import '../features/progress/progress_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/support/emergency_screen.dart';
+import '../features/medicine/dose_notifications.dart';
+import '../features/weekly_progress/wp_flow.dart';
+import '../features/weekly_progress/wp_progress.dart';
 import 'session.dart';
 
 /// Bridges Riverpod session changes into go_router's refreshListenable.
@@ -42,7 +44,7 @@ String? redirectFor(AsyncValue<Me?> session, String location) {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
+  final router = GoRouter(
     initialLocation: '/splash',
     refreshListenable: _SessionListenable(ref),
     redirect: (context, state) => redirectFor(ref.read(sessionProvider), state.matchedLocation),
@@ -59,12 +61,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/medicine', builder: (_, __) => const MedicineScreen()),
       GoRoute(path: '/progress', builder: (_, __) => const ProgressScreen()),
       GoRoute(path: '/monthly', builder: (_, __) => const MonthlyScreen()),
+      // The Weekly Progress questions, full screen (a reminder notification opens straight here).
+      GoRoute(path: '/weekly-progress/start', pageBuilder: (_, __) => const MaterialPage(fullscreenDialog: true, child: WpFlowScreen())),
       GoRoute(path: '/games/:id', pageBuilder: (_, state) => MaterialPage(fullscreenDialog: true, child: PlayGameScreen(gameId: state.pathParameters['id']!))),
       ShellRoute(
         builder: (_, state, child) => HomeShell(location: state.matchedLocation, child: child),
         routes: [
           GoRoute(path: '/today', builder: (_, __) => const TodayScreen()),
-          GoRoute(path: '/checkin', builder: (_, state) => CheckinScreen(key: ValueKey(state.uri.query), initialKind: state.uri.queryParameters['kind'] ?? 'daily')),
+          GoRoute(path: '/weekly-progress', builder: (_, __) => const WeeklyProgressScreen()),
+          // Check-ins became Weekly Progress: old links land on the new page.
+          GoRoute(path: '/checkin', redirect: (_, __) => '/weekly-progress'),
           GoRoute(path: '/journal', builder: (_, __) => const JournalScreen()),
           GoRoute(path: '/safebox', builder: (_, __) => const SafeBoxScreen()),
           GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),
@@ -76,6 +82,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  // Tapping a Weekly Progress notification opens question 1.
+  onNotificationRoute = (route) => router.push(route);
+  return router;
 });
 
 /// While the app checks the saved sign-in: the name and a spinner, then a reassuring line if it's slow

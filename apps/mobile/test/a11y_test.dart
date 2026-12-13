@@ -8,7 +8,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindpulse/core/i18n.dart';
-import 'package:mindpulse/features/checkin/checkin_screen.dart';
+import 'package:mindpulse/features/weekly_progress/wp_flow.dart';
+import 'package:mindpulse/features/weekly_progress/wp_progress.dart';
+
+import 'weekly_progress_test.dart' as wp;
 import 'package:mindpulse/features/journal/journal_screen.dart';
 import 'package:mindpulse/features/medicine/medicine_screen.dart';
 import 'package:mindpulse/features/progress/monthly_screen.dart';
@@ -22,7 +25,6 @@ import 'phase4_test.dart' as h;
 const _likert = [
   {'value': 0, 'label': 'Not at all'}, {'value': 1, 'label': 'Several days'}, {'value': 2, 'label': 'More than half the days'}, {'value': 3, 'label': 'Nearly every day'},
 ];
-const _ysn = [{'value': 'yes', 'label': 'Yes'}, {'value': 'some', 'label': 'Some'}, {'value': 'no', 'label': 'No'}];
 
 Map<String, dynamic> _q(String id, String key, String type, int order, {Object? options, bool safety = false}) =>
     {'id': id, 'key': key, 'order': order, 'text': 'How was $key today?', 'textBn': null, 'answerType': type, 'options': options, 'isSafetyItem': safety};
@@ -32,21 +34,22 @@ Map<String, dynamic> _set(String type, List<Map<String, dynamic>> qs) => {'id': 
 /// A fake API with realistic data for every main screen (shared with small_screen_test.dart).
 h.FakeApi fakeApi() {
   final f = h.FakeApi();
-  f.routes['GET /checkins/next'] = (r) {
-    final kind = r.url.queryParameters['kind']!;
-    return {
-      'kind': kind, 'due': true, 'lastSubmittedAt': null,
-      'set': kind == 'daily'
-          ? _set('daily', [
-              _q('d1', 'sleep_hours', 'slider', 1, options: {'min': 0, 'max': 12, 'step': 0.5}),
-              _q('d2', 'mood', 'faces', 2, options: {'min': 1, 'max': 5, 'labels': ['Very low', 'Low', 'Okay', 'Good', 'Very good']}),
-              _q('d3', 'meals', 'choice', 3, options: _ysn),
-              _q('d4', 'activity', 'choice', 4, options: _ysn),
-              _q('d5', 'contact', 'yes_no', 5),
-            ])
-          : _set('weekly', [for (var i = 1; i <= 5; i++) _q('w$i', 'weekly_q$i', 'likert_0_3', i, options: _likert, safety: i == 5)]),
-    };
-  };
+  // Weekly Progress: due, with a hard recent week (patterns, next steps) and gaps in the chart.
+  f.routes['GET /weekly-progress/status'] = (_) => wp.statusJson();
+  f.routes['GET /weekly-progress/questions'] = (_) => wp.questionsJson();
+  f.routes['GET /me/reminders/weekly'] = (_) => wp.statusJson()['reminder'];
+  f.routes['GET /weekly-progress/history'] = (_) => {
+        'scoringKey': 'wp-v1', 'bands': {},
+        'weeks': [
+          for (var i = 0; i < 12; i++)
+            {
+              'weekStart': '2026-09-${(14 + i).toString().padLeft(2, '0')}T00:00:00.000Z', 'weekEnd': '2026-09-21T00:00:00.000Z',
+              'record': i % 4 == 1 ? null : wp.record(total: 3 + i % 9, band: i % 9 >= 7 ? 'high' : i % 9 >= 2 ? 'moderate' : 'low',
+                  trend: i == 11 ? 'worsening' : null, flags: i == 11 ? ['sleep_change_pattern', 'persistent_low_mood'] : const [],
+                  nextStep: i == 11 ? 'professional' : 'encourage', sleepChip: i == 11 ? 'too_little' : null, at: '2026-12-${(i + 1).toString().padLeft(2, '0')}T10:00:00.000Z'),
+            },
+        ],
+      };
   f.routes['GET /journal'] = (_) => [
         {'id': 'j1', 'type': 'text', 'text': 'A calm walk after class.', 'transcript': null, 'mood': 'calm', 'crisisFlag': false, 'hasAudio': false, 'createdAt': '2026-12-08T10:00:00.000Z'},
       ];
@@ -86,8 +89,8 @@ h.FakeApi fakeApi() {
 }
 
 final _screens = <String, Widget Function()>{
-  'Check-in (daily)': () => const CheckinScreen(),
-  'Check-in (weekly)': () => const CheckinScreen(initialKind: 'weekly'),
+  'Weekly Progress': () => const WeeklyProgressScreen(),
+  'Weekly Progress questions': () => const WpFlowScreen(),
   'Journal': () => const JournalScreen(),
   'Safe Box': () => const SafeBoxScreen(),
   'Monthly check': () => const MonthlyScreen(),

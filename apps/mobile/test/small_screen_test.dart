@@ -8,7 +8,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindpulse/core/i18n.dart';
-import 'package:mindpulse/features/checkin/checkin_screen.dart';
+import 'package:mindpulse/features/weekly_progress/wp_flow.dart';
+import 'package:mindpulse/features/weekly_progress/wp_progress.dart';
 import 'package:mindpulse/features/journal/journal_screen.dart';
 import 'package:mindpulse/features/medicine/medicine_screen.dart';
 import 'package:mindpulse/features/progress/monthly_screen.dart';
@@ -21,8 +22,8 @@ import 'a11y_test.dart' as a11y;
 import 'phase4_test.dart' as h;
 
 final _screens = <String, Widget Function()>{
-  'Check-in (daily)': () => const CheckinScreen(),
-  'Check-in (weekly)': () => const CheckinScreen(initialKind: 'weekly'),
+  'Weekly Progress': () => const WeeklyProgressScreen(),
+  'Weekly Progress questions': () => const WpFlowScreen(),
   'Journal': () => const JournalScreen(),
   'Safe Box': () => const SafeBoxScreen(),
   'Monthly check': () => const MonthlyScreen(),

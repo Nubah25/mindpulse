@@ -6,6 +6,8 @@ import 'package:mindpulse_api/api.dart';
 
 import '../../core/i18n.dart';
 import '../../core/session.dart';
+import '../weekly_progress/wp_api.dart';
+import '../weekly_progress/wp_widgets.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
@@ -38,9 +40,11 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   final List<TextEditingController> _meds = [];
   final List<PlatformFile> _files = [];
   SignupRequestOccupationEnum? _occupation;
-  TimeOfDay? _bedtime, _wakeTime;
+  // Weekly Progress reminder (default Sunday 20:00); bedtime / wake time are no longer asked.
+  int _reminderDay = 0;
+  TimeOfDay _reminderTime = const TimeOfDay(hour: 20, minute: 0);
   bool _accept = false, _busy = false;
-  String? _error, _sleepError, _disclaimerError, _fileError;
+  String? _error, _disclaimerError, _fileError;
 
   @override
   void dispose() {
@@ -53,12 +57,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     super.dispose();
   }
 
-  String _hhmm(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-
-  Future<void> _pickTime(bool bed) async {
-    final picked = await showTimePicker(context: context, initialTime: (bed ? _bedtime : _wakeTime) ?? TimeOfDay(hour: bed ? 23 : 7, minute: 0));
-    if (picked != null) setState(() => bed ? _bedtime = picked : _wakeTime = picked);
-  }
 
   Future<void> _pickFiles() async {
     final res = await FilePicker.pickFiles(allowMultiple: true, withData: true, type: FileType.custom, allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'pdf']);
@@ -79,11 +77,10 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     final t = ref.read(tProvider);
     final formOk = _form.currentState!.validate();
     setState(() {
-      _sleepError = (_bedtime == null) != (_wakeTime == null) ? 'Add both bedtime and wake-up time, or neither' : null;
       _disclaimerError = _accept ? null : 'Please read and accept this to continue';
       _error = null;
     });
-    if (!formOk || _sleepError != null || _disclaimerError != null) return;
+    if (!formOk || _disclaimerError != null) return;
     setState(() => _busy = true);
     try {
       await ref.read(sessionProvider.notifier).signUp(SignupRequest(
@@ -92,8 +89,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             fullName: _fullName.text.trim(),
             age: int.parse(_age.text.trim()),
             occupation: _occupation,
-            bedtime: _bedtime == null ? null : _hhmm(_bedtime!),
-            wakeTime: _wakeTime == null ? null : _hhmm(_wakeTime!),
             emergencyContacts: [
               for (final c in _contacts) EmergencyContactInput(name: c.name.text.trim(), relation: c.relation.text.trim(), phone: c.phone.text.trim()),
             ],
@@ -101,6 +96,10 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             acceptedDisclaimer: true,
             language: ref.read(localeProvider) == 'bn' ? SignupRequestLanguageEnum.bn : SignupRequestLanguageEnum.en,
           ));
+      // The Weekly Progress reminder they picked (can be changed later in Settings).
+      try {
+        await ref.read(wpRepoProvider).saveReminder(day: _reminderDay, time: hhmm(_reminderTime));
+      } catch (_) {}
       // Prescriptions go up with the new session; any that fail can be added again later.
       final api = ref.read(apiProvider);
       for (final f in _files) {
@@ -208,14 +207,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   ]),
 
                   const SizedBox(height: 24),
-                  optional(t('signup.sleep')),
+                  Text(t('weeklyProgress.signupReminder'), style: Theme.of(context).textTheme.titleSmall),
                   const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(child: OutlinedButton(onPressed: () => _pickTime(true), child: Text('${t('signup.bedtime')}: ${_bedtime?.format(context) ?? '—'}'))),
-                    const SizedBox(width: 10),
-                    Expanded(child: OutlinedButton(onPressed: () => _pickTime(false), child: Text('${t('signup.wakeTime')}: ${_wakeTime?.format(context) ?? '—'}'))),
-                  ]),
-                  if (_sleepError != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_sleepError!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+                  ReminderPicker(day: _reminderDay, time: _reminderTime, onDay: (v) => setState(() => _reminderDay = v), onTime: (v) => setState(() => _reminderTime = v)),
 
                   const SizedBox(height: 24),
                   optional(t('signup.medications')),

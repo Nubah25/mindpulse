@@ -1,0 +1,320 @@
+// Weekly Progress on the phone: the 5-question flow (one per screen, Back, optional sleep detail), the
+// safety follow-up exactly when the server's rules say, Emergency Support on "Yes", gentle support on
+// "I'd rather not say", offline answers, the result and Progress views (disclaimer always shown), the
+// Home card, the one-time intro sheet, Settings, and reminders scheduled on the phone.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:mindpulse/core/i18n.dart';
+import 'package:mindpulse/features/medicine/dose_notifications.dart';
+import 'package:mindpulse/features/weekly_progress/wp_api.dart';
+import 'package:mindpulse/features/weekly_progress/wp_flow.dart';
+import 'package:mindpulse/features/weekly_progress/wp_logic.dart';
+import 'package:mindpulse/features/weekly_progress/wp_progress.dart';
+import 'package:mindpulse/features/weekly_progress/wp_widgets.dart';
+import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+
+import 'phase4_test.dart' as h;
+
+const _freq = [
+  {'value': 0, 'label': 'Not at all', 'labelBn': 'একদম না'}, {'value': 1, 'label': 'Several days', 'labelBn': 'কয়েক দিন'},
+  {'value': 2, 'label': 'More than half the days', 'labelBn': 'অর্ধেকের বেশি দিন'}, {'value': 3, 'label': 'Nearly every day', 'labelBn': 'প্রায় প্রতিদিন'},
+];
+Map<String, dynamic> _q(String key, String text, Object options, {Object? showWhen}) =>
+    {'id': 'id-$key', 'key': key, 'order': 1, 'text': text, 'textBn': 'বাংলা $key', 'answerType': 'choice', 'options': options, if (showWhen != null) 'showWhen': showWhen};
+
+Map<String, dynamic> questionsJson() => {
+      'setId': 'set-1', 'version': 1, 'scoringKey': 'wp-v1',
+      'intro': {'en': 'Take a minute to look back on the past 7 days. There are no right or wrong answers.', 'bn': 'গত ৭ দিনের কথা ভাবুন।'},
+      'questions': [
+        _q('wp_overall', 'Overall mental and emotional health?', [
+          {'value': 0, 'label': 'Good'}, {'value': 1, 'label': 'Okay'}, {'value': 2, 'label': 'Not so good'}, {'value': 3, 'label': 'Poor'},
+        ]),
+        _q('wp_sleep', 'Trouble with sleep?', _freq),
+        _q('wp_interest', 'Little interest or pleasure?', _freq),
+        _q('wp_energy', 'Tired or low on energy?', _freq),
+        _q('wp_mood', 'Down, sad, or hopeless?', _freq),
+      ],
+      'sleepDetail': _q('wp_sleep_detail', 'Mostly:', [
+        {'value': 'too_little', 'label': 'Sleeping too little'}, {'value': 'too_much', 'label': 'Sleeping too much'}, {'value': 'broken', 'label': 'Broken sleep'},
+      ], showWhen: {'item': 'wp_sleep', 'min': 1}),
+      'safety': _q('wp_safety', "Thoughts that you'd be better off dead, or of hurting yourself?", [
+        {'value': 'no', 'label': 'No'}, {'value': 'yes', 'label': 'Yes'}, {'value': 'declined', 'label': "I'd rather not say"},
+      ], showWhen: {'anyOf': [{'item': 'wp_mood', 'min': 2}, {'item': 'wp_overall', 'equals': 3}, {'totalMin': 10}]}),
+      'disclaimer': {'en': 'x', 'bn': 'x'},
+    };
+
+Map<String, dynamic> record({int total = 3, String band = 'low', Map<String, int>? scores, String? trend, List<String> flags = const [], String nextStep = 'encourage', String? sleepChip, String at = '2026-12-13T10:00:00.000Z'}) => {
+      'id': 'r-$at', 'submittedAt': at, 'total': total, 'band': band, 'trend': trend, 'flags': flags, 'sleepChip': sleepChip, 'nextStep': nextStep,
+      'scores': scores ?? {'wp_overall': 1, 'wp_sleep': 1, 'wp_interest': 0, 'wp_energy': 1, 'wp_mood': 0},
+    };
+
+Map<String, dynamic> resultJson({Map<String, dynamic>? rec, String nextStep = 'encourage', Map<String, dynamic>? event, bool phq9Early = false}) =>
+    {'record': rec ?? record(trend: 'first_week'), 'previous': null, 'areas': {}, 'nextStep': nextStep, 'phq9Early': phq9Early, 'supportEvent': event, 'disclaimer': {}};
+
+Map<String, dynamic> statusJson({bool due = true, bool showIntro = false, bool push = true}) => {
+      'due': due, 'dueSince': due ? '2026-12-06T10:00:00.000Z' : null, 'nextDueAt': '2026-12-06T10:00:00.000Z', 'lastCompletedAt': null, 'showIntro': showIntro,
+      'reminder': {'day': 0, 'time': '20:00', 'pushEnabled': push, 'timezone': 'Asia/Dhaka'},
+    };
+
+h.FakeApi wpApi() {
+  final f = h.FakeApi();
+  f.routes['GET /weekly-progress/questions'] = (_) => questionsJson();
+  f.routes['GET /weekly-progress/status'] = (_) => statusJson();
+  f.routes['POST /weekly-progress'] = (_) => resultJson();
+  f.routes['GET /me/reminders/weekly'] = (_) => statusJson()['reminder'];
+  f.routes['PUT /me/reminders/weekly'] = (r) => {...(statusJson()['reminder'] as Map<String, dynamic>), ...(jsonDecode(r.body) as Map<String, dynamic>)};
+  return f;
+}
+
+Future<void> tapText(WidgetTester tester, String text) async {
+  await tester.ensureVisible(find.text(text).first);
+  await tester.tap(find.text(text).first);
+  await tester.pumpAndSettle();
+}
+
+/// Answer the five questions by option label (one tap each).
+Future<void> answerFive(WidgetTester tester, List<String> labels) async {
+  for (final l in labels) {
+    await tester.ensureVisible(find.bySemanticsLabel(l).first);
+    await tester.tap(find.bySemanticsLabel(l).first);
+    await tester.pumpAndSettle();
+  }
+}
+
+void main() {
+  setUpAll(() {
+    final tables = <String, Map<String, dynamic>>{};
+    for (final l in ['en', 'bn']) {
+      tables[l] = jsonDecode(File('assets/i18n/$l.json').readAsStringSync()) as Map<String, dynamic>;
+    }
+    h.i18n = I18n.fromTables(tables);
+    tzdata.initializeTimeZones();
+  });
+
+  group('rules and timing (pure)', () {
+    test('follow-up rules from the server: sleep detail at sleep ≥ 1; safety at mood ≥ 2, overall Poor or total ≥ 10', () {
+      final q = WpQuestions.fromJson(questionsJson());
+      Map<String, int> a(int o, int s, int i, int e, int m) => {'wp_overall': o, 'wp_sleep': s, 'wp_interest': i, 'wp_energy': e, 'wp_mood': m};
+      expect(ruleApplies(q.sleepDetail!.showWhen, a(0, 1, 0, 0, 0)), isTrue);
+      expect(ruleApplies(q.sleepDetail!.showWhen, a(0, 0, 0, 0, 0)), isFalse);
+      expect(ruleApplies(q.safety.showWhen, a(0, 0, 0, 0, 2)), isTrue);
+      expect(ruleApplies(q.safety.showWhen, a(3, 0, 0, 0, 0)), isTrue);
+      expect(ruleApplies(q.safety.showWhen, a(2, 3, 2, 2, 1)), isTrue); // total 10
+      expect(ruleApplies(q.safety.showWhen, a(2, 2, 2, 2, 1)), isFalse); // total 9
+    });
+
+    test('hardest and most improved areas; trend wording for first and returning weeks', () {
+      final r = areasOf({'wp_overall': 1, 'wp_sleep': 3, 'wp_interest': 0, 'wp_energy': 1, 'wp_mood': 0}, {'wp_overall': 1, 'wp_sleep': 3, 'wp_interest': 2, 'wp_energy': 1, 'wp_mood': 0});
+      expect(r.hardest, 'wp_sleep');
+      expect(r.improved, 'wp_interest');
+      expect(trendLabel(null, hadEarlierWeek: false), 'first_week');
+      expect(trendLabel(null, hadEarlierWeek: true), 'welcome_back');
+      expect(trendLabel('improving', hadEarlierWeek: true), 'improving');
+    });
+
+    test('the phone schedules the reminder at the chosen day and time, and one nudge 24 h later outside quiet hours', () {
+      final dhaka = tz.getLocation('Asia/Dhaka');
+      // Due Tue 8 Dec 10:00 UTC → Sunday 13 Dec 20:00 Dhaka; nudge Monday 20:00.
+      final plan = phoneSchedule(dueSince: DateTime.utc(2026, 12, 8, 10), now: DateTime.utc(2026, 12, 9), loc: dhaka, day: 0, time: '20:00');
+      expect(plan.reminder!.toUtc(), DateTime.utc(2026, 12, 13, 14));
+      expect(plan.nudge!.toUtc(), DateTime.utc(2026, 12, 14, 14));
+      // A late reminder (22:30): 24 h later is quiet hours, so the nudge waits until 08:00.
+      final late = phoneSchedule(dueSince: DateTime.utc(2026, 12, 8, 10), now: DateTime.utc(2026, 12, 9), loc: dhaka, day: 0, time: '22:30');
+      expect(late.nudge!.toUtc(), DateTime.utc(2026, 12, 15, 2)); // 08:00 Dhaka on Tuesday
+      // Both already past: nothing left to schedule this cycle.
+      final past = phoneSchedule(dueSince: DateTime.utc(2026, 12, 8, 10), now: DateTime.utc(2026, 12, 20), loc: dhaka, day: 0, time: '20:00');
+      expect(past.reminder, isNull);
+      expect(past.nudge, isNull);
+    });
+  });
+
+  group('the questions', () {
+    testWidgets('one question per screen with dots and Back; sleep detail is optional; scores are never sent', (tester) async {
+      final api = wpApi();
+      await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900));
+      expect(find.text('Take a minute to look back on the past 7 days. There are no right or wrong answers.'), findsOneWidget);
+      await tapText(tester, 'Start');
+      expect(find.text('1/5'), findsOneWidget);
+      expect(find.text('Overall mental and emotional health?'), findsOneWidget);
+      await answerFive(tester, ['Okay']);
+      expect(find.text('2/5'), findsOneWidget);
+      // Back keeps the earlier answer.
+      await tapText(tester, 'Back');
+      expect(find.text('1/5'), findsOneWidget);
+      await answerFive(tester, ['Okay']);
+      // Sleep ≥ 1 → the optional detail appears on the same screen.
+      await answerFive(tester, ['Several days']);
+      expect(find.text('Mostly:'), findsOneWidget);
+      await tester.tap(find.text('Broken sleep'));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Next');
+      await answerFive(tester, ['Not at all', 'Several days', 'Not at all']);
+      // Mood 0, overall Okay, total 3 → no safety question; straight to the result.
+      expect(find.text("Thoughts that you'd be better off dead, or of hurting yourself?"), findsNothing);
+      final body = api.lastBody('POST', '/weekly-progress');
+      expect(body['answers'], {'wp_overall': 1, 'wp_sleep': 1, 'wp_interest': 0, 'wp_energy': 1, 'wp_mood': 0});
+      expect(body['sleepDetail'], 'broken');
+      expect(body['source'], 'mobile');
+      expect(body.containsKey('safety'), isFalse);
+      expect(body.keys.any((k) => k == 'total' || k == 'band'), isFalse);
+      // Result: friendly band, trend, and the disclaimer — never a diagnostic word.
+      expect(find.text('Doing okay'), findsOneWidget);
+      expect(find.text('Your first week — this is your starting point'), findsOneWidget);
+      expect(find.textContaining("It isn't a diagnosis."), findsOneWidget);
+      expect(find.textContaining(RegExp('depress', caseSensitive: false)), findsNothing);
+    });
+
+    testWidgets('the safety question appears when mood ≥ 2, and "Yes" opens Emergency Support at once', (tester) async {
+      final api = wpApi();
+      api.routes['POST /weekly-progress'] = (_) => resultJson(event: {'id': 'ev-7', 'level': 'emergency', 'trigger': 'weekly_progress_safety', 'createdAt': '2026-12-13T10:00:00.000Z'});
+      await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900));
+      await tapText(tester, 'Start');
+      await answerFive(tester, ['Good', 'Not at all', 'Not at all', 'Not at all', 'More than half the days']);
+      expect(find.text("Thoughts that you'd be better off dead, or of hurting yourself?"), findsOneWidget);
+      expect(find.textContaining('support is here if you need it'), findsOneWidget);
+      expect(api.requests.where((r) => r.method == 'POST'), isEmpty); // not sent before the answer
+      await tester.tap(find.bySemanticsLabel('Yes'));
+      await tester.pumpAndSettle();
+      expect(api.lastBody('POST', '/weekly-progress')['safety'], 'yes');
+      expect(find.text('SUPPORT ev-7'), findsOneWidget);
+    });
+
+    testWidgets("'I'd rather not say' shows gentle support, nothing forced", (tester) async {
+      final api = wpApi();
+      api.routes['POST /weekly-progress'] = (_) => resultJson(event: {'id': 'ev-8', 'level': 'extra_support', 'trigger': 'weekly_progress_safety', 'createdAt': '2026-12-13T10:00:00.000Z'});
+      await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900));
+      await tapText(tester, 'Start');
+      await answerFive(tester, ['Poor', 'Not at all', 'Not at all', 'Not at all', 'Not at all']); // overall Poor
+      await tester.tap(find.bySemanticsLabel("I'd rather not say"));
+      await tester.pumpAndSettle();
+      expect(api.lastBody('POST', '/weekly-progress')['safety'], 'declined');
+      expect(find.text("We're here for you"), findsOneWidget);
+      expect(find.text('See helplines'), findsOneWidget);
+      await tapText(tester, 'Close');
+      expect(find.text("We're here for you"), findsNothing); // closing is always allowed
+    });
+
+    testWidgets('offline: the answers are kept on the phone and sent later', (tester) async {
+      final api = wpApi();
+      api.routes['POST /weekly-progress'] = (_) => throw const SocketException('no network');
+      await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900));
+      await tapText(tester, 'Start');
+      await answerFive(tester, ['Good', 'Not at all', 'Not at all', 'Not at all', 'Not at all']);
+      expect(find.text("Saved — we'll update your results when you're online."), findsOneWidget);
+      final container = ProviderScope.containerOf(tester.element(find.byType(WpFlowScreen)));
+      final repo = container.read(wpRepoProvider);
+      expect(repo.hasPending, isTrue);
+      // Back online: it goes out once and is cleared.
+      api.routes['POST /weekly-progress'] = (_) => resultJson();
+      expect(await repo.flushPending(), isNotNull);
+      expect(repo.hasPending, isFalse);
+    });
+
+    testWidgets('already done this week (e.g. on the web) → a calm note, not an error', (tester) async {
+      final api = wpApi();
+      api.routes['POST /weekly-progress'] = (_) => http.Response('{"error":{"code":"not_due","message":"done"}}', 409);
+      await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900));
+      await tapText(tester, 'Start');
+      await answerFive(tester, ['Good', 'Not at all', 'Not at all', 'Not at all', 'Not at all']);
+      expect(find.text("You've already done this week's Weekly Progress."), findsOneWidget);
+    });
+
+    testWidgets('Bangla: questions and options in Bangla', (tester) async {
+      final api = wpApi();
+      await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900));
+      final container = ProviderScope.containerOf(tester.element(find.byType(WpFlowScreen)));
+      container.read(localeProvider.notifier).set('bn');
+      await tester.pumpAndSettle();
+      await tapText(tester, 'শুরু করুন');
+      expect(find.text('বাংলা wp_overall'), findsOneWidget);
+    });
+  });
+
+  group('progress, Home and Settings', () {
+    testWidgets('Progress tab: this week, notes, next step, 12-week chart with gaps, disclaimer', (tester) async {
+      final api = wpApi();
+      api.routes['GET /weekly-progress/status'] = (_) => statusJson(due: false);
+      api.routes['GET /weekly-progress/history'] = (_) => {
+            'scoringKey': 'wp-v1', 'bands': {},
+            'weeks': [
+              for (var i = 0; i < 12; i++)
+                {
+                  'weekStart': '2026-09-${(20 + i % 9).toString().padLeft(2, '0')}T00:00:00.000Z', 'weekEnd': '2026-09-27T00:00:00.000Z',
+                  'record': i == 9 ? null : i < 10 ? null : i == 10
+                      ? record(total: 8, band: 'moderate', at: '2026-12-06T10:00:00.000Z', scores: {'wp_overall': 2, 'wp_sleep': 2, 'wp_interest': 1, 'wp_energy': 2, 'wp_mood': 1})
+                      : record(total: 11, band: 'high', trend: 'worsening', flags: ['sleep_change_pattern', 'sustained_high'], nextStep: 'professional', sleepChip: 'broken',
+                          scores: {'wp_overall': 2, 'wp_sleep': 3, 'wp_interest': 2, 'wp_energy': 2, 'wp_mood': 2}),
+                },
+            ],
+          };
+      await h.pumpScreen(tester, api, const WeeklyProgressScreen(), size: const Size(420, 2400));
+      expect(find.text('Having a hard time'), findsNWidgets(2)); // this week's card, and the chart legend
+      expect(find.text('A bit harder than last week'), findsOneWidget);
+      expect(find.text('Hardest this week: Sleep'), findsOneWidget);
+      expect(find.textContaining('Your sleep has been hard for a few weeks'), findsOneWidget);
+      expect(find.text('Mostly broken sleep.'), findsOneWidget);
+      expect(find.text('Talk to someone now'), findsOneWidget); // professional next step
+      expect(find.text('Share a report with a counselor'), findsOneWidget);
+      expect(find.text('Your last 12 weeks'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('No answer')), findsWidgets); // gaps are spoken too
+      expect(find.textContaining("It isn't a diagnosis."), findsOneWidget);
+    });
+
+    testWidgets('Home card shows when due', (tester) async {
+      await h.pumpScreen(tester, wpApi(), const WeeklyProgressCard());
+      expect(find.text('Your week in 5 questions'), findsOneWidget);
+    });
+
+    testWidgets('Home card stays hidden when not due (no nagging)', (tester) async {
+      final notDue = wpApi()..routes['GET /weekly-progress/status'] = (_) => statusJson(due: false);
+      await h.pumpScreen(tester, notDue, const WeeklyProgressCard());
+      expect(find.text('Your week in 5 questions'), findsNothing);
+    });
+
+    testWidgets('the one-time intro sheet saves the reminder and is not shown again', (tester) async {
+      final api = wpApi();
+      await h.pumpScreen(tester, api, Consumer(builder: (context, ref, _) {
+        return FilledButton(
+          onPressed: () async => showWeeklyIntroSheet(context, ref, WpStatus.fromJson(statusJson(showIntro: true))),
+          child: const Text('open'),
+        );
+      }));
+      await tapText(tester, 'open');
+      expect(find.text('Check-ins are now Weekly Progress'), findsOneWidget);
+      await tapText(tester, 'Save');
+      expect(api.lastBody('PUT', '/me/reminders/weekly'), {'day': 0, 'time': '20:00', 'introSeen': true});
+    });
+
+    testWidgets('Settings: turning the reminder push off is saved', (tester) async {
+      final api = wpApi();
+      await h.pumpScreen(tester, api, const SingleChildScrollView(child: WeeklyReminderSettings()));
+      expect(find.text('Weekly Progress reminder'), findsOneWidget);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(api.lastBody('PUT', '/me/reminders/weekly'), {'pushEnabled': false});
+      expect(find.text("The Weekly Progress card on Home still shows when it's time."), findsOneWidget);
+    });
+
+    test('the reminder and nudge are scheduled on the phone with the right text; push off cancels them', () async {
+      final notifier = NoopDoseNotifier();
+      String t(String key, [Map<String, Object?> p = const {}]) => h.i18n.lookup('en', key, p);
+      final status = WpStatus.fromJson(statusJson()); // due since 6 Dec 10:00 UTC, Sunday 20:00 Dhaka
+      await syncWeeklyReminder(notifier, status, t, DateTime.utc(2026, 12, 6, 12));
+      final s = notifier.weekly.single;
+      expect(s.reminder!.at.toUtc(), DateTime.utc(2026, 12, 6, 14)); // Sunday 6 Dec 20:00 Dhaka
+      expect(s.reminder!.title, 'Your Weekly Progress');
+      expect(s.reminder!.body, '5 quick questions about your week — under a minute.');
+      expect(s.nudge!.at.toUtc(), DateTime.utc(2026, 12, 7, 14));
+      expect(s.nudge!.body, "Whenever you're ready — your Weekly Progress is waiting.");
+      await syncWeeklyReminder(notifier, WpStatus.fromJson(statusJson(push: false)), t, DateTime.utc(2026, 12, 6, 12));
+      expect(notifier.weeklyCancelled, 1);
+      expect(notifier.weekly, hasLength(1)); // nothing new scheduled
+    });
+  });
+}

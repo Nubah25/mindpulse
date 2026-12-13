@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../medicine/dose_notifications.dart';
 import '../music/music_api.dart';
+import '../weekly_progress/wp_widgets.dart';
 import '../safebox/safebox_store.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -60,6 +61,7 @@ class SettingsScreen extends ConsumerWidget {
         child: Text(t('common.signOut')),
       ),
       const SizedBox(height: 24),
+      const WeeklyReminderSettings(),
       const _CompanionMemory(),
       const _MusicHistory(),
       const SizedBox(height: 16),

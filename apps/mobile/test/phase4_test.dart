@@ -12,7 +12,6 @@ import 'package:http/testing.dart';
 import 'package:mindpulse/core/i18n.dart';
 import 'package:mindpulse/core/session.dart';
 import 'package:mindpulse/core/theme.dart';
-import 'package:mindpulse/features/checkin/checkin_screen.dart';
 import 'package:mindpulse/features/journal/journal_screen.dart';
 import 'package:mindpulse/features/safebox/safebox_screen.dart';
 import 'package:mindpulse/features/safebox/safebox_store.dart';
@@ -39,49 +38,13 @@ class FakeApi {
         final handler = routes[key];
         if (handler == null) return http.Response(jsonEncode({'error': {'code': 'not_found', 'message': key}}), 404);
         final body = handler(req);
+        if (body is http.Response) return body; // a custom status (e.g. 409)
         return http.Response.bytes(utf8.encode(jsonEncode(body)), key.startsWith('POST') ? 201 : 200, headers: {'content-type': 'application/json'});
       });
 
   Map<String, dynamic> lastBody(String method, String path) =>
       jsonDecode(requests.lastWhere((r) => r.method == method && r.url.path.endsWith(path)).body) as Map<String, dynamic>;
 }
-
-Map<String, dynamic> _q(String id, String key, String type, {Object? options, bool safety = false}) =>
-    {'id': id, 'key': key, 'order': 1, 'text': 'Text for $key', 'textBn': null, 'answerType': type, 'options': options, 'isSafetyItem': safety};
-
-const _ysn = [
-  {'value': 'yes', 'label': 'Yes'}, {'value': 'some', 'label': 'Some'}, {'value': 'no', 'label': 'No'},
-];
-const _likert = [
-  {'value': 0, 'label': 'Not at all'}, {'value': 1, 'label': 'Several days'}, {'value': 2, 'label': 'More than half the days'}, {'value': 3, 'label': 'Nearly every day'},
-];
-
-Map<String, dynamic> _next(String kind) => {
-      'kind': kind,
-      'due': true,
-      'lastSubmittedAt': null,
-      'set': {
-        'id': 'set-$kind',
-        'type': kind,
-        'version': 2,
-        'questions': kind == 'daily'
-            ? [
-                _q('d1', 'sleep_hours', 'slider', options: {'min': 0, 'max': 12, 'step': 0.5}),
-                _q('d2', 'mood', 'faces', options: {'min': 1, 'max': 5, 'labels': ['Very low', 'Low', 'Okay', 'Good', 'Very good']}),
-                _q('d3', 'meals', 'choice', options: _ysn),
-                _q('d4', 'activity', 'choice', options: _ysn),
-                _q('d5', 'contact', 'yes_no'),
-              ]
-            : [
-                for (var i = 1; i <= 5; i++) _q('w$i', 'weekly_q$i', 'likert_0_3', options: _likert, safety: i == 5),
-              ],
-      },
-    };
-
-Map<String, dynamic> _result({String? emergencyId}) => {
-      'checkin': {'id': 'c1', 'kind': 'daily', 'submittedAt': '2026-12-08T10:00:00.000Z', 'trend': null},
-      'supportEvent': emergencyId == null ? null : {'id': emergencyId, 'trigger': 'weekly_q5', 'level': 'emergency', 'createdAt': '2026-12-08T10:00:00.000Z'},
-    };
 
 late I18n i18n;
 
@@ -121,57 +84,7 @@ void main() {
     i18n = I18n.fromTables(tables);
   });
 
-  group('Check-in', () {
-    testWidgets('daily: answers every question and sends them with the sleep slider value', (tester) async {
-      final fake = FakeApi();
-      fake.routes['GET /checkins/next'] = (r) => _next(r.url.queryParameters['kind']!);
-      fake.routes['POST /checkins'] = (_) => _result();
-      await pumpScreen(tester, fake, const CheckinScreen());
-
-      expect(find.text('Text for sleep_hours'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Okay'));
-      await tester.tap(find.byKey(const Key('meals-some')));
-      await tester.tap(find.byKey(const Key('activity-yes')));
-      await tester.tap(find.byKey(const Key('contact-yes')));
-      await tester.pump();
-      await tester.tap(find.text('Submit check-in'));
-      await tester.pumpAndSettle();
-
-      final body = fake.lastBody('POST', '/checkins');
-      expect(body['kind'], 'daily');
-      expect(body['source'], 'mobile');
-      final answers = {for (final a in body['answers'] as List) a['questionId']: a['value']};
-      expect(answers, {'d1': 7, 'd2': 3, 'd3': 'some', 'd4': 'yes', 'd5': true});
-      expect(find.text("Thanks — today's check-in is saved."), findsOneWidget);
-    });
-
-    testWidgets('weekly: missing answers are flagged and nothing is sent', (tester) async {
-      final fake = FakeApi();
-      fake.routes['GET /checkins/next'] = (r) => _next(r.url.queryParameters['kind']!);
-      await pumpScreen(tester, fake, const CheckinScreen(initialKind: 'weekly'));
-      await tester.tap(find.byKey(const Key('weekly_q1-1')));
-      await tester.tap(find.text('Submit weekly check-in'));
-      await tester.pump();
-      expect(find.text('Please answer every question.'), findsOneWidget);
-      expect(fake.requests.where((r) => r.method == 'POST'), isEmpty);
-    });
-
-    testWidgets('weekly: a safety answer above 0 opens Emergency Support straight away', (tester) async {
-      final fake = FakeApi();
-      fake.routes['GET /checkins/next'] = (r) => _next(r.url.queryParameters['kind']!);
-      fake.routes['POST /checkins'] = (_) => _result(emergencyId: 'ev-42');
-      await pumpScreen(tester, fake, const CheckinScreen(initialKind: 'weekly'));
-      expect(find.text('Any answer above 0 opens Emergency Support right away.'), findsOneWidget);
-      for (var i = 1; i <= 4; i++) {
-        await tester.tap(find.byKey(Key('weekly_q$i-0')));
-      }
-      await tester.tap(find.byKey(const Key('weekly_q5-1')));
-      await tester.tap(find.text('Submit weekly check-in'));
-      await tester.pumpAndSettle();
-      expect(fake.lastBody('POST', '/checkins')['kind'], 'weekly');
-      expect(find.text('SUPPORT ev-42'), findsOneWidget);
-    });
-  });
+  // The daily / weekly check-in was replaced by Weekly Progress: see weekly_progress_test.dart.
 
   group('Journal', () {
     testWidgets('a text entry is saved, and past entries show their mood tag', (tester) async {

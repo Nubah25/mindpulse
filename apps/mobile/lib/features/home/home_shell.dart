@@ -6,6 +6,7 @@ import '../../core/i18n.dart';
 import '../../core/realtime.dart';
 import '../medicine/medicine_screen.dart';
 import '../music/player.dart';
+import '../weekly_progress/wp_widgets.dart';
 import '../../core/session.dart';
 
 class HomeShell extends ConsumerWidget {
@@ -16,7 +17,7 @@ class HomeShell extends ConsumerWidget {
   // Bottom bar from the Core Screens mockup. Journal, Games (and Medicines later) open from Home.
   static const _tabs = [
     ('/today', 'nav.home', Icons.home_outlined),
-    ('/checkin', 'nav.checkin', Icons.check_circle_outline),
+    ('/weekly-progress', 'nav.weeklyProgress', Icons.event_available_outlined),
     ('/chat', 'nav.chat', Icons.chat_bubble_outline),
     ('/safebox', 'nav.safebox', Icons.lock_outline),
     ('/settings', 'nav.profile', Icons.person_outline),
@@ -27,6 +28,7 @@ class HomeShell extends ConsumerWidget {
     final t = ref.watch(tProvider);
     ref.watch(realtimeProvider); // keeps this user's socket open while the app shell is showing
     ref.watch(doseReminderSyncProvider); // phone-side dose reminders follow the person's medicines
+    ref.watch(weeklyReminderSyncProvider); // and the weekly Weekly Progress reminder
     final index = _tabs.indexWhere((tab) => location.startsWith(tab.$1)).clamp(0, _tabs.length - 1);
     return Scaffold(
       body: SafeArea(child: child),
