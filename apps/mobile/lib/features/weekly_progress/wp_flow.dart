@@ -11,6 +11,7 @@ import '../../core/widgets.dart';
 import 'wp_api.dart';
 import 'wp_logic.dart';
 import 'wp_progress.dart';
+import 'wp_thank_you.dart';
 
 /// The Weekly Progress questions: an intro line, then one question per screen (progress dots, Back,
 /// big tap targets, no timer), the optional sleep detail, and the safety follow-up only when it applies.
@@ -67,8 +68,11 @@ class _WpFlowScreenState extends ConsumerState<WpFlowScreen> {
       if (!mounted) return;
       // The server still records a support event for "Yes" / "I'd rather not say"; nothing opens on its own here.
       setState(() => result = r);
+      _thankYou(band: r.record.band, trend: r.record.trend, safety: safety, supportEventId: r.supportEventId);
     } on WpSavedOffline {
-      if (mounted) setState(() => message = t('weeklyProgress.offline'));
+      if (!mounted) return;
+      setState(() => message = t('weeklyProgress.offline'));
+      _thankYou(safety: safety, offline: true);
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.code == 409) {
@@ -81,6 +85,27 @@ class _WpFlowScreenState extends ConsumerState<WpFlowScreen> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  /// The Thank You card, once per saved Weekly Progress. Every way out leads to the Weekly Progress page;
+  /// Emergency Support opens only if the person taps "Get support".
+  void _thankYou({String? band, String? trend, String? safety, String? supportEventId, bool offline = false}) {
+    final prefs = ref.read(prefsProvider);
+    final pick = pickThankYou(band: band, trend: trend, safety: safety, lastKey: prefs.getString(thankYouPrefsKey));
+    prefs.setString(thankYouPrefsKey, pick.key);
+    // The card offers support itself, so the event counts as shown: Today then shows its calm banner
+    // instead of opening Emergency Support by itself.
+    if (supportEventId != null) {
+      ref.read(apiProvider).support.getEmergencySupport(eventId: supportEventId).catchError((_) => null);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final exit = await showWeeklyProgressThankYou(context, ref, pick: pick, offline: offline);
+      if (!mounted) return;
+      final router = GoRouter.of(context);
+      router.go('/weekly-progress');
+      if (exit == ThankYouExit.support) router.push(supportEventId == null ? '/support' : '/support?event=$supportEventId');
+    });
   }
 
   @override

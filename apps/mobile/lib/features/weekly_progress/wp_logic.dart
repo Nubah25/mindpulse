@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:clock/clock.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -89,4 +91,31 @@ class TapBurst {
     if (!inBurst) _key = key;
     return ok;
   }
+}
+
+/// How many Thank You messages each set has (strings: weeklyProgress.thankYou.messages.<set>.<n>).
+const thankYouCounts = {'low': 3, 'moderate': 2, 'high': 2};
+
+/// Which Thank You message to show after a Weekly Progress.
+class ThankYouPick {
+  const ThankYouPick(this.set, this.index, {required this.improving, required this.supportLine});
+  final String set;
+  final int index;
+  /// "You're doing a little better than last week…" (an Improving trend, never with a "Yes" safety answer).
+  final bool improving;
+  /// "If you'd like to talk to someone…" with the quiet "Get support" link ("Yes" / "I'd rather not say").
+  final bool supportLine;
+  String get key => '$set.$index';
+}
+
+/// The message set follows the band; "Yes" / "I'd rather not say" always use the hard-time set. Saved
+/// offline (no band yet — the server scores) uses the middle set. One message at random, never the same as
+/// last time ([lastKey]).
+ThankYouPick pickThankYou({String? band, String? trend, String? safety, String? lastKey, Random? random}) {
+  final sensitive = safety == 'yes' || safety == 'declined';
+  final set = sensitive ? 'high' : (thankYouCounts.containsKey(band) ? band! : 'moderate');
+  final n = thankYouCounts[set]!;
+  final choices = [for (var i = 0; i < n; i++) if (n == 1 || '$set.$i' != lastKey) i];
+  final index = choices[(random ?? Random()).nextInt(choices.length)];
+  return ThankYouPick(set, index, improving: trend == 'improving' && safety != 'yes', supportLine: sensitive);
 }

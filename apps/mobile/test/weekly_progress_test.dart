@@ -3,6 +3,7 @@
 // "I'd rather not say", offline answers, the result and Progress views (disclaimer always shown), the
 // Home card, the one-time intro sheet, Settings, and reminders scheduled on the phone.
 import 'dart:convert';
+import 'dart:math';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
@@ -17,6 +18,7 @@ import 'package:mindpulse/features/weekly_progress/wp_api.dart';
 import 'package:mindpulse/features/weekly_progress/wp_flow.dart';
 import 'package:mindpulse/features/weekly_progress/wp_logic.dart';
 import 'package:mindpulse/features/weekly_progress/wp_progress.dart';
+import 'package:mindpulse/features/weekly_progress/wp_thank_you.dart';
 import 'package:mindpulse/features/weekly_progress/wp_widgets.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -115,6 +117,29 @@ void main() {
         now = now.add(const Duration(milliseconds: 600));
         expect(taps.accept(6), isTrue); // a deliberate tap after a pause
       });
+    });
+
+    test('Thank You message: set by band; "Yes" / "rather not say" use the hard-time set with the support line', () {
+      final r = Random(1);
+      expect(pickThankYou(band: 'low', random: r).set, 'low');
+      expect(pickThankYou(band: 'moderate', random: r).set, 'moderate');
+      expect(pickThankYou(band: 'high', random: r).set, 'high');
+      for (final safety in ['yes', 'declined']) {
+        final p = pickThankYou(band: 'low', safety: safety, random: r);
+        expect([p.set, p.supportLine], ['high', true]);
+      }
+      expect(pickThankYou(band: 'low', safety: 'no', random: r).supportLine, isFalse);
+      expect(pickThankYou(random: r).set, 'moderate'); // saved offline: no band yet
+      // The improving line: only on an Improving trend, and never with a "Yes".
+      expect(pickThankYou(band: 'low', trend: 'improving', random: r).improving, isTrue);
+      expect(pickThankYou(band: 'low', trend: 'stable', random: r).improving, isFalse);
+      expect(pickThankYou(band: 'high', trend: 'improving', safety: 'yes', random: r).improving, isFalse);
+      expect(pickThankYou(band: 'high', trend: 'improving', safety: 'declined', random: r).improving, isTrue);
+      // Never last week's message again.
+      for (var i = 0; i < 30; i++) {
+        expect(pickThankYou(band: 'low', lastKey: 'low.1', random: Random(i)).key, isNot('low.1'));
+        expect(pickThankYou(band: 'high', lastKey: 'high.0', random: Random(i)).key, 'high.1');
+      }
     });
 
     test('follow-up rules from the server: sleep detail at sleep ≥ 1; safety at mood ≥ 2, overall Poor or total ≥ 10', () {
@@ -284,13 +309,106 @@ void main() {
       expect(find.textContaining('SUPPORT'), findsNothing);
     });
 
+    final afterRoutes = [
+      GoRoute(path: '/weekly-progress', builder: (_, __) => const Scaffold(body: Text('WEEKLY PROGRESS PAGE'))),
+    ];
+
+    testWidgets('Thank You after a normal Weekly Progress: band message, improving line, no support line; See my progress', (tester) async {
+      final api = wpApi();
+      api.routes['POST /weekly-progress'] = (_) => resultJson(rec: record(band: 'low', trend: 'improving'));
+      await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900), routes: afterRoutes);
+      await tapText(tester, 'Start');
+      await answerFive(tester, ['Good', 'Not at all', 'Not at all', 'Not at all', 'Not at all']);
+      final card = find.byType(WeeklyProgressThankYouDialog);
+      expect(card, findsOneWidget);
+      final lowTitles = ['Thank you for checking in 🌼', 'You showed up for yourself 💛', 'Lovely to see you 🌱'];
+      expect(lowTitles.where((x) => find.descendant(of: card, matching: find.text(x)).evaluate().isNotEmpty), hasLength(1));
+      expect(find.text("You're doing a little better than last week — that's worth celebrating 🌟"), findsOneWidget);
+      expect(find.text('Get support'), findsNothing);
+      expect(find.textContaining('SUPPORT'), findsNothing);
+      await tester.tap(find.text('See my progress'));
+      await tester.pumpAndSettle();
+      expect(find.text('WEEKLY PROGRESS PAGE'), findsOneWidget);
+      expect(find.byType(WeeklyProgressThankYouDialog), findsNothing);
+    });
+
+    testWidgets('"Yes": no Emergency Support pop-up; the hard-time message with a quiet Get support link that opens it only when tapped', (tester) async {
+      final api = wpApi();
+      api.routes['POST /weekly-progress'] = (_) => resultJson(
+          rec: record(band: 'moderate', trend: 'improving'),
+          event: {'id': 'ev-7', 'level': 'emergency', 'trigger': 'weekly_progress_safety', 'createdAt': '2026-12-13T10:00:00.000Z'});
+      api.routes['GET /support/emergency'] = (_) => {'helplines': [], 'contacts': [], 'pendingEvents': []};
+      await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900), routes: afterRoutes);
+      await tapText(tester, 'Start');
+      await answerFive(tester, ['Good', 'Not at all', 'Not at all', 'Not at all', 'More than half the days']);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.bySemanticsLabel('Yes'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('SUPPORT'), findsNothing); // nothing opened by itself
+      final hard = ['Thank you for sharing this with us 💛', "You're not alone 🌙"];
+      expect(hard.where((x) => find.text(x).evaluate().isNotEmpty), hasLength(1));
+      expect(find.text("You're doing a little better than last week — that's worth celebrating 🌟"), findsNothing); // never with "Yes"
+      expect(find.text("If you'd like to talk to someone, support is here anytime."), findsOneWidget);
+      // The card counts as shown, so Today won't open Emergency Support by itself.
+      expect(api.requests.any((r) => r.url.path.endsWith('/support/emergency') && r.url.queryParameters['eventId'] == 'ev-7'), isTrue);
+      await tester.tap(find.text('Get support'));
+      await tester.pumpAndSettle();
+      expect(find.text('SUPPORT ev-7'), findsOneWidget);
+    });
+
+    testWidgets("'I'd rather not say': the hard-time message and the support line; Close and tapping outside lead to Weekly Progress", (tester) async {
+      final api = wpApi();
+      api.routes['POST /weekly-progress'] = (_) => resultJson(
+          rec: record(band: 'low'), event: {'id': 'ev-8', 'level': 'extra_support', 'trigger': 'weekly_progress_safety', 'createdAt': '2026-12-13T10:00:00.000Z'});
+      await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900), routes: afterRoutes);
+      await tapText(tester, 'Start');
+      await answerFive(tester, ['Poor', 'Not at all', 'Not at all', 'Not at all', 'Not at all']);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.bySemanticsLabel("I'd rather not say"));
+      await tester.pumpAndSettle();
+      expect(find.text("If you'd like to talk to someone, support is here anytime."), findsOneWidget);
+      expect(find.textContaining('SUPPORT'), findsNothing);
+      await tester.tapAt(const Offset(5, 5)); // outside the card
+      await tester.pumpAndSettle();
+      expect(find.text('WEEKLY PROGRESS PAGE'), findsOneWidget);
+    });
+
+    testWidgets('Thank You: reduced motion turns the petal burst off; meets tap-target, label and contrast guidelines', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final semantics = tester.ensureSemantics();
+      final api = wpApi();
+      await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900), routes: afterRoutes);
+      await tapText(tester, 'Start');
+      await answerFive(tester, ['Good', 'Not at all', 'Not at all', 'Not at all', 'Not at all']);
+      expect(find.byType(WeeklyProgressThankYouDialog), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is CustomPaint && '${w.painter.runtimeType}' == '_PetalBurst'), findsNothing);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      semantics.dispose();
+    });
+
+    testWidgets('Thank You: never the same message two weeks running (remembered on the phone)', (tester) async {
+      final api = wpApi();
+      api.routes['POST /weekly-progress'] = (_) => resultJson(rec: record(band: 'high', total: 11));
+      await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900), routes: afterRoutes);
+      final prefs = ProviderScope.containerOf(tester.element(find.byType(WpFlowScreen))).read(prefsProvider);
+      await prefs.setString(thankYouPrefsKey, 'high.0');
+      await tapText(tester, 'Start');
+      await answerFive(tester, ['Good', 'Not at all', 'Not at all', 'Not at all', 'Not at all']); // the server says High
+      expect(find.text("You're not alone 🌙"), findsOneWidget); // high.1, not last week's high.0
+      expect(prefs.getString(thankYouPrefsKey), 'high.1');
+    });
+
     testWidgets('offline: the answers are kept on the phone and sent later', (tester) async {
       final api = wpApi();
       api.routes['POST /weekly-progress'] = (_) => throw const SocketException('no network');
       await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900));
       await tapText(tester, 'Start');
       await answerFive(tester, ['Good', 'Not at all', 'Not at all', 'Not at all', 'Not at all']);
-      expect(find.text("Saved — we'll update your results when you're online."), findsOneWidget);
+      // The Thank You card says it was saved and will update when online.
+      expect(find.descendant(of: find.byType(WeeklyProgressThankYouDialog), matching: find.text("Saved — we'll update your results when you're online.")), findsOneWidget);
       final container = ProviderScope.containerOf(tester.element(find.byType(WpFlowScreen)));
       final repo = container.read(wpRepoProvider);
       expect(repo.hasPending, isTrue);
