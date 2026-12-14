@@ -1,14 +1,15 @@
 /**
  * Runs during the Vercel production build (where the Neon integration's
  * sensitive variables are available). Safe to run on every deploy:
- *   1. applies pending Prisma migrations
+ *   1. applies pending Prisma migrations (retrying for about a minute while a suspended Neon database wakes up)
  *   2. loads the demo seed ONLY if the database has no users yet (never wipes real data)
  *   3. sets the staff passwords from STAFF_ADMIN_PASSWORD / STAFF_REVIEWER_PASSWORD, if given
  * Skipped outside Vercel production so preview builds never touch the live database.
  */
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
+import { retryWhileUnreachable } from './retry';
 
 const env = process.env;
 if (env.VERCEL_ENV !== 'production' && env.FORCE_DEPLOY_DB !== '1') {
@@ -25,8 +26,17 @@ if (!direct || !/^postgres(ql)?:\/\//.test(direct)) {
 const childEnv = { ...env, DATABASE_URL: direct, NODE_ENV: 'development' };
 const run = (cmd: string) => execSync(cmd, { stdio: 'inherit', env: childEnv, cwd: __dirname + '/..' });
 
+/** Runs a command, showing its output in the build log as usual, and keeps the output to inspect. */
+const runCaptured = (cmd: string) => {
+  const r = spawnSync(cmd, { shell: true, env: childEnv, cwd: __dirname + '/..', encoding: 'utf8' });
+  if (r.stdout) process.stdout.write(r.stdout);
+  if (r.stderr) process.stderr.write(r.stderr);
+  return { ok: r.status === 0, output: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error?.message ?? ''}` };
+};
+
 async function main() {
-  run('npx prisma migrate deploy');
+  const migrate = await retryWhileUnreachable(() => runCaptured('npx prisma migrate deploy'));
+  if (!migrate.ok) throw new Error(`npx prisma migrate deploy failed (after ${migrate.attempts} attempt${migrate.attempts === 1 ? '' : 's'})`);
 
   const prisma = new PrismaClient({ datasources: { db: { url: direct } } });
   try {
