@@ -694,13 +694,6 @@
     "phq9Early": "We've moved your monthly check forward so you can take it now.",
     "disclaimer": "Weekly Progress helps you notice patterns in how you've been feeling. It isn't a diagnosis. If you're struggling, talking to a counselor or doctor can help — and support is always one tap away.",
     "supportLink": "Get support now",
-    "gentle": {
-      "title": "We're here for you",
-      "body": "You don't have to say more. If things feel heavy, these can help.",
-      "helplines": "See helplines",
-      "safebox": "Open your Safe Box",
-      "close": "Close"
-    },
     "empty": "Your Weekly Progress will appear here after your first week.",
     "historyTitle": "Your progress",
     "intro_sheet": {
@@ -733,6 +726,50 @@
     },
     "signupReminder": "When should we remind you about Weekly Progress?",
     "nextQuestion": "Next",
-    "retry": "Try again"
+    "retry": "Try again",
+    "thankYou": {
+      "messages": {
+        "low": {
+          "0": {
+            "title": "Thank you for checking in 🌼",
+            "body": "Taking a minute for yourself matters. Keep doing the little things that help you feel good."
+          },
+          "1": {
+            "title": "You showed up for yourself 💛",
+            "body": "Thank you for sharing your week. Small steps like this add up — we're glad you're here."
+          },
+          "2": {
+            "title": "Lovely to see you 🌱",
+            "body": "Thanks for taking care of your mind this week. Keep growing at your own pace."
+          }
+        },
+        "moderate": {
+          "0": {
+            "title": "Thank you for being honest 💛",
+            "body": "Every week has its ups and downs. Noticing how you feel is a brave first step, and you're not alone."
+          },
+          "1": {
+            "title": "We're proud of you 🌷",
+            "body": "Thanks for checking in. Be gentle with yourself this week — small moments of rest count too."
+          }
+        },
+        "high": {
+          "0": {
+            "title": "Thank you for sharing this with us 💛",
+            "body": "It sounds like this week has been heavy. You took a caring step today, and you don't have to carry it alone."
+          },
+          "1": {
+            "title": "You're not alone 🌙",
+            "body": "Thank you for being honest about your week. Things can feel lighter with time and support — take it one small step at a time."
+          }
+        }
+      },
+      "improving": "You're doing a little better than last week — that's worth celebrating 🌟",
+      "supportLine": "If you'd like to talk to someone, support is here anytime.",
+      "getSupport": "Get support",
+      "seeProgress": "See my progress",
+      "close": "Close",
+      "offline": "Saved — we'll update your results when you're online."
+    }
   }
 }
