@@ -9,9 +9,11 @@ environment:
 
 dependencies:
   audioplayers: ^6.8.1
+  clock: ^1.1.1
   flame: ^1.38.2
   flutter:
     sdk: flutter
+  flutter_svg: ^2.6.0
 
 dev_dependencies:
   flutter_test:
@@ -25,3 +27,4 @@ dev_dependencies:
 flutter:
   assets:
     - assets/sounds/
+    - assets/thumbnails/

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- MindWord: letter tiles spelling CALM with a little leaf. Original art, MindPulse team (CC0). -->
+  <circle cx="56" cy="40" r="46" fill="#FFFFFF" opacity="0.3"/>
+  <circle cx="276" cy="170" r="52" fill="#FFFFFF" opacity="0.25"/>
+  <g stroke="#2F6F6A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <!-- tiles -->
+    <g>
+      <rect x="40" y="76" width="54" height="58" rx="12" fill="#FFFFFF" stroke="none"/>
+      <path d="M78 92a18 18 0 1 0 0 26"/>
+    </g>
+    <g transform="translate(64 -6)">
+      <rect x="40" y="76" width="54" height="58" rx="12" fill="#FFFFFF" stroke="none"/>
+      <path d="M53 120l14-32 14 32M58 109h18"/>
+    </g>
+    <g transform="translate(128 4)">
+      <rect x="40" y="76" width="54" height="58" rx="12" fill="#FFFFFF" stroke="none"/>
+      <path d="M57 88v32h20"/>
+    </g>
+    <g transform="translate(192 -4)">
+      <rect x="40" y="76" width="54" height="58" rx="12" fill="#E8F6EF" stroke="none"/>
+      <path d="M52 120V88l15 18 15-18v32"/>
+    </g>
+  </g>
+  <!-- leaf -->
+  <path d="M244 48c22-6 40 4 44 22-20 8-40 2-44-22z" fill="#6FB38E"/>
+  <path d="M246 50c14 6 26 14 40 20" fill="none" stroke="#3F7F5F" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="34" cy="150" r="5" fill="#FFFFFF" opacity="0.9"/>
+  <circle cx="300" cy="112" r="4" fill="#FFFFFF" opacity="0.9"/>
+</svg>

@@ -1,0 +1,192 @@
+// The Games hub on the phone: the current games, and old links to retired games.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:mindpulse/core/i18n.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mindpulse/features/games/games_api.dart';
+import 'package:mindpulse/features/games/games_screen.dart';
+import 'package:mindpulse_games/mindpulse_games.dart';
+
+import 'phase4_test.dart' as h;
+
+h.FakeApi gamesApi() {
+  final f = h.FakeApi();
+  f.routes['GET /games/settings'] = (_) => {'soundOn': true, 'effectsVolume': 0.6, 'musicVolume': 0.4, 'hapticsOn': true, 'options': {'tapToSlice': false, 'canvasSync': false}, 'feelingPromptsLeftToday': 2};
+  f.routes['PUT /games/settings'] = (r) => {...(jsonDecode(r.body) as Map<String, dynamic>), 'feelingPromptsLeftToday': 2};
+  f.routes['GET /games/progress'] = (_) => [];
+  f.routes['POST /games/sessions'] = (r) {
+    final items = (jsonDecode(r.body) as Map<String, dynamic>)['sessions'] as List;
+    return {'results': [for (final i in items) {'clientId': i['clientId'], 'status': 'created', 'riskLevel': 'none', 'supportEvent': null}], 'support': null};
+  };
+  f.routes['GET /games'] = (_) => [
+        {
+          'id': 'echoes_of_joy', 'title': 'Echoes of Joy', 'titleBn': 'আনন্দের প্রতিধ্বনি', 'config': {'cards': ['sunrise', 'tea']},
+          'updatedAt': '2026-12-14T00:00:00.000Z', 'sortOrder': 1, 'colorTokens': {'from': '#FFD8C2', 'to': '#F6A6B2', 'ink': '#5A2B35'},
+          'thumbnailKey': 'echoes_of_joy', 'modes': ['classic'], 'goodFor': 'memory',
+        },
+      ];
+  return f;
+}
+
+void main() {
+  setUpAll(() {
+    final tables = <String, Map<String, dynamic>>{};
+    for (final l in ['en', 'bn']) {
+      tables[l] = jsonDecode(File('assets/i18n/$l.json').readAsStringSync()) as Map<String, dynamic>;
+    }
+    h.i18n = I18n.fromTables(tables);
+  });
+
+  final routes = [
+    // Inside a Scaffold, as in the app's tab shell (the note is a SnackBar).
+    GoRoute(path: '/games', builder: (_, s) => Scaffold(body: GamesScreen(key: ValueKey(s.uri.query), retired: s.uri.queryParameters['retired'] == '1'))),
+    GoRoute(path: '/games/:id', builder: (_, s) => PlayGameScreen(gameId: s.pathParameters['id']!)),
+  ];
+
+  /// The catalogue with a second game, to check the mood suggestions pick among what's available.
+  h.FakeApi twoGames() {
+    final f = gamesApi();
+    final echoes = (f.routes['GET /games']!(http.Request('GET', Uri())) as List).single as Map<String, dynamic>;
+    f.routes['GET /games'] = (_) => [
+          echoes,
+          {
+            'id': 'mindword', 'title': 'MindWord', 'config': <String, dynamic>{}, 'updatedAt': '2026-12-14T00:00:00.000Z', 'sortOrder': 2,
+            'colorTokens': {'from': '#CFE8FF', 'to': '#B7B5FF', 'ink': '#24305E'}, 'modes': ['clue', 'daily', 'relax'], 'goodFor': 'focus',
+          },
+        ];
+    return f;
+  }
+
+  testWidgets('the hub: title, sound switch, mood row and a card for Echoes of Joy with its line and tag', (tester) async {
+    await h.pumpScreen(tester, gamesApi(), const GamesScreen(), size: const Size(420, 900));
+    expect(find.text('Games'), findsOneWidget);
+    expect(find.text('Play, relax and refresh your mind'), findsOneWidget);
+    expect(find.text('How are you feeling?'), findsOneWidget);
+    for (final m in ['Stressed', 'Angry', 'Low', 'Bored', 'Want to focus', 'Just relaxing']) {
+      expect(find.text(m), findsOneWidget);
+    }
+    expect(find.bySemanticsLabel(RegExp('^Echoes of Joy. Match warm, happy moments. Memory')), findsOneWidget);
+    expect(find.byType(GameThumbnail), findsOneWidget);
+    expect(find.byTooltip('Sound on — turn off'), findsOneWidget);
+  });
+
+  testWidgets('the sound switch mutes every game and saves it', (tester) async {
+    final api = gamesApi();
+    await h.pumpScreen(tester, api, const GamesScreen(), size: const Size(420, 900));
+    await tester.tap(find.byTooltip('Sound on — turn off'));
+    await tester.pumpAndSettle();
+    expect(api.lastBody('PUT', '/games/settings'), containsPair('soundOn', false));
+  });
+
+  testWidgets('a mood suggests the best available game, shown first with the reason', (tester) async {
+    await h.pumpScreen(tester, twoGames(), const GamesScreen(), size: const Size(420, 1200));
+    await tester.tap(find.text('Want to focus'));
+    await tester.pumpAndSettle();
+    expect(find.text('Suggested for you'), findsOneWidget);
+    expect(find.text('A gentle puzzle to focus on'), findsOneWidget); // MindWord's reason
+    await tester.tap(find.text('Low'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remember some warm moments'), findsOneWidget); // Echoes of Joy's reason
+    // Tapping the chosen mood again clears the suggestion.
+    await tester.tap(find.text('Low'));
+    await tester.pumpAndSettle();
+    expect(find.text('Suggested for you'), findsNothing);
+  });
+
+  test('suggestions skip games that are not available', () {
+    expect(suggestedGame('stressed', ['echoes_of_joy']), 'echoes_of_joy'); // MoodCanvas isn't out yet
+    expect(suggestedGame('angry', ['echoes_of_joy', 'fresh_slash']), 'fresh_slash');
+    expect(suggestedGame(null, ['echoes_of_joy']), isNull);
+    expect(suggestedGame('bored', const <String>[]), isNull);
+  });
+
+  testWidgets('a game left part-way shows a Continue card', (tester) async {
+    final api = gamesApi();
+    api.routes['GET /games/progress'] = (_) => [
+          {'gameId': 'echoes_of_joy', 'state': {'level': 1, 'resume': {'label': 'Level 2', 'labelBn': 'লেভেল ২'}}, 'updatedAt': '2026-12-14T00:00:00.000Z'},
+        ];
+    await h.pumpScreen(tester, api, const GamesScreen(), size: const Size(420, 900));
+    expect(find.bySemanticsLabel('Continue: Echoes of Joy, Level 2'), findsOneWidget);
+  });
+
+  testWidgets('a card opens the intro sheet (how to play, why it helps), and Play starts the game', (tester) async {
+    GameSound.enabled = false;
+    await h.pumpScreen(tester, gamesApi(), const SizedBox(), size: const Size(420, 900), routes: routes);
+    GoRouter.of(tester.element(find.byType(SizedBox).first)).go('/games');
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(RegExp('^Echoes of Joy')));
+    await tester.pumpAndSettle();
+    expect(find.text(h.i18n.lookup('en', 'games.intro.echoes_of_joy.how')), findsOneWidget);
+    expect(find.text(h.i18n.lookup('en', 'games.intro.echoes_of_joy.why')), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Play'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    // First launch on this phone: the how-to-play card comes first, once.
+    expect(find.text("Let's play"), findsOneWidget);
+  });
+
+  testWidgets('an old link to a retired game lands on the hub with a gentle note, never an error', (tester) async {
+    await h.pumpScreen(tester, gamesApi(), const SizedBox(), size: const Size(420, 900), routes: routes);
+    GoRouter.of(tester.element(find.byType(SizedBox).first)).go('/games/a_retired_game');
+    await tester.pumpAndSettle();
+    expect(find.text('This game has been retired. Try one of our new ones!'), findsOneWidget);
+    expect(find.text('Echoes of Joy'), findsOneWidget); // the hub
+    expect(find.text('Something went wrong'), findsNothing);
+  });
+
+  testWidgets('playing: leaving early logs one unfinished session (with a client id) and returns to the hub', (tester) async {
+    GameSound.enabled = false;
+    final api = gamesApi();
+    await h.pumpScreen(tester, api, const SizedBox(), size: const Size(420, 900), routes: routes);
+    GoRouter.of(tester.element(find.byType(SizedBox).first)).go('/games');
+    await tester.pumpAndSettle();
+    GoRouter.of(tester.element(find.text('Echoes of Joy'))).push('/games/echoes_of_joy');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Pause'), findsOneWidget); // the game shell
+    await tester.tap(find.text("Let's play")); // the first-launch how-to card
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+    final body = jsonDecode(api.requests.lastWhere((r) => r.url.path.endsWith('/games/sessions')).body) as Map<String, dynamic>;
+    final s = (body['sessions'] as List).single as Map<String, dynamic>;
+    expect(s, containsPair('gameId', 'echoes_of_joy'));
+    expect(s, containsPair('completed', false));
+    expect(s['clientId'], matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+    expect(find.text('Echoes of Joy'), findsOneWidget); // back on the hub
+  });
+
+  testWidgets('offline: sessions wait on the phone and go up later, once', (tester) async {
+    final api = gamesApi();
+    api.routes['POST /games/sessions'] = (_) => throw const SocketException('offline');
+    await h.pumpScreen(tester, api, const SizedBox(), size: const Size(420, 900), routes: routes);
+    final container = ProviderScope.containerOf(tester.element(find.byType(SizedBox).first));
+    final repo = container.read(gamesRepoProvider);
+    await repo.record('echoes_of_joy', DateTime.now(), const GameResult(completed: true, metrics: {'pairsFound': 6, 'mismatches': 2, 'pairsPerMinute': 2.0}));
+    expect(repo.pending, hasLength(1));
+    // Back online: it goes up and leaves the queue.
+    api.routes['POST /games/sessions'] = gamesApi().routes['POST /games/sessions']!;
+    await repo.flush();
+    expect(repo.pending, isEmpty);
+    expect(api.requests.where((r) => r.method == 'POST' && r.url.path.endsWith('/games/sessions')), hasLength(2));
+  });
+
+  testWidgets('settings are cached on the phone and sent to the server', (tester) async {
+    final api = gamesApi();
+    await h.pumpScreen(tester, api, const SizedBox(), size: const Size(420, 900));
+    final repo = ProviderScope.containerOf(tester.element(find.byType(SizedBox).first)).read(gamesRepoProvider);
+    await repo.saveSettings(const GameSettingsData(soundOn: false, musicVolume: 0.2));
+    expect(api.lastBody('PUT', '/games/settings'), containsPair('soundOn', false));
+    // Offline later: the cached settings are used, and no feeling question (the daily limit can't be checked).
+    api.routes['GET /games/settings'] = (_) => throw const SocketException('offline');
+    final s = await repo.settings();
+    expect(s.settings.soundOn, isFalse);
+    expect(s.feelingPromptsLeft, 0);
+  });
+}

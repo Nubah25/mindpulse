@@ -43,7 +43,7 @@ void main() {
 
     testWidgets('no game options anywhere on the Companion; the floating support button is hidden here only', (tester) async {
       await pumpCompanion(tester, companionApi());
-      expect(find.textContaining(RegExp('BreathSync|Play a game|Grounding|Lantern|game', caseSensitive: false)), findsNothing);
+      expect(find.textContaining(RegExp(r'\bgames?\b|play a', caseSensitive: false)), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing); // nothing floats over the chat
     });
 

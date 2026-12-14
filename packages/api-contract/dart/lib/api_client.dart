@@ -277,14 +277,36 @@ class ApiClient {
           return EmergencySupportHelplinesInner.fromJson(value);
         case 'Game':
           return Game.fromJson(value);
+        case 'GameConfig':
+          return GameConfig.fromJson(value);
+        case 'GameHistoryItem':
+          return GameHistoryItem.fromJson(value);
+        case 'GameProgress':
+          return GameProgress.fromJson(value);
+        case 'GameProgressInput':
+          return GameProgressInput.fromJson(value);
         case 'GameSession':
           return GameSession.fromJson(value);
+        case 'GameSessionBatchItem':
+          return GameSessionBatchItem.fromJson(value);
+        case 'GameSessionBatchResult':
+          return GameSessionBatchResult.fromJson(value);
+        case 'GameSessionBatchResultResultsInner':
+          return GameSessionBatchResultResultsInner.fromJson(value);
+        case 'GameSessionBatchResultResultsInnerSession':
+          return GameSessionBatchResultResultsInnerSession.fromJson(value);
         case 'GameSessionInput':
           return GameSessionInput.fromJson(value);
         case 'GameSessionResult':
           return GameSessionResult.fromJson(value);
         case 'GameSessionResultSession':
           return GameSessionResultSession.fromJson(value);
+        case 'GameSettings':
+          return GameSettings.fromJson(value);
+        case 'GameSettingsInput':
+          return GameSettingsInput.fromJson(value);
+        case 'GameSettingsOptions':
+          return GameSettingsOptions.fromJson(value);
         case 'GameUsage':
           return GameUsage.fromJson(value);
         case 'GetRealtimeInfo200Response':
@@ -461,6 +483,8 @@ class ApiClient {
           return UpdateListenSessionRequest.fromJson(value);
         case 'UpdateWeeklyReminderRequest':
           return UpdateWeeklyReminderRequest.fromJson(value);
+        case 'UploadGameSessionsRequest':
+          return UploadGameSessionsRequest.fromJson(value);
         case 'WeeklyProgressHistory':
           return WeeklyProgressHistory.fromJson(value);
         case 'WeeklyProgressHistoryBands':

@@ -69,7 +69,7 @@ h.FakeApi fakeApi() {
         'earlier': {'daily': 40, 'weekly': 6, 'from': '2026-09-01', 'to': '2026-12-12', 'mood': 'good', 'sleepHours': 7.5},
         'dayLabels': {'goodStretch': 4, 'steady': 2, 'tougher': 1},
         'journal': {'entries': 3, 'calm': 2, 'okay': 1, 'low': 0},
-        'games': {'sessions': 6, 'completed': 5, 'favourite': 'BreathSync'},
+        'games': {'sessions': 6, 'completed': 5, 'favourite': 'Echoes of Joy'},
         'medicine': {'daysWithDoses': 5, 'daysAllTaken': 4},
         'monthlyCheck': {'lastVerdict': 'improving', 'lastAt': '2026-11-20T00:00:00.000Z', 'nextDueAt': '2026-12-20T00:00:00.000Z'},
       };

@@ -124,8 +124,15 @@ Class | Method | HTTP request | Description
 *CheckinsApi* | [**listCheckins**](doc//CheckinsApi.md#listcheckins) | **GET** /checkins | 
 *CheckinsApi* | [**submitCheckin**](doc//CheckinsApi.md#submitcheckin) | **POST** /checkins | 
 *GamesApi* | [**createGameSession**](doc//GamesApi.md#creategamesession) | **POST** /games/{id}/sessions | 
+*GamesApi* | [**getGameConfig**](doc//GamesApi.md#getgameconfig) | **GET** /games/{id}/config | 
+*GamesApi* | [**getGameSettings**](doc//GamesApi.md#getgamesettings) | **GET** /games/settings | 
+*GamesApi* | [**listAllGameSessions**](doc//GamesApi.md#listallgamesessions) | **GET** /games/sessions | 
+*GamesApi* | [**listGameProgress**](doc//GamesApi.md#listgameprogress) | **GET** /games/progress | 
 *GamesApi* | [**listGameSessions**](doc//GamesApi.md#listgamesessions) | **GET** /games/{id}/sessions | 
 *GamesApi* | [**listGames**](doc//GamesApi.md#listgames) | **GET** /games | 
+*GamesApi* | [**saveGameProgress**](doc//GamesApi.md#savegameprogress) | **PUT** /games/progress/{gameId} | 
+*GamesApi* | [**saveGameSettings**](doc//GamesApi.md#savegamesettings) | **PUT** /games/settings | 
+*GamesApi* | [**uploadGameSessions**](doc//GamesApi.md#uploadgamesessions) | **POST** /games/sessions | 
 *JournalApi* | [**createTextJournal**](doc//JournalApi.md#createtextjournal) | **POST** /journal/text | 
 *JournalApi* | [**createVoiceJournal**](doc//JournalApi.md#createvoicejournal) | **POST** /journal/voice | 
 *JournalApi* | [**deleteJournal**](doc//JournalApi.md#deletejournal) | **DELETE** /journal/{id} | 
@@ -236,10 +243,21 @@ Class | Method | HTTP request | Description
  - [EmergencySupportEmergencyContactsInner](doc//EmergencySupportEmergencyContactsInner.md)
  - [EmergencySupportHelplinesInner](doc//EmergencySupportHelplinesInner.md)
  - [Game](doc//Game.md)
+ - [GameConfig](doc//GameConfig.md)
+ - [GameHistoryItem](doc//GameHistoryItem.md)
+ - [GameProgress](doc//GameProgress.md)
+ - [GameProgressInput](doc//GameProgressInput.md)
  - [GameSession](doc//GameSession.md)
+ - [GameSessionBatchItem](doc//GameSessionBatchItem.md)
+ - [GameSessionBatchResult](doc//GameSessionBatchResult.md)
+ - [GameSessionBatchResultResultsInner](doc//GameSessionBatchResultResultsInner.md)
+ - [GameSessionBatchResultResultsInnerSession](doc//GameSessionBatchResultResultsInnerSession.md)
  - [GameSessionInput](doc//GameSessionInput.md)
  - [GameSessionResult](doc//GameSessionResult.md)
  - [GameSessionResultSession](doc//GameSessionResultSession.md)
+ - [GameSettings](doc//GameSettings.md)
+ - [GameSettingsInput](doc//GameSettingsInput.md)
+ - [GameSettingsOptions](doc//GameSettingsOptions.md)
  - [GameUsage](doc//GameUsage.md)
  - [GetRealtimeInfo200Response](doc//GetRealtimeInfo200Response.md)
  - [Helpline](doc//Helpline.md)
@@ -328,6 +346,7 @@ Class | Method | HTTP request | Description
  - [TrackRef](doc//TrackRef.md)
  - [UpdateListenSessionRequest](doc//UpdateListenSessionRequest.md)
  - [UpdateWeeklyReminderRequest](doc//UpdateWeeklyReminderRequest.md)
+ - [UploadGameSessionsRequest](doc//UploadGameSessionsRequest.md)
  - [WeeklyProgressHistory](doc//WeeklyProgressHistory.md)
  - [WeeklyProgressHistoryBands](doc//WeeklyProgressHistoryBands.md)
  - [WeeklyProgressHistoryWeeksInner](doc//WeeklyProgressHistoryWeeksInner.md)

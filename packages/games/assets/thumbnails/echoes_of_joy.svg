@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- Echoes of Joy: two cards turning, a coffee cup and soft raindrops. Original art, MindPulse team (CC0). -->
+  <defs>
+    <linearGradient id="cardA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#FFF1EA"/>
+    </linearGradient>
+    <linearGradient id="cardB" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E98A7C"/>
+      <stop offset="1" stop-color="#D96C78"/>
+    </linearGradient>
+  </defs>
+  <circle cx="250" cy="44" r="54" fill="#FFFFFF" opacity="0.35"/>
+  <circle cx="58" cy="168" r="40" fill="#FFFFFF" opacity="0.28"/>
+  <!-- back card (turning) -->
+  <g transform="rotate(-12 120 108)">
+    <rect x="72" y="46" width="92" height="124" rx="16" fill="url(#cardB)"/>
+    <path d="M118 96c-8-10-24-6-24 6 0 12 24 26 24 26s24-14 24-26c0-12-16-16-24-6z" fill="#FFFFFF" opacity="0.6"/>
+  </g>
+  <!-- front card with a coffee cup -->
+  <g transform="rotate(9 196 112)">
+    <rect x="150" y="48" width="92" height="124" rx="16" fill="url(#cardA)"/>
+    <rect x="150" y="48" width="92" height="124" rx="16" fill="none" stroke="#F3C9B8" stroke-width="3"/>
+    <path d="M174 104h40v22c0 12-9 20-20 20s-20-8-20-20z" fill="#B97A57"/>
+    <path d="M214 110h6c6 0 9 4 9 9s-4 9-10 9h-5" fill="none" stroke="#B97A57" stroke-width="5" stroke-linecap="round"/>
+    <rect x="170" y="100" width="48" height="7" rx="3.5" fill="#8F5B40"/>
+    <path d="M184 92c-4-6 4-8 0-14M196 92c-4-6 4-8 0-14" fill="none" stroke="#E7B9A3" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <!-- raindrops -->
+  <path d="M62 52c0 0-9 11-9 17a9 9 0 0018 0c0-6-9-17-9-17z" fill="#7EB6DC"/>
+  <path d="M276 128c0 0-7 9-7 13a7 7 0 0014 0c0-4-7-13-7-13z" fill="#7EB6DC"/>
+  <path d="M290 84c0 0-5 6-5 9a5 5 0 0010 0c0-3-5-9-5-9z" fill="#9CC8E6"/>
+  <circle cx="44" cy="104" r="4" fill="#FFFFFF" opacity="0.8"/>
+  <circle cx="272" cy="178" r="3" fill="#FFFFFF" opacity="0.8"/>
+</svg>

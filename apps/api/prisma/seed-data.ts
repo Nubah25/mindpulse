@@ -127,47 +127,21 @@ export const QUESTION_SETS = [
   { type: 'monthly_extra', questions: MONTHLY_EXTRA },
 ] as const;
 
+/**
+ * The Games section: exactly these five, in this order. The four new games ship switched off and are turned on
+ * as each one is built (their content arrives with them). Retired games are not seeded; a migration keeps their
+ * rows (inactive) on databases that had them, so old sessions stay readable.
+ */
 export const GAMES = [
-  { id: 'breathsync', title: 'BreathSync', titleBn: 'ব্রেথসিংক', config: { inhale: 4, hold: 4, exhale: 6, cycles: 6, sounds: ['rain', 'birds', 'stream'] } },
   {
-    id: 'thought_cloud_sorter', title: 'Thought Cloud Sorter', titleBn: 'চিন্তার মেঘ',
-    config: {
-      negative: ['I always mess things up', 'Nobody cares about me', "I'll never get better", 'Everything is my fault'],
-      balanced: ['I made a mistake, and I can learn from it', 'Some people do care about me', 'Small steps still count', 'Not everything is in my control'],
-    },
+    id: 'echoes_of_joy', title: 'Echoes of Joy', titleBn: 'আনন্দের প্রতিধ্বনি', isActive: true, sortOrder: 1, goodFor: 'memory', thumbnailKey: 'echoes_of_joy',
+    modes: ['classic'], colorTokens: { from: '#FFD8C2', to: '#F7B9C4', ink: '#3A2A2E' },
+    config: { cards: ['sunrise', 'tea', 'rain', 'friend', 'music', 'garden', 'book', 'sea'], reflectionPrompt: 'Which card felt good today?' },
   },
-  { id: 'echoes_of_joy', title: 'Echoes of Joy', titleBn: 'আনন্দের প্রতিধ্বনি', config: { cards: ['sunrise', 'tea', 'rain', 'friend', 'music', 'garden', 'book', 'sea'], reflectionPrompt: 'Which card felt good today?' } },
-  { id: 'lantern_drift', title: 'Lantern Drift', titleBn: 'ভাসমান লণ্ঠন', config: { prompt: 'Write or say one worry. Then let it float away.' } },
-  {
-    id: 'tiny_steps_garden', title: 'Tiny Steps Garden', titleBn: 'ছোট পদক্ষেপের বাগান',
-    config: { quests: ['Drink a glass of water', 'Open a window for fresh air', 'Stretch for one minute', 'Step outside for 5 minutes', 'Send a kind message to someone', 'Tidy one small thing'], perDay: 3 },
-  },
-  {
-    id: 'perspective_lens', title: 'Perspective Lens', titleBn: 'দৃষ্টিভঙ্গির লেন্স',
-    config: { pastChallenges: ['A hard exam you got through', 'A time you felt lost and found your way', 'A disagreement that was resolved'] },
-  },
-  { id: 'grounding_54321', title: 'Grounding 5-4-3-2-1', titleBn: 'গ্রাউন্ডিং ৫-৪-৩-২-১', config: { scene: 'riverside', steps: [5, 4, 3, 2, 1] } },
-  { id: 'gratitude_constellation', title: 'Gratitude Constellation', titleBn: 'কৃতজ্ঞতার নক্ষত্রমণ্ডল', config: { tags: ['family', 'friends', 'food', 'nature', 'learning', 'rest', 'music', 'kindness'], maxPicks: 3 } },
-  {
-    id: 'echo_dialogue', title: 'Echo Dialogue', titleBn: 'প্রতিধ্বনি সংলাপ',
-    config: {
-      story: [
-        { scene: 'You got a lower mark than you hoped.', harsh: "I'm so stupid. I always fail.", kind: 'That stings. One mark does not define me.' },
-        { scene: 'A friend did not reply to your message.', harsh: 'They must hate me.', kind: 'They might just be busy.' },
-        { scene: 'You stayed in bed most of the day.', harsh: "I'm lazy and useless.", kind: 'My body may have needed rest. Tomorrow is a new start.' },
-      ],
-    },
-  },
-  {
-    id: 'soundscape_weaver', title: 'Soundscape Weaver', titleBn: 'শব্দের বুনন',
-    config: {
-      orbs: [
-        { id: 'rain', tone: 'dark', social: 'solitary' }, { id: 'birds', tone: 'bright', social: 'solitary' },
-        { id: 'cafe', tone: 'bright', social: 'social' }, { id: 'waves', tone: 'dark', social: 'solitary' },
-        { id: 'market', tone: 'bright', social: 'social' }, { id: 'wind', tone: 'dark', social: 'solitary' },
-      ],
-    },
-  },
+  { id: 'mindword', title: 'MindWord', titleBn: 'মাইন্ডওয়ার্ড', isActive: false, sortOrder: 2, goodFor: 'focus', thumbnailKey: 'mindword', modes: ['clue', 'daily', 'relax'], colorTokens: { from: '#B9D7CE', to: '#C8F0DF', ink: '#1F3C3A' }, config: {} },
+  { id: 'candy_bloom', title: 'Candy Bloom', titleBn: 'ক্যান্ডি ব্লুম', isActive: false, sortOrder: 3, goodFor: 'concentration', thumbnailKey: 'candy_bloom', modes: ['levels', 'zen'], colorTokens: { from: '#F9C6DA', to: '#D9C8F3', ink: '#3B2747' }, config: {} },
+  { id: 'fresh_slash', title: 'Fresh Slash', titleBn: 'ফ্রেশ স্ল্যাশ', isActive: false, sortOrder: 4, goodFor: 'release', thumbnailKey: 'fresh_slash', modes: ['release', 'zen', 'frenzy'], colorTokens: { from: '#FFB8A1', to: '#FFE38A', ink: '#4A2A12' }, config: {} },
+  { id: 'mood_canvas', title: 'MoodCanvas', titleBn: 'মুড ক্যানভাস', isActive: false, sortOrder: 5, goodFor: 'calm', thumbnailKey: 'mood_canvas', modes: ['free', 'coloring'], colorTokens: { from: '#BFE0F7', to: '#D8CBF2', ink: '#1E2F4A' }, config: {} },
 ];
 
 // All rows start as draft: a pharmacist_reviewer must approve before any patient sees them.

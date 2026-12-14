@@ -18,6 +18,11 @@ class Game {
     this.titleBn,
     this.config = const {},
     required this.updatedAt,
+    this.sortOrder,
+    this.colorTokens = const {},
+    this.thumbnailKey,
+    this.modes = const [],
+    this.goodFor,
   });
 
   String id;
@@ -30,13 +35,37 @@ class Game {
 
   DateTime updatedAt;
 
+  /// Order in the Games hub (1 = first).
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  int? sortOrder;
+
+  /// The game's colour identity, e.g. {\"from\":\"#FFD8C2\",\"to\":\"#F7B9C4\",\"ink\":\"#3A2A2E\"}.
+  Map<String, String> colorTokens;
+
+  String? thumbnailKey;
+
+  List<String> modes;
+
+  /// \"Good for\" tag key: memory, focus, concentration, release, calm.
+  String? goodFor;
+
   @override
   bool operator ==(Object other) => identical(this, other) || other is Game &&
     other.id == id &&
     other.title == title &&
     other.titleBn == titleBn &&
     _deepEquality.equals(other.config, config) &&
-    other.updatedAt == updatedAt;
+    other.updatedAt == updatedAt &&
+    other.sortOrder == sortOrder &&
+    _deepEquality.equals(other.colorTokens, colorTokens) &&
+    other.thumbnailKey == thumbnailKey &&
+    _deepEquality.equals(other.modes, modes) &&
+    other.goodFor == goodFor;
 
   @override
   int get hashCode =>
@@ -45,10 +74,15 @@ class Game {
     (title.hashCode) +
     (titleBn == null ? 0 : titleBn!.hashCode) +
     (config.hashCode) +
-    (updatedAt.hashCode);
+    (updatedAt.hashCode) +
+    (sortOrder == null ? 0 : sortOrder!.hashCode) +
+    (colorTokens.hashCode) +
+    (thumbnailKey == null ? 0 : thumbnailKey!.hashCode) +
+    (modes.hashCode) +
+    (goodFor == null ? 0 : goodFor!.hashCode);
 
   @override
-  String toString() => 'Game[id=$id, title=$title, titleBn=$titleBn, config=$config, updatedAt=$updatedAt]';
+  String toString() => 'Game[id=$id, title=$title, titleBn=$titleBn, config=$config, updatedAt=$updatedAt, sortOrder=$sortOrder, colorTokens=$colorTokens, thumbnailKey=$thumbnailKey, modes=$modes, goodFor=$goodFor]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -61,6 +95,23 @@ class Game {
     }
       json[r'config'] = this.config;
       json[r'updatedAt'] = this.updatedAt.toUtc().toIso8601String();
+    if (this.sortOrder != null) {
+      json[r'sortOrder'] = this.sortOrder;
+    } else {
+      json[r'sortOrder'] = null;
+    }
+      json[r'colorTokens'] = this.colorTokens;
+    if (this.thumbnailKey != null) {
+      json[r'thumbnailKey'] = this.thumbnailKey;
+    } else {
+      json[r'thumbnailKey'] = null;
+    }
+      json[r'modes'] = this.modes;
+    if (this.goodFor != null) {
+      json[r'goodFor'] = this.goodFor;
+    } else {
+      json[r'goodFor'] = null;
+    }
     return json;
   }
 
@@ -92,6 +143,13 @@ class Game {
         titleBn: mapValueOfType<String>(json, r'titleBn'),
         config: mapCastOfType<String, Object>(json, r'config')!,
         updatedAt: mapDateTime(json, r'updatedAt', r'')!,
+        sortOrder: mapValueOfType<int>(json, r'sortOrder'),
+        colorTokens: mapCastOfType<String, String>(json, r'colorTokens') ?? const {},
+        thumbnailKey: mapValueOfType<String>(json, r'thumbnailKey'),
+        modes: json[r'modes'] is Iterable
+            ? (json[r'modes'] as Iterable).cast<String>().toList(growable: false)
+            : const [],
+        goodFor: mapValueOfType<String>(json, r'goodFor'),
       );
     }
     return null;

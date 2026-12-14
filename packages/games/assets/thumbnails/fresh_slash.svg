@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- Fresh Slash: a sliced watermelon and orange with a soft light streak (no blade). Juice is bright pink and
+       orange, never dark red. Original art, MindPulse team (CC0). -->
+  <circle cx="60" cy="44" r="48" fill="#FFFFFF" opacity="0.3"/>
+  <circle cx="282" cy="160" r="50" fill="#FFFFFF" opacity="0.25"/>
+  <!-- light streak -->
+  <path d="M36 158C110 120 200 80 292 40" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" opacity="0.85"/>
+  <path d="M36 158C110 120 200 80 292 40" fill="none" stroke="#FFF6C2" stroke-width="4" stroke-linecap="round"/>
+  <!-- watermelon halves -->
+  <g transform="rotate(-18 112 118)">
+    <path d="M70 112a42 42 0 0 0 84 0z" fill="#4FA868"/>
+    <path d="M76 112a36 36 0 0 0 72 0z" fill="#FF8FA3"/>
+    <circle cx="98" cy="122" r="3" fill="#3B2A2E"/><circle cx="112" cy="130" r="3" fill="#3B2A2E"/><circle cx="126" cy="122" r="3" fill="#3B2A2E"/>
+  </g>
+  <g transform="rotate(22 140 92) translate(18 -34)">
+    <path d="M70 112a42 42 0 0 1 84 0z" fill="#4FA868"/>
+    <path d="M76 112a36 36 0 0 1 72 0z" fill="#FF8FA3"/>
+    <circle cx="104" cy="100" r="3" fill="#3B2A2E"/><circle cx="120" cy="100" r="3" fill="#3B2A2E"/>
+  </g>
+  <!-- orange half -->
+  <circle cx="226" cy="122" r="34" fill="#FFA43C"/>
+  <circle cx="226" cy="122" r="28" fill="#FFD27A"/>
+  <g stroke="#FFA43C" stroke-width="3" stroke-linecap="round">
+    <path d="M226 98v48M202 122h48M209 105l34 34M243 105l-34 34"/>
+  </g>
+  <circle cx="226" cy="122" r="5" fill="#FFF3D6"/>
+  <!-- juice droplets -->
+  <circle cx="170" cy="66" r="6" fill="#FF8FA3"/>
+  <circle cx="186" cy="54" r="4" fill="#FFB0BE"/>
+  <circle cx="268" cy="88" r="5" fill="#FFC36B"/>
+  <circle cx="278" cy="104" r="3" fill="#FFD27A"/>
+</svg>

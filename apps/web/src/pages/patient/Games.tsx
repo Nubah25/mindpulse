@@ -4,107 +4,288 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, call, type Schemas } from '../../api/client';
 import { ErrorText, Spinner } from '../../components/ui';
+import { flushSessions, recordSession } from '../../games/queue';
+import { MOOD_SUGGESTIONS, THUMBNAILS, continueFrom, gradient, lookOf, suggestedGame, isFirstLaunch, markSeen } from '../../games/look';
 
 type Game = Schemas['Game'];
 const CHANNEL = 'mindpulse-game';
-const ICON: Record<string, string> = {
-  breathsync: '🫧', thought_cloud_sorter: '☁️', echoes_of_joy: '🃏', lantern_drift: '🏮', tiny_steps_garden: '🌷',
-  perspective_lens: '🔍', grounding_54321: '🏞️', gratitude_constellation: '✨', echo_dialogue: '💬', soundscape_weaver: '🎶',
-};
+const MOODS = Object.keys(MOOD_SUGGESTIONS);
 
-/** Catalogue of the ten games; one opens full screen in the Flutter embed (/games/). */
+/**
+ * The Games hub: a calm header with the sound switch, "How are you feeling?" (which suggests a game), a Continue
+ * card for a game left part-way, and the game cards. A card opens the game's intro (how to play, why it helps,
+ * modes); a game opens full screen in the Flutter embed (/games/), the same code as the phone.
+ */
 export function Games() {
   const { t, i18n } = useTranslation();
+  const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [notice, setNotice] = useState<string | null>(null);
+  const [mood, setMood] = useState<string | null>(null);
+  const [intro, setIntro] = useState<Game | null>(null);
   const games = useQuery({ queryKey: ['games'], queryFn: () => call(api.GET('/games')) });
+  const progress = useQuery({ queryKey: ['games', 'progress'], queryFn: () => call(api.GET('/games/progress')) });
+  const settings = useQuery({ queryKey: ['games', 'settings'], queryFn: () => call(api.GET('/games/settings')) });
   const bn = i18n.language === 'bn';
   const playing = games.data?.find((g) => g.id === params.get('play')) ?? null;
+  // An old link to a game that has been retired: back to the hub with a gentle note (never an error).
+  const retired = !!games.data && !!params.get('play') && !playing;
+  useEffect(() => {
+    if (!retired) return;
+    setParams({}, { replace: true });
+    setNotice(t('games.retired'));
+  }, [retired, setParams, t]);
+
+  // Sessions played offline go up when Games opens, and when the browser comes back online.
+  useEffect(() => {
+    void flushSessions();
+    const online = () => void flushSessions();
+    window.addEventListener('online', online);
+    return () => window.removeEventListener('online', online);
+  }, []);
 
   if (games.isPending) return <Spinner />;
   if (games.error) return <ErrorText error={games.error} />;
 
-  const open = (id: string) => { setNotice(null); setParams({ play: id }); };
-  const close = (msg?: string) => { setParams({}, { replace: true }); if (msg) setNotice(msg); };
+  const title = (g: Game) => (bn && g.titleBn) || g.title;
+  const play = (id: string, mode?: string) => { setNotice(null); setIntro(null); setParams(mode ? { play: id, mode } : { play: id }); };
+  const close = (msg?: string) => {
+    setParams({}, { replace: true });
+    void qc.invalidateQueries({ queryKey: ['games', 'progress'] });
+    if (msg) setNotice(msg);
+  };
 
-  const grid = (list: Game[]) => (
-    <ul className="grid gap-3 sm:grid-cols-2">
-      {list.map((g) => (
-        <li key={g.id}>
-          <button
-            onClick={() => open(g.id)}
-            className="flex h-full w-full items-start gap-4 rounded-3xl bg-white p-5 text-left ring-1 ring-sand-200 transition hover:ring-sage-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:bg-ink-900 dark:ring-ink-700"
-          >
-            <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sage-50 text-2xl dark:bg-sage-900">{ICON[g.id] ?? '🌿'}</span>
-            <span className="flex-1">
-              <span className="block font-semibold">{(bn && g.titleBn) || g.title}</span>
-              <span className="mt-0.5 block text-sm text-ink-500 dark:text-sand-200">{t(`games.desc.${g.id}`, { defaultValue: '' })}</span>
-            </span>
-            <span className="self-center rounded-full bg-sage-600 px-4 py-2 text-sm font-medium text-white">{t('games.play')}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
+  const soundOn = settings.data?.soundOn ?? true;
+  const toggleSound = () => {
+    const s = settings.data;
+    const body = { soundOn: !soundOn, effectsVolume: s?.effectsVolume ?? 0.6, musicVolume: s?.musicVolume ?? 0.4, hapticsOn: s?.hapticsOn ?? true, options: s?.options ?? {} };
+    void call(api.PUT('/games/settings', { body })).then((r) => qc.setQueryData(['games', 'settings'], r)).catch(() => {});
+  };
+
+  const ids = games.data.map((g) => g.id);
+  const suggestedId = suggestedGame(mood, ids);
+  const suggested = games.data.find((g) => g.id === suggestedId) ?? null;
+  const rest = games.data.filter((g) => g.id !== suggestedId);
+  const cont = continueFrom(progress.data ?? [], ids, bn);
+  const contGame = cont && games.data.find((g) => g.id === cont.gameId);
 
   return (
     <>
-    <div className="mx-auto max-w-3xl space-y-6">
-      <header>
-        <h1 className="text-3xl font-semibold text-sage-800 dark:text-sage-100">{t('games.title')}</h1>
-        <p className="mt-1 text-ink-500 dark:text-sand-200">{t('games.subtitle')}</p>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <header className="flex items-start gap-3">
+        <div className="flex-1">
+          <h1 className="text-3xl font-semibold text-sage-800 dark:text-sage-100">{t('games.title')}</h1>
+          <p className="mt-1 text-ink-500 dark:text-sand-200">{t('games.subtitle')}</p>
+        </div>
+        <button
+          onClick={toggleSound}
+          aria-label={soundOn ? t('games.soundOn') : t('games.soundOff')}
+          title={soundOn ? t('games.soundOn') : t('games.soundOff')}
+          aria-pressed={!soundOn}
+          className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white text-2xl ring-1 ring-sand-200 hover:ring-sage-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:bg-ink-900 dark:ring-ink-700"
+        >
+          <span aria-hidden>{soundOn ? '🔊' : '🔇'}</span>
+        </button>
       </header>
       {notice && <p role="status" className="rounded-2xl bg-sage-50 px-4 py-3 text-sage-900 ring-1 ring-sage-100 dark:bg-sage-900 dark:text-sage-50">{notice}</p>}
-      <section aria-label={t('games.title')}>{grid(games.data)}</section>
+
+      <section aria-labelledby="mood-prompt">
+        <h2 id="mood-prompt" className="mb-2 font-semibold">{t('games.moodPrompt')}</h2>
+        <div className="flex flex-wrap gap-2" role="group" aria-labelledby="mood-prompt">
+          {MOODS.map((m) => (
+            <button
+              key={m}
+              aria-pressed={mood === m}
+              onClick={() => setMood(mood === m ? null : m)}
+              className={`min-h-[44px] rounded-full px-4 text-sm font-medium ring-1 transition focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 ${
+                mood === m ? 'bg-sage-600 text-white ring-sage-600' : 'bg-white text-ink-900 ring-sand-200 hover:ring-sage-300 dark:bg-ink-900 dark:text-sand-50 dark:ring-ink-700'
+              }`}
+            >
+              {t(`games.moods.${m}`)}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {cont && contGame && (
+        <button
+          onClick={() => play(contGame.id)}
+          className="flex w-full items-center gap-4 rounded-3xl p-3 text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200"
+          style={{ background: gradient(lookOf(contGame.id, contGame.colorTokens)), color: lookOf(contGame.id, contGame.colorTokens).ink }}
+        >
+          <Thumb game={contGame} className="w-20 rounded-xl" />
+          <span className="flex-1 font-semibold">{t('games.continue', { game: title(contGame), label: cont.label })}</span>
+          <span aria-hidden className="text-3xl">▶</span>
+        </button>
+      )}
+
+      <section aria-label={t('games.title')} className="space-y-3">
+        {suggested && (
+          <GameCard game={suggested} title={title(suggested)} wide reason={t(`games.reason.${suggested.id}`)} onOpen={() => setIntro(suggested)} />
+        )}
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          {rest.map((g) => (
+            <li key={g.id}><GameCard game={g} title={title(g)} onOpen={() => setIntro(g)} /></li>
+          ))}
+        </ul>
+      </section>
     </div>
+    {intro && <Intro game={intro} title={title(intro)} onPlay={play} onClose={() => setIntro(null)} />}
     {/* Outside the spaced column: a margin on a fixed overlay would push it down. */}
-    {playing && <Player game={playing} lang={bn ? 'bn' : 'en'} onClose={close} />}
+    {playing && <Player game={playing} mode={params.get('mode') ?? undefined} lang={bn ? 'bn' : 'en'} onClose={close} />}
     </>
   );
 }
 
-function Player({ game, lang, onClose }: { game: Game; lang: 'en' | 'bn'; onClose(msg?: string): void }) {
+/** A game's original illustrated thumbnail on its gradient (the same SVG as the app). */
+function Thumb({ game, className = '' }: { game: Game; className?: string }) {
+  const look = lookOf(game.id, game.colorTokens);
+  const src = THUMBNAILS[game.thumbnailKey ?? game.id] ?? THUMBNAILS[game.id];
+  return (
+    <span aria-hidden className={`block aspect-[16/10] overflow-hidden ${className}`} style={{ background: gradient(look) }}>
+      {src && <img src={src} alt="" className="h-full w-full object-contain" draggable={false} />}
+    </span>
+  );
+}
+
+/** One game: thumbnail, name, one line and what it's good for. The suggested game is wide, with a glow and the reason. */
+function GameCard({ game, title, onOpen, wide = false, reason }: { game: Game; title: string; onOpen(): void; wide?: boolean; reason?: string }) {
+  const { t } = useTranslation();
+  const look = lookOf(game.id, game.colorTokens);
+  const line = wide && reason ? reason : t(`games.line.${game.id}`);
+  return (
+    <button
+      onClick={onOpen}
+      className={`flex h-full w-full gap-3 rounded-3xl bg-white p-3 text-left ring-1 ring-sand-200 transition hover:ring-sage-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:bg-ink-900 dark:ring-ink-700 ${wide ? 'items-center' : 'flex-col'}`}
+      style={wide ? { boxShadow: `0 0 0 2px ${look.to}, 0 0 22px 2px ${look.to}99` } : undefined}
+    >
+      <Thumb game={game} className={`rounded-2xl ${wide ? 'w-40 shrink-0 sm:w-52' : 'w-full'}`} />
+      <span className="flex flex-1 flex-col px-1 pb-1">
+        {wide && <span className="text-sm font-bold text-sage-700 dark:text-sage-200">{t('games.suggested')}</span>}
+        <span className="text-lg font-semibold">{title}</span>
+        <span className="mt-0.5 text-sm text-ink-500 dark:text-sand-200">{line}</span>
+        {game.goodFor && (
+          <span className="mt-2 self-start rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ background: look.from, color: look.ink }}>
+            {t(`games.goodFor.${game.goodFor}`)}
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+/** A game's intro: thumbnail, how to play, why it helps, and one button per mode. */
+function Intro({ game, title, onPlay, onClose }: { game: Game; title: string; onPlay(id: string, mode?: string): void; onClose(): void }) {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+  const modes = game.modes?.length ? game.modes : ['classic'];
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => { if (e.target === ref.current) onClose(); }}
+      aria-labelledby="game-intro-title"
+      className="w-[min(32rem,calc(100vw-2rem))] rounded-3xl bg-sand-50 p-0 text-ink-900 backdrop:bg-ink-950/50 dark:bg-ink-900 dark:text-sand-50"
+    >
+      <div className="space-y-4 p-5">
+        <Thumb game={game} className="rounded-2xl" />
+        <h2 id="game-intro-title" className="text-2xl font-semibold">{title}</h2>
+        <p className="leading-relaxed">{t(`games.intro.${game.id}.how`)}</p>
+        <p className="leading-relaxed text-ink-500 dark:text-sand-200">{t(`games.intro.${game.id}.why`)}</p>
+        <div className="flex flex-col gap-2">
+          {modes.map((m, i) => (
+            <button
+              key={m}
+              onClick={() => onPlay(game.id, modes.length > 1 ? m : undefined)}
+              className={`min-h-[56px] rounded-2xl px-5 font-semibold focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 ${i === 0 ? 'bg-sage-600 text-white hover:bg-sage-700' : 'bg-white text-sage-800 ring-1 ring-sage-300 dark:bg-ink-950 dark:text-sage-100'}`}
+            >
+              ▶ {modes.length > 1 ? t(`games.modes.${game.id}.${m}`) : t('games.play')}
+            </button>
+          ))}
+          <button onClick={onClose} className="min-h-[48px] rounded-2xl px-5 text-ink-500 hover:text-ink-900 dark:text-sand-200">{t('common.close')}</button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+type GameResultMsg = { completed: boolean; metrics: Record<string, unknown>; freeText?: string; mode?: string; feelingAfter?: number };
+type EmbedMsg = { type?: string; event?: string; result?: GameResultMsg; settings?: Record<string, unknown>; state?: Record<string, unknown> };
+
+/** One game, full screen, in the Flutter embed (same code as the phone). */
+function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang: 'en' | 'bn'; onClose(msg?: string): void }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const qc = useQueryClient();
   const frame = useRef<HTMLIFrameElement>(null);
   const started = useRef(new Date());
-  const done = useRef(false);
+  const savedAny = useRef(false);
+  const progressTimer = useRef<number>();
   const [loaded, setLoaded] = useState(false);
+  const settings = useQuery({ queryKey: ['games', 'settings'], queryFn: () => call(api.GET('/games/settings')) });
+  const progress = useQuery({ queryKey: ['games', 'progress'], queryFn: () => call(api.GET('/games/progress')) });
+  const ready = settings.isFetched && progress.isFetched;
+  const [embedReady, setEmbedReady] = useState(false);
+  // Read once per opening: the how-to-play card shows on a game's very first launch in this browser.
+  const [firstLaunch] = useState(() => isFirstLaunch(game.id));
+
+  // Start the game once both the embed and the person's settings/progress are ready.
+  useEffect(() => {
+    if (!embedReady || !ready) return;
+    setLoaded(true);
+    frame.current?.contentWindow?.postMessage(JSON.stringify({
+      type: CHANNEL, event: 'init', config: game.config ?? {},
+      settings: settings.data ?? null,
+      // Offline (settings didn't load): no feeling question, since the daily limit can't be checked.
+      feelingPromptsLeft: settings.data?.feelingPromptsLeftToday ?? 0,
+      progress: progress.data?.find((p) => p.gameId === game.id)?.state ?? null,
+      firstLaunch,
+    }), window.location.origin);
+    markSeen(game.id);
+  }, [embedReady, ready, game, settings.data, progress.data, firstLaunch]);
 
   useEffect(() => {
     const onMessage = async (e: MessageEvent) => {
       // Only our own embed, in our own iframe.
       if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow || typeof e.data !== 'string') return;
-      let msg: { type?: string; event?: string; result?: { completed: boolean; metrics: Record<string, unknown>; freeText?: string } };
+      let msg: EmbedMsg;
       try { msg = JSON.parse(e.data); } catch { return; }
       if (msg.type !== CHANNEL) return;
       if (msg.event === 'ready') {
-        setLoaded(true);
-        frame.current?.contentWindow?.postMessage(JSON.stringify({ type: CHANNEL, event: 'init', config: game.config ?? {} }), window.location.origin);
-      } else if (msg.event === 'done' && msg.result && !done.current) {
-        done.current = true;
-        try {
-          const res = await call(api.POST('/games/{id}/sessions', {
-            params: { path: { id: game.id } },
-            body: {
-              startedAt: started.current.toISOString(), endedAt: new Date().toISOString(), completed: !!msg.result.completed,
-              localHour: started.current.getHours(), metrics: msg.result.metrics ?? {}, freeText: msg.result.freeText || undefined, source: 'web',
-            },
-          }));
-          void qc.invalidateQueries({ queryKey: ['risk'] });
-          if (res.supportEvent) void qc.invalidateQueries({ queryKey: ['support'] });
-          // Crisis words in a worry or reflection open Emergency Support straight away.
-          if (res.supportEvent?.level === 'emergency') return nav(`/app/support?event=${res.supportEvent.id}`, { replace: true });
-          onClose(msg.result.completed ? t('games.saved') : undefined);
-        } catch {
-          onClose(t('games.notSaved'));
-        }
+        setEmbedReady(true);
+      } else if (msg.event === 'session' && msg.result) {
+        const startedAt = started.current;
+        started.current = new Date(); // "Play again" starts a new session
+        const res = await recordSession({ gameId: game.id, startedAt, result: msg.result });
+        if (msg.result.completed && res) savedAny.current = true;
+        void qc.invalidateQueries({ queryKey: ['risk'] });
+        void qc.invalidateQueries({ queryKey: ['games', 'settings'] }); // the daily feeling-prompt count
+        const ev = res?.results.map((r) => r.supportEvent).find((s) => s?.level === 'emergency');
+        if (res?.results.some((r) => r.supportEvent)) void qc.invalidateQueries({ queryKey: ['support'] });
+        // Crisis words in a reflection open Emergency Support straight away.
+        if (ev) nav(`/app/support?event=${ev.id}`, { replace: true });
+      } else if (msg.event === 'exit') {
+        onClose(savedAny.current ? t('games.saved') : undefined);
+      } else if (msg.event === 'settings' && msg.settings) {
+        const { soundOn, effectsVolume, musicVolume, hapticsOn, options } = msg.settings as Schemas['GameSettingsInput'];
+        void call(api.PUT('/games/settings', { body: { soundOn, effectsVolume, musicVolume, hapticsOn, options } })).then((s) => qc.setQueryData(['games', 'settings'], s)).catch(() => {});
+      } else if (msg.event === 'progress' && msg.state) {
+        const state = msg.state;
+        window.clearTimeout(progressTimer.current);
+        progressTimer.current = window.setTimeout(() => {
+          void call(api.PUT('/games/progress/{gameId}', { params: { path: { gameId: game.id } }, body: { state, updatedAt: new Date().toISOString(), platform: 'web' } })).catch(() => {});
+        }, 1000);
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [game, nav, onClose, qc, t]);
+
+  useEffect(() => () => window.clearTimeout(progressTimer.current), []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -118,7 +299,7 @@ function Player({ game, lang, onClose }: { game: Game; lang: 'en' | 'bn'; onClos
       <iframe
         ref={frame}
         title={(lang === 'bn' && game.titleBn) || game.title}
-        src={`/games/index.html?game=${encodeURIComponent(game.id)}&lang=${lang}`}
+        src={`/games/index.html?game=${encodeURIComponent(game.id)}&lang=${lang}${mode ? `&mode=${encodeURIComponent(mode)}` : ''}`}
         allow="autoplay"
         className="block h-full w-full border-0"
       />

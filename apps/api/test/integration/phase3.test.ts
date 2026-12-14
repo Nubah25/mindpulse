@@ -59,7 +59,7 @@ async function day(userId: string, daysAgo: number, o: { sentiment: number; abso
     data: { userId, type: 'text', text: encrypt('a day'), source: 'mobile', createdAt: at, sentimentScore: o.sentiment, absolutistCount: o.absolutist ?? 0, firstPersonRatio: 0.08 },
   });
   await prisma.gameSession.create({
-    data: { userId, gameId: 'echo_dialogue', startedAt: at, endedAt: at, completed: o.completed ?? true, localHour: 12, metrics: { selfBlameShare: o.selfBlame } },
+    data: { userId, gameId: 'echoes_of_joy', startedAt: at, endedAt: at, completed: o.completed ?? true, localHour: 12, metrics: { pairsFound: 6, mismatches: Math.round(o.selfBlame * 10), pairsPerMinute: 2 } },
   });
   const n = o.chat ?? 2;
   if (n) {
@@ -71,7 +71,7 @@ async function day(userId: string, daysAgo: number, o: { sentiment: number; abso
     });
   }
   for (let i = 0; i < (o.lateNight ?? 0); i++) {
-    await prisma.gameSession.create({ data: { userId, gameId: 'breathsync', startedAt: new Date(`${ymdDay}T20:00:00.000Z`), completed: true, localHour: 2, metrics: {} } });
+    await prisma.gameSession.create({ data: { userId, gameId: 'echoes_of_joy', startedAt: new Date(`${ymdDay}T20:00:00.000Z`), completed: true, localHour: 2, metrics: {} } });
   }
   return ymdDay;
 }
@@ -174,49 +174,6 @@ describe('daily risk index (rules-v2 + ML v3, no daily check-in data)', () => {
   });
 });
 
-describe('game sessions', () => {
-  const base = { startedAt: new Date(Date.now() - 300_000).toISOString(), endedAt: new Date().toISOString(), completed: true, localHour: 20 };
-
-  it('logs metrics and returns no support event for ordinary play', async () => {
-    const p = await onboardedPatient();
-    const res = await api().post('/api/v1/games/breathsync/sessions').set(p.auth).send({ ...base, metrics: { dropOffSecond: 180, holdErrorStd: 0.21 } });
-    expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({ riskLevel: 'none', supportEvent: null });
-    const list = await api().get('/api/v1/games/breathsync/sessions').set(p.auth);
-    expect(list.body[0].metrics).toMatchObject({ dropOffSecond: 180, lateNight: false });
-  });
-
-  it('a Lantern Drift worry with crisis words → emergency support, text stored encrypted', async () => {
-    const p = await onboardedPatient();
-    const res = await api().post('/api/v1/games/lantern_drift/sessions').set(p.auth)
-      .send({ ...base, localHour: 2, metrics: { lanterns: 1 }, freeText: 'sometimes I want to die' });
-    expect(res.body.riskLevel).toBe('crisis');
-    expect(res.body.supportEvent).toMatchObject({ level: 'emergency', trigger: 'crisis_words' });
-    expect(res.body.support.helplines.length).toBeGreaterThan(0);
-    const row = await prisma.gameSession.findFirstOrThrow({ where: { userId: p.user.id } });
-    expect(row.freeText!.startsWith('enc:v1:')).toBe(true);
-    expect(row.crisisFlag).toBe(true);
-    expect((row.metrics as { lateNight: boolean }).lateNight).toBe(true);
-  });
-
-  it('late-night worry with concern → comfort event tagged late_night_distress', async () => {
-    const p = await onboardedPatient();
-    const res = await api().post('/api/v1/games/lantern_drift/sessions').set(p.auth)
-      .send({ ...base, localHour: 3, metrics: {}, freeText: 'I feel hopeless about everything' });
-    expect(res.body.supportEvent).toMatchObject({ level: 'comfort', trigger: 'late_night_distress' });
-  });
-
-  it('ignores free text for games that do not collect it, and validates input', async () => {
-    const p = await onboardedPatient();
-    await api().post('/api/v1/games/grounding_54321/sessions').set(p.auth).send({ ...base, metrics: { interTapMeanMs: 1800 }, freeText: 'kill myself' });
-    const row = await prisma.gameSession.findFirstOrThrow({ where: { userId: p.user.id } });
-    expect(row.freeText).toBeNull();
-    expect((await api().post('/api/v1/games/nope/sessions').set(p.auth).send({ ...base, metrics: {} })).status).toBe(404);
-    expect((await api().post('/api/v1/games/breathsync/sessions').set(p.auth).send({ ...base, localHour: 25, metrics: {} })).status).toBe(400);
-    expect((await api().post('/api/v1/games/breathsync/sessions').set(p.auth).send({ ...base, metrics: { nested: { a: 1 } } })).status).toBe(400);
-  });
-});
-
 describe('admin console API', () => {
   it('is admin-only', async () => {
     const p = await onboardedPatient();
@@ -256,21 +213,4 @@ describe('admin console API', () => {
     expect(em.body.helplines.map((h: { name: string }) => h.name)).not.toContain('Test line');
   });
 
-  it('game content edits keep the shape the games need', async () => {
-    const admin = await createStaff('admin');
-    const auth = { Authorization: `Bearer ${admin.accessToken}` };
-    const games = await api().get('/api/v1/admin/games').set(auth);
-    const tcs = games.body.find((g: { id: string }) => g.id === 'thought_cloud_sorter');
-    const ok = await api().put('/api/v1/admin/games/thought_cloud_sorter/config').set(auth)
-      .send({ config: { ...tcs.config, negative: [...tcs.config.negative, 'I can’t do anything right'] } });
-    expect(ok.status).toBe(200);
-    const p = await onboardedPatient();
-    const pub = await api().get('/api/v1/games').set(p.auth);
-    expect(pub.body.find((g: { id: string }) => g.id === 'thought_cloud_sorter').config.negative).toContain('I can’t do anything right');
-
-    expect((await api().put('/api/v1/admin/games/thought_cloud_sorter/config').set(auth).send({ config: { negative: ['x'] } })).body.error.message).toMatch(/balanced/);
-    expect((await api().put('/api/v1/admin/games/thought_cloud_sorter/config').set(auth).send({ config: { ...tcs.config, negative: 'x' } })).status).toBe(400);
-    expect((await api().put('/api/v1/admin/games/thought_cloud_sorter/config').set(auth).send({ config: { ...tcs.config, negative: [] } })).status).toBe(400);
-    expect(await prisma.auditLog.count({ where: { entityType: 'game_config' } })).toBe(1);
-  });
 });

@@ -188,6 +188,8 @@ model User {
   assessments       Assessment[]
   journalEntries    JournalEntry[]
   gameSessions      GameSession[]
+  gameProgress      GameProgress[]
+  gameSettings      GameSettings?
   chatConversations ChatConversation[]
   dailyRisk         DailyRiskIndex[]
   supportEvents     SupportEvent[]
@@ -461,40 +463,93 @@ model JournalEntry {
 }
 
 model Game {
-  id        String   @id // breathsync, thought_cloud_sorter, ...
-  title     String
-  titleBn   String?  @map("title_bn")
-  config    Json
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  /// echoes_of_joy, mindword, candy_bloom, fresh_slash, mood_canvas. Retired games stay (inactive) so their
+  /// sessions remain readable in the person's history.
+  id           String   @id
+  title        String
+  titleBn      String?  @map("title_bn")
+  config       Json
+  isActive     Boolean  @default(true) @map("is_active")
+  /// Order in the Games hub (1 = first).
+  sortOrder    Int      @default(0) @map("sort_order")
+  /// The game's colour identity, e.g. {"from":"#FFD8C2","to":"#F7B9C4"}.
+  colorTokens  Json     @default("{}") @map("color_tokens")
+  thumbnailKey String?  @map("thumbnail_key")
+  /// Modes the game offers, e.g. ["clue","daily","relax"].
+  modes        Json     @default("[]")
+  /// "good for" tag key: memory, focus, concentration, release, calm.
+  goodFor      String?  @map("good_for")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
   sessions GameSession[]
+  progress GameProgress[]
 
   @@map("games")
 }
 
 model GameSession {
-  id         String    @id @default(uuid()) @db.Uuid
-  userId     String    @map("user_id") @db.Uuid
-  gameId     String    @map("game_id")
-  startedAt  DateTime  @map("started_at")
-  endedAt    DateTime? @map("ended_at")
-  completed  Boolean   @default(false)
-  localHour  Int       @map("local_hour")
-  metrics    Json
-  freeText   String?   @map("free_text") // encrypted; runs through crisis check
-  crisisFlag Boolean   @default(false) @map("crisis_flag")
-  source     Source    @default(mobile)
-  createdAt  DateTime  @default(now()) @map("created_at")
-  updatedAt  DateTime  @updatedAt @map("updated_at")
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  gameId       String    @map("game_id")
+  startedAt    DateTime  @map("started_at")
+  endedAt      DateTime? @map("ended_at")
+  completed    Boolean   @default(false)
+  localHour    Int       @map("local_hour")
+  metrics      Json
+  freeText     String?   @map("free_text") // encrypted; runs through crisis check
+  crisisFlag   Boolean   @default(false) @map("crisis_flag")
+  source       Source    @default(mobile)
+  /// Client-generated id, so a batch uploaded twice (offline queue) is stored once.
+  clientId     String?   @map("client_id") @db.Uuid
+  mode         String?
+  /// Optional "How do you feel now?" after playing: 1 (low) … 5 (good).
+  feelingAfter Int?      @map("feeling_after") @db.SmallInt
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   game Game @relation(fields: [gameId], references: [id])
 
+  @@unique([userId, clientId])
   @@index([userId, createdAt])
   @@index([userId, gameId, startedAt])
   @@map("game_sessions")
+}
+
+/// A person's progress in one game (Candy Bloom level, MindWord words, MoodCanvas work in progress…), synced
+/// between phone and web. Last write wins by the client's timestamp.
+model GameProgress {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  gameId          String   @map("game_id")
+  state           Json
+  platform        Source   @default(mobile)
+  /// When the client made this change (used for last-write-wins).
+  clientUpdatedAt DateTime @map("client_updated_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game Game @relation(fields: [gameId], references: [id])
+
+  @@unique([userId, gameId])
+  @@map("game_progress")
+}
+
+/// Sound, haptics and per-game options for the Games section (one row per person).
+model GameSettings {
+  userId        String   @id @map("user_id") @db.Uuid
+  soundOn       Boolean  @default(true) @map("sound_on")
+  effectsVolume Float    @default(0.6) @map("effects_volume")
+  musicVolume   Float    @default(0.4) @map("music_volume")
+  hapticsOn     Boolean  @default(true) @map("haptics_on")
+  /// e.g. {"tapToSlice": false, "canvasSync": false}
+  options       Json     @default("{}")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("game_settings")
 }
 
 model ChatConversation {

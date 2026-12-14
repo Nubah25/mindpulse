@@ -3,6 +3,7 @@
  * Every write is audit-logged. Admin screens never expose an individual's data.
  */
 import { Router } from 'express';
+import { SECTION_GAMES, assertCalmText, isSectionGame } from '../lib/games';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
@@ -133,7 +134,8 @@ adminRouter.delete(
 adminRouter.get(
   '/admin/games',
   asyncHandler(async (_req, res) => {
-    res.json(await prisma.game.findMany({ orderBy: { createdAt: 'asc' } }));
+    // Only the Games section's five games; retired games have no editor.
+    res.json(await prisma.game.findMany({ where: { id: { in: [...SECTION_GAMES] } }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }));
   }),
 );
 
@@ -146,6 +148,7 @@ adminRouter.put(
   asyncHandler(async (req, res) => {
     const game = await prisma.game.findUnique({ where: { id: req.params.id } });
     if (!game) throw new HttpError(404, 'Game not found', 'not_found');
+    if (!isSectionGame(game.id)) throw new HttpError(410, 'This game has been retired', 'game_retired');
     const { config } = z.object({ config: z.record(z.string(), z.unknown()) }).parse(req.body);
     const typeOf = (v: unknown) => (Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v);
     const current = game.config as Record<string, unknown>;
@@ -157,6 +160,7 @@ adminRouter.put(
       }
     }
     if (JSON.stringify(config).length > 50_000) throw new HttpError(400, 'Config is too large', 'invalid_config');
+    await assertCalmText(config);
     const updated = await prisma.game.update({ where: { id: game.id }, data: { config: config as Prisma.InputJsonValue } });
     await audit(req, 'update', 'game_config', game.id, { before: current, after: config });
     res.json(updated);

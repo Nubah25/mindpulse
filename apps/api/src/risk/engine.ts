@@ -8,7 +8,7 @@ import { prisma } from '../lib/prisma';
 import { addDays, dateOnly, localParts, ymd } from '../lib/time';
 import { isLateNight } from '../scoring';
 import { createSupportEvent, pushSupportBackup, type SupportEventDto } from '../lib/support';
-import { computeRisk, gameStrain, journalStrain, MODEL_VERSION, voiceStrain, type DayFeatures } from './rules';
+import { computeRisk, gamesDayValue, journalStrain, MODEL_VERSION, voiceStrain, type DayFeatures } from './rules';
 import { scoreMl } from './ml';
 
 const BASELINE_DAYS = 14;
@@ -25,9 +25,10 @@ async function loadFeatures(userId: string, tz: string, fromYmd: string, toYmd: 
       where: { userId, deletedAt: null, createdAt: { gte: from, lt: to } },
       select: { createdAt: true, sentimentScore: true, absolutistCount: true, firstPersonRatio: true, pitchVariability: true, speechRate: true, pauseRatio: true },
     }),
+    // 14 more days back, so every day in range has its own play-frequency baseline.
     prisma.gameSession.findMany({
-      where: { userId, startedAt: { gte: from, lt: to } },
-      select: { gameId: true, startedAt: true, completed: true, metrics: true, localHour: true },
+      where: { userId, startedAt: { gte: addDays(from, -BASELINE_DAYS), lt: to } },
+      select: { gameId: true, startedAt: true, completed: true, localHour: true, game: { select: { isActive: true } } },
     }),
     prisma.chatMessage.findMany({
       where: { role: 'user', conversation: { userId }, createdAt: { gte: from, lt: to } },
@@ -35,11 +36,11 @@ async function loadFeatures(userId: string, tz: string, fromYmd: string, toYmd: 
     }),
   ]);
 
-  type Bucket = { journal: number[]; voice: number[]; games: number[]; chat: number; chatFlagged: number; lateNight: number };
+  type Bucket = { journal: number[]; voice: number[]; echoes: boolean[]; chat: number; chatFlagged: number; lateNight: number };
   const days = new Map<string, Bucket>();
   const bucket = (at: Date) => {
     const d = localParts(tz, at).date;
-    if (!days.has(d)) days.set(d, { journal: [], voice: [], games: [], chat: 0, chatFlagged: 0, lateNight: 0 });
+    if (!days.has(d)) days.set(d, { journal: [], voice: [], echoes: [], chat: 0, chatFlagged: 0, lateNight: 0 });
     return days.get(d)!;
   };
   for (const j of journal) {
@@ -50,9 +51,14 @@ async function loadFeatures(userId: string, tz: string, fromYmd: string, toYmd: 
     if (vs !== undefined) b.voice.push(vs);
     if (isLateNight(localParts(tz, j.createdAt).hour)) b.lateNight++;
   }
+  // Voluntary plays per day, counting only games that are still in the Games section (retired ones never count).
+  const plays = new Map<string, number>();
   for (const s of sessions) {
+    const d = localParts(tz, s.startedAt).date;
+    if (s.game.isActive) plays.set(d, (plays.get(d) ?? 0) + 1);
+    if (s.startedAt < from) continue; // baseline only
     const b = bucket(s.startedAt);
-    b.games.push(gameStrain(s.gameId, s.completed, (s.metrics ?? {}) as Record<string, unknown>));
+    if (s.gameId === 'echoes_of_joy') b.echoes.push(s.completed);
     if (isLateNight(s.localHour)) b.lateNight++;
   }
   for (const m of chatMsgs) {
@@ -73,10 +79,11 @@ async function loadFeatures(userId: string, tz: string, fromYmd: string, toYmd: 
       out.set(key, { features: {} });
       continue;
     }
+    const previous = Array.from({ length: BASELINE_DAYS }, (_, i) => plays.get(ymd(addDays(d, -(i + 1)))) ?? 0);
     const features: DayFeatures = {
       journal: avg(b.journal),
       voice: avg(b.voice),
-      games: avg(b.games),
+      games: gamesDayValue(b.echoes, plays.get(key) ?? 0, previous),
       chat: b.chat ? b.chatFlagged / b.chat : undefined,
       // Any activity that day gives a late-night value (usually 0), so a change stands out against the person's own days.
       late_night: Math.min(b.lateNight, 3),

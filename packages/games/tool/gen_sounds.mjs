@@ -1,4 +1,4 @@
-// Synthesises the ambient loops used by BreathSync and Soundscape Weaver.
+// Synthesises the games' sounds: ambient loops (background music beds) and short, soft effects.
 // Everything is generated from code (no third-party recordings), deterministic,
 // and crossfaded end→start so each file loops without a click.
 //   node tool/gen_sounds.mjs        → assets/sounds/*.wav (16 kHz mono, 16-bit)
@@ -118,3 +118,35 @@ function events(count, make) {
   const bp = band(300, 1800);
   wav('market', render((_, t) => bp(white()) * (0.45 + 0.55 * Math.abs(Math.sin(2 * Math.PI * 4.2 * t) * Math.sin(2 * Math.PI * 1.3 * t + 1)))));
 }
+
+// ───────────── Short effects (one-shot, no loop) ─────────────
+// Soft and short by design: chimes on a pentatonic scale so they always sound pleasant together.
+
+/** Render a one-shot of `seconds`, gently faded in and out, peak-normalised to `level`. */
+function oneShot(seconds, fn, level = 0.5) {
+  const n = Math.round(RATE * seconds);
+  const s = new Float32Array(n);
+  for (let i = 0; i < n; i++) s[i] = fn(i / RATE);
+  const fadeIn = Math.round(RATE * 0.004);
+  const fadeOut = Math.round(RATE * 0.05);
+  for (let i = 0; i < fadeIn; i++) s[i] *= i / fadeIn;
+  for (let i = 0; i < fadeOut; i++) s[n - 1 - i] *= i / fadeOut;
+  let peak = 0;
+  for (const v of s) peak = Math.max(peak, Math.abs(v));
+  return peak ? s.map((v) => (v * level) / peak) : s;
+}
+/** A bell-like tone: a sine with a quiet octave, decaying. */
+const bell = (f, t, decay = 5) => (Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(2 * Math.PI * 2 * f * t)) * Math.exp(-t * decay);
+
+// Card flip: a very short, soft swish.
+{
+  const lp = onePole(1800);
+  wav('fx_flip', oneShot(0.16, (t) => lp(white()) * Math.sin(Math.PI * (t / 0.16)), 0.35));
+}
+// A match: two rising chime notes (C5 → G5).
+wav('fx_match', oneShot(0.9, (t) => bell(523.25, t) + (t > 0.12 ? bell(783.99, t - 0.12) : 0), 0.45));
+// A soft pop (bubble-like).
+wav('fx_pop', oneShot(0.14, (t) => Math.sin(2 * Math.PI * (300 + 900 * t) * t) * Math.exp(-t * 30), 0.4));
+// Well done: a gentle three-note arpeggio (C5 E5 G5).
+wav('fx_finish', oneShot(1.6, (t) => bell(523.25, t, 3) + (t > 0.18 ? bell(659.25, t - 0.18, 3) : 0) + (t > 0.36 ? bell(783.99, t - 0.36, 3) : 0), 0.45));
+

@@ -32,7 +32,7 @@ from sklearn.preprocessing import StandardScaler
 from .features import COMPONENTS, FEATURE_NAMES, featurize
 from .simulate import LABEL_THRESHOLD, build_dataset, simulate_person
 
-VERSION = "ml-v3.0"
+VERSION = "ml-v3.1"
 CHANGE = (
     "Daily check-in removed (replaced by Weekly Progress): the routine, mood and missed-check-in inputs "
     "and the sleep-hours part of the sleep signal are gone. Added chat (share of messages the safety "

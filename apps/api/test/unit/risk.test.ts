@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { componentZ, computeRisk, gameStrain, journalStrain, MIN_BASELINE_DAYS, MODEL_VERSION, voiceStrain, WEIGHTS, type DayFeatures } from '../../src/risk/rules';
+import vectors from '../fixtures/games-day-vectors.json';
+import { componentZ, computeRisk, gamesDayValue, journalStrain, MIN_BASELINE_DAYS, MODEL_VERSION, voiceStrain, WEIGHTS, type DayFeatures } from '../../src/risk/rules';
 
 const steady = (n: number, f: DayFeatures): DayFeatures[] => Array.from({ length: n }, (_, i) => {
   // small day-to-day wobble so SD isn't zero
@@ -89,12 +90,9 @@ describe('feature extraction', () => {
     expect(voiceStrain({ pitchVariability: null, speechRate: null, pauseRatio: null })).toBeUndefined();
   });
 
-  it('game strain uses game-specific metrics and stays within 0..1', () => {
-    const kind = gameStrain('echo_dialogue', true, { selfBlameShare: 0.1 });
-    const harsh = gameStrain('echo_dialogue', true, { selfBlameShare: 0.8 });
-    expect(harsh).toBeGreaterThan(kind);
-    expect(gameStrain('perspective_lens', true, { delta: -35 })).toBe(0); // big relief
-    expect(gameStrain('soundscape_weaver', false, {})).toBe(1);
-    for (const v of [kind, harsh]) expect(v).toBeGreaterThanOrEqual(0);
+  // Shared with apps/ai/tests (games_day_value): both implementations must give these exact answers.
+  it('games: Echoes of Joy as before plus the drop below the person\'s own play habit (shared vectors)', () => {
+    for (const v of vectors) expect(gamesDayValue(v.echoes, v.playsToday, v.previous) ?? null, v.case).toBe(v.expected);
   });
+
 });
