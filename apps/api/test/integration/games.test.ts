@@ -1,0 +1,183 @@
+import { randomUUID } from 'crypto';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Prisma } from '@prisma/client';
+import { prisma } from '../../src/lib/prisma';
+import { setLlm } from '../../src/lib/llm';
+import { invalidateKeywordCache } from '../../src/lib/crisisPipeline';
+import { CRISIS_KEYWORDS, GAMES, HELPLINES } from '../../prisma/seed-data';
+import { FakeLlm } from '../fakeLlm';
+import { api, createStaff, registerPatient, resetDb } from '../helpers';
+
+/** A game that was in the old Games section, retired by the revamp (its row and sessions are kept). */
+const RETIRED = { id: 'a_retired_game', title: 'A Retired Game', titleBn: null, config: {}, isActive: false };
+
+beforeAll(async () => {
+  await resetDb();
+  await prisma.crisisKeyword.createMany({ data: CRISIS_KEYWORDS });
+  await prisma.helpline.createMany({ data: HELPLINES });
+  await prisma.game.createMany({ data: [...GAMES.map((g) => ({ ...g, config: g.config as Prisma.InputJsonValue })), RETIRED] });
+  invalidateKeywordCache();
+});
+beforeEach(() => setLlm(new FakeLlm()));
+afterAll(async () => {
+  setLlm(undefined);
+  await prisma.$disconnect();
+});
+
+async function patient() {
+  const p = await registerPatient();
+  await prisma.patientProfile.update({ where: { userId: p.user.id }, data: { timezone: 'Asia/Dhaka' } });
+  return { ...p, auth: { Authorization: `Bearer ${p.accessToken}` } };
+}
+
+const echoes = (over: Record<string, unknown> = {}) => ({
+  clientId: randomUUID(), gameId: 'echoes_of_joy', mode: 'classic', source: 'web',
+  startedAt: new Date(Date.now() - 300_000).toISOString(), endedAt: new Date().toISOString(), completed: true, localHour: 20,
+  metrics: { pairsFound: 6, mismatches: 3, pairsPerMinute: 2.4, sessionLengthS: 150 },
+  ...over,
+});
+
+describe('catalogue and content', () => {
+  it('lists only the active Games-section games, in hub order, with colours, modes and "good for"', async () => {
+    const p = await patient();
+    const res = await api().get('/api/v1/games').set(p.auth);
+    expect(res.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy']); // the new four ship switched off
+    expect(res.body[0]).toMatchObject({ sortOrder: 1, goodFor: 'memory', modes: ['classic'], colorTokens: { from: '#FFD8C2', to: '#F7B9C4' } });
+
+    // Turning a new game on puts it in its place.
+    await prisma.game.update({ where: { id: 'mindword' }, data: { isActive: true } });
+    const two = await api().get('/api/v1/games').set(p.auth);
+    expect(two.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword']);
+    await prisma.game.update({ where: { id: 'mindword' }, data: { isActive: false } });
+  });
+
+  it('a game\'s content comes with an ETag; unchanged content answers 304', async () => {
+    const p = await patient();
+    const first = await api().get('/api/v1/games/echoes_of_joy/config').set(p.auth);
+    expect(first.status).toBe(200);
+    expect(first.body.config.cards).toContain('tea');
+    const again = await api().get('/api/v1/games/echoes_of_joy/config').set(p.auth).set('If-None-Match', first.headers.etag);
+    expect(again.status).toBe(304);
+    expect((await api().get(`/api/v1/games/${RETIRED.id}/config`).set(p.auth)).status).toBe(410);
+    expect((await api().get('/api/v1/games/nope/config').set(p.auth)).status).toBe(404);
+  });
+});
+
+describe('sessions', () => {
+  it('a batch is stored once even if the offline queue sends it twice', async () => {
+    const p = await patient();
+    const a = echoes();
+    const b = echoes({ completed: false, metrics: { pairsFound: 2, mismatches: 1, pairsPerMinute: 1.5 } });
+    const first = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [a, b] });
+    expect(first.status).toBe(201);
+    expect(first.body.results.map((r: { status: string }) => r.status)).toEqual(['created', 'created']);
+    const again = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [a, b] });
+    expect(again.body.results.map((r: { status: string }) => r.status)).toEqual(['duplicate', 'duplicate']);
+    expect(again.body.results[0].session.id).toBe(first.body.results[0].session.id);
+    expect(await prisma.gameSession.count({ where: { userId: p.user.id } })).toBe(2);
+    const row = await prisma.gameSession.findFirstOrThrow({ where: { userId: p.user.id, clientId: a.clientId } });
+    expect(row).toMatchObject({ mode: 'classic', source: 'web' });
+  });
+
+  it('metrics are checked per game; retired and unknown games are refused without failing the batch', async () => {
+    const p = await patient();
+    const res = await api().post('/api/v1/games/sessions').set(p.auth).send({
+      sessions: [
+        echoes(),
+        echoes({ metrics: { pairsFound: 6, mismatches: 1, pairsPerMinute: 2, somethingElse: 1 } }), // unexpected metric
+        echoes({ gameId: RETIRED.id, metrics: {} }),
+        echoes({ gameId: 'nope', metrics: {} }),
+      ],
+    });
+    expect(res.body.results.map((r: { status: string; error?: string }) => `${r.status}:${r.error ?? ''}`)).toEqual([
+      'created:', 'rejected:validation_error', 'rejected:game_retired', 'rejected:not_found',
+    ]);
+    expect((await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [echoes({ localHour: 25 })] })).status).toBe(400);
+    expect((await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [] })).status).toBe(400);
+  });
+
+  it('crisis words in an Echoes of Joy reflection open Emergency Support; the text is stored encrypted', async () => {
+    const p = await patient();
+    const res = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [echoes({ localHour: 2, freeText: 'Tea — sometimes I want to die' })] });
+    expect(res.body.results[0]).toMatchObject({ status: 'created', riskLevel: 'crisis', supportEvent: { level: 'emergency', trigger: 'crisis_words' } });
+    expect(res.body.support.helplines.length).toBeGreaterThan(0);
+    const row = await prisma.gameSession.findFirstOrThrow({ where: { userId: p.user.id } });
+    expect(row.freeText!.startsWith('enc:v1:')).toBe(true);
+    expect(row.crisisFlag).toBe(true);
+  });
+
+  it('older apps: one session at a time still works; a retired game answers 410 with a friendly message', async () => {
+    const p = await patient();
+    const one = echoes();
+    const ok = await api().post('/api/v1/games/echoes_of_joy/sessions').set(p.auth).send({ ...one, clientId: undefined, gameId: undefined });
+    expect(ok.status).toBe(201);
+    expect(ok.body).toMatchObject({ riskLevel: 'none', supportEvent: null, session: { gameId: 'echoes_of_joy' } });
+    const gone = await api().post(`/api/v1/games/${RETIRED.id}/sessions`).set(p.auth).send({ ...one, clientId: undefined, gameId: undefined, metrics: {} });
+    expect(gone.status).toBe(410);
+    expect(gone.body.error.message).toBe('This game has been retired. Try one of our new ones!');
+  });
+
+  it('history keeps sessions of retired games, labelled', async () => {
+    const p = await patient();
+    await prisma.gameSession.create({ data: { userId: p.user.id, gameId: RETIRED.id, startedAt: new Date(Date.now() - 86_400_000), completed: true, localHour: 20, metrics: {} } });
+    await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [echoes()] });
+    const h = await api().get('/api/v1/games/sessions').set(p.auth);
+    expect(h.body.map((s: { gameId: string; retired: boolean; title: string }) => [s.gameId, s.retired, s.title])).toEqual([
+      ['echoes_of_joy', false, 'Echoes of Joy'],
+      [RETIRED.id, true, 'A Retired Game'],
+    ]);
+  });
+});
+
+describe('progress and settings', () => {
+  it('progress syncs between devices, last write wins, and nobody else can see it', async () => {
+    const p = await patient();
+    const put = (state: object, at: string, platform = 'mobile') =>
+      api().put('/api/v1/games/progress/echoes_of_joy').set(p.auth).send({ state, updatedAt: at, platform });
+    expect((await put({ grid: '4x4' }, '2026-12-14T10:00:00.000Z')).body).toMatchObject({ applied: true, state: { grid: '4x4' } });
+    expect((await put({ grid: '4x5' }, '2026-12-14T11:00:00.000Z', 'web')).body).toMatchObject({ applied: true, platform: 'web' });
+    // An older change (an offline phone catching up) never overwrites the newer one.
+    expect((await put({ grid: '3x4' }, '2026-12-14T09:00:00.000Z')).body).toMatchObject({ applied: false, state: { grid: '4x5' } });
+    expect((await api().get('/api/v1/games/progress').set(p.auth)).body).toEqual([
+      { gameId: 'echoes_of_joy', state: { grid: '4x5' }, platform: 'web', updatedAt: '2026-12-14T11:00:00.000Z' },
+    ]);
+    const other = await patient();
+    expect((await api().get('/api/v1/games/progress').set(other.auth)).body).toEqual([]);
+    expect((await put({}, '2026-12-14T12:00:00.000Z').then(() => api().put(`/api/v1/games/progress/${RETIRED.id}`).set(p.auth).send({ state: {}, updatedAt: '2026-12-14T12:00:00.000Z' }))).status).toBe(410);
+  });
+
+  it('settings: sound, volumes, haptics and options are saved; "How do you feel now?" at most twice a day', async () => {
+    const p = await patient();
+    expect((await api().get('/api/v1/games/settings').set(p.auth)).body).toEqual({
+      soundOn: true, effectsVolume: 0.6, musicVolume: 0.4, hapticsOn: true, options: { tapToSlice: false, canvasSync: false }, feelingPromptsLeftToday: 2,
+    });
+    const upd = await api().put('/api/v1/games/settings').set(p.auth).send({ soundOn: false, musicVolume: 0.2, options: { tapToSlice: true } });
+    expect(upd.body).toMatchObject({ soundOn: false, musicVolume: 0.2, effectsVolume: 0.6, options: { tapToSlice: true, canvasSync: false } });
+    expect((await api().put('/api/v1/games/settings').set(p.auth).send({ effectsVolume: 2 })).status).toBe(400);
+    expect((await api().put('/api/v1/games/settings').set(p.auth).send({ options: { unknown: true } })).status).toBe(400);
+
+    await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [echoes({ feelingAfter: 4 })] });
+    expect((await api().get('/api/v1/games/settings').set(p.auth)).body.feelingPromptsLeftToday).toBe(1);
+    await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [echoes({ feelingAfter: 5 })] });
+    expect((await api().get('/api/v1/games/settings').set(p.auth)).body.feelingPromptsLeftToday).toBe(0);
+    expect((await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [echoes({ feelingAfter: 9 })] })).status).toBe(400);
+  });
+});
+
+describe('admin', () => {
+  it('only the Games-section games have editors; content can\'t contain crisis keywords', async () => {
+    const admin = await createStaff('admin');
+    const auth = { Authorization: `Bearer ${admin.accessToken}` };
+    const list = await api().get('/api/v1/admin/games').set(auth);
+    expect(list.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'candy_bloom', 'fresh_slash', 'mood_canvas']);
+    expect((await api().put(`/api/v1/admin/games/${RETIRED.id}/config`).set(auth).send({ config: {} })).status).toBe(410);
+
+    const cfg = list.body[0].config;
+    const ok = await api().put('/api/v1/admin/games/echoes_of_joy/config').set(auth).send({ config: { ...cfg, reflectionPrompt: 'What made you smile today?' } });
+    expect(ok.status).toBe(200);
+    const bad = await api().put('/api/v1/admin/games/echoes_of_joy/config').set(auth).send({ config: { ...cfg, reflectionPrompt: 'I want to kill myself' } });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.code).toBe('crisis_keyword');
+    expect((await api().put('/api/v1/admin/games/echoes_of_joy/config').set(auth).send({ config: { ...cfg, cards: [] } })).status).toBe(400);
+  });
+});

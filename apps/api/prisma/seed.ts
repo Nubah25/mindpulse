@@ -74,7 +74,7 @@ async function seedStatic() {
     });
     sets[s.type] = set;
   }
-  await prisma.game.createMany({ data: GAMES.map((g) => ({ ...g, config: g.config as Prisma.InputJsonValue })) });
+  await prisma.game.createMany({ data: GAMES.map((g) => ({ ...g, config: g.config as Prisma.InputJsonValue, modes: g.modes as Prisma.InputJsonValue, colorTokens: g.colorTokens as Prisma.InputJsonValue })) });
   await prisma.medicineLibrary.createMany({ data: MEDICINES.map((m) => ({ ...m, status: 'draft' as const })) });
   await prisma.crisisKeyword.createMany({ data: CRISIS_KEYWORDS });
   await prisma.helpline.createMany({ data: HELPLINES });
@@ -84,7 +84,6 @@ async function seedStatic() {
 interface Persona {
   email: string; fullName: string; age: number; occupation: 'student' | 'work';
   bedtime: string; wakeTime: string; sleep: number; medicines: string[];
-  plays: string[]; // games this persona tends to play (seed history only — not a profile field)
   wellStart: number; wellEnd: number; // 0 = struggling … 1 = well
   baseline: [number, number]; monthly: [number, number];
   /** Days since their last Weekly Progress: more than 7 → it is due now (the demo needs Rafi and Nadia due). */
@@ -92,15 +91,14 @@ interface Persona {
 }
 
 const PERSONAS: Persona[] = [
-  { email: 'ayesha@demo.mindpulse.dev', fullName: 'Ayesha Rahman', age: 21, occupation: 'student', bedtime: '23:30', wakeTime: '07:00', sleep: 7.5, medicines: [], plays: ['breathsync', 'lantern_drift'], wellStart: 0.35, wellEnd: 0.75, baseline: [14, 12], monthly: [8, 7], lastWp: 2 },
-  { email: 'rafi@demo.mindpulse.dev', fullName: 'Rafi Hasan', age: 27, occupation: 'work', bedtime: '00:00', wakeTime: '07:00', sleep: 7, medicines: ['Vitamin D3'], plays: ['grounding_54321', 'soundscape_weaver'], wellStart: 0.6, wellEnd: 0.62, baseline: [7, 8], monthly: [8, 7], lastWp: 9 },
-  { email: 'nadia@demo.mindpulse.dev', fullName: 'Nadia Karim', age: 23, occupation: 'student', bedtime: '23:00', wakeTime: '07:00', sleep: 8, medicines: ['Sertraline 50mg'], plays: ['tiny_steps_garden', 'gratitude_constellation'], wellStart: 0.72, wellEnd: 0.4, baseline: [6, 5], monthly: [12, 10], lastWp: 9 },
+  { email: 'ayesha@demo.mindpulse.dev', fullName: 'Ayesha Rahman', age: 21, occupation: 'student', bedtime: '23:30', wakeTime: '07:00', sleep: 7.5, medicines: [], wellStart: 0.35, wellEnd: 0.75, baseline: [14, 12], monthly: [8, 7], lastWp: 2 },
+  { email: 'rafi@demo.mindpulse.dev', fullName: 'Rafi Hasan', age: 27, occupation: 'work', bedtime: '00:00', wakeTime: '07:00', sleep: 7, medicines: ['Vitamin D3'], wellStart: 0.6, wellEnd: 0.62, baseline: [7, 8], monthly: [8, 7], lastWp: 9 },
+  { email: 'nadia@demo.mindpulse.dev', fullName: 'Nadia Karim', age: 23, occupation: 'student', bedtime: '23:00', wakeTime: '07:00', sleep: 8, medicines: ['Sertraline 50mg'], wellStart: 0.72, wellEnd: 0.4, baseline: [6, 5], monthly: [12, 10], lastWp: 9 },
 ];
 
 /** Synthetic cohort: same generative story, random paths (some improve, some drift down). */
 export const COHORT_DOMAIN = 'cohort.mindpulse.dev';
 function cohort(): Persona[] {
-  const games = ['breathsync', 'lantern_drift', 'grounding_54321', 'soundscape_weaver', 'tiny_steps_garden', 'gratitude_constellation', 'thought_cloud_sorter', 'echoes_of_joy', 'perspective_lens', 'echo_dialogue'];
   return Array.from({ length: 24 }, (_, i) => {
     const wellStart = +(0.2 + rand() * 0.65).toFixed(2);
     const wellEnd = +clamp(wellStart + noise(0.35), 0.15, 0.9).toFixed(2);
@@ -108,7 +106,7 @@ function cohort(): Persona[] {
     return {
       email: `member${String(i + 1).padStart(2, '0')}@${COHORT_DOMAIN}`, fullName: `Cohort Member ${i + 1}`, age: 18 + Math.floor(rand() * 20),
       occupation: rand() < 0.6 ? 'student' : 'work', bedtime: '23:30', wakeTime: '07:00', sleep: pick([6.5, 7, 7.5, 8]), medicines: [],
-      plays: [pick(games), pick(games)], wellStart, wellEnd, baseline: [phq, Math.round(phq * 0.8)], monthly: [Math.round((1 - wellEnd) * 16), Math.round((1 - wellEnd) * 13)],
+      wellStart, wellEnd, baseline: [phq, Math.round(phq * 0.8)], monthly: [Math.round((1 - wellEnd) * 16), Math.round((1 - wellEnd) * 13)],
       lastWp: Math.floor(rand() * 11),
     };
   });
@@ -120,20 +118,12 @@ const JOURNAL_GOOD = ['Had a calm walk after class and felt lighter.', 'Talked t
 const JOURNAL_MID = ['A normal day. Some stress about deadlines but manageable.', 'Felt tired but did most of what I planned.'];
 const JOURNAL_LOW = ['I feel like nothing I do is ever enough.', 'Stayed in my room all day, I always end up like this.', 'Everything feels heavy and I could not focus at all.'];
 
-function gameMetrics(gameId: string, w: number) {
+/** Echoes of Joy metrics for a session (the only playable game until the new ones are released). */
+function gameMetrics(w: number) {
   const s = 1 - w; // strain
-  switch (gameId) {
-    case 'breathsync': return { completed: rand() > s * 0.5, dropOffSecond: Math.round(60 + w * 120), holdErrorStd: +(0.2 + s * 0.6 + noise(0.05)).toFixed(3) };
-    case 'thought_cloud_sorter': return { accuracyNegative: +(0.6 + w * 0.35).toFixed(2), accuracyBalanced: +(0.55 + w * 0.4).toFixed(2), rtNegativeMs: Math.round(700 + s * 600), rtBalancedMs: Math.round(800 + s * 700), negativeBiasRatio: +(0.8 + s * 0.6).toFixed(2) };
-    case 'echoes_of_joy': return { mismatches: Math.round(2 + s * 6), pairsPerMinute: +(3 + w * 3).toFixed(1) };
-    case 'lantern_drift': return { lanterns: 1 };
-    case 'tiny_steps_garden': return { questsDone: Math.round(1 + w * 2), minutesToComplete: Math.round(60 + s * 300) };
-    case 'perspective_lens': { const pre = Math.round(50 + s * 40); return { preRating: pre, postRating: Math.round(pre - 10 - w * 25), delta: -Math.round(10 + w * 25) }; }
-    case 'grounding_54321': return { interTapMeanMs: Math.round(1800 + s * 2500), interTapStdMs: Math.round(400 + s * 900) };
-    case 'gratitude_constellation': return { firstTagLatencyMs: Math.round(2500 + s * 7000), tagsChosen: Math.round(1 + w * 2) };
-    case 'echo_dialogue': return { selfBlameShare: +(0.1 + s * 0.6).toFixed(2), decisionTimeMs: Math.round(2500 + s * 3000) };
-    default: return { sessionSeconds: Math.round(120 + w * 300), bright: Math.round(w * 3), dark: Math.round(s * 3), social: Math.round(w * 2), solitary: Math.round(s * 3) };
-  }
+  const pairs = 6;
+  const minutes = 1.5 + s * 2.5;
+  return { pairsFound: pairs, mismatches: Math.round(2 + s * 6), pairsPerMinute: +(pairs / minutes).toFixed(1) };
 }
 
 async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStatic>>, passwordHash: string) {
@@ -270,12 +260,12 @@ async function seedPersona(p: Persona, sets: Awaited<ReturnType<typeof seedStati
 
     const nGames = today || rand() < 0.55 ? 1 : 0;
     for (let g = 0; g < nGames; g++) {
-      const gameId = rand() < 0.6 ? pick(p.plays) : pick(GAMES).id;
+      const gameId = 'echoes_of_joy';
       const hour = today ? (minutesAgo(45).getUTCHours() + 6) % 24 : rand() < 0.08 * (1 - w) ? 2 : 18 + Math.floor(rand() * 4);
       const start = today ? minutesAgo(45) : daysAgo(d, hour);
       sessions.push({
         userId, gameId, startedAt: start, endedAt: new Date(start.getTime() + (120 + rand() * 300) * 1000),
-        completed: rand() < 0.75 + w * 0.2, localHour: hour, metrics: gameMetrics(gameId, w), createdAt: start,
+        completed: rand() < 0.75 + w * 0.2, localHour: hour, metrics: gameMetrics(w), createdAt: start,
       });
     }
 

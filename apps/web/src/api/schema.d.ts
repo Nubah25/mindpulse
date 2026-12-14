@@ -303,6 +303,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/{id}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One game's content with an ETag; send If-None-Match to get 304 when it hasn't changed. */
+        get: operations["getGameConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The person's history across every game, including retired games (labelled). */
+        get: operations["listAllGameSessions"];
+        put?: never;
+        /** @description A batch of sessions (the offline queue). Idempotent by clientId; each item is created, a duplicate, or rejected. */
+        post: operations["uploadGameSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listGameProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/progress/{gameId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Last write wins by the client's updatedAt. */
+        put: operations["saveGameProgress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getGameSettings"];
+        put: operations["saveGameSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/{id}/sessions": {
         parameters: {
             query?: never;
@@ -1795,6 +1879,16 @@ export interface components {
             };
             /** Format: date-time */
             updatedAt: string;
+            /** @description Order in the Games hub (1 = first). */
+            sortOrder?: number;
+            /** @description The game's colour identity, e.g. {"from":"#FFD8C2","to":"#F7B9C4","ink":"#3A2A2E"}. */
+            colorTokens?: {
+                [key: string]: string;
+            };
+            thumbnailKey?: string | null;
+            modes?: string[];
+            /** @description "Good for" tag key: memory, focus, concentration, release, calm. */
+            goodFor?: string | null;
         };
         PatientProfile: {
             /** Format: uuid */
@@ -1882,10 +1976,99 @@ export interface components {
             metrics: {
                 [key: string]: unknown;
             };
-            /** @description Only kept for lantern_drift, perspective_lens, echoes_of_joy, gratitude_constellation; runs through the crisis check. */
+            /** @description Only kept for games that collect free text (Echoes of Joy's reflection); runs through the crisis check. */
             freeText?: string;
+            mode?: string;
+            /** @description Optional "How do you feel now?" after playing (1 low … 5 good). */
+            feelingAfter?: number;
             /** @enum {string} */
             source?: "mobile" | "web";
+        };
+        GameSessionBatchItem: components["schemas"]["GameSessionInput"] & {
+            /**
+             * Format: uuid
+             * @description Generated on the device, so an offline batch sent twice is stored once.
+             */
+            clientId: string;
+            gameId: string;
+        };
+        GameSessionBatchResult: {
+            results: {
+                clientId: string;
+                /** @enum {string} */
+                status: "created" | "duplicate" | "rejected";
+                /** @description not_found, game_retired or validation_error */
+                error?: string;
+                message?: string;
+                session?: {
+                    id?: string;
+                    gameId?: string;
+                    startedAt?: string;
+                    completed?: boolean;
+                    mode?: string | null;
+                };
+                riskLevel?: string;
+                supportEvent?: components["schemas"]["SupportEvent"] | null;
+            }[];
+            support?: components["schemas"]["EmergencySupport"] | null;
+        };
+        GameHistoryItem: components["schemas"]["GameSession"] & {
+            gameId: string;
+            title: string;
+            titleBn?: string | null;
+            /** @description The game has been retired; the session stays in the person's history. */
+            retired: boolean;
+        };
+        GameConfig: {
+            id: string;
+            version: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            config: {
+                [key: string]: unknown;
+            };
+        };
+        GameProgress: {
+            gameId: string;
+            state: {
+                [key: string]: unknown;
+            };
+            platform?: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description false when a newer change was already saved (last write wins). */
+            applied?: boolean;
+        };
+        GameProgressInput: {
+            state: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            updatedAt: string;
+            /** @enum {string} */
+            platform?: "mobile" | "web";
+        };
+        GameSettings: {
+            soundOn: boolean;
+            effectsVolume: number;
+            musicVolume: number;
+            hapticsOn: boolean;
+            options: {
+                tapToSlice?: boolean;
+                canvasSync?: boolean;
+            };
+            /** @description How many "How do you feel now?" prompts may still be shown today (at most 2 a day). */
+            feelingPromptsLeftToday: number;
+        };
+        GameSettingsInput: {
+            soundOn?: boolean;
+            effectsVolume?: number;
+            musicVolume?: number;
+            hapticsOn?: boolean;
+            options?: {
+                tapToSlice?: boolean;
+                canvasSync?: boolean;
+            };
         };
         GameSessionResult: {
             session: {
@@ -1910,6 +2093,8 @@ export interface components {
             };
             freeText?: string | null;
             source?: string;
+            mode?: string | null;
+            feelingAfter?: number | null;
         };
         CrisisKeyword: {
             id: string;
@@ -3059,6 +3244,179 @@ export interface operations {
             };
         };
     };
+    getGameConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameConfig"];
+                };
+            };
+            /** @description Not modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+        };
+    };
+    listAllGameSessions: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameHistoryItem"][];
+                };
+            };
+        };
+    };
+    uploadGameSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sessions: components["schemas"]["GameSessionBatchItem"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Processed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameSessionBatchResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    listGameProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameProgress"][];
+                };
+            };
+        };
+    };
+    saveGameProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameProgressInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameProgress"];
+                };
+            };
+            404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+        };
+    };
+    getGameSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameSettings"];
+                };
+            };
+        };
+    };
+    saveGameSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
     listGameSessions: {
         parameters: {
             query?: {
@@ -3109,6 +3467,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
         };
     };
     listConversations: {

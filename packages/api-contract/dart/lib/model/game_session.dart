@@ -21,6 +21,8 @@ class GameSession {
     this.metrics = const {},
     this.freeText,
     this.source_,
+    this.mode,
+    this.feelingAfter,
   });
 
   ///
@@ -69,6 +71,10 @@ class GameSession {
   ///
   String? source_;
 
+  String? mode;
+
+  int? feelingAfter;
+
   @override
   bool operator ==(Object other) => identical(this, other) || other is GameSession &&
     other.id == id &&
@@ -78,7 +84,9 @@ class GameSession {
     other.localHour == localHour &&
     _deepEquality.equals(other.metrics, metrics) &&
     other.freeText == freeText &&
-    other.source_ == source_;
+    other.source_ == source_ &&
+    other.mode == mode &&
+    other.feelingAfter == feelingAfter;
 
   @override
   int get hashCode =>
@@ -90,10 +98,12 @@ class GameSession {
     (localHour == null ? 0 : localHour!.hashCode) +
     (metrics.hashCode) +
     (freeText == null ? 0 : freeText!.hashCode) +
-    (source_ == null ? 0 : source_!.hashCode);
+    (source_ == null ? 0 : source_!.hashCode) +
+    (mode == null ? 0 : mode!.hashCode) +
+    (feelingAfter == null ? 0 : feelingAfter!.hashCode);
 
   @override
-  String toString() => 'GameSession[id=$id, startedAt=$startedAt, endedAt=$endedAt, completed=$completed, localHour=$localHour, metrics=$metrics, freeText=$freeText, source_=$source_]';
+  String toString() => 'GameSession[id=$id, startedAt=$startedAt, endedAt=$endedAt, completed=$completed, localHour=$localHour, metrics=$metrics, freeText=$freeText, source_=$source_, mode=$mode, feelingAfter=$feelingAfter]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -133,6 +143,16 @@ class GameSession {
     } else {
       json[r'source'] = null;
     }
+    if (this.mode != null) {
+      json[r'mode'] = this.mode;
+    } else {
+      json[r'mode'] = null;
+    }
+    if (this.feelingAfter != null) {
+      json[r'feelingAfter'] = this.feelingAfter;
+    } else {
+      json[r'feelingAfter'] = null;
+    }
     return json;
   }
 
@@ -159,6 +179,8 @@ class GameSession {
         metrics: mapCastOfType<String, Object>(json, r'metrics') ?? const {},
         freeText: mapValueOfType<String>(json, r'freeText'),
         source_: mapValueOfType<String>(json, r'source'),
+        mode: mapValueOfType<String>(json, r'mode'),
+        feelingAfter: mapValueOfType<int>(json, r'feelingAfter'),
       );
     }
     return null;

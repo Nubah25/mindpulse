@@ -13,6 +13,11 @@ Name | Type | Description | Notes
 **titleBn** | **String** |  | [optional] 
 **config** | **Map<String, Object>** |  | [default to const {}]
 **updatedAt** | [**DateTime**](DateTime.md) |  | 
+**sortOrder** | **int** | Order in the Games hub (1 = first). | [optional] 
+**colorTokens** | **Map<String, String>** | The game's colour identity, e.g. {\"from\":\"#FFD8C2\",\"to\":\"#F7B9C4\",\"ink\":\"#3A2A2E\"}. | [optional] [default to const {}]
+**thumbnailKey** | **String** |  | [optional] 
+**modes** | **List<String>** |  | [optional] [default to const []]
+**goodFor** | **String** | \"Good for\" tag key: memory, focus, concentration, release, calm. | [optional] 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

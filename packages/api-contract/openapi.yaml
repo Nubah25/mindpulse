@@ -507,6 +507,150 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Game"
+  /games/{id}/config:
+    get:
+      tags:
+        - games
+      operationId: getGameConfig
+      description: One game's content with an ETag; send If-None-Match to get 304 when it hasn't changed.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameConfig"
+        "304":
+          description: Not modified
+        "404":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+  /games/sessions:
+    get:
+      tags:
+        - games
+      operationId: listAllGameSessions
+      description: The person's history across every game, including retired games (labelled).
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GameHistoryItem"
+    post:
+      tags:
+        - games
+      operationId: uploadGameSessions
+      description: A batch of sessions (the offline queue). Idempotent by clientId; each item is created, a duplicate, or rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - sessions
+              properties:
+                sessions:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    $ref: "#/components/schemas/GameSessionBatchItem"
+      responses:
+        "201":
+          description: Processed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSessionBatchResult"
+        "400":
+          $ref: "#/components/responses/Error"
+  /games/progress:
+    get:
+      tags:
+        - games
+      operationId: listGameProgress
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GameProgress"
+  /games/progress/{gameId}:
+    put:
+      tags:
+        - games
+      operationId: saveGameProgress
+      description: Last write wins by the client's updatedAt.
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameProgressInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameProgress"
+        "404":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+  /games/settings:
+    get:
+      tags:
+        - games
+      operationId: getGameSettings
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSettings"
+    put:
+      tags:
+        - games
+      operationId: saveGameSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameSettingsInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSettings"
+        "400":
+          $ref: "#/components/responses/Error"
   /games/{id}/sessions:
     get:
       tags:
@@ -549,6 +693,8 @@ paths:
         "400":
           $ref: "#/components/responses/Error"
         "404":
+          $ref: "#/components/responses/Error"
+        "410":
           $ref: "#/components/responses/Error"
   /chat/conversations:
     get:
@@ -3080,6 +3226,27 @@ components:
         updatedAt:
           type: string
           format: date-time
+        sortOrder:
+          type: integer
+          description: Order in the Games hub (1 = first).
+        colorTokens:
+          type: object
+          description: The game's colour identity, e.g. {"from":"#FFD8C2","to":"#F7B9C4","ink":"#3A2A2E"}.
+          additionalProperties:
+            type: string
+        thumbnailKey:
+          type:
+            - string
+            - "null"
+        modes:
+          type: array
+          items:
+            type: string
+        goodFor:
+          type:
+            - string
+            - "null"
+          description: '"Good for" tag key: memory, focus, concentration, release, calm.'
     PatientProfile:
       type: object
       required:
@@ -3316,12 +3483,209 @@ components:
         freeText:
           type: string
           maxLength: 1000
-          description: Only kept for lantern_drift, perspective_lens, echoes_of_joy, gratitude_constellation; runs through the crisis check.
+          description: Only kept for games that collect free text (Echoes of Joy's reflection); runs through the crisis check.
+        mode:
+          type: string
+          maxLength: 30
+        feelingAfter:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Optional "How do you feel now?" after playing (1 low … 5 good).
         source:
           type: string
           enum:
             - mobile
             - web
+    GameSessionBatchItem:
+      allOf:
+        - $ref: "#/components/schemas/GameSessionInput"
+        - type: object
+          required:
+            - clientId
+            - gameId
+          properties:
+            clientId:
+              type: string
+              format: uuid
+              description: Generated on the device, so an offline batch sent twice is stored once.
+            gameId:
+              type: string
+    GameSessionBatchResult:
+      type: object
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required:
+              - clientId
+              - status
+            properties:
+              clientId:
+                type: string
+              status:
+                type: string
+                enum:
+                  - created
+                  - duplicate
+                  - rejected
+              error:
+                type: string
+                description: not_found, game_retired or validation_error
+              message:
+                type: string
+              session:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  gameId:
+                    type: string
+                  startedAt:
+                    type: string
+                  completed:
+                    type: boolean
+                  mode:
+                    type:
+                      - string
+                      - "null"
+              riskLevel:
+                type: string
+              supportEvent:
+                oneOf:
+                  - $ref: "#/components/schemas/SupportEvent"
+                  - type: "null"
+        support:
+          oneOf:
+            - $ref: "#/components/schemas/EmergencySupport"
+            - type: "null"
+    GameHistoryItem:
+      allOf:
+        - $ref: "#/components/schemas/GameSession"
+        - type: object
+          required:
+            - gameId
+            - title
+            - retired
+          properties:
+            gameId:
+              type: string
+            title:
+              type: string
+            titleBn:
+              type:
+                - string
+                - "null"
+            retired:
+              type: boolean
+              description: The game has been retired; the session stays in the person's history.
+    GameConfig:
+      type: object
+      required:
+        - id
+        - version
+        - config
+      properties:
+        id:
+          type: string
+        version:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        config:
+          type: object
+          additionalProperties: true
+    GameProgress:
+      type: object
+      required:
+        - gameId
+        - state
+        - updatedAt
+      properties:
+        gameId:
+          type: string
+        state:
+          type: object
+          additionalProperties: true
+        platform:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        applied:
+          type: boolean
+          description: false when a newer change was already saved (last write wins).
+    GameProgressInput:
+      type: object
+      required:
+        - state
+        - updatedAt
+      properties:
+        state:
+          type: object
+          additionalProperties: true
+        updatedAt:
+          type: string
+          format: date-time
+        platform:
+          type: string
+          enum:
+            - mobile
+            - web
+    GameSettings:
+      type: object
+      required:
+        - soundOn
+        - effectsVolume
+        - musicVolume
+        - hapticsOn
+        - options
+        - feelingPromptsLeftToday
+      properties:
+        soundOn:
+          type: boolean
+        effectsVolume:
+          type: number
+        musicVolume:
+          type: number
+        hapticsOn:
+          type: boolean
+        options:
+          type: object
+          properties:
+            tapToSlice:
+              type: boolean
+            canvasSync:
+              type: boolean
+        feelingPromptsLeftToday:
+          type: integer
+          description: How many "How do you feel now?" prompts may still be shown today (at most 2 a day).
+    GameSettingsInput:
+      type: object
+      properties:
+        soundOn:
+          type: boolean
+        effectsVolume:
+          type: number
+          minimum: 0
+          maximum: 1
+        musicVolume:
+          type: number
+          minimum: 0
+          maximum: 1
+        hapticsOn:
+          type: boolean
+        options:
+          type: object
+          properties:
+            tapToSlice:
+              type: boolean
+            canvasSync:
+              type: boolean
     GameSessionResult:
       type: object
       required:
@@ -3374,6 +3738,14 @@ components:
             - "null"
         source:
           type: string
+        mode:
+          type:
+            - string
+            - "null"
+        feelingAfter:
+          type:
+            - integer
+            - "null"
     CrisisKeyword:
       type: object
       required:

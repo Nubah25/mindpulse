@@ -16,6 +16,8 @@ Name | Type | Description | Notes
 **metrics** | **Map<String, Object>** |  | [optional] [default to const {}]
 **freeText** | **String** |  | [optional] 
 **source_** | **String** |  | [optional] 
+**mode** | **String** |  | [optional] 
+**feelingAfter** | **int** |  | [optional] 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

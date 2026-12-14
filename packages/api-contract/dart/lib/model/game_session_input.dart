@@ -19,6 +19,8 @@ class GameSessionInput {
     required this.localHour,
     this.metrics = const {},
     this.freeText,
+    this.mode,
+    this.feelingAfter,
     this.source_,
   });
 
@@ -40,7 +42,7 @@ class GameSessionInput {
 
   Map<String, Object> metrics;
 
-  /// Only kept for lantern_drift, perspective_lens, echoes_of_joy, gratitude_constellation; runs through the crisis check.
+  /// Only kept for games that collect free text (Echoes of Joy's reflection); runs through the crisis check.
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
   /// does not include a default value (using the "default:" property), however, the generated
@@ -48,6 +50,26 @@ class GameSessionInput {
   /// Consider adding a "default:" property in the specification file to hide this note.
   ///
   String? freeText;
+
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  String? mode;
+
+  /// Optional \"How do you feel now?\" after playing (1 low … 5 good).
+  ///
+  /// Minimum value: 1
+  /// Maximum value: 5
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  int? feelingAfter;
 
   GameSessionInputSource_Enum? source_;
 
@@ -59,6 +81,8 @@ class GameSessionInput {
     other.localHour == localHour &&
     _deepEquality.equals(other.metrics, metrics) &&
     other.freeText == freeText &&
+    other.mode == mode &&
+    other.feelingAfter == feelingAfter &&
     other.source_ == source_;
 
   @override
@@ -70,10 +94,12 @@ class GameSessionInput {
     (localHour.hashCode) +
     (metrics.hashCode) +
     (freeText == null ? 0 : freeText!.hashCode) +
+    (mode == null ? 0 : mode!.hashCode) +
+    (feelingAfter == null ? 0 : feelingAfter!.hashCode) +
     (source_ == null ? 0 : source_!.hashCode);
 
   @override
-  String toString() => 'GameSessionInput[startedAt=$startedAt, endedAt=$endedAt, completed=$completed, localHour=$localHour, metrics=$metrics, freeText=$freeText, source_=$source_]';
+  String toString() => 'GameSessionInput[startedAt=$startedAt, endedAt=$endedAt, completed=$completed, localHour=$localHour, metrics=$metrics, freeText=$freeText, mode=$mode, feelingAfter=$feelingAfter, source_=$source_]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -90,6 +116,16 @@ class GameSessionInput {
       json[r'freeText'] = this.freeText;
     } else {
       json[r'freeText'] = null;
+    }
+    if (this.mode != null) {
+      json[r'mode'] = this.mode;
+    } else {
+      json[r'mode'] = null;
+    }
+    if (this.feelingAfter != null) {
+      json[r'feelingAfter'] = this.feelingAfter;
+    } else {
+      json[r'feelingAfter'] = null;
     }
     if (this.source_ != null) {
       json[r'source'] = this.source_;
@@ -128,6 +164,8 @@ class GameSessionInput {
         localHour: mapValueOfType<int>(json, r'localHour')!,
         metrics: mapCastOfType<String, Object>(json, r'metrics')!,
         freeText: mapValueOfType<String>(json, r'freeText'),
+        mode: mapValueOfType<String>(json, r'mode'),
+        feelingAfter: mapValueOfType<int>(json, r'feelingAfter'),
         source_: GameSessionInputSource_Enum.fromJson(json[r'source']),
       );
     }
