@@ -158,15 +158,26 @@
     "rateLimited": "Let’s slow down a little — try again in a minute.",
     "status": "● Here for you, 24/7",
     "heavyOpener": "Hi {{name}}. I noticed today felt a bit heavier than usual — want to talk about it, or just sit with it for a moment?",
-    "chips": {
-      "safebox": "Open my Safe Box",
-      "helpline": "Talk to a helpline"
-    },
     "voice": "Record voice note",
     "stopVoice": "Stop recording",
     "sendAria": "Send message",
     "voiceUnsupported": "Voice input needs Chrome or Edge.",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "supportBar": {
+      "helpline": "Talk to a Helpline",
+      "helplineShort": "Helpline",
+      "safebox": "Open My Safe Box",
+      "safeboxShort": "Safe Box"
+    },
+    "helplines": {
+      "title": "Talk to someone",
+      "body": "You don't have to go through this alone — these people are ready to listen.",
+      "call": "Call",
+      "callAria": "Call {{name}}",
+      "offline": "Couldn't load the latest list — showing saved numbers.",
+      "openSupport": "Open Emergency Support",
+      "close": "Close"
+    }
   },
   "risk": {
     "title": "How things have been",

@@ -10,6 +10,9 @@ export default {
         // ink-500 is the secondary-text grey; it lightens in dark mode (index.css) to keep WCAG AA contrast.
         ink: { 500: 'rgb(var(--ink-500) / <alpha-value>)', 700: '#36404a', 900: '#1d2329', 950: '#12161a' },
         rose: { 50: '#fdf3f2', 100: '#fae1de', 500: '#c4564b', 600: '#a8443a', 700: '#8a372f' },
+        // Companion support bar: calm tints, never alarming. Text on tint ≥ 4.5:1 in light and dark.
+        helpline: { tint: '#e3f1f4', 'tint-hover': '#d3e9ee', ink: '#1f5d6b', 'dark-tint': '#173840', 'dark-tint-hover': '#1d4550', 'dark-ink': '#bfe6ee' },
+        safebox: { tint: '#efeafa', 'tint-hover': '#e4dcf6', ink: '#4b3a7a', 'dark-tint': '#2b2540', 'dark-tint-hover': '#352d4f', 'dark-ink': '#d9cff5' },
       },
       fontFamily: { sans: ['"Hind Siliguri"', 'Inter', 'system-ui', 'sans-serif'] },
       // Weekly Progress Thank You card: scale 0.9 → 1 with a fade; petals drift out and fade once.

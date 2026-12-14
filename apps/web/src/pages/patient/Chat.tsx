@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { speechSupported, useDictation } from '../../lib/speech';
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { api, authFetch, call, readSse, type Schemas } from '../../api/client';
 import { Button, Card, Disclaimer, ErrorText, cx } from '../../components/ui';
 import { MOOD_EMOJI, usePlayer, type Mood } from '../../music/player';
+import { HelplineModal, SupportBar } from '../../components/CompanionSupport';
 
 type Msg = Schemas['ChatMessage'] & { pending?: boolean };
 type Support = Schemas['EmergencySupport'];
@@ -36,7 +37,13 @@ export function Chat() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const bottom = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  const [helplineOpen, setHelplineOpen] = useState(false);
+  // Phone-width screens: once the chat is on screen, bring it (not the menu above it) into view, so it fills the
+  // screen down to the tab bar and the message box is never hidden.
+  const root = useCallback((el: HTMLDivElement | null) => {
+    if (el && window.matchMedia?.('(max-width: 767px)').matches) el.scrollIntoView({ block: 'start' });
+  }, []);
 
   // Continue the most recent conversation (it may have started on the phone).
   const convs = useQuery({ queryKey: ['chat', 'list'], queryFn: () => call(api.GET('/chat/conversations')) });
@@ -49,10 +56,12 @@ export function Chat() {
     }
   }, [convs.data, convId]);
 
-  // Braces matter: newer browsers return a Promise from scrollIntoView, and an effect must not return one.
+  // Scroll only the message list to the newest message — scrollIntoView would also move the whole page and, on a
+  // phone-width screen, push the message box below the screen.
   useEffect(() => {
-    bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages, notices]);
+    const log = logRef.current;
+    if (log) log.scrollTo?.({ top: log.scrollHeight, behavior: 'smooth' });
+  }, [messages, notices, musicCards]);
 
   // Voice input: when listening ends, what the browser heard goes into the text box to review before sending.
   const wasListening = useRef(false);
@@ -176,24 +185,26 @@ export function Chat() {
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-4rem)] max-w-3xl flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <div ref={root} className="mx-auto flex h-[calc(100dvh-6.25rem)] max-w-3xl scroll-mt-3 flex-col gap-3 md:h-[calc(100vh-4rem)] md:gap-4">
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <span aria-hidden className="grid h-11 w-11 place-items-center rounded-full bg-sage-600 text-lg font-semibold text-white">M</span>
           <div>
-            <h1 className="text-2xl font-semibold text-sage-800 dark:text-sage-100">{t('chat.title')}</h1>
+            <h1 className="text-xl font-semibold text-sage-800 dark:text-sage-100 md:text-2xl">{t('chat.title')}</h1>
             <p className="text-sm font-medium text-sage-600 dark:text-sage-300">{t('chat.status')}</p>
           </div>
         </div>
-        <Button variant="secondary" onClick={() => void newConversation()} disabled={busy}>{t('chat.newChat')}</Button>
+        <Button variant="secondary" className="shrink-0 !px-3 !text-sm md:!px-5 md:!text-base" onClick={() => void newConversation()} disabled={busy}>{t('chat.newChat')}</Button>
       </header>
       <p className="-mt-2 text-sm text-ink-500 dark:text-sand-200">{t('chat.subtitle')}</p>
+      {/* Safety shortcuts: always visible, part of the layout — never over the conversation. */}
+      <SupportBar onHelpline={() => setHelplineOpen(true)} />
+      {helplineOpen && <HelplineModal onClose={() => setHelplineOpen(false)} />}
 
-      <div role="log" tabIndex={0} aria-live="polite" aria-label={t('chat.title')} className="flex-1 space-y-3 overflow-y-auto rounded-3xl bg-white p-4 ring-1 ring-sand-200 dark:bg-ink-900 dark:ring-ink-700">
+      <div ref={logRef} role="log" tabIndex={0} aria-live="polite" aria-label={t('chat.title')} className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-3xl bg-white p-4 ring-1 ring-sand-200 dark:bg-ink-900 dark:ring-ink-700">
         {messages.length === 0 && (
           <>
             <Bubble role="assistant" content={heavy ? t('chat.heavyOpener', { name: me?.profile?.displayName ?? '' }) : t('chat.empty')} label={t('chat.companion')} />
-            <QuickChips />
           </>
         )}
         {messages.map((m) => (
@@ -205,11 +216,9 @@ export function Chat() {
             {musicCards.filter((c) => c.afterId === m.id).map((c) => <MusicCard key={c.afterId} mood={c.mood} />)}
           </div>
         ))}
-        <div ref={bottom} />
       </div>
 
       <ErrorText error={error} />
-      {messages.length > 0 && <QuickChips />}
       <form onSubmit={send} className="flex items-end gap-2">
         {speechSupported() && (
           <button
@@ -244,18 +253,6 @@ export function Chat() {
         </button>
       </form>
       {dict.error === 'mic' && <p role="alert" className="text-sm text-rose-600">{t('journal.micBlocked')}</p>}
-    </div>
-  );
-}
-
-/** One-tap ways to feel a little better, under the companion's message. */
-function QuickChips() {
-  const { t } = useTranslation();
-  const chip = 'inline-flex min-h-10 items-center rounded-full border-2 px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200';
-  return (
-    <div className="flex flex-wrap gap-2">
-      <Link to="/app/safebox" className={cx(chip, 'border-sand-200 bg-white hover:border-sage-300 dark:border-ink-700 dark:bg-ink-900')}>{t('chat.chips.safebox')}</Link>
-      <Link to="/app/support" className={cx(chip, 'border-sand-200 bg-white hover:border-sage-300 dark:border-ink-700 dark:bg-ink-900')}>{t('chat.chips.helpline')}</Link>
     </div>
   );
 }
