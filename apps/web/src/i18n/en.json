@@ -339,16 +339,94 @@
     "pharmacistNote": "Pharmacist: “{{note}}”"
   },
   "games": {
-    "title": "Calming games",
-    "subtitle": "Short, gentle games for when you need a moment. Nothing to win or lose.",
+    "title": "Games",
+    "subtitle": "Play, relax and refresh your mind",
+    "soundOn": "Sound on — turn off",
+    "soundOff": "Sound off — turn on",
+    "moodPrompt": "How are you feeling?",
+    "moods": {
+      "stressed": "Stressed",
+      "angry": "Angry",
+      "low": "Low",
+      "bored": "Bored",
+      "focus": "Want to focus",
+      "relaxing": "Just relaxing"
+    },
+    "suggested": "Suggested for you",
+    "reason": {
+      "echoes_of_joy": "Remember some warm moments",
+      "mindword": "A gentle puzzle to focus on",
+      "candy_bloom": "Match sweet blooms, nice and slow",
+      "fresh_slash": "Let some of it out",
+      "mood_canvas": "Colour something calm"
+    },
+    "line": {
+      "echoes_of_joy": "Match warm, happy moments",
+      "mindword": "Guess words, learn and feel inspired",
+      "candy_bloom": "Match sweet blooms in a calm garden",
+      "fresh_slash": "Slice fruit and let off steam",
+      "mood_canvas": "Paint or color with your mood"
+    },
+    "goodFor": {
+      "memory": "Memory",
+      "focus": "Focus",
+      "concentration": "Concentration",
+      "release": "Release",
+      "calm": "Calm"
+    },
+    "intro": {
+      "echoes_of_joy": {
+        "how": "Turn over two cards at a time to find matching pairs of happy moments. There is no timer — take your time.",
+        "why": "Gently exercises memory and brings a few warm moments to mind."
+      },
+      "mindword": {
+        "how": "Guess the word from a short clue, one letter at a time. Hints are free, and you can always reveal the word.",
+        "why": "Keeps your mind lightly active while you learn something new."
+      },
+      "candy_bloom": {
+        "how": "Swap neighbouring blooms to line up three or more of the same. Bigger matches grow special blooms.",
+        "why": "A calm puzzle that helps you focus on one small thing at a time."
+      },
+      "fresh_slash": {
+        "how": "Swipe across the fruit to slice it. No bombs, no lives, nothing to lose.",
+        "why": "A playful way to let off steam and feel a little lighter."
+      },
+      "mood_canvas": {
+        "how": "Paint freely, or colour a picture that fits your mood.",
+        "why": "A quiet, creative space to slow down."
+      }
+    },
+    "modes": {
+      "echoes_of_joy": {
+        "classic": "Play"
+      },
+      "mindword": {
+        "clue": "Clue Mode",
+        "daily": "Daily Word",
+        "relax": "Relax Mode"
+      },
+      "candy_bloom": {
+        "levels": "Garden Levels",
+        "zen": "Zen Garden"
+      },
+      "fresh_slash": {
+        "release": "Release",
+        "zen": "Zen Orchard",
+        "frenzy": "Frenzy"
+      },
+      "mood_canvas": {
+        "free": "Free Painting",
+        "coloring": "Mood Coloring"
+      }
+    },
+    "continue": "Continue: {{game}}, {{label}}",
+    "continueAction": "Continue",
+    "introTitle": "About {{name}}",
     "play": "Play",
     "close": "Close game",
     "saved": "Saved. Nicely done.",
     "notSaved": "Your session could not be saved, but that is okay.",
     "loading": "Opening the game…",
-    "desc": {
-      "echoes_of_joy": "Match joyful cards, then notice what felt good."
-    },
     "retired": "This game has been retired. Try one of our new ones!"
   },
   "signup": {

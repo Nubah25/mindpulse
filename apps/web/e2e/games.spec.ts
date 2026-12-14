@@ -13,8 +13,7 @@ async function login(page: Page, email: string) {
   await page.waitForURL(/\/app$/);
 }
 
-async function openGame(page: Page, id: string) {
-  await page.goto(`/app/games?play=${id}`);
+async function enableSemantics(page: Page) {
   await expect(page.getByText('Opening the game…')).toHaveCount(0, { timeout: 60_000 });
   const f = page.frameLocator('iframe');
   // Flutter web keeps its accessibility tree off until asked; turn it on so we can use roles.
@@ -22,13 +21,70 @@ async function openGame(page: Page, id: string) {
   return f;
 }
 
+/** Opens a game straight from a link; its first launch shows the how-to-play card, which we close. */
+async function openGame(page: Page, id: string) {
+  await page.goto(`/app/games?play=${id}`);
+  const f = await enableSemantics(page);
+  await press(f, "Let's play");
+  return f;
+}
+
 test.describe.configure({ timeout: 120_000 });
 
-test('the hub lists the current games (Echoes of Joy)', async ({ page }) => {
+test('the hub: header, sound switch, mood row, and an illustrated card for Echoes of Joy', async ({ page }) => {
   await login(page, 'ayesha@demo.mindpulse.dev');
   await page.goto('/app/games');
-  await expect(page.getByRole('button', { name: /Echoes of Joy/ })).toBeVisible();
-  await snap(page, 'g-catalogue');
+  await expect(page.getByRole('heading', { name: 'Games', level: 1 })).toBeVisible();
+  await expect(page.getByText('Play, relax and refresh your mind')).toBeVisible();
+  const card = page.getByRole('button', { name: /Echoes of Joy/ });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('Match warm, happy moments');
+  await expect(card).toContainText('Memory');
+  // The thumbnail is the same original SVG the app draws, and it loads.
+  const img = card.locator('img');
+  await expect(img).toHaveAttribute('src', /svg/); // small SVGs are inlined by the bundler
+  expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+  await expect(page.getByRole('group', { name: 'How are you feeling?' }).getByRole('button')).toHaveText(['Stressed', 'Angry', 'Low', 'Bored', 'Want to focus', 'Just relaxing']);
+  await snap(page, 'g-hub');
+
+  // A mood suggests the best available game, with the reason; choosing it again clears it.
+  await page.getByRole('button', { name: 'Low' }).click();
+  await expect(page.getByRole('button', { name: /Suggested for you.*Echoes of Joy.*Remember some warm moments/ })).toBeVisible();
+  await snap(page, 'g-hub-suggested');
+  await page.getByRole('button', { name: 'Low' }).click();
+  await expect(page.getByText('Suggested for you')).toHaveCount(0);
+});
+
+test('the sound switch mutes every game and is saved', async ({ page }) => {
+  await freshPatient(page, 'games');
+  await page.goto('/app/games');
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/settings') && r.request().method() === 'PUT');
+  await page.getByRole('button', { name: 'Sound on — turn off' }).click();
+  expect((await (await saved).json()).soundOn).toBe(false);
+  await expect(page.getByRole('button', { name: 'Sound off — turn on' })).toBeVisible();
+});
+
+test('a card opens the intro (how to play, why it helps); Play starts the game with its how-to card the first time only', async ({ page }) => {
+  await freshPatient(page, 'games');
+  await page.goto('/app/games');
+  await page.getByRole('button', { name: /Echoes of Joy/ }).click();
+  const intro = page.getByRole('dialog', { name: 'Echoes of Joy' });
+  await expect(intro).toBeVisible();
+  await expect(intro.getByText(/Turn over two cards/)).toBeVisible();
+  await snap(page, 'g-intro');
+  await intro.getByRole('button', { name: /Play/ }).click();
+  await expect(page).toHaveURL(/play=echoes_of_joy/);
+  let f = await enableSemantics(page);
+  await expect(f.getByRole('button', { name: "Let's play", exact: true })).toBeVisible();
+  await snap(page, 'g-first-launch');
+  await press(f, "Let's play");
+  await leave(f);
+  await expect(page).toHaveURL(/\/app\/games$/);
+  // Second time: straight into the game.
+  await page.goto('/app/games?play=echoes_of_joy');
+  f = await enableSemantics(page);
+  await expect(f.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await expect(f.getByRole('button', { name: "Let's play", exact: true })).toHaveCount(0);
 });
 
 test('an old link to a retired game lands on the hub with a gentle note, never an error', async ({ page }) => {
