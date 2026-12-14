@@ -7,73 +7,10 @@ import 'package:mindpulse_api/api.dart';
 import 'package:mindpulse_games/mindpulse_games.dart';
 
 import '../../core/i18n.dart';
-import '../../core/session.dart';
 import 'games_api.dart';
+import 'games_hub.dart';
 
-final gameCatalogueProvider = FutureProvider.autoDispose<List<Game>>((ref) async => (await ref.read(apiProvider).games.listGames()) ?? []);
-
-const _icons = <String, IconData>{
-  'echoes_of_joy': Icons.style_rounded,
-};
-
-/// The Games hub. [retired]: arrived from a link to a game that has been retired — say so gently, once.
-class GamesScreen extends ConsumerStatefulWidget {
-  const GamesScreen({super.key, this.retired = false});
-  final bool retired;
-
-  @override
-  ConsumerState<GamesScreen> createState() => _GamesScreenState();
-}
-
-class _GamesScreenState extends ConsumerState<GamesScreen> {
-  @override
-  void initState() {
-    super.initState();
-    // Sessions played offline go up as soon as the person is back in Games.
-    ref.read(gamesRepoProvider).flush();
-    if (widget.retired) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ref.read(tProvider)('games.retired'))));
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = ref.watch(tProvider);
-    final lang = ref.watch(localeProvider);
-    final games = ref.watch(gameCatalogueProvider);
-
-    Widget tile(Game g) => Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            leading: CircleAvatar(backgroundColor: Calm.sageLight, child: Icon(_icons[g.id] ?? Icons.spa_rounded, color: Calm.sage)),
-            title: Text(lang == 'bn' && (g.titleBn ?? '').isNotEmpty ? g.titleBn! : g.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(t('games.desc.${g.id}')),
-            trailing: const Icon(Icons.play_circle_fill_rounded, color: Calm.sage, size: 36),
-            onTap: () => context.push('/games/${g.id}'),
-          ),
-        );
-
-    return games.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(t('common.error'))),
-      data: (list) {
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-          children: [
-            Text(t('games.title'), style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 4),
-            Text(t('games.subtitle')),
-            const SizedBox(height: 16),
-            ...list.map(tile),
-          ],
-        );
-      },
-    );
-  }
-}
+export 'games_hub.dart' show GamesScreen, gameCatalogueProvider, moodSuggestions, suggestedGame, continueFrom;
 
 /// What a game needs before it starts: the person's settings and its saved progress.
 final _gameStartProvider = FutureProvider.autoDispose.family<({GameSettingsData settings, int feelingPromptsLeft, Map<String, dynamic>? progress}), String>((ref, gameId) async {
@@ -85,8 +22,11 @@ final _gameStartProvider = FutureProvider.autoDispose.family<({GameSettingsData 
 /// One game, full screen, inside its shell. Sessions go through the offline queue; crisis words in a reflection
 /// open Emergency Support straight away. An old link to a retired game goes back to the hub with a gentle note.
 class PlayGameScreen extends ConsumerStatefulWidget {
-  const PlayGameScreen({super.key, required this.gameId});
+  const PlayGameScreen({super.key, required this.gameId, this.mode});
   final String gameId;
+
+  /// The mode picked on the intro sheet, if the game has more than one.
+  final String? mode;
 
   @override
   ConsumerState<PlayGameScreen> createState() => _PlayGameScreenState();
@@ -96,6 +36,17 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
   DateTime startedAt = DateTime.now();
   Timer? _progressDebounce;
   bool _left = false;
+
+  /// Read once, before the game starts: the how-to-play card shows on a game's very first launch only.
+  late final bool _firstLaunch;
+
+  @override
+  void initState() {
+    super.initState();
+    final repo = ref.read(gamesRepoProvider);
+    _firstLaunch = repo.firstLaunch(widget.gameId);
+    repo.markSeen(widget.gameId);
+  }
 
   @override
   void dispose() {
@@ -127,6 +78,7 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
       settings: start.settings,
       feelingPromptsLeft: start.feelingPromptsLeft,
       progress: start.progress,
+      firstLaunch: _firstLaunch,
       onSession: (r) => _session(r),
       onExit: _exit,
       onSettingsChanged: repo.saveSettings,
@@ -159,7 +111,7 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
           return start.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, __) => Center(child: Text(t('common.error'))),
-            data: (s) => buildGame(g.id, config: Map<String, dynamic>.from(g.config), lang: lang, host: _host(s))!,
+            data: (s) => buildGame(g.id, config: Map<String, dynamic>.from(g.config), lang: lang, host: _host(s), mode: widget.mode)!,
           );
         },
       ),

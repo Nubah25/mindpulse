@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
 import 'package:mindpulse/core/i18n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mindpulse/features/games/games_api.dart';
@@ -23,7 +24,11 @@ h.FakeApi gamesApi() {
     return {'results': [for (final i in items) {'clientId': i['clientId'], 'status': 'created', 'riskLevel': 'none', 'supportEvent': null}], 'support': null};
   };
   f.routes['GET /games'] = (_) => [
-        {'id': 'echoes_of_joy', 'title': 'Echoes of Joy', 'titleBn': 'আনন্দের প্রতিধ্বনি', 'config': {'cards': ['sunrise', 'tea']}, 'updatedAt': '2026-12-14T00:00:00.000Z'},
+        {
+          'id': 'echoes_of_joy', 'title': 'Echoes of Joy', 'titleBn': 'আনন্দের প্রতিধ্বনি', 'config': {'cards': ['sunrise', 'tea']},
+          'updatedAt': '2026-12-14T00:00:00.000Z', 'sortOrder': 1, 'colorTokens': {'from': '#FFD8C2', 'to': '#F6A6B2', 'ink': '#5A2B35'},
+          'thumbnailKey': 'echoes_of_joy', 'modes': ['classic'], 'goodFor': 'memory',
+        },
       ];
   return f;
 }
@@ -43,9 +48,86 @@ void main() {
     GoRoute(path: '/games/:id', builder: (_, s) => PlayGameScreen(gameId: s.pathParameters['id']!)),
   ];
 
-  testWidgets('the hub lists Echoes of Joy', (tester) async {
+  /// The catalogue with a second game, to check the mood suggestions pick among what's available.
+  h.FakeApi twoGames() {
+    final f = gamesApi();
+    final echoes = (f.routes['GET /games']!(http.Request('GET', Uri())) as List).single as Map<String, dynamic>;
+    f.routes['GET /games'] = (_) => [
+          echoes,
+          {
+            'id': 'mindword', 'title': 'MindWord', 'config': <String, dynamic>{}, 'updatedAt': '2026-12-14T00:00:00.000Z', 'sortOrder': 2,
+            'colorTokens': {'from': '#CFE8FF', 'to': '#B7B5FF', 'ink': '#24305E'}, 'modes': ['clue', 'daily', 'relax'], 'goodFor': 'focus',
+          },
+        ];
+    return f;
+  }
+
+  testWidgets('the hub: title, sound switch, mood row and a card for Echoes of Joy with its line and tag', (tester) async {
     await h.pumpScreen(tester, gamesApi(), const GamesScreen(), size: const Size(420, 900));
-    expect(find.text('Echoes of Joy'), findsOneWidget);
+    expect(find.text('Games'), findsOneWidget);
+    expect(find.text('Play, relax and refresh your mind'), findsOneWidget);
+    expect(find.text('How are you feeling?'), findsOneWidget);
+    for (final m in ['Stressed', 'Angry', 'Low', 'Bored', 'Want to focus', 'Just relaxing']) {
+      expect(find.text(m), findsOneWidget);
+    }
+    expect(find.bySemanticsLabel(RegExp('^Echoes of Joy. Match warm, happy moments. Memory')), findsOneWidget);
+    expect(find.byType(GameThumbnail), findsOneWidget);
+    expect(find.byTooltip('Sound on — turn off'), findsOneWidget);
+  });
+
+  testWidgets('the sound switch mutes every game and saves it', (tester) async {
+    final api = gamesApi();
+    await h.pumpScreen(tester, api, const GamesScreen(), size: const Size(420, 900));
+    await tester.tap(find.byTooltip('Sound on — turn off'));
+    await tester.pumpAndSettle();
+    expect(api.lastBody('PUT', '/games/settings'), containsPair('soundOn', false));
+  });
+
+  testWidgets('a mood suggests the best available game, shown first with the reason', (tester) async {
+    await h.pumpScreen(tester, twoGames(), const GamesScreen(), size: const Size(420, 1200));
+    await tester.tap(find.text('Want to focus'));
+    await tester.pumpAndSettle();
+    expect(find.text('Suggested for you'), findsOneWidget);
+    expect(find.text('A gentle puzzle to focus on'), findsOneWidget); // MindWord's reason
+    await tester.tap(find.text('Low'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remember some warm moments'), findsOneWidget); // Echoes of Joy's reason
+    // Tapping the chosen mood again clears the suggestion.
+    await tester.tap(find.text('Low'));
+    await tester.pumpAndSettle();
+    expect(find.text('Suggested for you'), findsNothing);
+  });
+
+  test('suggestions skip games that are not available', () {
+    expect(suggestedGame('stressed', ['echoes_of_joy']), 'echoes_of_joy'); // MoodCanvas isn't out yet
+    expect(suggestedGame('angry', ['echoes_of_joy', 'fresh_slash']), 'fresh_slash');
+    expect(suggestedGame(null, ['echoes_of_joy']), isNull);
+    expect(suggestedGame('bored', const <String>[]), isNull);
+  });
+
+  testWidgets('a game left part-way shows a Continue card', (tester) async {
+    final api = gamesApi();
+    api.routes['GET /games/progress'] = (_) => [
+          {'gameId': 'echoes_of_joy', 'state': {'level': 1, 'resume': {'label': 'Level 2', 'labelBn': 'লেভেল ২'}}, 'updatedAt': '2026-12-14T00:00:00.000Z'},
+        ];
+    await h.pumpScreen(tester, api, const GamesScreen(), size: const Size(420, 900));
+    expect(find.bySemanticsLabel('Continue: Echoes of Joy, Level 2'), findsOneWidget);
+  });
+
+  testWidgets('a card opens the intro sheet (how to play, why it helps), and Play starts the game', (tester) async {
+    GameSound.enabled = false;
+    await h.pumpScreen(tester, gamesApi(), const SizedBox(), size: const Size(420, 900), routes: routes);
+    GoRouter.of(tester.element(find.byType(SizedBox).first)).go('/games');
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(RegExp('^Echoes of Joy')));
+    await tester.pumpAndSettle();
+    expect(find.text(h.i18n.lookup('en', 'games.intro.echoes_of_joy.how')), findsOneWidget);
+    expect(find.text(h.i18n.lookup('en', 'games.intro.echoes_of_joy.why')), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Play'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    // First launch on this phone: the how-to-play card comes first, once.
+    expect(find.text("Let's play"), findsOneWidget);
   });
 
   testWidgets('an old link to a retired game lands on the hub with a gentle note, never an error', (tester) async {
@@ -66,6 +148,8 @@ void main() {
     GoRouter.of(tester.element(find.text('Echoes of Joy'))).push('/games/echoes_of_joy');
     await tester.pumpAndSettle();
     expect(find.byTooltip('Pause'), findsOneWidget); // the game shell
+    await tester.tap(find.text("Let's play")); // the first-launch how-to card
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Pause'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Exit'));

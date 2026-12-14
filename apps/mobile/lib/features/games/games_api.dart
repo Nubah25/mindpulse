@@ -129,6 +129,10 @@ class GamesRepo {
     await _push(gameId, state, at);
   }
 
+  /// True the first time this game is opened on this phone (the game then shows its how-to-play card).
+  bool firstLaunch(String gameId) => !(_prefs.getBool('games.seen.$gameId') ?? false);
+  Future<void> markSeen(String gameId) => _prefs.setBool('games.seen.$gameId', true);
+
   Future<void> _push(String gameId, Map<String, dynamic> state, DateTime at) async {
     try {
       await _api.games.saveGameProgress(gameId, GameProgressInput(state: Map<String, Object>.from(state), updatedAt: at, platform: GameProgressInputPlatformEnum.mobile));
