@@ -12,6 +12,7 @@ import 'src/core.dart';
 import 'src/games/echoes_of_joy.dart';
 
 export 'src/common/host.dart' show GameHost, GameSettingsData;
+export 'src/common/look.dart' show GameLook, GameThumbnail;
 export 'src/common/shell.dart' show GameShell, ShellController, SoftStat;
 export 'src/common/sound.dart' show GameSound;
 export 'src/core.dart' show GameResult, GameDone, GameContext, Calm;
@@ -23,10 +24,11 @@ const gameIds = ['echoes_of_joy'];
 /// hub with a gentle "This game has been retired" note instead.
 ///
 /// New hosts pass [host] (settings, progress, session logging with an offline queue, exit). [onDone] is the
-/// older single callback (log + close), still used when no host is given.
-Widget? buildGame(String id, {required Map<String, dynamic> config, required String lang, GameDone? onDone, GameHost? host, Key? key}) {
+/// older single callback (log + close), still used when no host is given. [mode] is the mode picked on the
+/// intro sheet; a game ignores a mode it doesn't have.
+Widget? buildGame(String id, {required Map<String, dynamic> config, required String lang, GameDone? onDone, GameHost? host, String? mode, Key? key}) {
   assert(onDone != null || host != null, 'Pass a host (or the older onDone callback)');
-  final ctx = GameContext(config: config, lang: lang, onDone: onDone ?? (_) {}, host: host);
+  final ctx = GameContext(config: config, lang: lang, onDone: onDone ?? (_) {}, host: host, mode: mode);
   return switch (id) {
     'echoes_of_joy' => EchoesOfJoyGame(ctx, key: key),
     _ => null,

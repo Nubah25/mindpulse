@@ -1,9 +1,9 @@
 /// The MindPulse games, packaged for the web portal (served at /games/).
 ///
 /// Protocol (same origin only):
-///   page   → /games/index.html?game=<id>&lang=en|bn   (in an iframe)
+///   page   → /games/index.html?game=<id>&lang=en|bn[&mode=<mode>]   (in an iframe)
 ///   embed  → parent: {type: 'mindpulse-game', event: 'ready'}
-///   parent → embed:  {type: 'mindpulse-game', event: 'init', config, settings, feelingPromptsLeft, progress}
+///   parent → embed:  {type: 'mindpulse-game', event: 'init', config, settings, feelingPromptsLeft, progress, firstLaunch}
 ///   embed  → parent: {event: 'session', result: {completed, metrics, freeText?, mode?, feelingAfter?}}  (each session)
 ///   embed  → parent: {event: 'settings', settings: {...}}   ·   {event: 'progress', state: {...}}
 ///   embed  → parent: {event: 'exit'}                         (back to the Games hub)
@@ -33,10 +33,12 @@ class _EmbedAppState extends State<EmbedApp> {
   final params = Uri.base.queryParameters;
   late final String id = params['game'] ?? '';
   late final String lang = params['lang'] == 'bn' ? 'bn' : 'en';
+  late final String? mode = params['mode'];
   Map<String, dynamic>? config;
   GameSettingsData settings = const GameSettingsData();
   int feelingPromptsLeft = 0;
   Map<String, dynamic>? progress;
+  bool firstLaunch = false;
   bool left = false;
 
   @override
@@ -52,6 +54,7 @@ class _EmbedAppState extends State<EmbedApp> {
         if (data['settings'] is Map) settings = GameSettingsData.fromJson(Map<String, dynamic>.from(data['settings'] as Map));
         feelingPromptsLeft = (data['feelingPromptsLeft'] as num?)?.toInt() ?? 0;
         progress = data['progress'] is Map ? Map<String, dynamic>.from(data['progress'] as Map) : null;
+        firstLaunch = data['firstLaunch'] == true;
       });
     }).toJS);
     _post({'event': 'ready', 'game': id});
@@ -78,6 +81,7 @@ class _EmbedAppState extends State<EmbedApp> {
     settings: settings,
     feelingPromptsLeft: feelingPromptsLeft,
     progress: progress,
+    firstLaunch: firstLaunch,
     onSession: (r) => _post({'event': 'session', 'game': id, 'result': r.toJson()}),
     onExit: () {
       if (left) return;
@@ -90,7 +94,7 @@ class _EmbedAppState extends State<EmbedApp> {
 
   @override
   Widget build(BuildContext context) {
-    final game = config == null ? null : buildGame(id, config: config!, lang: lang, host: _host);
+    final game = config == null ? null : buildGame(id, config: config!, lang: lang, host: _host, mode: mode);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Calm.sage),

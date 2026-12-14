@@ -20,11 +20,16 @@ class ShellController extends ChangeNotifier {
   final GameHaptics haptics;
   final paused = ValueNotifier(false);
 
-  /// The game's progress saved last time (resume where the person left off).
-  Map<String, dynamic>? get savedProgress => _shell.widget.ctx.host.progress;
+  Map<String, dynamic>? _latest;
+
+  /// The game's latest saved progress — from this visit (e.g. before "Play again"), or from last time.
+  Map<String, dynamic>? get savedProgress => _latest ?? _shell.widget.ctx.host.progress;
 
   /// Save the game's in-progress state (the host syncs it between phone and web).
-  void saveProgress(Map<String, dynamic> state) => _shell.widget.ctx.host.onProgress?.call(state);
+  void saveProgress(Map<String, dynamic> state) {
+    _latest = state;
+    _shell.widget.ctx.host.onProgress?.call(state);
+  }
 
   /// How the game reports where it is if the person leaves early (for the session log and the end sheet).
   void setPartial(GameResult Function() partial, {List<SoftStat> Function()? stats}) {
@@ -69,14 +74,15 @@ class GameShell extends StatefulWidget {
   State<GameShell> createState() => _GameShellState();
 }
 
-enum _Sheet { none, pause, end }
+enum _Sheet { none, pause, end, howTo }
 
 class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
   late GameSettingsData settings = widget.ctx.host.settings;
   late final ShellController controller = ShellController._(this, settings);
   DateTime startedAt = clock.now();
   int generation = 0;
-  _Sheet sheet = _Sheet.none;
+  // First launch: "How to play" first (the game waits behind it).
+  late _Sheet sheet = widget.ctx.host.firstLaunch ? _Sheet.howTo : _Sheet.none;
   bool showHowTo = false;
   GameResult Function()? _partial;
   List<SoftStat> Function()? _partialStats;
@@ -96,6 +102,7 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (sheet == _Sheet.howTo) controller.paused.value = true;
     if (widget.music != null) controller.sound.music(widget.music!);
   }
 
@@ -135,7 +142,7 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
 
   GameResult _withShellMetrics(GameResult r) => r.copyWith(
         metrics: {...r.metrics, 'sessionLengthS': _seconds},
-        mode: r.mode ?? widget.mode,
+        mode: r.mode ?? widget.mode ?? widget.ctx.mode,
       );
 
   void _finish(GameResult result, List<SoftStat> stats, String? message, {required bool completed}) {
@@ -207,6 +214,7 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (sheet == _Sheet.none) return _pause();
+        if (sheet == _Sheet.howTo) return _resume();
         _leave();
       },
       child: Material(
@@ -220,6 +228,7 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
                 if (sheet != _Sheet.none) Positioned.fill(child: _scrim()),
                 if (sheet == _Sheet.pause) Align(alignment: Alignment.bottomCenter, child: _pauseSheet()),
                 if (sheet == _Sheet.end) Align(alignment: Alignment.bottomCenter, child: _endSheet()),
+                if (sheet == _Sheet.howTo) Align(alignment: Alignment.bottomCenter, child: _howToSheet()),
               ]),
             ),
           ]),
@@ -260,7 +269,7 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
   /// the whole screen (and, on the web, sit on top of the sheet's buttons); "Resume" is the accessible way back.
   Widget _scrim() => ExcludeSemantics(
         child: GestureDetector(
-          onTap: sheet == _Sheet.pause ? _resume : null,
+          onTap: sheet == _Sheet.pause || sheet == _Sheet.howTo ? _resume : null,
           child: Container(color: Colors.black.withValues(alpha: 0.28)),
         ),
       );
@@ -308,6 +317,18 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
   }
 
   /// A volume slider: moves live; the new volume is applied and saved when the finger lifts.
+  /// Shown by itself the first time a game is opened.
+  Widget _howToSheet() {
+    final title = c.t('How to play', 'কীভাবে খেলবেন');
+    return _panel(label: title, children: [
+      Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Calm.ink)),
+      const SizedBox(height: 10),
+      Text(widget.howToPlay, style: const TextStyle(fontSize: 16, height: 1.5, color: Calm.ink)),
+      const SizedBox(height: 16),
+      CalmButton(label: c.t("Let's play", 'খেলা শুরু করি'), icon: Icons.play_arrow_rounded, onPressed: _resume),
+    ]);
+  }
+
   Widget _volume(String label, double value, GameSettingsData Function(double v) withValue) => Row(children: [
         SizedBox(width: 120, child: Text(label, style: const TextStyle(fontSize: 15, color: Calm.ink))),
         Expanded(

@@ -35,7 +35,7 @@ typedef GameDone = void Function(GameResult result);
 
 /// Everything a game needs from the host.
 class GameContext {
-  GameContext({required this.config, required this.lang, required this.onDone, GameHost? host}) : host = host ?? GameHost.legacy(onDone);
+  GameContext({required this.config, required this.lang, required this.onDone, GameHost? host, this.mode}) : host = host ?? GameHost.legacy(onDone);
 
   /// Admin-editable content from GET /games (`config`).
   final Map<String, dynamic> config;
@@ -48,6 +48,9 @@ class GameContext {
 
   /// Settings, saved progress, and how the game logs sessions and exits.
   final GameHost host;
+
+  /// The mode chosen on the game's intro sheet (e.g. 'classic', 'zen'), or null for the game's default.
+  final String? mode;
 
   bool get bn => lang == 'bn';
   String t(String en, String bn) => this.bn ? bn : en;

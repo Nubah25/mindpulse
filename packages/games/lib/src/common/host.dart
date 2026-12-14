@@ -38,6 +38,7 @@ class GameHost {
     this.settings = const GameSettingsData(),
     this.feelingPromptsLeft = 0,
     this.progress,
+    this.firstLaunch = false,
     required this.onSession,
     required this.onExit,
     this.onSettingsChanged,
@@ -51,6 +52,9 @@ class GameHost {
 
   /// This game's saved progress (resume where the person left off), if any.
   final Map<String, dynamic>? progress;
+
+  /// The first time this game is opened on this device: "How to play" shows by itself (only that once).
+  final bool firstLaunch;
 
   /// Log one finished (or left) session. Called once per session; "Play again" starts a new one.
   final void Function(GameResult result) onSession;
