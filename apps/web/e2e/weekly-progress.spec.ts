@@ -15,9 +15,13 @@ async function login(page: Page, email: string) {
 /** Pretend this week is due, so a brand-new account can answer (a new person is first due a week after sign-up). */
 async function forceDue(page: Page) {
   await page.route('**/api/v1/weekly-progress/status', async (route) => {
-    const res = await route.fetch();
-    const body = await res.json();
-    await route.fulfill({ response: res, json: { ...body, due: true, dueSince: new Date().toISOString() } });
+    try {
+      const res = await route.fetch();
+      const body = await res.json();
+      await route.fulfill({ response: res, json: { ...body, due: true, dueSince: new Date().toISOString() } });
+    } catch {
+      // The test finished while a background refresh was still in flight: nothing to answer.
+    }
   });
 }
 
@@ -51,7 +55,8 @@ async function answer(page: Page, labels: string[]) {
     await page.getByRole('radio', { name: l, exact: true }).click();
     // The next question (or the follow-up) appears — or, after the last one, the questions are gone.
     const h1 = page.getByRole('heading', { level: 1 });
-    if (labels.length > 1) await expect.poll(async () => ((await h1.count()) ? await h1.first().textContent() : null)).not.toBe(before);
+    // allTextContents() never waits, so a heading that disappears mid-check can't stall the poll.
+    if (labels.length > 1) await expect.poll(async () => (await h1.allTextContents())[0] ?? null).not.toBe(before);
   }
 }
 
