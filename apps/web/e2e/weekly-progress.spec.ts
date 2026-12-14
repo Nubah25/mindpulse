@@ -94,7 +94,7 @@ test('a full Weekly Progress, end to end, in under a minute (demo patient, when 
   await expect(page.getByText('Your week in 5 questions')).toHaveCount(0);
 });
 
-test('"Yes" to the safety question opens Emergency Support at once', async ({ page }) => {
+test('"Yes" to the safety question is sent, and Emergency Support never opens by itself', async ({ page }) => {
   await freshPatient(page, 'wp-yes');
   await forceDue(page);
   let sent: Record<string, unknown> | null = null;
@@ -113,12 +113,13 @@ test('"Yes" to the safety question opens Emergency Support at once', async ({ pa
   await page.getByRole('button', { name: 'Start' }).click();
   await answer(page, ['Not so good', 'Not at all', 'More than half the days', 'More than half the days', 'More than half the days']);
   await answer(page, ['Yes']);
-  await expect(page).toHaveURL(/\/app\/support\?event=00000000-0000-4000-8000-000000000001/);
+  await expect(page.getByText(/isn't a diagnosis/)).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/weekly-progress\/start$/); // no jump to Emergency Support
   expect(sent).toMatchObject({ safety: 'yes', source: 'web', answers: { wp_overall: 2, wp_sleep: 0, wp_interest: 2, wp_energy: 2, wp_mood: 2 } });
   expect(sent).not.toHaveProperty('total'); // the server scores; the client never does
 });
 
-test(`"I'd rather not say" offers gentle support that can be closed`, async ({ page }) => {
+test(`"I'd rather not say" is sent, and no support sheet opens by itself`, async ({ page }) => {
   await freshPatient(page, 'wp-decline');
   await forceDue(page);
   await page.route('**/api/v1/weekly-progress', (route) => route.fulfill({
@@ -133,12 +134,9 @@ test(`"I'd rather not say" offers gentle support that can be closed`, async ({ p
   await page.getByRole('button', { name: 'Start' }).click();
   await answer(page, ['Poor', 'Not at all', 'Not at all', 'Not at all', 'Not at all']); // overall Poor → follow-up
   await answer(page, ["I'd rather not say"]);
-  const gentle = page.getByRole('dialog', { name: "We're here for you" });
-  await expect(gentle).toBeVisible();
-  await expect(gentle.getByRole('link', { name: 'See helplines' })).toBeVisible();
-  await gentle.getByRole('button', { name: 'Close' }).click();
-  await expect(gentle).toHaveCount(0);
   await expect(page.getByText(/isn't a diagnosis/)).toBeVisible();
+  await expect(page.getByRole('dialog', { name: "We're here for you" })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/app\/weekly-progress\/start$/);
 });
 
 test('a slow double tap on the last question never answers the safety question by accident', async ({ page }) => {

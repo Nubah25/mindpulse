@@ -4,7 +4,7 @@
  * week to week. The disclaimer is on every result screen.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, call, ApiError, type Schemas } from '../../api/client';
@@ -245,12 +245,10 @@ export function WeeklyProgressFlow() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const qc = useQueryClient();
-  const navigate = useNavigate();
   const q = useQuery({ queryKey: wpKeys.questions, queryFn: () => call(api.GET('/weekly-progress/questions')) });
   const [step, setStep] = useState(0); // 0 intro, 1..5 questions, 6 safety follow-up
   const [answers, setAnswers] = useState<Partial<Scores>>({});
   const [sleepDetail, setSleepDetail] = useState<string | null>(null);
-  const [gentle, setGentle] = useState<string | null | false>(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), [step]); // screen readers start at each new question
   // A quick second tap must never count twice or skip a question: moves only happen from the step they
@@ -263,12 +261,10 @@ export function WeeklyProgressFlow() {
   const submit = useMutation({
     mutationFn: (safety: string | null) =>
       call(api.POST('/weekly-progress', { body: { setId: q.data!.setId, answers: answers as Scores, source: 'web', sleepDetail: sleepDetail as never, ...(safety ? { safety: safety as never } : {}) } })),
-    onSuccess: (r, safety) => {
+    // The server still records a support event for "Yes" / "I'd rather not say"; nothing opens on its own here.
+    onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['weeklyProgress'] });
       void qc.invalidateQueries({ queryKey: ['support'] });
-      // §4: "Yes" opens Emergency Support at once; "I'd rather not say" offers gentle support.
-      if (r.supportEvent?.level === 'emergency') navigate(`/app/support?event=${r.supportEvent.id}`);
-      else if (safety === 'declined') setGentle(r.supportEvent?.id ?? null);
     },
   });
 
@@ -322,7 +318,6 @@ export function WeeklyProgressFlow() {
         <WeekView record={r.record} previous={r.previous?.scores ?? null} hadEarlierWeek={r.record.trend !== 'first_week'} nextStep={r.nextStep} phq9Early={r.phq9Early} />
         <Disclaimer />
         <Link to="/app/weekly-progress" className="inline-flex min-h-12 items-center rounded-2xl bg-sage-600 px-5 font-medium text-white hover:bg-sage-700">{t('common.close')}</Link>
-        {gentle !== false && <GentleSupport eventId={gentle} onClose={() => setGentle(false)} />}
       </>,
     );
   }
@@ -395,26 +390,5 @@ function Options({ options, lang, value, onPick, disabled }: { options: Option[]
         </button>
       ))}
     </div>
-  );
-}
-
-/** "I'd rather not say": helplines and the Safe Box, offered gently — nothing forced, always closable. */
-function GentleSupport({ eventId, onClose }: { eventId: string | null; onClose(): void }) {
-  const { t } = useTranslation();
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (ref.current && !ref.current.open) ref.current.showModal?.();
-  }, []);
-  return (
-    <dialog ref={ref} aria-labelledby="wp-gentle" onCancel={onClose} onClose={onClose}
-      className="w-[min(30rem,calc(100%-2rem))] rounded-3xl bg-white p-6 text-ink-900 shadow-xl backdrop:bg-ink-950/50 dark:bg-ink-900 dark:text-sand-100">
-      <h2 id="wp-gentle" className="text-xl font-semibold">{t('weeklyProgress.gentle.title')}</h2>
-      <p className="mt-1">{t('weeklyProgress.gentle.body')}</p>
-      <div className="mt-4 grid gap-2">
-        <Link to={eventId ? `/app/support?event=${eventId}` : '/app/support'} className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-sage-600 px-5 font-medium text-white hover:bg-sage-700">{t('weeklyProgress.gentle.helplines')}</Link>
-        <Link to="/app/safebox" className="inline-flex min-h-12 items-center justify-center rounded-2xl px-5 font-medium text-sage-800 ring-1 ring-sage-300 hover:bg-sage-50 dark:text-sage-100 dark:ring-sage-700">{t('weeklyProgress.gentle.safebox')}</Link>
-        <Button variant="ghost" onClick={() => ref.current?.close?.()}>{t('weeklyProgress.gentle.close')}</Button>
-      </div>
-    </dialog>
   );
 }

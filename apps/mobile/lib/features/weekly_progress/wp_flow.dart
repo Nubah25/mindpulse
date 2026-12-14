@@ -65,13 +65,8 @@ class _WpFlowScreenState extends ConsumerState<WpFlowScreen> {
       ref.invalidate(wpHistoryProvider);
       ref.read(dataVersionProvider.notifier).state++;
       if (!mounted) return;
+      // The server still records a support event for "Yes" / "I'd rather not say"; nothing opens on its own here.
       setState(() => result = r);
-      // §4: "Yes" opens Emergency Support at once. "I'd rather not say": gentle support, never forced.
-      if (r.supportLevel == 'emergency' && r.supportEventId != null) {
-        context.push('/support?event=${r.supportEventId}');
-      } else if (safety == 'declined') {
-        WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? showGentleSupport(context, ref, r.supportEventId) : null);
-      }
     } on WpSavedOffline {
       if (mounted) setState(() => message = t('weeklyProgress.offline'));
     } on ApiException catch (e) {
@@ -195,30 +190,3 @@ class _WpFlowScreenState extends ConsumerState<WpFlowScreen> {
         FilledButton(onPressed: () => context.go('/weekly-progress'), child: Text(t('common.close'))),
       ]);
 }
-
-/// "I'd rather not say": helplines and the Safe Box, offered gently — nothing is forced.
-Future<void> showGentleSupport(BuildContext context, WidgetRef ref, String? eventId) => showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) {
-        final t = ref.read(tProvider);
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(t('weeklyProgress.gentle.title'), style: Theme.of(ctx).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(t('weeklyProgress.gentle.body')),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: () {
-              Navigator.pop(ctx);
-              context.push(eventId == null ? '/support' : '/support?event=$eventId');
-            }, child: Text(t('weeklyProgress.gentle.helplines'))),
-            OutlinedButton(onPressed: () {
-              Navigator.pop(ctx);
-              context.go('/safebox');
-            }, child: Text(t('weeklyProgress.gentle.safebox'))),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('weeklyProgress.gentle.close'))),
-          ]),
-        );
-      },
-    );

@@ -215,7 +215,7 @@ void main() {
       expect(find.textContaining(RegExp('depress', caseSensitive: false)), findsNothing);
     });
 
-    testWidgets('the safety question appears when mood ≥ 2, and "Yes" opens Emergency Support at once', (tester) async {
+    testWidgets('the safety question appears when mood ≥ 2; "Yes" is sent, and Emergency Support never opens by itself', (tester) async {
       final api = wpApi();
       api.routes['POST /weekly-progress'] = (_) => resultJson(event: {'id': 'ev-7', 'level': 'emergency', 'trigger': 'weekly_progress_safety', 'createdAt': '2026-12-13T10:00:00.000Z'});
       await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900));
@@ -226,8 +226,8 @@ void main() {
       expect(api.requests.where((r) => r.method == 'POST'), isEmpty); // not sent before the answer
       await tester.tap(find.bySemanticsLabel('Yes'));
       await tester.pumpAndSettle();
-      expect(api.lastBody('POST', '/weekly-progress')['safety'], 'yes');
-      expect(find.text('SUPPORT ev-7'), findsOneWidget);
+      expect(api.lastBody('POST', '/weekly-progress')['safety'], 'yes'); // the server records the support event
+      expect(find.textContaining('SUPPORT'), findsNothing); // no pop-up, no navigation
     });
 
     testWidgets('a slow double tap never answers the next question (which appears under the finger) or skips it', (tester) async {
@@ -271,7 +271,7 @@ void main() {
       expect(api.lastBody('POST', '/weekly-progress')['safety'], 'no');
     });
 
-    testWidgets("'I'd rather not say' shows gentle support, nothing forced", (tester) async {
+    testWidgets("'I'd rather not say' is sent, and no support sheet opens by itself", (tester) async {
       final api = wpApi();
       api.routes['POST /weekly-progress'] = (_) => resultJson(event: {'id': 'ev-8', 'level': 'extra_support', 'trigger': 'weekly_progress_safety', 'createdAt': '2026-12-13T10:00:00.000Z'});
       await h.pumpScreen(tester, api, const WpFlowScreen(), size: const Size(420, 900));
@@ -280,10 +280,8 @@ void main() {
       await tester.tap(find.bySemanticsLabel("I'd rather not say"));
       await tester.pumpAndSettle();
       expect(api.lastBody('POST', '/weekly-progress')['safety'], 'declined');
-      expect(find.text("We're here for you"), findsOneWidget);
-      expect(find.text('See helplines'), findsOneWidget);
-      await tapText(tester, 'Close');
-      expect(find.text("We're here for you"), findsNothing); // closing is always allowed
+      expect(find.text("We're here for you"), findsNothing);
+      expect(find.textContaining('SUPPORT'), findsNothing);
     });
 
     testWidgets('offline: the answers are kept on the phone and sent later', (tester) async {
