@@ -149,7 +149,9 @@ void main() {
       expect(f.sessions.single.completed, isTrue);
       expect(f.sessions.single.feelingAfter, 4);
       expect(f.exits, 0);
-      expect(find.bySemanticsLabel(RegExp(r'^Hidden card')), findsNWidgets(12)); // a fresh deck (the brute-force round was a hard one: same size)
+      // A fresh deck, sized by how that round went (the shuffle decides how many tries the brute-force round took).
+      final next = nextEchoesLevel(0, pairs: 6, mismatches: f.sessions.single.metrics['mismatches']! as int);
+      expect(find.bySemanticsLabel(RegExp(r'^Hidden card')), findsNWidgets(const [12, 16, 20][next]));
     });
 
     testWidgets('no feeling question once the day\'s two are used', (tester) async {
