@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindpulse_games/mindpulse_games.dart';
@@ -7,8 +8,48 @@ const configs = <String, Map<String, dynamic>>{
   'echoes_of_joy': {'cards': ['sunrise', 'tea'], 'reflectionPrompt': 'Which card felt good today?'},
 };
 
+/// Records what a game sends back to its host.
+class FakeHost {
+  final sessions = <GameResult>[];
+  final settings = <GameSettingsData>[];
+  final progress = <Map<String, dynamic>>[];
+  int exits = 0;
+
+  GameHost host({int feelingPromptsLeft = 2, GameSettingsData s = const GameSettingsData(), Map<String, dynamic>? saved}) => GameHost(
+        settings: s,
+        feelingPromptsLeft: feelingPromptsLeft,
+        progress: saved,
+        onSession: sessions.add,
+        onExit: () => exits++,
+        onSettingsChanged: settings.add,
+        onProgress: progress.add,
+      );
+}
+
+Future<void> pumpGame(WidgetTester tester, String id, GameHost host, {String lang = 'en'}) async {
+  tester.view.physicalSize = const Size(420, 900);
+  tester.view.devicePixelRatio = 1;
+  await tester.pumpWidget(MaterialApp(home: Scaffold(body: buildGame(id, config: configs[id] ?? const {}, lang: lang, host: host)!)));
+  await tester.pump(const Duration(milliseconds: 50));
+}
+
+/// Plays Echoes of Joy until every pair is matched (tries each hidden card against the first).
+Future<void> matchAllPairs(WidgetTester tester) async {
+  Finder hidden() => find.bySemanticsLabel(RegExp(r'^Hidden card'));
+  var k = 0;
+  for (var guard = 0; guard < 30 && hidden().evaluate().length >= 2; guard++) {
+    final before = hidden().evaluate().length;
+    await tester.tap(hidden().at(0));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(hidden().at(k));
+    await tester.pump(const Duration(milliseconds: 1000));
+    k = hidden().evaluate().length < before ? 0 : k + 1;
+  }
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  setUpAll(() => AmbientSound.enabled = false);
+  setUpAll(() => GameSound.enabled = false);
   tearDown(() => TestWidgetsFlutterBinding.instance.platformDispatcher.views.first.resetPhysicalSize());
 
   test('every catalogue id has a game, unknown ids do not', () {
@@ -18,49 +59,166 @@ void main() {
     expect(buildGame('nope', config: const {}, lang: 'en', onDone: (_) {}), isNull);
   });
 
-  testWidgets('every game opens with empty config and closing reports an unfinished session', (tester) async {
-    for (final id in gameIds) {
-      GameResult? r;
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: buildGame(id, config: const {}, lang: 'en', onDone: (x) => r = x)!)));
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.tap(find.byTooltip('Close'));
-      expect(r, isNotNull, reason: id);
-      expect(r!.completed, isFalse, reason: id);
-    }
+  test('only the Games section\'s games are buildable; retired ids return null', () {
+    expect(gameIds, ['echoes_of_joy']);
+    expect(buildGame('a_retired_game', config: const {}, lang: 'en', onDone: (_) {}), isNull);
   });
 
-  testWidgets('Echoes of Joy: matching all pairs then reflecting returns free text', (tester) async {
+  group('the game shell', () {
+    testWidgets('top bar: back, title, sound and pause; back opens the pause sheet first', (tester) async {
+      final f = FakeHost();
+      await pumpGame(tester, 'echoes_of_joy', f.host());
+      expect(find.text('Echoes of Joy'), findsOneWidget);
+      expect(find.byTooltip('Sound on — turn off'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paused'), findsOneWidget);
+      for (final b in ['Resume', 'How to play', 'Restart', 'Exit']) {
+        expect(find.text(b), findsOneWidget, reason: b);
+      }
+      await tester.tap(find.text('How to play'));
+      await tester.pump();
+      expect(find.textContaining('There is no timer'), findsOneWidget);
+      await tester.tap(find.text('Resume'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paused'), findsNothing);
+      expect(f.exits, 0);
+    });
+
+    testWidgets('the sheets meet tap-target, label and contrast guidelines (no unlabelled backdrop button)', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final f = FakeHost();
+      await pumpGame(tester, 'echoes_of_joy', f.host());
+      await tester.tap(find.byTooltip('Pause'));
+      await tester.pumpAndSettle();
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      semantics.dispose();
+    });
+
+    testWidgets('leaving within 30 s logs an unfinished session and closes (no end sheet)', (tester) async {
+      final f = FakeHost();
+      await pumpGame(tester, 'echoes_of_joy', f.host());
+      await tester.tap(find.byTooltip('Pause'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exit'));
+      await tester.pumpAndSettle();
+      expect(f.exits, 1);
+      expect(f.sessions.single.completed, isFalse);
+      expect(f.sessions.single.metrics, containsPair('sessionLengthS', isA<int>()));
+      expect(f.sessions.single.mode, 'classic');
+    });
+
+    testWidgets('leaving after 30 s shows the end sheet first: a warm line, soft stats, never "you lost"', (tester) async {
+      final f = FakeHost();
+      final start = DateTime(2026, 12, 14, 10);
+      var now = start;
+      await withClock(Clock(() => now), () async {
+        await pumpGame(tester, 'echoes_of_joy', f.host());
+        now = start.add(const Duration(seconds: 45));
+        await tester.tap(find.byTooltip('Pause'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Exit'));
+        await tester.pumpAndSettle();
+        expect(find.text('Thanks for taking a moment for yourself.'), findsOneWidget);
+        expect(find.textContaining('pairs found'), findsOneWidget);
+        expect(find.textContaining(RegExp('lost|fail|game over', caseSensitive: false)), findsNothing);
+        expect(f.exits, 0);
+        await tester.tap(find.text('Back to games'));
+        await tester.pumpAndSettle();
+        expect(f.exits, 1);
+        expect(f.sessions.single.metrics['sessionLengthS'], 45);
+      });
+    });
+
+    testWidgets('finishing: the end sheet with "How do you feel now?" (optional), then Play again logs it and starts fresh', (tester) async {
+      final f = FakeHost();
+      await pumpGame(tester, 'echoes_of_joy', f.host());
+      await matchAllPairs(tester);
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lovely — you found every pair.'), findsOneWidget);
+      expect(find.text('2 pairs found'), findsOneWidget);
+      expect(find.text('How do you feel now? (optional)'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Good'));
+      await tester.pump();
+      await tester.tap(find.text('Play again'));
+      await tester.pumpAndSettle();
+      expect(f.sessions.single.completed, isTrue);
+      expect(f.sessions.single.feelingAfter, 4);
+      expect(f.exits, 0);
+      expect(find.bySemanticsLabel(RegExp(r'^Hidden card')), findsNWidgets(4)); // a fresh deck
+    });
+
+    testWidgets('no feeling question once the day\'s two are used', (tester) async {
+      final f = FakeHost();
+      await pumpGame(tester, 'echoes_of_joy', f.host(feelingPromptsLeft: 0));
+      await matchAllPairs(tester);
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+      expect(find.text('How do you feel now? (optional)'), findsNothing);
+    });
+
+    testWidgets('the sound toggle and volumes are saved through the host', (tester) async {
+      final f = FakeHost();
+      await pumpGame(tester, 'echoes_of_joy', f.host());
+      await tester.tap(find.byTooltip('Sound on — turn off'));
+      await tester.pump();
+      expect(f.settings.last.soundOn, isFalse);
+      expect(find.byTooltip('Sound off — turn on'), findsOneWidget);
+      await tester.tap(find.byTooltip('Sound off — turn on'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Pause'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(Slider).last, const Offset(-200, 0));
+      await tester.pumpAndSettle();
+      expect(f.settings.last.musicVolume, lessThan(0.4));
+    });
+
+    testWidgets('the app going to the background pauses the game', (tester) async {
+      final f = FakeHost();
+      await pumpGame(tester, 'echoes_of_joy', f.host());
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pumpAndSettle();
+      expect(find.text('Paused'), findsOneWidget);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+
+    testWidgets('the system back gesture opens the pause sheet; a second back leaves', (tester) async {
+      final f = FakeHost();
+      await pumpGame(tester, 'echoes_of_joy', f.host());
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Paused'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(f.exits, 1);
+    });
+  });
+
+  testWidgets('Echoes of Joy: matching all pairs then reflecting returns free text (older hosts still work)', (tester) async {
     GameResult? r;
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: buildGame('echoes_of_joy', config: configs['echoes_of_joy']!, lang: 'en', onDone: (x) => r = x)!)));
-    // Open the first hidden card, then try each other hidden card until it matches.
-    Finder hidden() => find.bySemanticsLabel(RegExp(r'^Hidden card'));
-    var k = 0;
-    for (var guard = 0; guard < 30 && hidden().evaluate().length >= 2; guard++) {
-      final before = hidden().evaluate().length;
-      await tester.tap(hidden().at(0));
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.tap(hidden().at(k));
-      await tester.pump(const Duration(milliseconds: 1000));
-      k = hidden().evaluate().length < before ? 0 : k + 1;
-    }
-    await tester.pumpAndSettle();
+    await matchAllPairs(tester);
     expect(find.text('Which card felt good today?'), findsOneWidget);
     await tester.tap(find.textContaining('Tea'));
     await tester.enterText(find.byType(TextField), 'Morning tea with my sister');
     await tester.tap(find.text('Finish'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Back to games'));
+    await tester.pumpAndSettle();
     expect(r!.completed, isTrue);
     expect(r!.metrics['pairsFound'], 2);
     expect(r!.freeText, 'Tea — Morning tea with my sister');
   });
 
   testWidgets('Bangla labels are used when lang is bn', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: buildGame('echoes_of_joy', config: configs['echoes_of_joy']!, lang: 'bn', onDone: (_) {})!)));
+    await pumpGame(tester, 'echoes_of_joy', FakeHost().host(), lang: 'bn');
     expect(find.text('আনন্দের প্রতিধ্বনি'), findsOneWidget);
+    expect(find.byTooltip('ফিরে যান'), findsOneWidget);
   });
-
-  test('only the Games section\'s games are buildable; retired ids return null', () {
-    expect(gameIds, ['echoes_of_joy']);
-    expect(buildGame('a_retired_game', config: const {}, lang: 'en', onDone: (_) {}), isNull);
-  });
-
 }

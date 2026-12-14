@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../common/shell.dart';
 import '../core.dart';
 
 /// Card faces: built-in icons with a warm colour each (no emoji font needed).
@@ -20,17 +21,37 @@ const _bn = {
   'sunrise': 'সূর্যোদয়', 'tea': 'চা', 'rain': 'বৃষ্টি', 'friend': 'বন্ধু', 'music': 'গান', 'garden': 'বাগান', 'book': 'বই', 'sea': 'সমুদ্র',
 };
 
-/// Gentle memory matching with joyful cards, then an optional one-line reflection.
-class EchoesOfJoyGame extends StatefulWidget {
+/// Gentle memory matching with joyful cards, then an optional one-line reflection. No timer, no fail state.
+class EchoesOfJoyGame extends StatelessWidget {
   const EchoesOfJoyGame(this.ctx, {super.key});
   final GameContext ctx;
 
   @override
-  State<EchoesOfJoyGame> createState() => _EchoesOfJoyGameState();
+  Widget build(BuildContext context) => GameShell(
+        ctx: ctx,
+        title: ctx.t('Echoes of Joy', 'আনন্দের প্রতিধ্বনি'),
+        mode: 'classic',
+        music: 'stream',
+        howToPlay: ctx.t(
+          'Turn over two cards at a time to find the matching pairs of happy moments. There is no timer — take your time. When every pair is found, you can note which one felt good today.',
+          'একবারে দুটি কার্ড উল্টে আনন্দের মুহূর্তের মিলে যাওয়া জোড়াগুলো খুঁজুন। কোনো সময়সীমা নেই — ধীরে খেলুন। সব জোড়া পাওয়া গেলে আজ কোনটি ভালো লাগল তা লিখে রাখতে পারেন।',
+        ),
+        builder: (_, shell) => _EchoesBoard(ctx, shell),
+      );
 }
 
-class _EchoesOfJoyGameState extends State<EchoesOfJoyGame> {
+class _EchoesBoard extends StatefulWidget {
+  const _EchoesBoard(this.ctx, this.shell);
+  final GameContext ctx;
+  final ShellController shell;
+
+  @override
+  State<_EchoesBoard> createState() => _EchoesBoardState();
+}
+
+class _EchoesBoardState extends State<_EchoesBoard> {
   late final GameContext c = widget.ctx;
+  ShellController get shell => widget.shell;
   late final List<String> kinds = c.strings('cards', const ['sunrise', 'tea', 'friend', 'music', 'garden', 'sea']).take(8).toList();
   late final List<String> deck = ([...kinds, ...kinds]..shuffle(math.Random()));
   late final Set<int> matched = {};
@@ -43,12 +64,28 @@ class _EchoesOfJoyGameState extends State<EchoesOfJoyGame> {
 
   bool get allMatched => matched.length == deck.length;
 
+  @override
+  void initState() {
+    super.initState();
+    // If the person leaves part-way, the session is logged with where they got to.
+    shell.setPartial(() => result(false), stats: stats);
+  }
+
+  List<SoftStat> stats() => [
+        (c.t('pairs found', 'টি জোড়া'), '${matched.length ~/ 2}'),
+        (c.t('min of calm', 'মিনিট শান্ত সময়'), '${math.max(1, (clock.elapsedMs / 60000).round())}'),
+      ];
+
   void flip(int i) {
     if (busy || open.contains(i) || matched.contains(i)) return;
+    shell.sound.play('fx_flip');
+    shell.haptics.tick();
     setState(() => open.add(i));
     if (open.length < 2) return;
     final a = open[0], b = open[1];
     if (deck[a] == deck[b]) {
+      shell.sound.play('fx_match');
+      shell.haptics.bump();
       setState(() {
         matched..add(a)..add(b);
         open.clear();
@@ -86,12 +123,14 @@ class _EchoesOfJoyGameState extends State<EchoesOfJoyGame> {
 
   @override
   Widget build(BuildContext context) {
-    return GameFrame(
-      title: c.t('Echoes of Joy', 'আনন্দের প্রতিধ্বনি'),
-      subtitle: reflecting ? null : c.t('Find the matching pairs. Take your time.', 'মিলে যাওয়া জোড়াগুলো খুঁজুন। তাড়াহুড়ো নেই।'),
-      onExit: () => c.onDone(result(allMatched)),
-      child: reflecting ? _reflection() : _board(),
-    );
+    if (reflecting) return _reflection();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+        child: Text(c.t('Find the matching pairs. Take your time.', 'মিলে যাওয়া জোড়াগুলো খুঁজুন। তাড়াহুড়ো নেই।'), style: TextStyle(fontSize: 15, color: Calm.ink.withValues(alpha: 0.7))),
+      ),
+      Expanded(child: _board()),
+    ]);
   }
 
   Widget _board() {
@@ -142,7 +181,10 @@ class _EchoesOfJoyGameState extends State<EchoesOfJoyGame> {
         const SizedBox(height: 16),
         TextField(controller: note, maxLength: 200, maxLines: 2, decoration: InputDecoration(labelText: c.t('A few words about it (optional)', 'এ নিয়ে কয়েকটি কথা (ঐচ্ছিক)'))),
         const SizedBox(height: 12),
-        CalmButton(label: c.t('Finish', 'শেষ করুন'), onPressed: () => c.onDone(result(true))),
+        CalmButton(
+          label: c.t('Finish', 'শেষ করুন'),
+          onPressed: () => shell.finish(result(true), stats: stats(), message: c.t('Lovely — you found every pair.', 'চমৎকার — আপনি সব জোড়া খুঁজে পেয়েছেন।')),
+        ),
       ],
     );
   }

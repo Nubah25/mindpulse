@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, call, type Schemas } from '../../api/client';
 import { ErrorText, Spinner } from '../../components/ui';
+import { flushSessions, recordSession } from '../../games/queue';
 
 type Game = Schemas['Game'];
 const CHANNEL = 'mindpulse-game';
@@ -26,6 +27,14 @@ export function Games() {
     setParams({}, { replace: true });
     setNotice(t('games.retired'));
   }, [retired, setParams, t]);
+
+  // Sessions played offline go up when Games opens, and when the browser comes back online.
+  useEffect(() => {
+    void flushSessions();
+    const online = () => void flushSessions();
+    window.addEventListener('online', online);
+    return () => window.removeEventListener('online', online);
+  }, []);
 
   if (games.isPending) return <Spinner />;
   if (games.error) return <ErrorText error={games.error} />;
@@ -69,48 +78,75 @@ export function Games() {
   );
 }
 
+type GameResultMsg = { completed: boolean; metrics: Record<string, unknown>; freeText?: string; mode?: string; feelingAfter?: number };
+type EmbedMsg = { type?: string; event?: string; result?: GameResultMsg; settings?: Record<string, unknown>; state?: Record<string, unknown> };
+
+/** One game, full screen, in the Flutter embed (same code as the phone). */
 function Player({ game, lang, onClose }: { game: Game; lang: 'en' | 'bn'; onClose(msg?: string): void }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const qc = useQueryClient();
   const frame = useRef<HTMLIFrameElement>(null);
   const started = useRef(new Date());
-  const done = useRef(false);
+  const savedAny = useRef(false);
+  const progressTimer = useRef<number>();
   const [loaded, setLoaded] = useState(false);
+  const settings = useQuery({ queryKey: ['games', 'settings'], queryFn: () => call(api.GET('/games/settings')) });
+  const progress = useQuery({ queryKey: ['games', 'progress'], queryFn: () => call(api.GET('/games/progress')) });
+  const ready = settings.isFetched && progress.isFetched;
+  const [embedReady, setEmbedReady] = useState(false);
+
+  // Start the game once both the embed and the person's settings/progress are ready.
+  useEffect(() => {
+    if (!embedReady || !ready) return;
+    setLoaded(true);
+    frame.current?.contentWindow?.postMessage(JSON.stringify({
+      type: CHANNEL, event: 'init', config: game.config ?? {},
+      settings: settings.data ?? null,
+      // Offline (settings didn't load): no feeling question, since the daily limit can't be checked.
+      feelingPromptsLeft: settings.data?.feelingPromptsLeftToday ?? 0,
+      progress: progress.data?.find((p) => p.gameId === game.id)?.state ?? null,
+    }), window.location.origin);
+  }, [embedReady, ready, game, settings.data, progress.data]);
 
   useEffect(() => {
     const onMessage = async (e: MessageEvent) => {
       // Only our own embed, in our own iframe.
       if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow || typeof e.data !== 'string') return;
-      let msg: { type?: string; event?: string; result?: { completed: boolean; metrics: Record<string, unknown>; freeText?: string } };
+      let msg: EmbedMsg;
       try { msg = JSON.parse(e.data); } catch { return; }
       if (msg.type !== CHANNEL) return;
       if (msg.event === 'ready') {
-        setLoaded(true);
-        frame.current?.contentWindow?.postMessage(JSON.stringify({ type: CHANNEL, event: 'init', config: game.config ?? {} }), window.location.origin);
-      } else if (msg.event === 'done' && msg.result && !done.current) {
-        done.current = true;
-        try {
-          const res = await call(api.POST('/games/{id}/sessions', {
-            params: { path: { id: game.id } },
-            body: {
-              startedAt: started.current.toISOString(), endedAt: new Date().toISOString(), completed: !!msg.result.completed,
-              localHour: started.current.getHours(), metrics: msg.result.metrics ?? {}, freeText: msg.result.freeText || undefined, source: 'web',
-            },
-          }));
-          void qc.invalidateQueries({ queryKey: ['risk'] });
-          if (res.supportEvent) void qc.invalidateQueries({ queryKey: ['support'] });
-          // Crisis words in a worry or reflection open Emergency Support straight away.
-          if (res.supportEvent?.level === 'emergency') return nav(`/app/support?event=${res.supportEvent.id}`, { replace: true });
-          onClose(msg.result.completed ? t('games.saved') : undefined);
-        } catch {
-          onClose(t('games.notSaved'));
-        }
+        setEmbedReady(true);
+      } else if (msg.event === 'session' && msg.result) {
+        const startedAt = started.current;
+        started.current = new Date(); // "Play again" starts a new session
+        const res = await recordSession({ gameId: game.id, startedAt, result: msg.result });
+        if (msg.result.completed && res) savedAny.current = true;
+        void qc.invalidateQueries({ queryKey: ['risk'] });
+        void qc.invalidateQueries({ queryKey: ['games', 'settings'] }); // the daily feeling-prompt count
+        const ev = res?.results.map((r) => r.supportEvent).find((s) => s?.level === 'emergency');
+        if (res?.results.some((r) => r.supportEvent)) void qc.invalidateQueries({ queryKey: ['support'] });
+        // Crisis words in a reflection open Emergency Support straight away.
+        if (ev) nav(`/app/support?event=${ev.id}`, { replace: true });
+      } else if (msg.event === 'exit') {
+        onClose(savedAny.current ? t('games.saved') : undefined);
+      } else if (msg.event === 'settings' && msg.settings) {
+        const { soundOn, effectsVolume, musicVolume, hapticsOn, options } = msg.settings as Schemas['GameSettingsInput'];
+        void call(api.PUT('/games/settings', { body: { soundOn, effectsVolume, musicVolume, hapticsOn, options } })).then((s) => qc.setQueryData(['games', 'settings'], s)).catch(() => {});
+      } else if (msg.event === 'progress' && msg.state) {
+        const state = msg.state;
+        window.clearTimeout(progressTimer.current);
+        progressTimer.current = window.setTimeout(() => {
+          void call(api.PUT('/games/progress/{gameId}', { params: { path: { gameId: game.id } }, body: { state, updatedAt: new Date().toISOString(), platform: 'web' } })).catch(() => {});
+        }, 1000);
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [game, nav, onClose, qc, t]);
+
+  useEffect(() => () => window.clearTimeout(progressTimer.current), []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };

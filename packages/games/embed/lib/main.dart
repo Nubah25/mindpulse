@@ -1,12 +1,14 @@
-/// The ten MindPulse games, packaged for the web portal (served at /games/).
+/// The MindPulse games, packaged for the web portal (served at /games/).
 ///
 /// Protocol (same origin only):
-///   page   â†’ /games/index.html?game=<id>&lang=en|bn   (in an iframe)
-///   embed  â†’ parent: {type: 'mindpulse-game', event: 'ready'}
-///   parent â†’ embed:  {type: 'mindpulse-game', event: 'init', config: {...}}
-///   embed  â†’ parent: {type: 'mindpulse-game', event: 'done', result: {completed, metrics, freeText?}}
-/// The portal logs the session with the patient's own token; the embed never
-/// talks to the API itself.
+///   page   → /games/index.html?game=<id>&lang=en|bn   (in an iframe)
+///   embed  → parent: {type: 'mindpulse-game', event: 'ready'}
+///   parent → embed:  {type: 'mindpulse-game', event: 'init', config, settings, feelingPromptsLeft, progress}
+///   embed  → parent: {event: 'session', result: {completed, metrics, freeText?, mode?, feelingAfter?}}  (each session)
+///   embed  → parent: {event: 'settings', settings: {...}}   ·   {event: 'progress', state: {...}}
+///   embed  → parent: {event: 'exit'}                         (back to the Games hub)
+/// The portal logs sessions (with its offline queue) and saves settings and progress with the patient's own
+/// token; the embed never talks to the API itself.
 library;
 
 import 'dart:convert';
@@ -32,7 +34,10 @@ class _EmbedAppState extends State<EmbedApp> {
   late final String id = params['game'] ?? '';
   late final String lang = params['lang'] == 'bn' ? 'bn' : 'en';
   Map<String, dynamic>? config;
-  bool sent = false;
+  GameSettingsData settings = const GameSettingsData();
+  int feelingPromptsLeft = 0;
+  Map<String, dynamic>? progress;
+  bool left = false;
 
   @override
   void initState() {
@@ -42,7 +47,12 @@ class _EmbedAppState extends State<EmbedApp> {
       final data = _decode(e.data);
       if (data == null || data['type'] != _channel || data['event'] != 'init') return;
       final cfg = data['config'];
-      setState(() => config = cfg is Map ? Map<String, dynamic>.from(cfg) : <String, dynamic>{});
+      setState(() {
+        config = cfg is Map ? Map<String, dynamic>.from(cfg) : <String, dynamic>{};
+        if (data['settings'] is Map) settings = GameSettingsData.fromJson(Map<String, dynamic>.from(data['settings'] as Map));
+        feelingPromptsLeft = (data['feelingPromptsLeft'] as num?)?.toInt() ?? 0;
+        progress = data['progress'] is Map ? Map<String, dynamic>.from(data['progress'] as Map) : null;
+      });
     }).toJS);
     _post({'event': 'ready', 'game': id});
   }
@@ -64,15 +74,23 @@ class _EmbedAppState extends State<EmbedApp> {
     parent.postMessage(jsonEncode({'type': _channel, ...msg}).toJS, web.window.location.origin.toJS);
   }
 
-  void _done(GameResult r) {
-    if (sent) return;
-    sent = true;
-    _post({'event': 'done', 'game': id, 'result': r.toJson()});
-  }
+  late final GameHost _host = GameHost(
+    settings: settings,
+    feelingPromptsLeft: feelingPromptsLeft,
+    progress: progress,
+    onSession: (r) => _post({'event': 'session', 'game': id, 'result': r.toJson()}),
+    onExit: () {
+      if (left) return;
+      left = true;
+      _post({'event': 'exit', 'game': id});
+    },
+    onSettingsChanged: (s) => _post({'event': 'settings', 'settings': s.toJson()}),
+    onProgress: (state) => _post({'event': 'progress', 'game': id, 'state': state}),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final game = config == null ? null : buildGame(id, config: config!, lang: lang, onDone: _done);
+    final game = config == null ? null : buildGame(id, config: config!, lang: lang, host: _host);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Calm.sage),

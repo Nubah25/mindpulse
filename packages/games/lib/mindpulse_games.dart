@@ -7,18 +7,26 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import 'src/common/host.dart';
 import 'src/core.dart';
 import 'src/games/echoes_of_joy.dart';
 
-export 'src/core.dart' show GameResult, GameDone, GameContext, AmbientSound, Calm;
+export 'src/common/host.dart' show GameHost, GameSettingsData;
+export 'src/common/shell.dart' show GameShell, ShellController, SoftStat;
+export 'src/common/sound.dart' show GameSound;
+export 'src/core.dart' show GameResult, GameDone, GameContext, Calm;
 
 /// Playable game ids, in the order the hub shows them.
 const gameIds = ['echoes_of_joy'];
 
 /// Builds the game for [id], or null for an id that isn't (or is no longer) a game — the host then shows the
 /// hub with a gentle "This game has been retired" note instead.
-Widget? buildGame(String id, {required Map<String, dynamic> config, required String lang, required GameDone onDone, Key? key}) {
-  final ctx = GameContext(config: config, lang: lang, onDone: onDone);
+///
+/// New hosts pass [host] (settings, progress, session logging with an offline queue, exit). [onDone] is the
+/// older single callback (log + close), still used when no host is given.
+Widget? buildGame(String id, {required Map<String, dynamic> config, required String lang, GameDone? onDone, GameHost? host, Key? key}) {
+  assert(onDone != null || host != null, 'Pass a host (or the older onDone callback)');
+  final ctx = GameContext(config: config, lang: lang, onDone: onDone ?? (_) {}, host: host);
   return switch (id) {
     'echoes_of_joy' => EchoesOfJoyGame(ctx, key: key),
     _ => null,

@@ -1,0 +1,383 @@
+import 'package:clock/clock.dart';
+import 'package:flutter/material.dart';
+
+import '../core.dart';
+import 'haptics.dart';
+import 'host.dart';
+import 'sound.dart';
+
+/// A soft stat for the end sheet ("6 pairs found", "2 min"). Never a score to beat, never "you lost".
+typedef SoftStat = (String label, String value);
+
+/// What a game uses from its shell: pause state, sound, haptics, progress, and how to finish.
+class ShellController extends ChangeNotifier {
+  ShellController._(this._shell, GameSettingsData settings)
+      : sound = GameSound(settings),
+        haptics = GameHaptics(enabled: settings.hapticsOn);
+
+  final _GameShellState _shell;
+  final GameSound sound;
+  final GameHaptics haptics;
+  final paused = ValueNotifier(false);
+
+  /// The game's progress saved last time (resume where the person left off).
+  Map<String, dynamic>? get savedProgress => _shell.widget.ctx.host.progress;
+
+  /// Save the game's in-progress state (the host syncs it between phone and web).
+  void saveProgress(Map<String, dynamic> state) => _shell.widget.ctx.host.onProgress?.call(state);
+
+  /// How the game reports where it is if the person leaves early (for the session log and the end sheet).
+  void setPartial(GameResult Function() partial, {List<SoftStat> Function()? stats}) {
+    _shell._partial = partial;
+    _shell._partialStats = stats;
+  }
+
+  /// The game is finished: show the end sheet (warm message, soft stats, Play again / Back to games).
+  void finish(GameResult result, {List<SoftStat> stats = const [], String? message}) => _shell._finish(result, stats, message, completed: true);
+}
+
+/// The frame every game runs in (all five games): a top bar (back, title, sound, pause), a pause sheet (Resume ·
+/// How to play · volumes · Restart · Exit), an end sheet (a warm line, soft stats, an optional "How do you feel
+/// now?" at most twice a day, Play again · Back to games), session timing, auto-pause when the app or tab goes to
+/// the background, and back = pause first, then exit. No fail screens, timers that punish, lives or rankings.
+class GameShell extends StatefulWidget {
+  const GameShell({
+    super.key,
+    required this.ctx,
+    required this.title,
+    required this.howToPlay,
+    required this.builder,
+    this.mode,
+    this.music,
+    this.background,
+  });
+
+  final GameContext ctx;
+  final String title;
+  final String howToPlay;
+  final String? mode;
+
+  /// A calm background loop (see [GameSound.loops]), if the game has one.
+  final String? music;
+  final Color? background;
+  final Widget Function(BuildContext context, ShellController shell) builder;
+
+  /// Leaving within this time logs the session and closes straight away; after it, the end sheet comes first.
+  static const endSheetAfter = Duration(seconds: 30);
+
+  @override
+  State<GameShell> createState() => _GameShellState();
+}
+
+enum _Sheet { none, pause, end }
+
+class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
+  late GameSettingsData settings = widget.ctx.host.settings;
+  late final ShellController controller = ShellController._(this, settings);
+  DateTime startedAt = clock.now();
+  int generation = 0;
+  _Sheet sheet = _Sheet.none;
+  bool showHowTo = false;
+  GameResult Function()? _partial;
+  List<SoftStat> Function()? _partialStats;
+
+  // The end sheet.
+  GameResult? _ended;
+  List<SoftStat> _stats = const [];
+  String? _message;
+  int? _feeling;
+  bool _recorded = false;
+  /// "How do you feel now?" prompts left today (at most two a day across all games).
+  late int _feelingLeft = widget.ctx.host.feelingPromptsLeft;
+
+  GameContext get c => widget.ctx;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.music != null) controller.sound.music(widget.music!);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    controller.sound.dispose();
+    controller.paused.dispose();
+    controller.dispose();
+    super.dispose();
+  }
+
+  /// The app went to the background, a call came in, or the browser tab was hidden: pause.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.inactive) {
+      if (sheet == _Sheet.none) _pause();
+    }
+  }
+
+  int get _seconds => clock.now().difference(startedAt).inSeconds;
+
+  void _pause() {
+    controller.paused.value = true;
+    controller.sound.pause();
+    setState(() {
+      sheet = _Sheet.pause;
+      showHowTo = false;
+    });
+  }
+
+  void _resume() {
+    controller.paused.value = false;
+    controller.sound.resume();
+    setState(() => sheet = _Sheet.none);
+  }
+
+  GameResult _withShellMetrics(GameResult r) => r.copyWith(
+        metrics: {...r.metrics, 'sessionLengthS': _seconds},
+        mode: r.mode ?? widget.mode,
+      );
+
+  void _finish(GameResult result, List<SoftStat> stats, String? message, {required bool completed}) {
+    controller.paused.value = true;
+    controller.sound.play('fx_finish');
+    controller.haptics.bump();
+    setState(() {
+      _ended = _withShellMetrics(result);
+      _stats = stats;
+      _message = message;
+      _feeling = null;
+      _recorded = false;
+      sheet = _Sheet.end;
+    });
+  }
+
+  GameResult _partialResult() => _partial?.call() ?? const GameResult(completed: false, metrics: {});
+
+  /// Log this session once (with the feeling, if answered).
+  void _record() {
+    if (_recorded || _ended == null) return;
+    _recorded = true;
+    if (_feeling != null) _feelingLeft--;
+    c.host.onSession(_feeling == null ? _ended! : _ended!.copyWith(feelingAfter: _feeling));
+  }
+
+  /// Back / Exit: a short visit just closes (and is logged as unfinished); after a while, the end sheet first.
+  void _leave() {
+    if (sheet == _Sheet.end) {
+      _record();
+      c.host.onExit();
+      return;
+    }
+    if (clock.now().difference(startedAt) < GameShell.endSheetAfter) {
+      _ended = _withShellMetrics(_partialResult());
+      _record();
+      c.host.onExit();
+      return;
+    }
+    _finish(_partialResult(), _partialStats?.call() ?? const [], c.t('Thanks for taking a moment for yourself.', 'নিজের জন্য একটু সময় দেওয়ার জন্য ধন্যবাদ।'), completed: false);
+  }
+
+  void _restart({bool record = false}) {
+    if (record) _record();
+    controller.paused.value = false;
+    controller.sound.resume();
+    setState(() {
+      generation++;
+      startedAt = clock.now();
+      sheet = _Sheet.none;
+      _ended = null;
+      _partial = null;
+      _partialStats = null;
+    });
+  }
+
+  void _setSettings(GameSettingsData s) {
+    setState(() => settings = s);
+    controller.sound.update(s);
+    controller.haptics.enabled = s.hapticsOn;
+    c.host.onSettingsChanged?.call(s);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      // Back: the pause sheet first; a second back leaves.
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (sheet == _Sheet.none) return _pause();
+        _leave();
+      },
+      child: Material(
+        color: widget.background ?? Calm.sand,
+        child: SafeArea(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _topBar(),
+            Expanded(
+              child: Stack(children: [
+                Positioned.fill(child: KeyedSubtree(key: ValueKey(generation), child: Builder(builder: (ctx) => widget.builder(ctx, controller)))),
+                if (sheet != _Sheet.none) Positioned.fill(child: _scrim()),
+                if (sheet == _Sheet.pause) Align(alignment: Alignment.bottomCenter, child: _pauseSheet()),
+                if (sheet == _Sheet.end) Align(alignment: Alignment.bottomCenter, child: _endSheet()),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar() {
+    final muted = !settings.soundOn;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+      child: Row(children: [
+        IconButton(tooltip: c.t('Back', 'ফিরে যান'), iconSize: 26, onPressed: sheet == _Sheet.none ? _pause : _leave, icon: const Icon(Icons.arrow_back_rounded, color: Calm.sageDeep)),
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Calm.sageDeep)),
+          ),
+        ),
+        IconButton(
+          tooltip: muted ? c.t('Sound off — turn on', 'শব্দ বন্ধ — চালু করুন') : c.t('Sound on — turn off', 'শব্দ চালু — বন্ধ করুন'),
+          iconSize: 26,
+          onPressed: () => _setSettings(settings.copyWith(soundOn: muted)),
+          icon: Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Calm.sageDeep),
+        ),
+        IconButton(
+          tooltip: c.t('Pause', 'বিরতি'),
+          iconSize: 26,
+          onPressed: sheet == _Sheet.none ? _pause : null,
+          icon: const Icon(Icons.pause_circle_outline_rounded, color: Calm.sageDeep),
+        ),
+      ]),
+    );
+  }
+
+  /// The dimmed backdrop (tap to resume). Hidden from screen readers — it would read as an unlabelled button over
+  /// the whole screen (and, on the web, sit on top of the sheet's buttons); "Resume" is the accessible way back.
+  Widget _scrim() => ExcludeSemantics(
+        child: GestureDetector(
+          onTap: sheet == _Sheet.pause ? _resume : null,
+          child: Container(color: Colors.black.withValues(alpha: 0.28)),
+        ),
+      );
+
+  /// A sheet over the game. A plain labelled container in the semantics tree (not a route scope: on the web a
+  /// route scope becomes a full-screen layer that would sit over the sheet's own buttons).
+  Widget _panel({required List<Widget> children, required String label}) => Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: label,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 520),
+          margin: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 24, offset: Offset(0, 8))],
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+          ),
+        ),
+      );
+
+  Widget _pauseSheet() {
+    final title = c.t('Paused', 'বিরতি');
+    return _panel(label: title, children: [
+      Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Calm.ink)),
+      const SizedBox(height: 12),
+      CalmButton(label: c.t('Resume', 'আবার খেলুন'), icon: Icons.play_arrow_rounded, onPressed: _resume),
+      const SizedBox(height: 8),
+      CalmButton(secondary: true, label: c.t('How to play', 'কীভাবে খেলবেন'), icon: Icons.help_outline_rounded, onPressed: () => setState(() => showHowTo = !showHowTo)),
+      if (showHowTo) Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text(widget.howToPlay, style: const TextStyle(fontSize: 16, height: 1.5, color: Calm.ink))),
+      const SizedBox(height: 12),
+      _volume(c.t('Sound effects', 'শব্দ'), settings.effectsVolume, (v) => settings.copyWith(effectsVolume: v)),
+      _volume(c.t('Music', 'সংগীত'), settings.musicVolume, (v) => settings.copyWith(musicVolume: v)),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(child: CalmButton(secondary: true, label: c.t('Restart', 'আবার শুরু'), icon: Icons.replay_rounded, onPressed: _restart)),
+        const SizedBox(width: 8),
+        Expanded(child: CalmButton(secondary: true, label: c.t('Exit', 'বের হন'), icon: Icons.logout_rounded, onPressed: _leave)),
+      ]),
+    ]);
+  }
+
+  /// A volume slider: moves live; the new volume is applied and saved when the finger lifts.
+  Widget _volume(String label, double value, GameSettingsData Function(double v) withValue) => Row(children: [
+        SizedBox(width: 120, child: Text(label, style: const TextStyle(fontSize: 15, color: Calm.ink))),
+        Expanded(
+          child: Slider(
+            value: value.clamp(0, 1),
+            onChanged: settings.soundOn ? (v) => setState(() => settings = withValue(v)) : null,
+            onChangeEnd: settings.soundOn ? (v) => _setSettings(withValue(v)) : null,
+            semanticFormatterCallback: (v) => '$label ${(v * 100).round()}%',
+            activeColor: Calm.sage,
+          ),
+        ),
+      ]);
+
+  Widget _endSheet() {
+    final ended = _ended;
+    final completed = ended?.completed ?? false;
+    final message = _message ?? (completed ? c.t('Lovely — well done.', 'চমৎকার — খুব ভালো করেছেন।') : c.t('Thanks for taking a moment for yourself.', 'নিজের জন্য একটু সময় দেওয়ার জন্য ধন্যবাদ।'));
+    return _panel(label: message, children: [
+      const Icon(Icons.spa_rounded, size: 44, color: Calm.sage),
+      const SizedBox(height: 8),
+      Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, height: 1.4, fontWeight: FontWeight.w600, color: Calm.ink)),
+      if (_stats.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+          for (final (label, value) in _stats)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(color: Calm.sageLight, borderRadius: BorderRadius.circular(16)),
+              child: Text('$value $label', style: const TextStyle(fontSize: 15, color: Calm.sageDeep, fontWeight: FontWeight.w600)),
+            ),
+        ]),
+      ],
+      if (_feelingLeft > 0) ...[const SizedBox(height: 16), _feelingRow()],
+      const SizedBox(height: 16),
+      CalmButton(label: c.t('Play again', 'আবার খেলুন'), icon: Icons.replay_rounded, onPressed: () => _restart(record: true)),
+      const SizedBox(height: 8),
+      CalmButton(secondary: true, label: c.t('Back to games', 'গেমে ফিরে যান'), icon: Icons.grid_view_rounded, onPressed: _leave),
+    ]);
+  }
+
+  /// "How do you feel now?" — five faces, skippable (just don't pick one).
+  Widget _feelingRow() {
+    final faces = [
+      (Icons.sentiment_very_dissatisfied_rounded, c.t('Low', 'খারাপ')),
+      (Icons.sentiment_dissatisfied_rounded, c.t('Not great', 'তেমন ভালো না')),
+      (Icons.sentiment_neutral_rounded, c.t('Okay', 'মোটামুটি')),
+      (Icons.sentiment_satisfied_rounded, c.t('Good', 'ভালো')),
+      (Icons.sentiment_very_satisfied_rounded, c.t('Great', 'খুব ভালো')),
+    ];
+    return Column(children: [
+      Text(c.t('How do you feel now? (optional)', 'এখন কেমন লাগছে? (ঐচ্ছিক)'), style: const TextStyle(fontSize: 16, color: Calm.ink)),
+      const SizedBox(height: 6),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        for (var i = 0; i < faces.length; i++)
+          Semantics(
+            container: true,
+            button: true,
+            selected: _feeling == i + 1,
+            label: faces[i].$2,
+            excludeSemantics: true,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => setState(() => _feeling = _feeling == i + 1 ? null : i + 1),
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Icon(faces[i].$1, size: 36, color: _feeling == i + 1 ? Calm.sage : Calm.ink.withValues(alpha: 0.45)),
+              ),
+            ),
+          ),
+      ]),
+    ]);
+  }
+}

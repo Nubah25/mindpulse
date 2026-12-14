@@ -1,0 +1,72 @@
+import '../core.dart';
+
+/// Sound, haptics and per-game options (GET/PUT /games/settings). Saved per person and synced.
+class GameSettingsData {
+  const GameSettingsData({this.soundOn = true, this.effectsVolume = 0.6, this.musicVolume = 0.4, this.hapticsOn = true, this.options = const {}});
+
+  final bool soundOn;
+  final double effectsVolume;
+  final double musicVolume;
+  final bool hapticsOn;
+
+  /// e.g. {'tapToSlice': false, 'canvasSync': false}
+  final Map<String, Object?> options;
+
+  GameSettingsData copyWith({bool? soundOn, double? effectsVolume, double? musicVolume, bool? hapticsOn, Map<String, Object?>? options}) => GameSettingsData(
+        soundOn: soundOn ?? this.soundOn,
+        effectsVolume: effectsVolume ?? this.effectsVolume,
+        musicVolume: musicVolume ?? this.musicVolume,
+        hapticsOn: hapticsOn ?? this.hapticsOn,
+        options: options ?? this.options,
+      );
+
+  factory GameSettingsData.fromJson(Map<String, dynamic> j) => GameSettingsData(
+        soundOn: j['soundOn'] != false,
+        effectsVolume: (j['effectsVolume'] as num?)?.toDouble() ?? 0.6,
+        musicVolume: (j['musicVolume'] as num?)?.toDouble() ?? 0.4,
+        hapticsOn: j['hapticsOn'] != false,
+        options: j['options'] is Map ? Map<String, Object?>.from(j['options'] as Map) : const {},
+      );
+
+  Map<String, Object?> toJson() => {'soundOn': soundOn, 'effectsVolume': effectsVolume, 'musicVolume': musicVolume, 'hapticsOn': hapticsOn, 'options': options};
+}
+
+/// What the host app (phone or web portal) gives a game, and how the game talks back. The games never call the
+/// API themselves: the host logs sessions (with its offline queue), saves settings and progress, and closes.
+class GameHost {
+  const GameHost({
+    this.settings = const GameSettingsData(),
+    this.feelingPromptsLeft = 0,
+    this.progress,
+    required this.onSession,
+    required this.onExit,
+    this.onSettingsChanged,
+    this.onProgress,
+  });
+
+  final GameSettingsData settings;
+
+  /// "How do you feel now?" may be offered at most twice a day across all games; this is what's left today.
+  final int feelingPromptsLeft;
+
+  /// This game's saved progress (resume where the person left off), if any.
+  final Map<String, dynamic>? progress;
+
+  /// Log one finished (or left) session. Called once per session; "Play again" starts a new one.
+  final void Function(GameResult result) onSession;
+
+  /// Leave the game (back to the Games hub).
+  final void Function() onExit;
+
+  final void Function(GameSettingsData settings)? onSettingsChanged;
+  final void Function(Map<String, dynamic> state)? onProgress;
+
+  /// A host for games run without one (package tests, the old single-callback hosts): [done] both logs and exits.
+  factory GameHost.legacy(GameDone done) {
+    GameResult? pending;
+    return GameHost(
+      onSession: (r) => pending = r,
+      onExit: () => done(pending ?? const GameResult(completed: false, metrics: {})),
+    );
+  }
+}
