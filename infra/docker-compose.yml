@@ -34,7 +34,6 @@ services:
     environment:
       DATABASE_URL: postgresql://mindpulse:mindpulse@postgres:5432/mindpulse?schema=public
       REDIS_URL: redis://redis:6379
-      AI_SERVICE_URL: http://ai:8000
     ports: ["4000:4000"]
     healthcheck: # ready once migrations ran and the server listens
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health || exit 1"]

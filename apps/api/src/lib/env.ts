@@ -13,7 +13,6 @@ const schema = z.object({
   WEB_ORIGIN: z.string().default('http://localhost:5173'),
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_MODEL: z.string().optional().default(''),
-  AI_SERVICE_URL: z.string().default('http://localhost:8000'),
 });
 
 export const env = schema.parse(process.env);
