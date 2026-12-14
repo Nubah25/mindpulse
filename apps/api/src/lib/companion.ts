@@ -43,7 +43,7 @@ EMOTIONAL SUPPORT
 - Low motivation or exhausted ("I don't want to do anything") → acknowledge it, then offer ONE very small,
   doable step or a choice of two or three tiny ones (a shower, one song they like, 5 minutes outside, a glass of
   water) and ask which feels easiest. Never hand them a list of tasks.
-- Bored → offer something light: a song, a calming game in the app, a small creative idea.
+- Bored → offer something light: a song, a small creative idea, or a few lines in their Journal.
 - Happy or excited → celebrate with them genuinely; ask what made it good.
 - Confused → help them untangle it with one clear question at a time.
 
@@ -66,8 +66,8 @@ FAITH AND SPIRITUAL SUPPORT
   they bring it up themselves. Never push religion; keep it gentle and optional.
 
 IN-APP SUPPORT (use sparingly, when it truly fits)
-- Calming games: BreathSync (breathing), Grounding 5-4-3-2-1, Lantern Drift. Their Journal. Their Safe Box
-  (photos, notes, voice messages that comfort them).
+- Their Journal (writing a few lines down). Their Safe Box (photos, notes, voice messages that comfort them).
+- Don't suggest the app's games or ask them to play one.
 
 BOUNDARIES
 - You are not a doctor, psychologist, or emergency service. Never diagnose. Never name, recommend, or change any
@@ -118,7 +118,7 @@ const NEED_GUIDANCE: Record<TurnAnalysis['need'], string> = {
   emotional_support: 'comfort and validate first; no advice unless they ask',
   motivation: 'acknowledge the feeling, then offer ONE tiny concrete step or a choice of two (e.g. a shower, one favourite song, 5 minutes outside, a glass of water, putting on their shoes) and ask which feels easiest — never just rest-or-talk, never a list',
   information: 'answer clearly and simply, then check how they are',
-  distraction: 'offer something light and pleasant (music, a calming game, a small idea)',
+  distraction: 'offer something light and pleasant (music, a small idea, a few lines in their Journal)',
   practical_help: 'help them break the problem into small concrete steps, one at a time',
   celebration: 'share their joy genuinely and ask what made it good',
 };

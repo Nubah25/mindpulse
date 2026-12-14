@@ -70,8 +70,8 @@ Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {Safeb
       ...overrides,
     ],
     child: themeMode == null
-        ? MaterialApp.router(routerConfig: router)
-        : MaterialApp.router(routerConfig: router, theme: buildTheme(Brightness.light), darkTheme: buildTheme(Brightness.dark), themeMode: themeMode),
+        ? MaterialApp.router(routerConfig: router, debugShowCheckedModeBanner: false)
+        : MaterialApp.router(routerConfig: router, debugShowCheckedModeBanner: false, theme: buildTheme(Brightness.light), darkTheme: buildTheme(Brightness.dark), themeMode: themeMode),
   ));
   await tester.pumpAndSettle();
 }

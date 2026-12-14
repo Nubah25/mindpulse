@@ -209,6 +209,20 @@ describe('reliable conversation context', () => {
   });
 });
 
+describe('no games from the Companion', () => {
+  it('the instructions never offer a game, and replies carry no game suggestion (Safe Box and crisis fields unchanged)', async () => {
+    const { send } = await newChat();
+    const res = await send('I am so bored, nothing to do');
+    expect(res.status).toBe(201);
+    const { system } = fake.replyCalls.at(-1)!;
+    expect(system).not.toMatch(/BreathSync|Grounding 5-4-3-2-1|Lantern Drift|calming game/i);
+    expect(system).toMatch(/Don't suggest the app's games/);
+    expect(JSON.stringify(res.body)).not.toMatch(/game/i);
+    expect(res.body).toHaveProperty('safeboxSuggestion');
+    expect(res.body).toHaveProperty('support');
+  });
+});
+
 describe('Weekly Progress as private context (never a label)', () => {
   it('the latest Weekly Progress reaches the companion as band, trend and themes in plain words', async () => {
     const { p, send } = await newChat();

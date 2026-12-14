@@ -159,7 +159,6 @@
     "status": "● Here for you, 24/7",
     "heavyOpener": "Hi {{name}}. I noticed today felt a bit heavier than usual — want to talk about it, or just sit with it for a moment?",
     "chips": {
-      "breath": "🫧 Start BreathSync",
       "safebox": "Open my Safe Box",
       "helpline": "Talk to a helpline"
     },
