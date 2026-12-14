@@ -20,3 +20,9 @@
   40%, 50% { transform: scale(1.5); }
 }
 .breathe-circle { animation: breathe 10s ease-in-out infinite; }
+
+/* Reduced motion switches every animation off (above); the Thank You card still fades in gently. */
+@keyframes ty-card-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ty-card { animation: ty-card-fade 250ms ease-out both !important; }
+}

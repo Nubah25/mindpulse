@@ -12,6 +12,21 @@ export default {
         rose: { 50: '#fdf3f2', 100: '#fae1de', 500: '#c4564b', 600: '#a8443a', 700: '#8a372f' },
       },
       fontFamily: { sans: ['"Hind Siliguri"', 'Inter', 'system-ui', 'sans-serif'] },
+      // Weekly Progress Thank You card: scale 0.9 → 1 with a fade; petals drift out and fade once.
+      keyframes: {
+        'ty-in': { from: { opacity: '0', transform: 'scale(0.9)' }, to: { opacity: '1', transform: 'scale(1)' } },
+        'ty-fade': { from: { opacity: '0' }, to: { opacity: '1' } },
+        'ty-petal': {
+          '0%': { opacity: '0', transform: 'translate(0, 0) scale(1)' },
+          '15%': { opacity: '0.95' },
+          '100%': { opacity: '0', transform: 'translate(var(--dx), var(--dy)) scale(0.5)' },
+        },
+      },
+      animation: {
+        'ty-in': 'ty-in 350ms ease-out both',
+        'ty-fade': 'ty-fade 250ms ease-out both',
+        'ty-petal': 'ty-petal 1500ms ease-out both',
+      },
     },
   },
   plugins: [],

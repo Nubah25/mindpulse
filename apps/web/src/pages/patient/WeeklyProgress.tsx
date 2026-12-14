@@ -4,13 +4,14 @@
  * week to week. The disclaimer is on every result screen.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, call, ApiError, type Schemas } from '../../api/client';
 import { Button, Card, ErrorText, PageTitle, Spinner, cx } from '../../components/ui';
 import { WeeklyProgressCard, wpKeys } from '../../weeklyProgress/shared';
 import { useTapBurstGuard } from '../../lib/tapBurst';
+import { ThankYouModal, pickAndRemember, type ThankYouExit, type ThankYouPick } from '../../weeklyProgress/thankYou';
 
 type Questions = Schemas['WeeklyProgressQuestions'];
 type Question = Schemas['WpQuestion'];
@@ -245,6 +246,7 @@ export function WeeklyProgressFlow() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const q = useQuery({ queryKey: wpKeys.questions, queryFn: () => call(api.GET('/weekly-progress/questions')) });
   const [step, setStep] = useState(0); // 0 intro, 1..5 questions, 6 safety follow-up
   const [answers, setAnswers] = useState<Partial<Scores>>({});
@@ -257,14 +259,21 @@ export function WeeklyProgressFlow() {
   stepRef.current = step;
   const sentRef = useRef(false);
   const accept = useTapBurstGuard();
+  const [thanks, setThanks] = useState<{ pick: ThankYouPick; eventId: string | null } | null>(null);
 
   const submit = useMutation({
     mutationFn: (safety: string | null) =>
       call(api.POST('/weekly-progress', { body: { setId: q.data!.setId, answers: answers as Scores, source: 'web', sleepDetail: sleepDetail as never, ...(safety ? { safety: safety as never } : {}) } })),
     // The server still records a support event for "Yes" / "I'd rather not say"; nothing opens on its own here.
-    onSuccess: () => {
+    // The Thank You card (once per saved week) offers support quietly instead.
+    onSuccess: (r, safety) => {
       void qc.invalidateQueries({ queryKey: ['weeklyProgress'] });
-      void qc.invalidateQueries({ queryKey: ['support'] });
+      const eventId = r.supportEvent?.id ?? null;
+      // The card offers support, so the event counts as shown: Today shows its calm banner instead of
+      // opening Emergency Support by itself.
+      if (eventId) void api.GET('/support/emergency', { params: { query: { eventId } } }).finally(() => void qc.invalidateQueries({ queryKey: ['support'] }));
+      else void qc.invalidateQueries({ queryKey: ['support'] });
+      setThanks({ pick: pickAndRemember({ band: r.record.band, trend: r.record.trend, safety }), eventId });
     },
   });
 
@@ -318,6 +327,12 @@ export function WeeklyProgressFlow() {
         <WeekView record={r.record} previous={r.previous?.scores ?? null} hadEarlierWeek={r.record.trend !== 'first_week'} nextStep={r.nextStep} phq9Early={r.phq9Early} />
         <Disclaimer />
         <Link to="/app/weekly-progress" className="inline-flex min-h-12 items-center rounded-2xl bg-sage-600 px-5 font-medium text-white hover:bg-sage-700">{t('common.close')}</Link>
+        {thanks && <ThankYouModal pick={thanks.pick} onExit={(e: ThankYouExit) => {
+          const eventId = thanks.eventId;
+          setThanks(null);
+          navigate('/app/weekly-progress', { replace: true }); // every way out leads to Weekly Progress
+          if (e === 'support') navigate(eventId ? `/app/support?event=${eventId}` : '/app/support'); // only when tapped
+        }} />}
       </>,
     );
   }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { freshPatient, readingPause } from './helpers';
 
 /** Weekly Progress on the web: the page, the reminder, the 5 questions, the safety follow-up and the result. */
@@ -20,13 +21,37 @@ async function forceDue(page: Page) {
   });
 }
 
+const HARD_TITLES = /^(Thank you for sharing this with us 💛|You're not alone 🌙)$/;
+const LOW_TITLES = /^(Thank you for checking in 🌼|You showed up for yourself 💛|Lovely to see you 🌱)$/;
+const IMPROVING = "You're doing a little better than last week — that's worth celebrating 🌟";
+const SUPPORT_LINE = "If you'd like to talk to someone, support is here anytime.";
+const thankYou = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'See my progress' }) });
+
+/** Answers a week with the server's reply stubbed (a brand-new account isn't really due). */
+async function stubbedWeek(page: Page, prefix: string, record: Record<string, unknown>, supportEvent: Record<string, unknown> | null = null) {
+  await freshPatient(page, prefix);
+  await forceDue(page);
+  await page.route('**/api/v1/weekly-progress', (route) => route.fulfill({
+    status: 201,
+    json: {
+      record: { id: 'r9', submittedAt: new Date().toISOString(), total: 3, band: 'low', scores: { wp_overall: 0, wp_sleep: 0, wp_interest: 1, wp_energy: 1, wp_mood: 1 }, trend: 'first_week', flags: [], ...record },
+      previous: null, areas: {}, nextStep: 'encourage', phq9Early: false, disclaimer: {}, supportEvent,
+    },
+  }));
+  await page.goto('/app/weekly-progress/start');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await answer(page, ['Good', 'Not at all', 'Not at all', 'Not at all', 'Not at all']);
+}
+
 /** One tap per question; waits for the next question (or the follow-up) before tapping again, like a person. */
 async function answer(page: Page, labels: string[]) {
   for (const l of labels) {
     const before = await page.getByRole('heading', { level: 1 }).textContent();
     await readingPause(page);
     await page.getByRole('radio', { name: l, exact: true }).click();
-    if (labels.length > 1) await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(before ?? '');
+    // The next question (or the follow-up) appears — or, after the last one, the questions are gone.
+    const h1 = page.getByRole('heading', { level: 1 });
+    if (labels.length > 1) await expect.poll(async () => ((await h1.count()) ? await h1.first().textContent() : null)).not.toBe(before);
   }
 }
 
@@ -117,6 +142,17 @@ test('"Yes" to the safety question is sent, and Emergency Support never opens by
   await expect(page).toHaveURL(/\/app\/weekly-progress\/start$/); // no jump to Emergency Support
   expect(sent).toMatchObject({ safety: 'yes', source: 'web', answers: { wp_overall: 2, wp_sleep: 0, wp_interest: 2, wp_energy: 2, wp_mood: 2 } });
   expect(sent).not.toHaveProperty('total'); // the server scores; the client never does
+
+  // The Thank You card: the hard-time message, the support line and a quiet Get support link.
+  const card = thankYou(page);
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('heading', { name: HARD_TITLES })).toBeVisible();
+  await expect(card.getByText(SUPPORT_LINE)).toBeVisible();
+  await expect(card.getByText(IMPROVING)).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'See my progress' })).toBeFocused(); // focus moved into the card
+  // Emergency Support opens only when they tap Get support.
+  await card.getByRole('button', { name: 'Get support' }).click();
+  await expect(page).toHaveURL(/\/app\/support\?event=00000000-0000-4000-8000-000000000001/);
 });
 
 test(`"I'd rather not say" is sent, and no support sheet opens by itself`, async ({ page }) => {
@@ -137,6 +173,13 @@ test(`"I'd rather not say" is sent, and no support sheet opens by itself`, async
   await expect(page.getByText(/isn't a diagnosis/)).toBeVisible();
   await expect(page.getByRole('dialog', { name: "We're here for you" })).toHaveCount(0);
   await expect(page).toHaveURL(/\/app\/weekly-progress\/start$/);
+  const card = thankYou(page);
+  await expect(card.getByRole('heading', { name: HARD_TITLES })).toBeVisible();
+  await expect(card.getByText(SUPPORT_LINE)).toBeVisible();
+  // Esc closes it, to Weekly Progress.
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/app\/weekly-progress$/);
+  await expect(thankYou(page)).toHaveCount(0);
 });
 
 test('a slow double tap on the last question never answers the safety question by accident', async ({ page }) => {
@@ -173,4 +216,52 @@ test('a slow double tap on the last question never answers the safety question b
   await page.getByRole('radio', { name: 'No', exact: true }).click();
   await expect(page.getByText(/isn't a diagnosis/)).toBeVisible();
   expect(posted).toBe(1);
+});
+
+test('Thank You after a normal week: the band message, the improving line, no support link; See my progress', async ({ page }) => {
+  await stubbedWeek(page, 'wp-thanks', { band: 'low', trend: 'improving' });
+  const card = thankYou(page);
+  await expect(card.getByRole('heading', { name: LOW_TITLES })).toBeVisible();
+  await expect(card.getByText(IMPROVING)).toBeVisible();
+  await expect(card.getByText(SUPPORT_LINE)).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Get support' })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/\/app\/support/);
+  const scan = await new AxeBuilder({ page }).include('dialog').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(scan.violations.map((v) => v.id)).toEqual([]);
+  await card.getByRole('button', { name: 'See my progress' }).click();
+  await expect(page).toHaveURL(/\/app\/weekly-progress$/);
+  await expect(page.getByRole('heading', { name: 'Weekly Progress', level: 1 })).toBeVisible();
+});
+
+test('Thank You: Close and a click outside also lead to Weekly Progress; a Moderate week gets its own words', async ({ page }) => {
+  await stubbedWeek(page, 'wp-thanks2', { band: 'moderate', total: 6, trend: 'stable' });
+  const card = thankYou(page);
+  await expect(card.getByRole('heading', { name: /^(Thank you for being honest 💛|We're proud of you 🌷)$/ })).toBeVisible();
+  await expect(card.getByText(IMPROVING)).toHaveCount(0);
+  await page.mouse.click(5, 5); // the backdrop
+  await expect(page).toHaveURL(/\/app\/weekly-progress$/);
+  await expect(thankYou(page)).toHaveCount(0);
+});
+
+test('Thank You: never the same message two weeks running; reduced motion keeps a fade only', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await freshPatient(page, 'wp-thanks3');
+  await page.evaluate(() => localStorage.setItem('mp.wp.lastThankYou', 'high.0'));
+  await forceDue(page);
+  await page.route('**/api/v1/weekly-progress', (route) => route.fulfill({
+    status: 201,
+    json: {
+      record: { id: 'r8', submittedAt: new Date().toISOString(), total: 11, band: 'high', scores: { wp_overall: 3, wp_sleep: 2, wp_interest: 2, wp_energy: 2, wp_mood: 2 }, trend: 'first_week', flags: [] },
+      previous: null, areas: {}, nextStep: 'professional', phq9Early: false, disclaimer: {}, supportEvent: null,
+    },
+  }));
+  await page.goto('/app/weekly-progress/start');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await answer(page, ['Good', 'Not at all', 'Not at all', 'Not at all', 'Not at all']);
+  const card = thankYou(page);
+  await expect(card.getByRole('heading', { name: "You're not alone 🌙" })).toBeVisible(); // high.1, not last week's high.0
+  expect(await page.evaluate(() => localStorage.getItem('mp.wp.lastThankYou'))).toBe('high.1');
+  // Reduced motion: the petals are hidden; the card itself fades in.
+  await expect(card.locator('.animate-ty-petal').first()).toBeHidden();
+  expect(await card.locator('.ty-card').evaluate((el) => getComputedStyle(el).animationName)).toBe('ty-card-fade');
 });
