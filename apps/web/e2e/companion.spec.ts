@@ -42,7 +42,7 @@ test('the support bar sits between the header and the messages, never over them;
 
   // No games anywhere on the Companion.
   const main = page.locator('main');
-  await expect(main.getByText(/BreathSync|Play a game|Grounding|Lantern/i)).toHaveCount(0);
+  await expect(main.getByText(/\bgames?\b|play a/i)).toHaveCount(0);
   await expect(main.locator('a[href*="/app/games"]')).toHaveCount(0);
 
   // Keyboard order: header → Helpline → Safe Box → messages → composer.

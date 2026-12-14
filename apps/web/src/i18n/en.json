@@ -190,7 +190,7 @@
     },
     "nextSteps": {
       "low": "Keep doing what is working — maybe note one good thing in your journal.",
-      "moderate": "A short walk, a glass of water or a few minutes of BreathSync can help keep things steady.",
+      "moderate": "A short walk, a glass of water or a few quiet minutes with a calming game can help keep things steady.",
       "high": "Be gentle with yourself today. A short breathing exercise or your Safe Box might help, and support is always here."
     },
     "chartLabel": "Your last 30 days — lower is calmer"
@@ -347,17 +347,9 @@
     "notSaved": "Your session could not be saved, but that is okay.",
     "loading": "Opening the game…",
     "desc": {
-      "breathsync": "Breathe with a growing circle and soft sounds.",
-      "thought_cloud_sorter": "Let harsh thoughts float away; keep the kind ones.",
-      "echoes_of_joy": "Match joyful cards, then notice what felt good.",
-      "lantern_drift": "Write a worry and watch it float into the night.",
-      "tiny_steps_garden": "Pick three small steps and grow a flower for each.",
-      "perspective_lens": "See a worry next to something you already got through.",
-      "grounding_54321": "Notice 5-4-3-2-1 things around you by a calm river.",
-      "gratitude_constellation": "Join stars for what you are grateful for.",
-      "echo_dialogue": "Hear the kinder voice in everyday moments.",
-      "soundscape_weaver": "Weave rain, birds and waves into your own calm mix."
-    }
+      "echoes_of_joy": "Match joyful cards, then notice what felt good."
+    },
+    "retired": "This game has been retired. Try one of our new ones!"
   },
   "signup": {
     "fullName": "Full name",

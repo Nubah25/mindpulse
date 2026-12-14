@@ -8,11 +8,10 @@ import { ErrorText, Spinner } from '../../components/ui';
 type Game = Schemas['Game'];
 const CHANNEL = 'mindpulse-game';
 const ICON: Record<string, string> = {
-  breathsync: '🫧', thought_cloud_sorter: '☁️', echoes_of_joy: '🃏', lantern_drift: '🏮', tiny_steps_garden: '🌷',
-  perspective_lens: '🔍', grounding_54321: '🏞️', gratitude_constellation: '✨', echo_dialogue: '💬', soundscape_weaver: '🎶',
+  echoes_of_joy: '🃏',
 };
 
-/** Catalogue of the ten games; one opens full screen in the Flutter embed (/games/). */
+/** The Games hub; a game opens full screen in the Flutter embed (/games/). */
 export function Games() {
   const { t, i18n } = useTranslation();
   const [params, setParams] = useSearchParams();
@@ -20,6 +19,13 @@ export function Games() {
   const games = useQuery({ queryKey: ['games'], queryFn: () => call(api.GET('/games')) });
   const bn = i18n.language === 'bn';
   const playing = games.data?.find((g) => g.id === params.get('play')) ?? null;
+  // An old link to a game that has been retired: back to the hub with a gentle note (never an error).
+  const retired = !!games.data && !!params.get('play') && !playing;
+  useEffect(() => {
+    if (!retired) return;
+    setParams({}, { replace: true });
+    setNotice(t('games.retired'));
+  }, [retired, setParams, t]);
 
   if (games.isPending) return <Spinner />;
   if (games.error) return <ErrorText error={games.error} />;

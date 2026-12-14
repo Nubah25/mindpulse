@@ -10,18 +10,31 @@ import '../../core/session.dart';
 final gameCatalogueProvider = FutureProvider.autoDispose<List<Game>>((ref) async => (await ref.read(apiProvider).games.listGames()) ?? []);
 
 const _icons = <String, IconData>{
-  'breathsync': Icons.bubble_chart_rounded, 'thought_cloud_sorter': Icons.cloud_rounded, 'echoes_of_joy': Icons.style_rounded,
-  'lantern_drift': Icons.light_rounded, 'tiny_steps_garden': Icons.local_florist_rounded, 'perspective_lens': Icons.search_rounded,
-  'grounding_54321': Icons.landscape_rounded, 'gratitude_constellation': Icons.auto_awesome_rounded, 'echo_dialogue': Icons.forum_rounded,
-  'soundscape_weaver': Icons.graphic_eq_rounded,
+  'echoes_of_joy': Icons.style_rounded,
 };
 
-/// The ten calming games.
-class GamesScreen extends ConsumerWidget {
-  const GamesScreen({super.key});
+/// The Games hub. [retired]: arrived from a link to a game that has been retired — say so gently, once.
+class GamesScreen extends ConsumerStatefulWidget {
+  const GamesScreen({super.key, this.retired = false});
+  final bool retired;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<GamesScreen> createState() => _GamesScreenState();
+}
+
+class _GamesScreenState extends ConsumerState<GamesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.retired) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ref.read(tProvider)('games.retired'))));
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final lang = ref.watch(localeProvider);
     final games = ref.watch(gameCatalogueProvider);
@@ -115,7 +128,14 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
         data: (list) {
           final g = list.where((x) => x.id == widget.gameId).firstOrNull;
           final game = g == null ? null : buildGame(g.id, config: Map<String, dynamic>.from(g.config), lang: lang, onDone: _done);
-          return game ?? Center(child: Text(ref.read(tProvider)('common.error')));
+          if (game == null) {
+            // An old link or deep link to a game that has been retired: back to the hub with a gentle note.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) GoRouter.of(context).go('/games?retired=1');
+            });
+            return const SizedBox.shrink();
+          }
+          return game;
         },
       ),
     );

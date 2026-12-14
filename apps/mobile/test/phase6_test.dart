@@ -45,7 +45,7 @@ Map<String, dynamic> _report(String period) => {
       'earlier': {'daily': 40, 'weekly': 6, 'from': '2026-09-01', 'to': '2026-12-12', 'mood': 'good', 'sleepHours': 7.5},
       'dayLabels': {'goodStretch': 4, 'steady': 2, 'tougher': 1},
       'journal': {'entries': 3, 'calm': 2, 'okay': 1, 'low': 0},
-      'games': {'sessions': 6, 'completed': 5, 'favourite': 'BreathSync'},
+      'games': {'sessions': 6, 'completed': 5, 'favourite': 'Echoes of Joy'},
       'medicine': null,
       'monthlyCheck': {'lastVerdict': 'improving', 'lastAt': '2026-11-20T00:00:00.000Z', 'nextDueAt': '2026-12-20T00:00:00.000Z'},
     };
@@ -127,7 +127,7 @@ void main() {
       expect(find.text('46 answers, 1/9 – 12/12'), findsOneWidget); // the old check-ins stay as history
       expect(find.text('Usual mood: good'), findsOneWidget);
       expect(find.text('Last result: improving'), findsOneWidget);
-      expect(find.text('Most often: BreathSync'), findsOneWidget);
+      expect(find.text('Most often: Echoes of Joy'), findsOneWidget);
       expect(find.text('No reminders set'), findsOneWidget);
       expect(find.textContaining(RegExp(r'risk|depress|check-?in|daily|\b\d+ ?/ ?(27|21|100|15)\b', caseSensitive: false)), findsNothing);
 
