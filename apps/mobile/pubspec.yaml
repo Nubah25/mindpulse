@@ -47,3 +47,10 @@ flutter:
   assets:
     - assets/i18n/
     - assets/music/
+  # Bangla script (conjuncts render correctly on every phone). SIL Open Font License: assets/fonts/OFL.txt
+  fonts:
+    - family: HindSiliguri
+      fonts:
+        - asset: assets/fonts/HindSiliguri-Regular.ttf
+        - asset: assets/fonts/HindSiliguri-SemiBold.ttf
+          weight: 600

@@ -26,27 +26,42 @@ class HomeShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    ref.watch(realtimeProvider); // keeps this user's socket open while the app shell is showing
-    ref.watch(doseReminderSyncProvider); // phone-side dose reminders follow the person's medicines
-    ref.watch(weeklyReminderSyncProvider); // and the weekly Weekly Progress reminder
-    final index = _tabs.indexWhere((tab) => location.startsWith(tab.$1)).clamp(0, _tabs.length - 1);
+    ref.watch(
+        realtimeProvider); // keeps this user's socket open while the app shell is showing
+    ref.watch(
+        doseReminderSyncProvider); // phone-side dose reminders follow the person's medicines
+    ref.watch(
+        weeklyReminderSyncProvider); // and the weekly Weekly Progress reminder
+    final index = _tabs
+        .indexWhere((tab) => location.startsWith(tab.$1))
+        .clamp(0, _tabs.length - 1);
     return Scaffold(
       body: SafeArea(child: child),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'support',
-        backgroundColor: Theme.of(context).colorScheme.errorContainer,
-        foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
-        onPressed: () => context.push('/support'),
-        icon: const Icon(Icons.favorite_border),
-        label: Text(t('nav.support')),
-      ),
+      // On the Companion the top bar's "Talk to a Helpline" takes this place, so nothing floats over the chat.
+      floatingActionButton: location.startsWith('/chat')
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: 'support',
+              backgroundColor: Theme.of(context).colorScheme.errorContainer,
+              foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
+              onPressed: () => context.push('/support'),
+              icon: const Icon(Icons.favorite_border),
+              label: Text(t('nav.support')),
+            ),
       // The mini-player sits above the tabs, so music keeps playing (and stays in reach) on every screen.
       bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
         const MiniPlayer(),
-        NavigationBar(
-          selectedIndex: index,
-          onDestinationSelected: (i) => context.go(_tabs[i].$1),
-          destinations: [for (final tab in _tabs) NavigationDestination(icon: Icon(tab.$3), label: t(tab.$2))],
+        // Tab labels keep their size with large system text, so they never break mid-word (screen readers read them in full).
+        MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.0,
+          child: NavigationBar(
+            selectedIndex: index,
+            onDestinationSelected: (i) => context.go(_tabs[i].$1),
+            destinations: [
+              for (final tab in _tabs)
+                NavigationDestination(icon: Icon(tab.$3), label: t(tab.$2))
+            ],
+          ),
         ),
       ]),
     );
@@ -64,13 +79,23 @@ class StaffNotice extends ConsumerWidget {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(t('admin.title'), style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            const Text('Admin and reviewer accounts use the MindPulse web portal.', textAlign: TextAlign.center),
-            const SizedBox(height: 24),
-            FilledButton(onPressed: () => ref.read(sessionProvider.notifier).signOut(), child: Text(t('common.signOut'))),
-          ]),
+          child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(t('admin.title'),
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                const Text(
+                    'Admin and reviewer accounts use the MindPulse web portal.',
+                    textAlign: TextAlign.center),
+                const SizedBox(height: 24),
+                FilledButton(
+                    onPressed: () =>
+                        ref.read(sessionProvider.notifier).signOut(),
+                    child: Text(t('common.signOut'))),
+              ]),
         ),
       ),
     );

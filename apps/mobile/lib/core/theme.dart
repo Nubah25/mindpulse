@@ -13,6 +13,16 @@ class MpColors {
   /// Rose for text/icons drawn straight on the page or a card: the deep rose fails contrast on dark
   /// surfaces, so dark mode uses a lighter one (≥ 4.5:1 on both).
   static Color roseText(BuildContext context) => Theme.of(context).brightness == Brightness.dark ? const Color(0xFFF2A49B) : rose;
+
+  // Companion support bar: calm tints, never alarming (same as the web). Text on tint ≥ 4.5:1.
+  static const helplineTint = Color(0xFFE3F1F4);
+  static const helplineInk = Color(0xFF1F5D6B);
+  static const helplineTintDark = Color(0xFF173840);
+  static const helplineInkDark = Color(0xFFBFE6EE);
+  static const safeboxTint = Color(0xFFEFEAFA);
+  static const safeboxInk = Color(0xFF4B3A7A);
+  static const safeboxTintDark = Color(0xFF2B2540);
+  static const safeboxInkDark = Color(0xFFD9CFF5);
 }
 
 ThemeData buildTheme(Brightness brightness) {
@@ -25,6 +35,8 @@ ThemeData buildTheme(Brightness brightness) {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
+    // Bangla text falls back to the bundled Hind Siliguri, so conjuncts render the same on every phone.
+    fontFamilyFallback: const ['HindSiliguri'],
     scaffoldBackgroundColor: scheme.surface,
     visualDensity: VisualDensity.standard,
     // Large touch targets everywhere (≥ 48dp, primary actions 56dp).
