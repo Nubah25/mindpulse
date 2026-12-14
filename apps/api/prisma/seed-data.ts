@@ -210,9 +210,7 @@ export const CRISIS_KEYWORDS = [
   ...CRISIS_KEYWORDS_V2,
 ];
 
-// Placeholders: an admin must enter and verify the real numbers before launch.
+// Only the national emergency number. Admins add verified helplines in the admin console — never placeholder numbers.
 export const HELPLINES = [
   { country: 'BD', name: 'National Emergency Service', phone: '999', hours: '24/7', verified: false },
-  { country: 'BD', name: 'Emotional support helpline (PLACEHOLDER — verify)', phone: '+880-0000-000000', hours: 'Verify hours', verified: false },
-  { country: 'BD', name: 'University counselling centre (PLACEHOLDER — verify)', phone: '+880-0000-000001', hours: 'Sun–Thu 9:00–17:00', verified: false },
 ];
