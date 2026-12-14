@@ -90,11 +90,12 @@ test('admin: add a crisis keyword in the console and it is caught in chat', asyn
 test('admin: game content editor rejects edits that would break a game', async ({ page }) => {
   await login(page, 'admin@mindpulse.dev');
   await page.goto('/admin/games');
-  await page.getByRole('button', { name: 'Thought Cloud Sorter' }).click();
-  await page.getByLabel('Thought Cloud Sorter config').fill('{ "negative": ["only this"] }');
+  await expect(page.getByRole('navigation', { name: 'Games' }).getByRole('button')).toHaveText(['Echoes of Joy', 'MindWord', 'Candy Bloom', 'Fresh Slash', 'MoodCanvas']);
+  await page.getByRole('button', { name: 'Echoes of Joy' }).click();
+  await page.getByLabel('Echoes of Joy config').fill('{ "reflectionPrompt": "only this" }');
   await page.getByRole('button', { name: 'Save content' }).click();
-  await expect(page.getByRole('alert')).toContainText('balanced');
-  await page.getByLabel('Thought Cloud Sorter config').fill('not json');
+  await expect(page.getByRole('alert')).toContainText('cards');
+  await page.getByLabel('Echoes of Joy config').fill('not json');
   await page.getByRole('button', { name: 'Save content' }).click();
   await expect(page.getByRole('alert')).toContainText('not valid JSON');
   await snap(page, 'p3-05-admin-games');

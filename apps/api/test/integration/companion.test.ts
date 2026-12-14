@@ -215,7 +215,7 @@ describe('no games from the Companion', () => {
     const res = await send('I am so bored, nothing to do');
     expect(res.status).toBe(201);
     const { system } = fake.replyCalls.at(-1)!;
-    expect(system).not.toMatch(/BreathSync|Grounding 5-4-3-2-1|Lantern Drift|calming game/i);
+    expect(system).not.toMatch(/calming game|play a game/i);
     expect(system).toMatch(/Don't suggest the app's games/);
     expect(JSON.stringify(res.body)).not.toMatch(/game/i);
     expect(res.body).toHaveProperty('safeboxSuggestion');

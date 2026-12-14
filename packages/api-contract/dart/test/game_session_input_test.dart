@@ -41,7 +41,7 @@ void main() {
       // TODO
     });
 
-    // Only kept for lantern_drift, perspective_lens, echoes_of_joy, gratitude_constellation; runs through the crisis check.
+    // Only kept for games that collect free text (Echoes of Joy's reflection); runs through the crisis check.
     // String freeText
     test('to test the property `freeText`', () async {
       // TODO

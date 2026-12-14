@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api, call } from '../../api/client';
 import { Button, Card, ErrorText } from '../../components/ui';
 
-/** Edits each game's content (thought clouds, cue cards, quests, stories…) as JSON. */
+/** Edits each Games-section game's content (Echoes of Joy cards; the new games' words, levels and designs) as JSON. */
 export function GamesAdmin() {
   const { t } = useTranslation();
   const qc = useQueryClient();

@@ -131,6 +131,6 @@ export function nextStepFor(band: RiskBand) {
   return band === 'high'
     ? 'Be gentle with yourself today. A short breathing exercise or your Safe Box might help, and support is always here.'
     : band === 'moderate'
-      ? 'A short walk, a glass of water or a few minutes of BreathSync can help keep things steady.'
+      ? 'A short walk, a glass of water or a few quiet minutes with a calming game can help keep things steady.'
       : 'Keep doing what is working — maybe note one good thing in your journal.';
 }
