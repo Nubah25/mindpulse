@@ -44,3 +44,13 @@ def test_a_hard_fortnight_scores_higher_than_a_good_one():
     p_good = client.post("/ai/risk", json={"today": good, "history": [good] * 14}).json()["p"]
     p_hard = client.post("/ai/risk", json={"today": hard, "history": [hard] * 14}).json()["p"]
     assert p_hard > 0.8 > 0.5 > p_good
+
+
+def test_games_day_value_matches_the_api():
+    """Same vectors as the API's vitest suite (apps/api/test/unit/risk.test.ts)."""
+    import json
+    from app.features import games_day_value
+
+    vectors = json.loads((Path(__file__).resolve().parents[3] / "apps/api/test/fixtures/games-day-vectors.json").read_text(encoding="utf-8"))
+    for v in vectors:
+        assert games_day_value(v["echoes"], v["playsToday"], v["previous"]) == v["expected"], v["case"]

@@ -1,0 +1,13 @@
+[
+  { "case": "no games and no habit: no signal", "echoes": [], "playsToday": 0, "previous": [0,0,0,0,0,0,0,0,0,0,0,0,0,0], "expected": null },
+  { "case": "Echoes finished, no habit yet", "echoes": [true], "playsToday": 1, "previous": [0,0,0,1,0,0,0,0,0,0,0,0,0,0], "expected": 0 },
+  { "case": "Echoes left unfinished, no habit yet", "echoes": [false], "playsToday": 1, "previous": [0,0,0,0,0,0,0,0,0,0,0,0,0,0], "expected": 1 },
+  { "case": "habit of daily play, played as usual", "echoes": [], "playsToday": 1, "previous": [1,1,1,1,1,1,1,1,1,1,1,1,1,1], "expected": 0 },
+  { "case": "habit of daily play, nothing today (a sudden drop)", "echoes": [], "playsToday": 0, "previous": [1,1,1,1,1,1,1,1,1,1,1,1,1,1], "expected": 1 },
+  { "case": "habit of two a day, one today", "echoes": [], "playsToday": 1, "previous": [2,2,2,2,2,2,2,2,2,2,2,2,2,2], "expected": 0.5 },
+  { "case": "more play than usual is never strain", "echoes": [], "playsToday": 4, "previous": [1,0,1,0,1,0,1,0,1,0,0,0,0,0], "expected": 0 },
+  { "case": "habit on exactly 4 of 14 days counts", "echoes": [], "playsToday": 0, "previous": [1,1,1,1,0,0,0,0,0,0,0,0,0,0], "expected": 1 },
+  { "case": "play on only 3 of 14 days is not a habit yet", "echoes": [], "playsToday": 0, "previous": [1,1,1,0,0,0,0,0,0,0,0,0,0,0], "expected": null },
+  { "case": "Echoes unfinished plus a half drop", "echoes": [false], "playsToday": 1, "previous": [2,2,2,2,2,2,2,2,2,2,2,2,2,2], "expected": 0.75 },
+  { "case": "two Echoes (one finished) and play as usual", "echoes": [true, false], "playsToday": 2, "previous": [2,2,2,2,2,2,2,2,2,2,2,2,2,2], "expected": 0.333 }
+]

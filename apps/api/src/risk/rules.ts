@@ -6,6 +6,11 @@
  * journal tone, voice, games, chat (the share of messages the safety classifier marked concern/crisis)
  * and late-night activity — re-weighted to sum to 1.
  *
+ * Games revamp (December 2026): the old games and their per-game formulas are gone. The games component is
+ * now (see gamesDayValue) Echoes of Joy as before (not finishing = strain) plus how much the person's
+ * voluntary play dropped below their own 14-day habit. The new games' other metrics are logged only, for
+ * the AI team to study; retired games never count (so the revamp itself can't look like a drop).
+ *
  * Each component is a daily "strain" value where HIGHER = more strain. Today's
  * value is turned into a z-score against the person's own previous 14 days
  * (never compared with other people). Components are combined with fixed
@@ -92,48 +97,30 @@ export function voiceStrain(e: { pitchVariability: number | null; speechRate: nu
   return (e.pauseRatio ?? 0.25) - 0.25 - ((e.pitchVariability ?? 30) - 30) / 60 - ((e.speechRate ?? 3.5) - 3.5) / 4;
 }
 
-/** Per-session game strain in roughly 0..1 using whichever metrics the game logs. */
-export function gameStrain(gameId: string, completed: boolean, m: Record<string, unknown>) {
-  const n = (k: string) => (typeof m[k] === 'number' ? (m[k] as number) : undefined);
-  const parts: number[] = [completed ? 0 : 1];
-  switch (gameId) {
-    case 'thought_cloud_sorter': {
-      const bias = n('negativeBiasRatio');
-      if (bias !== undefined) parts.push(clamp((bias - 0.8) / 0.8, 0, 1));
-      break;
-    }
-    case 'echo_dialogue': {
-      const s = n('selfBlameShare');
-      if (s !== undefined) parts.push(s);
-      break;
-    }
-    case 'perspective_lens': {
-      const d = n('delta');
-      if (d !== undefined) parts.push(clamp((d + 35) / 35, 0, 1)); // smaller drop = less relief
-      break;
-    }
-    case 'grounding_54321': {
-      const sdMs = n('interTapStdMs');
-      if (sdMs !== undefined) parts.push(clamp((sdMs - 400) / 1200, 0, 1));
-      break;
-    }
-    case 'breathsync': {
-      const j = n('holdErrorStd');
-      if (j !== undefined) parts.push(clamp((j - 0.2) / 0.6, 0, 1));
-      break;
-    }
-    case 'gratitude_constellation': {
-      const lat = n('firstTagLatencyMs');
-      if (lat !== undefined) parts.push(clamp((lat - 2500) / 8000, 0, 1));
-      break;
-    }
-    case 'tiny_steps_garden': {
-      const q = n('questsDone');
-      if (q !== undefined) parts.push(clamp((3 - q) / 3, 0, 1));
-      break;
-    }
-  }
-  return parts.reduce((s, x) => s + x, 0) / parts.length;
+/** Echoes of Joy, as before the revamp: not finishing a session counts as strain. */
+export const echoesStrain = (completed: boolean): number => (completed ? 0 : 1);
+
+/**
+ * Voluntary play against the person's own habit: how far today's plays fall below their average over the
+ * previous 14 days (0 = as usual or more, 1 = none at all). Only once there is a habit — play on at least
+ * MIN_BASELINE_DAYS of those days — otherwise undefined (no signal, never a penalty).
+ */
+export function playDropStrain(playsToday: number, previousDays: number[]) {
+  if (previousDays.filter((n) => n > 0).length < MIN_BASELINE_DAYS) return undefined;
+  const usual = previousDays.reduce((s, n) => s + n, 0) / previousDays.length;
+  return usual > 0 ? clamp((usual - playsToday) / usual, 0, 1) : undefined;
+}
+
+/**
+ * A day's games value: each Echoes of Joy session (completion) plus the play-frequency drop. Computed only on
+ * days with some app activity, so a day nobody used the app is still "no data". Must match
+ * `games_day_value` in apps/ai/app/features.py.
+ */
+export function gamesDayValue(echoesCompleted: boolean[], playsToday: number, previousDays: number[]) {
+  const parts: number[] = echoesCompleted.map(echoesStrain);
+  const drop = playDropStrain(playsToday, previousDays);
+  if (drop !== undefined) parts.push(drop);
+  return parts.length ? round(parts.reduce((s, x) => s + x, 0) / parts.length) : undefined;
 }
 
 export function softLabelFor(band: RiskBand) {

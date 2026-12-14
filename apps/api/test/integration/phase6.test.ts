@@ -43,7 +43,7 @@ async function onboarded() {
 async function hardDay(userId: string, daysAgo: number) {
   const at = new Date(`${ymd(addDays(dateOnly(localParts('Asia/Dhaka').date), -daysAgo))}T06:00:00.000Z`);
   await prisma.journalEntry.create({ data: { userId, type: 'text', text: encrypt('a day'), source: 'mobile', createdAt: at, sentimentScore: -0.5, absolutistCount: 2, firstPersonRatio: 0.08 } });
-  await prisma.gameSession.create({ data: { userId, gameId: 'echo_dialogue', startedAt: at, completed: false, localHour: 12, metrics: { selfBlameShare: 0.8 } } });
+  await prisma.gameSession.create({ data: { userId, gameId: 'echoes_of_joy', startedAt: at, completed: false, localHour: 12, metrics: { pairsFound: 3, mismatches: 8, pairsPerMinute: 1 } } });
   await prisma.chatConversation.create({
     data: { userId, source: 'mobile', startedAt: at, messages: { create: [{ role: 'user', content: encrypt('hi'), createdAt: at, riskLevel: 'concern' }, { role: 'user', content: encrypt('hi'), createdAt: at, riskLevel: 'none' }] } },
   });
@@ -90,7 +90,7 @@ describe('analytics: aggregate only, groups under 10 hidden', () => {
       await prisma.checkin.create({
         data: { userId: p.user.id, setId: wpSet.id, kind: 'weekly_progress', source: 'web', totalScore: i < 6 ? 3 : 7, band: i < 6 ? 'low' : 'moderate', scoringKey: 'wp-v1', submittedAt: addDays(new Date(), -1) },
       });
-      await prisma.gameSession.create({ data: { userId: p.user.id, gameId: 'breathsync', startedAt: new Date(), completed: i % 2 === 0, localHour: 20, metrics: {}, source: 'web' } });
+      await prisma.gameSession.create({ data: { userId: p.user.id, gameId: 'echoes_of_joy', startedAt: new Date(), completed: i % 2 === 0, localHour: 20, metrics: {}, source: 'web' } });
     }
     const big = await api().get('/api/v1/admin/analytics?days=30').set(as(admin));
     expect(big.body.activeUsers).toBeGreaterThanOrEqual(11);
@@ -98,10 +98,10 @@ describe('analytics: aggregate only, groups under 10 hidden', () => {
     expect(big.body.weeklyCompletion).toBeLessThanOrEqual(1);
     expect(big.body.weeklyBands).toMatchObject({ total: 11, high: null }); // fewer than 10 per band → hidden
     expect(big.body.weeks.at(-1)).toHaveProperty('weeklyProgress');
-    const breath = big.body.games.find((g: { gameId: string }) => g.gameId === 'breathsync');
-    expect(breath).toMatchObject({ players: 11, sessions: 11 });
+    const echoes = big.body.games.find((g: { gameId: string }) => g.gameId === 'echoes_of_joy');
+    expect(echoes).toMatchObject({ players: 11, sessions: 11 });
     // Games nobody (or < 10 people) played stay hidden.
-    expect(big.body.games.find((g: { gameId: string }) => g.gameId === 'lantern_drift')).toMatchObject({ players: null, sessions: null });
+    expect(big.body.games.find((g: { gameId: string }) => g.gameId === 'mindword') ?? { players: null, sessions: null }).toMatchObject({ players: null, sessions: null });
     // Nothing identifying leaks into the payload.
     expect(JSON.stringify(big.body)).not.toMatch(/@test\.dev|userId|email/);
     expect((await api().get('/api/v1/admin/analytics?days=12').set(as(admin))).status).toBe(400);

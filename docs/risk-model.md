@@ -20,7 +20,7 @@ trend line can be drawn and so the model can be audited.
    | Component | Weight | Daily value |
    | --- | --- | --- |
    | Journal | 30% | −sentiment + 0.25 × absolutist words + 2 × (first-person ratio − 0.08) |
-   | Games | 25% | per session: not completed, negative bias, self-blame share, small Perspective Lens relief, erratic tapping, slow first gratitude pick, few quests done |
+   | Games | 25% | Echoes of Joy sessions not finished, plus how far voluntary play dropped below the person's own 14-day habit (only once they played on 4+ of those days; retired games never count; only on days with some app activity) |
    | Voice | 15% | pause ratio, flat pitch and slow speech, centred on typical values |
    | Chat | 15% | share of that day's messages the safety classifier marked *concern* or *crisis* (the verdict only — never the text) |
    | Late night | 15% | journal entries, games and chat messages between 1 and 4 AM (max 3); 0 on any day with activity |
@@ -76,12 +76,20 @@ transparent and tiny.
 
 | Held-out people | AUC | Brier | "High" precision | "High" recall |
 | --- | --- | --- | --- | --- |
-| **v3** logistic regression (exported, no daily data) | 0.82 | 0.15 | 91% | 54% |
-| v3 gradient boosting | 0.82 | 0.15 | 92% | 57% |
-| v3 rules (rules v2, same days) | 0.56 | | | |
+| **v3.1** logistic regression (exported, games revamp) | 0.79 | 0.16 | 92% | 52% |
+| v3.1 gradient boosting | 0.79 | 0.16 | 91% | 56% |
+| v3.1 rules (rules v2, same days) | 0.53 | | | |
+| *v3 logistic regression (old per-game metrics), for comparison* | *0.82* | *0.15* | *91%* | *54%* |
 | *v2 logistic regression (with daily check-ins), for comparison* | *0.82* | *0.16* | *92%* | *57%* |
 
-The strongest v3 signals are the 7-day journal tone, game strain (level and change) and chat marked concern.
+The strongest signals are the 7-day journal tone and chat marked concern; games now contribute less (only
+Echoes of Joy and the play-frequency drop feed the model — the new games' other metrics are logged for the
+AI team to study and validate first), which is why v3.1 scores a little below v3.
+
+**Games revamp (v3.1, December 2026).** Nine games were retired and four new ones added. Their per-game
+formulas are gone; the games input is Echoes of Joy (as before) plus the play-frequency drop. Retraining
+used the same pipeline: `python -m app.train` in `apps/ai`; `games_day_value` in `features.py` and
+`gamesDayValue` in `apps/api/src/risk/rules.ts` share test vectors (`apps/api/test/fixtures/games-day-vectors.json`).
 
 **Caveat.** In the synthetic cohort every signal is drawn from the same underlying wellbeing level, so it
 shows the model *works* without check-ins — not how well it will predict for real people. That is measured

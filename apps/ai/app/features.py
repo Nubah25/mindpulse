@@ -8,7 +8,8 @@ The daily check-in was removed (Weekly Progress replaced it), so a day is descri
 five "strain" components that remain (higher = more strain), the same as rules-v2:
   journal    - journal tone (sentiment, absolutist words, first-person focus)
   voice      - voice-note features (flat pitch, slow speech, long pauses)
-  games      - game metrics (not finishing, negative bias, slow or uneven play)
+  games      - Echoes of Joy (not finishing) plus how far voluntary play dropped below the person's own
+               14-day habit (games revamp, December 2026; see games_day_value)
   chat       - share of that day's chat messages the safety classifier marked concern/crisis
   late_night - activity between 01:00 and 04:00 (journal, games, chat), 0–3
 For each component the model sees
@@ -68,6 +69,24 @@ def component_z(c: str, today: float, history: Sequence[float]) -> float:
 def level(c: str, value: float) -> float:
     neutral, scale = REFERENCE[c]
     return _clamp((value - neutral) / scale, -Z_CAP, Z_CAP)
+
+
+def games_day_value(echoes_completed: Sequence[bool], plays_today: int, previous_days: Sequence[int]) -> Optional[float]:
+    """A day's games value. MUST match gamesDayValue in apps/api/src/risk/rules.ts (shared test vectors:
+    apps/api/test/fixtures/games-day-vectors.json).
+
+    Echoes of Joy as before (an unfinished session = 1), plus the drop below the person's own play habit:
+    (usual - today) / usual over the previous 14 days, clamped to 0..1, only once they played on at least
+    MIN_BASELINE_DAYS of those days. None when there is nothing to go on.
+    """
+    parts = [0.0 if c else 1.0 for c in echoes_completed]
+    if sum(1 for n in previous_days if n > 0) >= MIN_BASELINE_DAYS:
+        usual = sum(previous_days) / len(previous_days)
+        if usual > 0:
+            parts.append(_clamp((usual - plays_today) / usual, 0.0, 1.0))
+    if not parts:
+        return None
+    return round(sum(parts) / len(parts) * 1000) / 1000
 
 
 def featurize(today: Day, history: Sequence[Day]) -> Optional[list[float]]:
