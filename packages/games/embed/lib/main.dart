@@ -7,6 +7,7 @@
 ///   embed  → parent: {event: 'session', result: {completed, metrics, freeText?, mode?, feelingAfter?}}  (each session)
 ///   embed  → parent: {event: 'settings', settings: {...}}   ·   {event: 'progress', state: {...}}
 ///   embed  → parent: {event: 'exit'}                         (back to the Games hub)
+///   embed  → parent: {event: 'support', where: 'chat' | 'safe_box' | 'support'}   (leave the game for help)
 /// The admin's Candy Bloom level editor also loads /games/index.html?tool=check (no game on screen):
 ///   parent → embed:  {type: 'mindpulse-game', event: 'check', requestId, level}
 ///   embed  → parent: {event: 'checked', requestId, large: {plays, finished, finishRate, ok, medianMoves}, small: {...}}
@@ -107,6 +108,10 @@ class _EmbedAppState extends State<EmbedApp> {
     },
     onSettingsChanged: (s) => _post({'event': 'settings', 'settings': s.toJson()}),
     onProgress: (state) => _post({'event': 'progress', 'game': id, 'state': state}),
+    onSupport: (where) {
+      left = true;
+      _post({'event': 'support', 'game': id, 'where': where});
+    },
   );
 
   @override

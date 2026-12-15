@@ -184,11 +184,17 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
     shell.setPartial(_partial, stats: _softStats);
     final f = shell.savedProgress?['fives'];
     if (f is Map && f['day'] == _today) _fivesToday = (f['n'] as num?)?.toInt() ?? 0;
+    shell.paused.addListener(_onPause);
     _ticker.start();
+    _onPause();
   }
+
+  /// No frames at all while paused (the pause sheet, how to play, the app in the background): saves battery.
+  void _onPause() => _ticker.muted = shell.paused.value;
 
   @override
   void dispose() {
+    shell.paused.removeListener(_onPause);
     _ticker.dispose();
     _frame.dispose();
     _hud.dispose();
