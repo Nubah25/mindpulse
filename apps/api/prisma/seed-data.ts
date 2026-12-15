@@ -138,7 +138,7 @@ export const GAMES = [
     modes: ['classic'], colorTokens: { from: '#F9BE9E', to: '#EC8EA8', ink: '#3A2A2E' },
     config: { cards: ['sunrise', 'tea', 'rain', 'friend', 'music', 'garden', 'book', 'sea'], reflectionPrompt: 'Which card felt good today?' },
   },
-  { id: 'mindword', title: 'MindWord', titleBn: 'মাইন্ডওয়ার্ড', isActive: false, sortOrder: 2, goodFor: 'focus', thumbnailKey: 'mindword', modes: ['clue', 'daily', 'relax'], colorTokens: { from: '#AEDABF', to: '#5DAA98', ink: '#1F3C3A' }, config: {} },
+  { id: 'mindword', title: 'MindWord', titleBn: 'মাইন্ডওয়ার্ড', isActive: true, sortOrder: 2, goodFor: 'focus', thumbnailKey: 'mindword', modes: ['clue', 'daily', 'relax'], colorTokens: { from: '#AEDABF', to: '#5DAA98', ink: '#1F3C3A' }, config: { words: [], hide: [] } },
   { id: 'candy_bloom', title: 'Candy Bloom', titleBn: 'ক্যান্ডি ব্লুম', isActive: false, sortOrder: 3, goodFor: 'concentration', thumbnailKey: 'candy_bloom', modes: ['levels', 'zen'], colorTokens: { from: '#F7A9C4', to: '#B7A2EA', ink: '#3B2747' }, config: {} },
   { id: 'fresh_slash', title: 'Fresh Slash', titleBn: 'ফ্রেশ স্ল্যাশ', isActive: false, sortOrder: 4, goodFor: 'release', thumbnailKey: 'fresh_slash', modes: ['release', 'zen', 'frenzy'], colorTokens: { from: '#FF9F80', to: '#FFD26C', ink: '#4A2A12' }, config: {} },
   { id: 'mood_canvas', title: 'MoodCanvas', titleBn: 'মুড ক্যানভাস', isActive: false, sortOrder: 5, goodFor: 'calm', thumbnailKey: 'mood_canvas', modes: ['free', 'coloring'], colorTokens: { from: '#9CD2F2', to: '#C0A6EE', ink: '#1E2F4A' }, config: {} },

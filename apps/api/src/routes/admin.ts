@@ -4,6 +4,7 @@
  */
 import { Router } from 'express';
 import { SECTION_GAMES, assertCalmText, isSectionGame } from '../lib/games';
+import { checkMindwordConfig } from '../lib/mindword';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
@@ -149,17 +150,20 @@ adminRouter.put(
     const game = await prisma.game.findUnique({ where: { id: req.params.id } });
     if (!game) throw new HttpError(404, 'Game not found', 'not_found');
     if (!isSectionGame(game.id)) throw new HttpError(410, 'This game has been retired', 'game_retired');
-    const { config } = z.object({ config: z.record(z.string(), z.unknown()) }).parse(req.body);
+    let { config } = z.object({ config: z.record(z.string(), z.unknown()) }).parse(req.body);
     const typeOf = (v: unknown) => (Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v);
     const current = game.config as Record<string, unknown>;
     for (const [k, v] of Object.entries(current)) {
       if (!(k in config)) throw new HttpError(400, `Missing "${k}" — the games need it`, 'invalid_config');
       if (typeOf(config[k]) !== typeOf(v)) throw new HttpError(400, `"${k}" must be ${typeOf(v) === 'array' ? 'a list' : `a ${typeOf(v)}`}`, 'invalid_config');
-      if (Array.isArray(v) && v.length > 0 && (config[k] as unknown[]).length === 0) {
+      // MindWord's lists are optional extras on top of its built-in words, so they may be emptied again.
+      if (game.id !== 'mindword' && Array.isArray(v) && v.length > 0 && (config[k] as unknown[]).length === 0) {
         throw new HttpError(400, `"${k}" cannot be empty`, 'invalid_config');
       }
     }
     if (JSON.stringify(config).length > 50_000) throw new HttpError(400, 'Config is too large', 'invalid_config');
+    // MindWord's words have their own shape and calm-theme rules.
+    if (game.id === 'mindword') config = await checkMindwordConfig(config);
     await assertCalmText(config);
     const updated = await prisma.game.update({ where: { id: game.id }, data: { config: config as Prisma.InputJsonValue } });
     await audit(req, 'update', 'game_config', game.id, { before: current, after: config });

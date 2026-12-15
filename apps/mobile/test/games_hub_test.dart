@@ -47,7 +47,8 @@ void main() {
   final routes = [
     // Inside a Scaffold, as in the app's tab shell (the note is a SnackBar).
     GoRoute(path: '/games', builder: (_, s) => Scaffold(body: GamesScreen(key: ValueKey(s.uri.query), retired: s.uri.queryParameters['retired'] == '1'))),
-    GoRoute(path: '/games/:id', builder: (_, s) => PlayGameScreen(gameId: s.pathParameters['id']!)),
+    // As in lib/core/router.dart: the intro sheet's mode comes as ?mode=.
+    GoRoute(path: '/games/:id', builder: (_, s) => PlayGameScreen(gameId: s.pathParameters['id']!, mode: s.uri.queryParameters['mode'])),
   ];
 
   /// The catalogue with a second game, to check the mood suggestions pick among what's available.
@@ -57,8 +58,8 @@ void main() {
     f.routes['GET /games'] = (_) => [
           echoes,
           {
-            'id': 'mindword', 'title': 'MindWord', 'config': <String, dynamic>{}, 'updatedAt': '2026-12-14T00:00:00.000Z', 'sortOrder': 2,
-            'colorTokens': {'from': '#CFE8FF', 'to': '#B7B5FF', 'ink': '#24305E'}, 'modes': ['clue', 'daily', 'relax'], 'goodFor': 'focus',
+            'id': 'mindword', 'title': 'MindWord', 'titleBn': 'মাইন্ডওয়ার্ড', 'config': <String, dynamic>{'words': [], 'hide': []}, 'updatedAt': '2026-12-14T00:00:00.000Z', 'sortOrder': 2,
+            'colorTokens': {'from': '#AEDABF', 'to': '#5DAA98', 'ink': '#1F3C3A'}, 'thumbnailKey': 'mindword', 'modes': ['clue', 'daily', 'relax'], 'goodFor': 'focus',
           },
         ];
     return f;
@@ -154,6 +155,32 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is GameLogo && w.size == 28), findsOneWidget); // small logo in the game's top bar
     // First launch on this phone: the how-to-play card comes first, once.
     expect(find.text("Let's play"), findsOneWidget);
+  });
+
+  testWidgets('MindWord: its intro offers Clue Mode, Daily Word and Relax Mode; a word left part-way can be continued', (tester) async {
+    GameSound.enabled = false;
+    final api = twoGames();
+    api.routes['GET /games/progress'] = (_) => [
+          {'gameId': 'mindword', 'state': {'resume': {'label': 'Peaceful word', 'labelBn': 'শান্তিময় শব্দ'}}, 'updatedAt': '2026-12-14T00:00:00.000Z'},
+        ];
+    await h.pumpScreen(tester, api, const SizedBox(), size: const Size(420, 1200), routes: routes);
+    GoRouter.of(tester.element(find.byType(SizedBox).first)).go('/games');
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Continue: MindWord, Peaceful word'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is GameLogo && w.id == 'mindword' && w.size == 64), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(RegExp('^MindWord')).last);
+    await tester.pumpAndSettle();
+    expect(find.text(h.i18n.lookup('en', 'games.intro.mindword.how')), findsOneWidget);
+    for (final m in ['Clue Mode', 'Daily Word', 'Relax Mode']) {
+      expect(find.text(m), findsOneWidget, reason: m);
+    }
+    await tester.tap(find.text('Daily Word'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Let's play"));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+    expect(find.text('Daily Word'), findsOneWidget); // the game, in the mode picked
+    expect(find.bySemanticsLabel(RegExp(r'^Guess 1, ')), findsOneWidget);
   });
 
   testWidgets('an old link to a retired game lands on the hub with a gentle note, never an error', (tester) async {

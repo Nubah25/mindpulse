@@ -25,8 +25,11 @@ function onePole(cut) {
 const TARGET_RMS = 10 ** (-20 / 20); // ≈ −20 dB
 const MAX_PEAK = 10 ** (-6.5 / 20); // below −6 dBFS
 
-/** Render a one-shot of `seconds`, gently faded in and out, then levelled to the loudness and peak limits. */
-function oneShot(seconds, fn) {
+/**
+ * Render a one-shot of `seconds`, gently faded in and out, then levelled to the loudness and peak limits.
+ * `quieter` (dB) sits a sound below the usual level (MindWord's wrong-letter tap is meant to be barely there).
+ */
+function oneShot(seconds, fn, quieter = 0) {
   const n = Math.round(RATE * seconds);
   const s = new Float32Array(n);
   for (let i = 0; i < n; i++) s[i] = fn(i / RATE);
@@ -41,7 +44,7 @@ function oneShot(seconds, fn) {
     sq += v * v;
   }
   const rms = Math.sqrt(sq / n);
-  const g = Math.min(TARGET_RMS / rms, MAX_PEAK / peak);
+  const g = Math.min(TARGET_RMS / rms, MAX_PEAK / peak) * 10 ** (-quieter / 20);
   return s.map((v) => v * g);
 }
 
@@ -70,3 +73,19 @@ wav('fx_match', oneShot(0.55, (t) => bell(783.99, t, 7)));
 wav('fx_pop', oneShot(0.12, (t) => Math.sin(2 * Math.PI * (300 + 900 * t) * t) * Math.exp(-t * 30)));
 // Board finished: a gentle two-note chime (E5 → A5).
 wav('fx_finish', oneShot(0.8, (t) => bell(659.25, t, 5) + bell(880, t - 0.16, 5)));
+
+// MindWord
+// A soft key tap: a tiny, muted wooden click.
+{
+  const lp = onePole(1800);
+  wav('fx_tap', oneShot(0.06, (t) => (lp(white()) * 0.6 + Math.sin(2 * Math.PI * 520 * t) * 0.4) * Math.exp(-t * 90)));
+}
+// A wrong letter: the same kind of tap, lower and 10 dB quieter. Never a buzzer.
+{
+  const lp = onePole(900);
+  wav('fx_soft', oneShot(0.06, (t) => (lp(white()) * 0.5 + Math.sin(2 * Math.PI * 330 * t) * 0.5) * Math.exp(-t * 80), 10));
+}
+// A word solved: three rising notes from the pentatonic scale (C5, E5, G5), close together.
+wav('fx_solve', oneShot(0.8, (t) => bell(523.25, t, 6) + bell(659.25, t - 0.09, 6) + bell(783.99, t - 0.18, 5)));
+// A hint: a light sparkle, a few quick high notes that fade.
+wav('fx_sparkle', oneShot(0.5, (t) => [0, 0.05, 0.1, 0.15].reduce((a, d, i) => a + bell([1567.98, 1760, 2093, 2349.3][i], t - d, 14) * 0.6, 0)));

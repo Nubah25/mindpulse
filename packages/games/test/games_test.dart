@@ -61,7 +61,7 @@ void main() {
   });
 
   test('only the Games section\'s games are buildable; retired ids return null', () {
-    expect(gameIds, ['echoes_of_joy']);
+    expect(gameIds, ['echoes_of_joy', 'mindword']);
     expect(buildGame('a_retired_game', config: const {}, lang: 'en', onDone: (_) {}), isNull);
   });
 

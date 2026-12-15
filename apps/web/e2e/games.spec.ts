@@ -158,3 +158,74 @@ test('offline: a session waits in the browser and goes up when Games opens again
   expect((await saved).status()).toBe(201);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mp.games.pending') ?? '[]').length)).toBe(0);
 });
+
+test('MindWord: its card and intro; Daily Word takes the physical keyboard, a non-word keeps the try, and the session is logged', async ({ page }) => {
+  await freshPatient(page, 'games');
+  await page.goto('/app/games');
+  const card = page.getByRole('button', { name: /MindWord/ });
+  await expect(card).toContainText('Guess words, learn and feel inspired');
+  await expect(card.locator('img')).toHaveAttribute('src', '/game-logos/mindword.svg');
+  await card.click();
+  const intro = page.getByRole('dialog');
+  for (const m of ['Clue Mode', 'Daily Word', 'Relax Mode']) await expect(intro.getByRole('button', { name: new RegExp(m) })).toBeVisible();
+  await intro.getByRole('button', { name: /Daily Word/ }).click();
+  await expect(page).toHaveURL(/play=mindword&mode=daily/);
+  const f = await enableSemantics(page);
+  await press(f, "Let's play");
+  await expect(f.getByText('Daily Word', { exact: true })).toBeVisible();
+
+  // Typing on the computer's keyboard; Enter submits, Backspace deletes. A click into the game first, as a person
+  // would (it lands on empty space beside the board).
+  await page.mouse.click(1100, 300);
+  await page.keyboard.type('xqzvb');
+  await page.keyboard.press('Enter');
+  await expect(f.getByText("That word isn't in our list — try another. It didn't use a try.").first()).toBeVisible();
+  await expect(f.getByText(/^Guess 1, typing: XQZVB$/)).toBeVisible(); // the try wasn't used
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace');
+  await page.keyboard.type('crane');
+  await page.keyboard.press('Enter');
+  // The scored row reads out each letter's mark (Flutter web exposes it as text): colour is never the only signal.
+  await expect(f.getByText(/^Guess 1: CRANE\. C (right place|in the word, another place|not in the word)/)).toBeVisible();
+  await snap(page, 'g-mindword-daily');
+
+  let body = '';
+  await page.route('**/api/v1/games/sessions', async (route) => {
+    body = route.request().postData() ?? '';
+    await route.continue();
+  });
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
+  await leave(f);
+  const res = await saved;
+  expect((await res.json()).results[0].status).toBe('created');
+  const sent = JSON.parse(body) as { sessions: { gameId: string; mode: string; metrics: Record<string, unknown> }[] };
+  expect(sent.sessions[0]).toMatchObject({ gameId: 'mindword', mode: 'daily' });
+  expect(sent.sessions[0].metrics).toMatchObject({ mode: 'daily', wordsAttempted: 1, dailyWordTries: 1 });
+});
+
+test('MindWord Clue Mode: pick a category, "Show me the word", and the Word Card', async ({ page }) => {
+  await freshPatient(page, 'games');
+  await page.goto('/app/games?play=mindword&mode=clue');
+  const f = await enableSemantics(page);
+  await press(f, "Let's play");
+  await expect(f.getByText('Pick a category')).toBeVisible();
+  await press(f, 'Peaceful. 0 of 60 words learned');
+  await expect(f.getByRole('button', { name: 'Show me the word', exact: true })).toBeVisible();
+  await snap(page, 'g-mindword-clue');
+  await press(f, 'Show me the word');
+  await expect(f.getByText('Learned a new word!')).toBeVisible();
+  await expect(f.getByRole('button', { name: /^Hear "/ })).toBeVisible();
+  await expect(f.getByRole('button', { name: 'Save to My Words', exact: true })).toBeVisible();
+  await snap(page, 'g-mindword-card');
+  if (shots) {
+    // The same card on a phone-sized screen (for the docs).
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(800);
+    await snap(page, 'g-mindword-card-phone');
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
+  await press(f, 'Done for now');
+  await press(f, 'Back to games');
+  expect((await (await saved).json()).results[0].status).toBe('created');
+  await expect(page).toHaveURL(/\/app\/games$/);
+});

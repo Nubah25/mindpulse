@@ -221,7 +221,8 @@
     "help": "Edit the content each game shows. Keep the same fields — the server rejects changes that would break the games.",
     "save": "Save content",
     "saved": "Saved",
-    "invalidJson": "That is not valid JSON."
+    "invalidJson": "That is not valid JSON.",
+    "mindwordHelp": "MindWord has 300 built-in words. Add your own under \"words\" (each with word, category, difficulty, pos, clue, definition, example, and optionally synonym and affirmation) or hide built-in ones by listing them under \"hide\". Words about death, self-harm, illness, violence, failure or loneliness are refused."
   },
   "journal": {
     "title": "Journal",

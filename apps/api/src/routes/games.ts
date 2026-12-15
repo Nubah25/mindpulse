@@ -28,6 +28,7 @@ import { isLateNight } from '../scoring';
 import { recomputeTodaySafe } from '../risk/engine';
 import { localParts } from '../lib/time';
 import { emergencyPayload } from './support';
+import { MINDWORD_CATEGORIES, MINDWORD_DIFFICULTIES } from '../lib/mindword';
 
 export const gamesRouter = Router();
 gamesRouter.use('/games', requireAuth);
@@ -92,6 +93,25 @@ export const METRIC_SCHEMAS: Record<string, z.ZodTypeAny> = {
       gridSize: z.string().max(10).optional(),
     })
     .strict(),
+  mindword: z
+    .object({
+      ...shellMetrics,
+      mode: z.enum(['clue', 'daily', 'relax']),
+      category: z.enum(MINDWORD_CATEGORIES).optional(),
+      difficulty: z.enum(MINDWORD_DIFFICULTIES).optional(),
+      wordsAttempted: z.number().int().min(0).max(1000),
+      wordsSolved: z.number().int().min(0).max(1000),
+      hintsUsed: z.number().int().min(0).max(10_000),
+      revealsUsed: z.number().int().min(0).max(1000),
+      wrongLettersMean: z.number().min(0).max(26),
+      timePerWordMsMean: z.number().min(0).max(24 * 3600 * 1000),
+      timePerWordMsStd: z.number().min(0).max(24 * 3600 * 1000),
+      dailyWordSolved: z.boolean().optional(),
+      dailyWordTries: z.number().int().min(0).max(6).optional(),
+      wordsSaved: z.number().int().min(0).max(1000),
+    })
+    .strict()
+    .refine((m) => m.wordsSolved <= m.wordsAttempted, { message: 'wordsSolved cannot be more than wordsAttempted', path: ['wordsSolved'] }),
 };
 
 const sessionBase = z.object({
