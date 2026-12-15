@@ -89,3 +89,19 @@ wav('fx_finish', oneShot(0.8, (t) => bell(659.25, t, 5) + bell(880, t - 0.16, 5)
 wav('fx_solve', oneShot(0.8, (t) => bell(523.25, t, 6) + bell(659.25, t - 0.09, 6) + bell(783.99, t - 0.18, 5)));
 // A hint: a light sparkle, a few quick high notes that fade.
 wav('fx_sparkle', oneShot(0.5, (t) => [0, 0.05, 0.1, 0.15].reduce((a, d, i) => a + bell([1567.98, 1760, 2093, 2349.3][i], t - d, 14) * 0.6, 0)));
+
+// Candy Bloom
+// A swap: a soft "swish", filtered noise that rises and falls.
+{
+  const lp = onePole(1400);
+  wav('fx_swish', oneShot(0.16, (t) => lp(white()) * Math.sin(Math.PI * (t / 0.16)) ** 3, 3));
+}
+// A cascade: one chime per step, each a note higher on the pentatonic scale (C5 D5 E5 G5 A5); step 5 and beyond
+// stay on the top note. One note, quick to decay, so quick cascades don't pile up.
+['fx_bloom1', 'fx_bloom2', 'fx_bloom3', 'fx_bloom4', 'fx_bloom5'].forEach((name, i) =>
+  wav(name, oneShot(0.4, (t) => bell([523.25, 587.33, 659.25, 783.99, 880][i], t, 9))),
+);
+// A special piece: a soft shimmer, two close high notes with a slow wobble.
+wav('fx_shimmer', oneShot(0.6, (t) => (bell(1318.5, t, 6) + bell(1975.5, t - 0.04, 7) * 0.5) * (1 + 0.3 * Math.sin(2 * Math.PI * 9 * t))));
+// A garden finished: a gentle rising arpeggio that settles (C5 E5 G5 C6).
+wav('fx_garden', oneShot(0.8, (t) => bell(523.25, t, 5) + bell(659.25, t - 0.1, 5) + bell(783.99, t - 0.2, 5) + bell(1046.5, t - 0.3, 4)));

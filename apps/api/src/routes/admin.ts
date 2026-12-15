@@ -4,6 +4,7 @@
  */
 import { Router } from 'express';
 import { SECTION_GAMES, assertCalmText, isSectionGame } from '../lib/games';
+import { checkCandyBloomConfig } from '../lib/candyBloom';
 import { checkMindwordConfig } from '../lib/mindword';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
@@ -164,6 +165,8 @@ adminRouter.put(
     if (JSON.stringify(config).length > 50_000) throw new HttpError(400, 'Config is too large', 'invalid_config');
     // MindWord's words have their own shape and calm-theme rules.
     if (game.id === 'mindword') config = await checkMindwordConfig(config);
+    // Candy Bloom's gardens must read in the game's engine (shape, goals that fit the board).
+    if (game.id === 'candy_bloom') config = checkCandyBloomConfig(config);
     await assertCalmText(config);
     const updated = await prisma.game.update({ where: { id: game.id }, data: { config: config as Prisma.InputJsonValue } });
     await audit(req, 'update', 'game_config', game.id, { before: current, after: config });
