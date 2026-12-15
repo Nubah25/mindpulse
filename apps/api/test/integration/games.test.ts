@@ -44,7 +44,7 @@ describe('catalogue and content', () => {
     const p = await patient();
     const res = await api().get('/api/v1/games').set(p.auth);
     expect(res.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy']); // the new four ship switched off
-    expect(res.body[0]).toMatchObject({ sortOrder: 1, goodFor: 'memory', modes: ['classic'], colorTokens: { from: '#FFD8C2', to: '#F7B9C4' } });
+    expect(res.body[0]).toMatchObject({ sortOrder: 1, goodFor: 'memory', modes: ['classic'], colorTokens: { from: '#F9BE9E', to: '#EC8EA8' } });
 
     // Turning a new game on puts it in its place.
     await prisma.game.update({ where: { id: 'mindword' }, data: { isActive: true } });

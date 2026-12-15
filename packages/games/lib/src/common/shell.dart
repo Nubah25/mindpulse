@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core.dart';
 import 'haptics.dart';
 import 'host.dart';
+import 'look.dart';
 import 'sound.dart';
 
 /// A soft stat for the end sheet ("6 pairs found", "2 min"). Never a score to beat, never "you lost".
@@ -49,6 +50,7 @@ class GameShell extends StatefulWidget {
   const GameShell({
     super.key,
     required this.ctx,
+    required this.gameId,
     required this.title,
     required this.howToPlay,
     required this.builder,
@@ -57,6 +59,8 @@ class GameShell extends StatefulWidget {
   });
 
   final GameContext ctx;
+  /// The game's id: its logo shows in the top bar and on the end sheet.
+  final String gameId;
   final String title;
   final String howToPlay;
   final String? mode;
@@ -249,6 +253,8 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
       child: Row(children: [
         IconButton(tooltip: c.t('Back', 'ফিরে যান'), iconSize: 26, onPressed: sheet == _Sheet.none ? _pause : _leave, icon: const Icon(Icons.arrow_back_rounded, color: Calm.sageDeep)),
+        GameLogo(widget.gameId, size: 28),
+        const SizedBox(width: 8),
         Expanded(
           child: Semantics(
             header: true,
@@ -363,8 +369,12 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
     final completed = ended?.completed ?? false;
     final message = _message ?? (completed ? c.t('Lovely — well done.', 'চমৎকার — খুব ভালো করেছেন।') : c.t('Thanks for taking a moment for yourself.', 'নিজের জন্য একটু সময় দেওয়ার জন্য ধন্যবাদ।'));
     return _panel(label: message, children: [
-      const Icon(Icons.spa_rounded, size: 44, color: Calm.sage),
-      const SizedBox(height: 8),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        GameLogo(widget.gameId, size: 36),
+        const SizedBox(width: 10),
+        Flexible(child: Text(widget.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Calm.sageDeep))),
+      ]),
+      const SizedBox(height: 12),
       Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, height: 1.4, fontWeight: FontWeight.w600, color: Calm.ink)),
       if (_stats.isNotEmpty) ...[
         const SizedBox(height: 12),

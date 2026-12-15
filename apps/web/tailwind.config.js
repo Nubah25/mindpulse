@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+
+const gameTokens = JSON.parse(readFileSync(new URL('./src/games/tokens.json', import.meta.url), 'utf8'));
+
 /** Calm palette: sage/teal primary, warm sand neutrals, soft rose for support. */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
@@ -12,6 +16,8 @@ export default {
         rose: { 50: '#fdf3f2', 100: '#fae1de', 500: '#c4564b', 600: '#a8443a', 700: '#8a372f' },
         // Companion support bar: calm tints, never alarming. Text on tint ≥ 4.5:1 in light and dark.
         helpline: { tint: '#e3f1f4', 'tint-hover': '#d3e9ee', ink: '#1f5d6b', 'dark-tint': '#173840', 'dark-tint-hover': '#1d4550', 'dark-ink': '#bfe6ee' },
+        // Each game's logo gradient: game-<id>-start / game-<id>-end (src/games/tokens.json; same as the app's GameLook).
+        game: Object.fromEntries(Object.entries(gameTokens).map(([id, t]) => [id, { start: t.start, end: t.end }])),
         safebox: { tint: '#efeafa', 'tint-hover': '#e4dcf6', ink: '#4b3a7a', 'dark-tint': '#2b2540', 'dark-tint-hover': '#352d4f', 'dark-ink': '#d9cff5' },
       },
       fontFamily: { sans: ['"Hind Siliguri"', 'Inter', 'system-ui', 'sans-serif'] },

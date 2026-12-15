@@ -42,6 +42,7 @@ class EchoesOfJoyGame extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GameShell(
         ctx: ctx,
+        gameId: 'echoes_of_joy',
         title: ctx.t('Echoes of Joy', 'আনন্দের প্রতিধ্বনি'),
         mode: 'classic',
         background: const Color(0xFFFFF6F1),

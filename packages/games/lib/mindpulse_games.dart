@@ -12,7 +12,7 @@ import 'src/core.dart';
 import 'src/games/echoes_of_joy.dart';
 
 export 'src/common/host.dart' show GameHost, GameSettingsData;
-export 'src/common/look.dart' show GameLook, GameThumbnail;
+export 'src/common/look.dart' show GameLook, GameLogo;
 export 'src/common/shell.dart' show GameShell, ShellController, SoftStat;
 export 'src/common/sound.dart' show GameSound;
 export 'src/core.dart' show GameResult, GameDone, GameContext, Calm;

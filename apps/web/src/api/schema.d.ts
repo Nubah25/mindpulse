@@ -1881,7 +1881,7 @@ export interface components {
             updatedAt: string;
             /** @description Order in the Games hub (1 = first). */
             sortOrder?: number;
-            /** @description The game's colour identity, e.g. {"from":"#FFD8C2","to":"#F7B9C4","ink":"#3A2A2E"}. */
+            /** @description The game's colour identity, e.g. {"from":"#F9BE9E","to":"#EC8EA8","ink":"#3A2A2E"}. */
             colorTokens?: {
                 [key: string]: string;
             };

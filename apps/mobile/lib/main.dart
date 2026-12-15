@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mindpulse_games/mindpulse_games.dart' show GameLogo;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/i18n.dart';
@@ -18,6 +19,7 @@ Future<void> main() async {
     try {
       final i18n = await I18n.load();
       final prefs = await SharedPreferences.getInstance();
+      unawaited(GameLogo.precache()); // the five game logos, so the Games hub never shows empty boxes
       runApp(ProviderScope(
         overrides: [i18nProvider.overrideWithValue(i18n), prefsProvider.overrideWithValue(prefs)],
         child: const MindPulseApp(),

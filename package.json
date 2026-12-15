@@ -15,7 +15,8 @@
     "test:api": "npm test -w apps/api",
     "gen:api": "npm run gen:api -w apps/web && npm run gen:dart",
     "gen:dart": "openapi-generator-cli generate -i packages/api-contract/openapi.yaml -g dart -o packages/api-contract/dart --additional-properties=pubName=mindpulse_api,pubVersion=0.1.0",
-    "sync:i18n": "node -e \"for (const l of ['en','bn']) require('fs').copyFileSync('apps/web/src/i18n/'+l+'.json','apps/mobile/assets/i18n/'+l+'.json')\""
+    "sync:i18n": "node -e \"for (const l of ['en','bn']) require('fs').copyFileSync('apps/web/src/i18n/'+l+'.json','apps/mobile/assets/i18n/'+l+'.json')\"",
+    "sync:logos": "node -e \"const fs=require('fs');for (const d of ['packages/games/assets/logos','apps/web/public/game-logos']){fs.mkdirSync(d,{recursive:true});for (const f of fs.readdirSync('assets/games/logos')) fs.copyFileSync('assets/games/logos/'+f,d+'/'+f)}\""
   },
   "devDependencies": {
     "@openapitools/openapi-generator-cli": "^2.44.0"

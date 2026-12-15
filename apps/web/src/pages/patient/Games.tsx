@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { api, call, type Schemas } from '../../api/client';
 import { ErrorText, Spinner } from '../../components/ui';
 import { flushSessions, recordSession } from '../../games/queue';
-import { MOOD_SUGGESTIONS, THUMBNAILS, continueFrom, gradient, lookOf, suggestedGame, isFirstLaunch, markSeen } from '../../games/look';
+import { MOOD_SUGGESTIONS, continueFrom, lookOf, logoUrl, suggestedGame, tint, isFirstLaunch, markSeen } from '../../games/look';
+import { GameLogo } from '../../games/GameLogo';
 
 type Game = Schemas['Game'];
 const CHANNEL = 'mindpulse-game';
@@ -110,12 +111,12 @@ export function Games() {
       {cont && contGame && (
         <button
           onClick={() => play(contGame.id)}
-          className="flex w-full items-center gap-4 rounded-3xl p-3 text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200"
-          style={{ background: gradient(lookOf(contGame.id, contGame.colorTokens)), color: lookOf(contGame.id, contGame.colorTokens).ink }}
+          className="flex w-full items-center gap-4 rounded-3xl bg-white p-3 text-left ring-1 ring-sand-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:bg-ink-900 dark:ring-ink-700"
+          style={{ backgroundImage: tint(lookOf(contGame.id, contGame.colorTokens), 0x33) }}
         >
-          <Thumb game={contGame} className="w-20 rounded-xl" />
+          <GameLogo id={contGame.id} size={40} />
           <span className="flex-1 font-semibold">{t('games.continue', { game: title(contGame), label: cont.label })}</span>
-          <span aria-hidden className="text-3xl">▶</span>
+          <span aria-hidden className="text-3xl text-sage-700 dark:text-sage-200">▶</span>
         </button>
       )}
 
@@ -137,18 +138,10 @@ export function Games() {
   );
 }
 
-/** A game's original illustrated thumbnail on its gradient (the same SVG as the app). */
-function Thumb({ game, className = '' }: { game: Game; className?: string }) {
-  const look = lookOf(game.id, game.colorTokens);
-  const src = THUMBNAILS[game.thumbnailKey ?? game.id] ?? THUMBNAILS[game.id];
-  return (
-    <span aria-hidden className={`block aspect-[16/10] overflow-hidden ${className}`} style={{ background: gradient(look) }}>
-      {src && <img src={src} alt="" className="h-full w-full object-contain" draggable={false} />}
-    </span>
-  );
-}
-
-/** One game: thumbnail, name, one line and what it's good for. The suggested game is wide, with a glow and the reason. */
+/**
+ * One game: its logo (72 px, top-left), name, one line and what it's good for, on a very light tint of the game's
+ * gradient. The suggested game is wide, with a glow and the reason.
+ */
 function GameCard({ game, title, onOpen, wide = false, reason }: { game: Game; title: string; onOpen(): void; wide?: boolean; reason?: string }) {
   const { t } = useTranslation();
   const look = lookOf(game.id, game.colorTokens);
@@ -156,11 +149,11 @@ function GameCard({ game, title, onOpen, wide = false, reason }: { game: Game; t
   return (
     <button
       onClick={onOpen}
-      className={`flex h-full w-full gap-3 rounded-3xl bg-white p-3 text-left ring-1 ring-sand-200 transition hover:ring-sage-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:bg-ink-900 dark:ring-ink-700 ${wide ? 'items-center' : 'flex-col'}`}
-      style={wide ? { boxShadow: `0 0 0 2px ${look.to}, 0 0 22px 2px ${look.to}99` } : undefined}
+      className={`flex h-full w-full gap-4 rounded-3xl bg-white p-4 text-left ring-1 ring-sand-200 transition hover:ring-sage-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 active:scale-[0.99] dark:bg-ink-900 dark:ring-ink-700 ${wide ? 'items-center' : 'flex-col'}`}
+      style={{ backgroundImage: tint(look), ...(wide ? { boxShadow: `0 0 0 2px ${look.to}, 0 0 22px 2px ${look.to}99` } : {}) }}
     >
-      <Thumb game={game} className={`rounded-2xl ${wide ? 'w-40 shrink-0 sm:w-52' : 'w-full'}`} />
-      <span className="flex flex-1 flex-col px-1 pb-1">
+      <GameLogo id={game.id} size={72} />
+      <span className="flex flex-1 flex-col">
         {wide && <span className="text-sm font-bold text-sage-700 dark:text-sage-200">{t('games.suggested')}</span>}
         <span className="text-lg font-semibold">{title}</span>
         <span className="mt-0.5 text-sm text-ink-500 dark:text-sand-200">{line}</span>
@@ -174,7 +167,7 @@ function GameCard({ game, title, onOpen, wide = false, reason }: { game: Game; t
   );
 }
 
-/** A game's intro: thumbnail, how to play, why it helps, and one button per mode. */
+/** A game's intro: its logo, how to play, why it helps, and one button per mode. */
 function Intro({ game, title, onPlay, onClose }: { game: Game; title: string; onPlay(id: string, mode?: string): void; onClose(): void }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
@@ -192,7 +185,7 @@ function Intro({ game, title, onPlay, onClose }: { game: Game; title: string; on
       className="w-[min(32rem,calc(100vw-2rem))] rounded-3xl bg-sand-50 p-0 text-ink-900 backdrop:bg-ink-950/50 dark:bg-ink-900 dark:text-sand-50"
     >
       <div className="space-y-4 p-5">
-        <Thumb game={game} className="rounded-2xl" />
+        <GameLogo id={game.id} size={96} className="mx-auto" />
         <h2 id="game-intro-title" className="text-2xl font-semibold">{title}</h2>
         <p className="leading-relaxed">{t(`games.intro.${game.id}.how`)}</p>
         <p className="leading-relaxed text-ink-500 dark:text-sand-200">{t(`games.intro.${game.id}.why`)}</p>
@@ -286,6 +279,26 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
   }, [game, nav, onClose, qc, t]);
 
   useEffect(() => () => window.clearTimeout(progressTimer.current), []);
+
+  // While a game is open, the browser tab shows that game's logo.
+  useEffect(() => {
+    const href = logoUrl(game.id);
+    if (!href) return;
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    const before = link?.getAttribute('href') ?? null;
+    const added = !link;
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    link.type = 'image/svg+xml';
+    link.href = href;
+    return () => {
+      if (added) link?.remove();
+      else if (before != null) link?.setAttribute('href', before);
+    };
+  }, [game.id]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };

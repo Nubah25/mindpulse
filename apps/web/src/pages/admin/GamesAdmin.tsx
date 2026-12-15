@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, call } from '../../api/client';
 import { Button, Card, ErrorText } from '../../components/ui';
+import { GameLogo } from '../../games/GameLogo';
 
 /** Edits each Games-section game's content (Echoes of Joy cards; the new games' words, levels and designs) as JSON. */
 export function GamesAdmin() {
@@ -52,8 +53,9 @@ export function GamesAdmin() {
               key={g.id}
               onClick={() => setSelected(g.id)}
               aria-current={g.id === game?.id ? 'true' : undefined}
-              className={`min-h-11 rounded-xl px-3 text-left ${g.id === game?.id ? 'bg-sage-100 font-medium text-sage-900 dark:bg-sage-900 dark:text-sage-50' : 'hover:bg-sand-100 dark:hover:bg-ink-900'}`}
+              className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-left ${g.id === game?.id ? 'bg-sage-100 font-medium text-sage-900 dark:bg-sage-900 dark:text-sage-50' : 'hover:bg-sand-100 dark:hover:bg-ink-900'}`}
             >
+              <GameLogo id={g.id} size={32} />
               {g.title}
             </button>
           ))}
