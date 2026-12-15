@@ -29,6 +29,7 @@ import { recomputeTodaySafe } from '../risk/engine';
 import { localParts } from '../lib/time';
 import { emergencyPayload } from './support';
 import { CANDY_MODES } from '../lib/candyBloom';
+import { FRESH_MODES, fivesIn, needsComfort } from '../lib/freshSlash';
 import { MINDWORD_CATEGORIES, MINDWORD_DIFFICULTIES } from '../lib/mindword';
 
 export const gamesRouter = Router();
@@ -135,6 +136,27 @@ export const METRIC_SCHEMAS: Record<string, z.ZodTypeAny> = {
     .strict()
     .refine((m) => (m.mode === 'levels') === (m.levelId !== undefined), { message: 'levelId is for Garden Levels only', path: ['levelId'] })
     .refine((m) => m.mode === 'levels' || (m.score === undefined && m.stars === undefined), { message: 'Zen Garden keeps no score or stars', path: ['score'] }),
+  fresh_slash: z
+    .object({
+      ...shellMetrics,
+      mode: z.enum(FRESH_MODES),
+      frustrationBefore: z.number().int().min(1).max(5).optional(),
+      frustrationAfter: z.number().int().min(1).max(5).optional(),
+      frustrationDelta: z.number().int().min(-4).max(4).optional(),
+      fruitsSliced: z.number().int().min(0).max(1_000_000),
+      fruitsMissed: z.number().int().min(0).max(1_000_000),
+      combos: z.number().int().min(0).max(100_000),
+      maxCombo: z.number().int().min(0).max(1000),
+      swipes: z.number().int().min(0).max(1_000_000),
+      meanSwipeSpeedPxS: z.number().min(0).max(1_000_000),
+      swipeSpeedStd: z.number().min(0).max(1_000_000),
+    })
+    .strict()
+    .refine((m) => m.mode === 'release' || (m.frustrationBefore === undefined && m.frustrationAfter === undefined), { message: 'Only Release asks how tense you feel', path: ['frustrationBefore'] })
+    .refine(
+      (m) => m.frustrationDelta === (m.frustrationBefore !== undefined && m.frustrationAfter !== undefined ? m.frustrationAfter - m.frustrationBefore : undefined),
+      { message: 'frustrationDelta is after − before (and only when both are answered)', path: ['frustrationDelta'] },
+    ),
 };
 
 const sessionBase = z.object({
@@ -167,6 +189,27 @@ function checkMetrics(gameId: string, metrics: Record<string, unknown>) {
 }
 
 /** Stores one session (crisis-checking any free text); returns the response fields for it. */
+/**
+ * Fresh Slash's "Still feeling a lot?": the same rule as the game's card (a 5 after that's higher than before,
+ * or a second 5 in a day) logs a comfort support event. No push: the person is looking at the card already.
+ * "A day" here is the last 24 hours.
+ */
+async function frustrationComfort(tx: Prisma.TransactionClient, userId: string, sessionId: string, m: Record<string, unknown>) {
+  const before = typeof m.frustrationBefore === 'number' ? m.frustrationBefore : undefined;
+  const after = typeof m.frustrationAfter === 'number' ? m.frustrationAfter : undefined;
+  if (before === undefined && after === undefined) return null;
+  let fives = fivesIn(m);
+  if (fives > 0) {
+    const earlier = await tx.gameSession.findMany({
+      where: { userId, gameId: 'fresh_slash', mode: 'release', id: { not: sessionId }, createdAt: { gte: new Date(Date.now() - 24 * 3600 * 1000) } },
+      select: { metrics: true },
+    });
+    fives += earlier.reduce((n, e) => n + fivesIn(e.metrics), 0);
+  }
+  if (!needsComfort(before, after, fives)) return null;
+  return createSupportEvent(tx, userId, { level: 'comfort', trigger: 'game_frustration' }, { source: 'game', gameId: 'fresh_slash', sessionId, frustrationBefore: before ?? null, frustrationAfter: after ?? null });
+}
+
 async function storeSession(userId: string, game: Game, body: SessionInput) {
   const metrics = checkMetrics(game.id, body.metrics);
   const freeText = FREE_TEXT_GAMES.has(game.id) && body.freeText ? body.freeText : undefined;
@@ -194,9 +237,13 @@ async function storeSession(userId: string, game: Game, body: SessionInput) {
         { source: 'game', gameId: game.id, sessionId: s.id },
       );
     }
+    if (!supportEvent && game.id === 'fresh_slash' && (metrics as { mode?: string }).mode === 'release') {
+      supportEvent = await frustrationComfort(tx, userId, s.id, metrics as Record<string, unknown>);
+    }
     return s;
   });
-  pushSupportBackup(userId, supportEvent);
+  const ev = supportEvent as SupportEventDto | null;
+  if (ev?.trigger !== 'game_frustration') pushSupportBackup(userId, ev);
   return {
     session: { id: session.id, gameId: session.gameId, startedAt: session.startedAt, completed: session.completed, mode: session.mode },
     riskLevel: level,
