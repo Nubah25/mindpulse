@@ -14,18 +14,37 @@ class GameSettings {
   /// Returns a new [GameSettings] instance.
   GameSettings({
     required this.soundOn,
-    required this.effectsVolume,
-    required this.musicVolume,
+    required this.volume,
+    this.effectsVolume,
+    this.musicVolume,
     required this.hapticsOn,
     required this.options,
     required this.feelingPromptsLeftToday,
   });
 
+  /// One sound setting for every game (the games have no music).
   bool soundOn;
 
-  num effectsVolume;
+  /// The games' sound-effect volume, 0 to 1 (default 0.6).
+  num volume;
 
-  num musicVolume;
+  /// Same as volume. Read by app versions installed before the one-volume change.
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  num? effectsVolume;
+
+  /// Always 0 (no game music). Read by older app versions.
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  num? musicVolume;
 
   bool hapticsOn;
 
@@ -37,6 +56,7 @@ class GameSettings {
   @override
   bool operator ==(Object other) => identical(this, other) || other is GameSettings &&
     other.soundOn == soundOn &&
+    other.volume == volume &&
     other.effectsVolume == effectsVolume &&
     other.musicVolume == musicVolume &&
     other.hapticsOn == hapticsOn &&
@@ -47,20 +67,30 @@ class GameSettings {
   int get hashCode =>
     // ignore: unnecessary_parenthesis
     (soundOn.hashCode) +
-    (effectsVolume.hashCode) +
-    (musicVolume.hashCode) +
+    (volume.hashCode) +
+    (effectsVolume == null ? 0 : effectsVolume!.hashCode) +
+    (musicVolume == null ? 0 : musicVolume!.hashCode) +
     (hapticsOn.hashCode) +
     (options.hashCode) +
     (feelingPromptsLeftToday.hashCode);
 
   @override
-  String toString() => 'GameSettings[soundOn=$soundOn, effectsVolume=$effectsVolume, musicVolume=$musicVolume, hapticsOn=$hapticsOn, options=$options, feelingPromptsLeftToday=$feelingPromptsLeftToday]';
+  String toString() => 'GameSettings[soundOn=$soundOn, volume=$volume, effectsVolume=$effectsVolume, musicVolume=$musicVolume, hapticsOn=$hapticsOn, options=$options, feelingPromptsLeftToday=$feelingPromptsLeftToday]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
       json[r'soundOn'] = this.soundOn;
+      json[r'volume'] = this.volume;
+    if (this.effectsVolume != null) {
       json[r'effectsVolume'] = this.effectsVolume;
+    } else {
+      json[r'effectsVolume'] = null;
+    }
+    if (this.musicVolume != null) {
       json[r'musicVolume'] = this.musicVolume;
+    } else {
+      json[r'musicVolume'] = null;
+    }
       json[r'hapticsOn'] = this.hapticsOn;
       json[r'options'] = this.options;
       json[r'feelingPromptsLeftToday'] = this.feelingPromptsLeftToday;
@@ -80,10 +110,8 @@ class GameSettings {
       assert(() {
         assert(json.containsKey(r'soundOn'), 'Required key "GameSettings[soundOn]" is missing from JSON.');
         assert(json[r'soundOn'] != null, 'Required key "GameSettings[soundOn]" has a null value in JSON.');
-        assert(json.containsKey(r'effectsVolume'), 'Required key "GameSettings[effectsVolume]" is missing from JSON.');
-        assert(json[r'effectsVolume'] != null, 'Required key "GameSettings[effectsVolume]" has a null value in JSON.');
-        assert(json.containsKey(r'musicVolume'), 'Required key "GameSettings[musicVolume]" is missing from JSON.');
-        assert(json[r'musicVolume'] != null, 'Required key "GameSettings[musicVolume]" has a null value in JSON.');
+        assert(json.containsKey(r'volume'), 'Required key "GameSettings[volume]" is missing from JSON.');
+        assert(json[r'volume'] != null, 'Required key "GameSettings[volume]" has a null value in JSON.');
         assert(json.containsKey(r'hapticsOn'), 'Required key "GameSettings[hapticsOn]" is missing from JSON.');
         assert(json[r'hapticsOn'] != null, 'Required key "GameSettings[hapticsOn]" has a null value in JSON.');
         assert(json.containsKey(r'options'), 'Required key "GameSettings[options]" is missing from JSON.');
@@ -95,8 +123,13 @@ class GameSettings {
 
       return GameSettings(
         soundOn: mapValueOfType<bool>(json, r'soundOn')!,
-        effectsVolume: num.parse('${json[r'effectsVolume']}'),
-        musicVolume: num.parse('${json[r'musicVolume']}'),
+        volume: num.parse('${json[r'volume']}'),
+        effectsVolume: json[r'effectsVolume'] == null
+            ? null
+            : num.parse('${json[r'effectsVolume']}'),
+        musicVolume: json[r'musicVolume'] == null
+            ? null
+            : num.parse('${json[r'musicVolume']}'),
         hapticsOn: mapValueOfType<bool>(json, r'hapticsOn')!,
         options: GameSettingsOptions.fromJson(json[r'options'])!,
         feelingPromptsLeftToday: mapValueOfType<int>(json, r'feelingPromptsLeftToday')!,
@@ -148,8 +181,7 @@ class GameSettings {
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
     'soundOn',
-    'effectsVolume',
-    'musicVolume',
+    'volume',
     'hapticsOn',
     'options',
     'feelingPromptsLeftToday',

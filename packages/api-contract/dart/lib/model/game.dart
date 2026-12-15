@@ -44,7 +44,7 @@ class Game {
   ///
   int? sortOrder;
 
-  /// The game's colour identity, e.g. {\"from\":\"#FFD8C2\",\"to\":\"#F7B9C4\",\"ink\":\"#3A2A2E\"}.
+  /// The game's colour identity, e.g. {\"from\":\"#F9BE9E\",\"to\":\"#EC8EA8\",\"ink\":\"#3A2A2E\"}.
   Map<String, String> colorTokens;
 
   String? thumbnailKey;

@@ -540,8 +540,8 @@ model GameProgress {
 model GameSettings {
   userId        String   @id @map("user_id") @db.Uuid
   soundOn       Boolean  @default(true) @map("sound_on")
-  effectsVolume Float    @default(0.6) @map("effects_volume")
-  musicVolume   Float    @default(0.4) @map("music_volume")
+  /// One volume for every game's sound effects (there is no game music).
+  volume        Float    @default(0.6)
   hapticsOn     Boolean  @default(true) @map("haptics_on")
   /// e.g. {"tapToSlice": false, "canvasSync": false}
   options       Json     @default("{}")

@@ -174,9 +174,12 @@ void main() {
       await tester.pump();
       await tester.tap(find.byTooltip('Pause'));
       await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsOneWidget); // one sound setting: no music slider
+      expect(find.text('Sound'), findsOneWidget);
+      expect(find.text('Volume'), findsOneWidget);
       await tester.drag(find.byType(Slider).last, const Offset(-200, 0));
       await tester.pumpAndSettle();
-      expect(f.settings.last.musicVolume, lessThan(0.4));
+      expect(f.settings.last.volume, lessThan(0.6));
     });
 
     testWidgets('the app going to the background pauses the game', (tester) async {
@@ -273,11 +276,34 @@ void main() {
     });
   });
 
-  testWidgets('every game has an original thumbnail that renders', (tester) async {
-    for (final id in GameThumbnail.ids) {
-      await tester.pumpWidget(MaterialApp(home: Center(child: SizedBox(width: 320, child: GameThumbnail(id)))));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: id);
+  testWidgets('every game has a logo that renders, small sizes too, and the logos are decorative', (tester) async {
+    for (final id in GameLogo.files.keys) {
+      for (final size in const [96.0, 64.0, 28.0]) {
+        await tester.pumpWidget(MaterialApp(home: Center(child: GameLogo(id, size: size))));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$id at $size');
+        expect(tester.getSize(find.byType(GameLogo)), Size(size, size));
+      }
     }
+    // Below 32 dp, MindWord's sparkle and Fresh Slash's juice drops are left out.
+    expect(GameLogo.assetFor('mindword', size: 28), endsWith('mindword-small.svg'));
+    expect(GameLogo.assetFor('fresh_slash', size: 28), endsWith('fresh-slash-small.svg'));
+    expect(GameLogo.assetFor('mindword', size: 64), endsWith('mindword.svg'));
+    // A retired game: a neutral placeholder, never a broken image.
+    await tester.pumpWidget(const MaterialApp(home: Center(child: GameLogo('a_retired_game', size: 40))));
+    expect(find.byIcon(Icons.sports_esports_rounded), findsOneWidget);
+    // Standing alone, a logo is labelled "<Game name> logo".
+    await tester.pumpWidget(const MaterialApp(home: Center(child: GameLogo('echoes_of_joy', label: 'Echoes of Joy logo'))));
+    expect(find.bySemanticsLabel('Echoes of Joy logo'), findsOneWidget);
+  });
+
+  testWidgets('the game top bar and end sheet show the game logo', (tester) async {
+    final f = FakeHost();
+    await pumpGame(tester, 'echoes_of_joy', f.host());
+    expect(find.byWidgetPredicate((w) => w is GameLogo && w.id == 'echoes_of_joy' && w.size == 28), findsOneWidget);
+    await matchAllPairs(tester);
+    await tester.tap(find.text('Finish'));
+    await tester.pumpAndSettle();
+    expect(find.byWidgetPredicate((w) => w is GameLogo && w.size == 36), findsOneWidget);
   });
 }

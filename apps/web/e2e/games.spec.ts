@@ -40,10 +40,12 @@ test('the hub: header, sound switch, mood row, and an illustrated card for Echoe
   await expect(card).toBeVisible();
   await expect(card).toContainText('Match warm, happy moments');
   await expect(card).toContainText('Memory');
-  // The thumbnail is the same original SVG the app draws, and it loads.
+  // The card leads with the game's logo (the same SVG file as the app), 72 px, and it loads.
   const img = card.locator('img');
-  await expect(img).toHaveAttribute('src', /svg/); // small SVGs are inlined by the bundler
-  expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+  await expect(img).toHaveAttribute('src', '/game-logos/echoes-of-joy.svg');
+  await expect(img).toHaveAttribute('alt', ''); // decorative: the name is right next to it
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+  expect((await img.boundingBox())?.width).toBe(72);
   await expect(page.getByRole('group', { name: 'How are you feeling?' }).getByRole('button')).toHaveText(['Stressed', 'Angry', 'Low', 'Bored', 'Want to focus', 'Just relaxing']);
   await snap(page, 'g-hub');
 
@@ -55,13 +57,21 @@ test('the hub: header, sound switch, mood row, and an illustrated card for Echoe
   await expect(page.getByText('Suggested for you')).toHaveCount(0);
 });
 
-test('the sound switch mutes every game and is saved', async ({ page }) => {
+test('one sound setting: the hub switch mutes the game too, and it is saved', async ({ page }) => {
   await freshPatient(page, 'games');
   await page.goto('/app/games');
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/settings') && r.request().method() === 'PUT');
   await page.getByRole('button', { name: 'Sound on — turn off' }).click();
-  expect((await (await saved).json()).soundOn).toBe(false);
+  const body = await (await saved).json();
+  expect(body).toMatchObject({ soundOn: false, volume: 0.6 });
   await expect(page.getByRole('button', { name: 'Sound off — turn on' })).toBeVisible();
+  // In the game, the top bar's switch shows the same setting, and the pause sheet has one Sound switch and one volume.
+  const f = await openGame(page, 'echoes_of_joy');
+  await expect(f.getByRole('button', { name: 'Sound off — turn on', exact: true })).toBeVisible();
+  await press(f, 'Pause');
+  await expect(f.getByRole('switch', { name: 'Sound' })).toHaveCount(1);
+  await expect(f.getByText('Volume', { exact: true })).toHaveCount(1); // one volume (disabled while muted)
+  await expect(f.getByText('Music', { exact: true })).toHaveCount(0);
 });
 
 test('a card opens the intro (how to play, why it helps); Play starts the game with its how-to card the first time only', async ({ page }) => {
@@ -71,11 +81,14 @@ test('a card opens the intro (how to play, why it helps); Play starts the game w
   const intro = page.getByRole('dialog', { name: 'Echoes of Joy' });
   await expect(intro).toBeVisible();
   await expect(intro.getByText(/Turn over two cards/)).toBeVisible();
+  expect((await intro.locator('img[src="/game-logos/echoes-of-joy.svg"]').boundingBox())?.width).toBe(96);
   await snap(page, 'g-intro');
   await intro.getByRole('button', { name: /Play/ }).click();
   await expect(page).toHaveURL(/play=echoes_of_joy/);
   let f = await enableSemantics(page);
   await expect(f.getByRole('button', { name: "Let's play", exact: true })).toBeVisible();
+  // While the game is open, the tab shows its logo.
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/game-logos/echoes-of-joy.svg');
   await snap(page, 'g-first-launch');
   await press(f, "Let's play");
   await leave(f);

@@ -8,7 +8,8 @@ import '../../core/i18n.dart';
 import '../../core/session.dart';
 import 'games_api.dart';
 
-final gameCatalogueProvider = FutureProvider.autoDispose<List<Game>>((ref) async => (await ref.read(apiProvider).games.listGames()) ?? []);
+final gameCatalogueProvider =
+    FutureProvider.autoDispose<List<Game>>((ref) async => (await ref.read(apiProvider).games.listGames()) ?? []);
 
 /// Saved progress for every game (for the Continue card).
 final _hubProgressProvider = FutureProvider.autoDispose<List<GameProgress>>((ref) async {
@@ -19,8 +20,9 @@ final _hubProgressProvider = FutureProvider.autoDispose<List<GameProgress>>((ref
   }
 });
 
-/// The sound setting shown in the hub header (global mute, saved and synced).
-final _hubSoundProvider = FutureProvider.autoDispose<GameSettingsData>((ref) async => (await ref.read(gamesRepoProvider).settings()).settings);
+/// The sound setting shown in the hub header: the same one as every game's sound switch (saved and synced).
+final gamesSoundProvider = FutureProvider.autoDispose<GameSettingsData>(
+    (ref) async => (await ref.read(gamesRepoProvider).settings()).settings);
 
 /// "How are you feeling?" → the games that suit that mood, best first. The first one that's available is suggested.
 const moodSuggestions = <String, List<String>>{
@@ -68,7 +70,8 @@ class _GamesScreenState extends ConsumerState<GamesScreen> {
     ref.read(gamesRepoProvider).flush();
     if (widget.retired) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ref.read(tProvider)('games.retired'))));
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ref.read(tProvider)('games.retired'))));
       });
     }
   }
@@ -105,7 +108,10 @@ class _GamesScreenState extends ConsumerState<GamesScreen> {
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Semantics(header: true, child: Text(t('games.title'), style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700))),
+                    Semantics(
+                        header: true,
+                        child:
+                            Text(t('games.title'), style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700))),
                     const SizedBox(height: 2),
                     Text(t('games.subtitle'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   ]),
@@ -135,7 +141,13 @@ class _GamesScreenState extends ConsumerState<GamesScreen> {
               ],
               const SizedBox(height: 16),
               if (suggested != null) ...[
-                _GameCard(game: suggested, title: _title(suggested, lang), wide: true, reason: t('games.reason.${suggested.id}'), suggestedLabel: t('games.suggested'), onTap: () => _open(suggested)),
+                _GameCard(
+                    game: suggested,
+                    title: _title(suggested, lang),
+                    wide: true,
+                    reason: t('games.reason.${suggested.id}'),
+                    suggestedLabel: t('games.suggested'),
+                    onTap: () => _open(suggested)),
                 const SizedBox(height: 12),
               ],
               // Rows that grow with their text (large text sizes, Bangla), cards in a row sharing one height.
@@ -146,7 +158,10 @@ class _GamesScreenState extends ConsumerState<GamesScreen> {
                     child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       for (var j = i; j < i + cols; j++) ...[
                         if (j > i) const SizedBox(width: 12),
-                        Expanded(child: j < rest.length ? _GameCard(game: rest[j], title: _title(rest[j], lang), onTap: () => _open(rest[j])) : const SizedBox()),
+                        Expanded(
+                            child: j < rest.length
+                                ? _GameCard(game: rest[j], title: _title(rest[j], lang), onTap: () => _open(rest[j]))
+                                : const SizedBox()),
                       ],
                     ]),
                   ),
@@ -166,23 +181,29 @@ class _SoundSwitch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final s = ref.watch(_hubSoundProvider).valueOrNull ?? const GameSettingsData();
+    final s = ref.watch(gamesSoundProvider).valueOrNull ?? const GameSettingsData();
     return IconButton(
       tooltip: s.soundOn ? t('games.soundOn') : t('games.soundOff'),
       iconSize: 28,
       onPressed: () async {
         await ref.read(gamesRepoProvider).saveSettings(s.copyWith(soundOn: !s.soundOn));
-        ref.invalidate(_hubSoundProvider);
+        ref.invalidate(gamesSoundProvider);
       },
       icon: Icon(s.soundOn ? Icons.volume_up_rounded : Icons.volume_off_rounded),
     );
   }
 }
 
-/// One game: its illustrated thumbnail on its gradient, name, one line, and what it's good for. The suggested game
-/// is a wide card with a soft glow and the reason.
+/// One game: its logo (64 dp, top-left), name, one line, and what it's good for, on a very light tint of the
+/// game's gradient. The suggested game is a wide card with a soft glow and the reason.
 class _GameCard extends ConsumerWidget {
-  const _GameCard({required this.game, required this.title, required this.onTap, this.wide = false, this.reason, this.suggestedLabel});
+  const _GameCard(
+      {required this.game,
+      required this.title,
+      required this.onTap,
+      this.wide = false,
+      this.reason,
+      this.suggestedLabel});
   final Game game;
   final String title;
   final VoidCallback onTap;
@@ -193,55 +214,71 @@ class _GameCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final look = GameLook.fromTokens(game.id, game.colorTokens);
     final line = t('games.line.${game.id}');
     final goodFor = game.goodFor == null ? null : t('games.goodFor.${game.goodFor}');
     final details = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (wide && suggestedLabel != null)
         Text(suggestedLabel!, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: scheme.primary)),
-      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+      Text(title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
       const SizedBox(height: 2),
-      Text(wide && reason != null ? reason! : line, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant, height: 1.3)),
+      Text(wide && reason != null ? reason! : line,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant, height: 1.3)),
       if (goodFor != null) ...[
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(color: look.from.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(12)),
-          child: Text(goodFor, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).brightness == Brightness.dark ? Colors.white : look.ink)),
+          child: Text(goodFor,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: dark ? Colors.white : look.ink)),
         ),
       ],
     ]);
     return Semantics(
       container: true,
       button: true,
-      label: [if (wide && suggestedLabel != null) suggestedLabel, title, wide && reason != null ? reason : line, if (goodFor != null) goodFor].join('. '),
+      label: [
+        if (wide && suggestedLabel != null) suggestedLabel,
+        title,
+        wide && reason != null ? reason : line,
+        if (goodFor != null) goodFor
+      ].join('. '),
       excludeSemantics: true,
       child: Material(
         color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(24),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            decoration: wide
-                ? BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: look.to, width: 2),
-                    boxShadow: [BoxShadow(color: look.to.withValues(alpha: 0.5), blurRadius: 18, spreadRadius: 1)],
-                  )
-                : null,
-            padding: const EdgeInsets.all(10),
-            child: wide
-                ? Row(children: [
-                    SizedBox(width: 150, child: GameThumbnail(game.id, look: look, radius: 18)),
-                    const SizedBox(width: 14),
-                    Expanded(child: details),
-                  ])
-                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    GameThumbnail(game.id, look: look, radius: 18),
-                    const SizedBox(height: 10),
-                    Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: details),
-                  ]),
+        child: Ink(
+          decoration: BoxDecoration(gradient: look.tint(scheme.surfaceContainerLow, amount: dark ? 0.16 : 0.11)),
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              decoration: wide
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: look.to, width: 2),
+                      boxShadow: [BoxShadow(color: look.to.withValues(alpha: 0.5), blurRadius: 18, spreadRadius: 1)],
+                    )
+                  : null,
+              padding: const EdgeInsets.all(14),
+              child: wide
+                  ? Row(children: [
+                      GameLogo(game.id, size: 64),
+                      const SizedBox(width: 14),
+                      Expanded(child: details),
+                    ])
+                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      GameLogo(game.id, size: 64),
+                      const SizedBox(height: 12),
+                      details,
+                    ]),
+            ),
           ),
         ),
       ),
@@ -250,7 +287,8 @@ class _GameCard extends ConsumerWidget {
 }
 
 class _ContinueCard extends StatelessWidget {
-  const _ContinueCard({required this.look, required this.id, required this.label, required this.action, required this.onTap});
+  const _ContinueCard(
+      {required this.look, required this.id, required this.label, required this.action, required this.onTap});
   final GameLook look;
   final String id, label, action;
   final VoidCallback onTap;
@@ -265,16 +303,17 @@ class _ContinueCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: Ink(
-            decoration: BoxDecoration(gradient: look.gradient),
+            decoration:
+                BoxDecoration(gradient: look.tint(Theme.of(context).colorScheme.surfaceContainerLow, amount: 0.2)),
             child: InkWell(
               onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Row(children: [
-                  SizedBox(width: 72, child: GameThumbnail(id, look: look, radius: 12)),
+                  GameLogo(id, size: 40),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(label, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: look.ink))),
-                  Icon(Icons.play_circle_fill_rounded, size: 36, color: look.ink),
+                  Expanded(child: Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                  Icon(Icons.play_circle_fill_rounded, size: 36, color: Theme.of(context).colorScheme.primary),
                 ]),
               ),
             ),
@@ -294,17 +333,20 @@ Future<void> showGameIntro(BuildContext context, WidgetRef ref, Game g) => showM
         final t = ref.read(tProvider);
         final lang = ref.read(localeProvider);
         final title = lang == 'bn' && (g.titleBn ?? '').isNotEmpty ? g.titleBn! : g.title;
-        final look = GameLook.fromTokens(g.id, g.colorTokens);
         final modes = g.modes.isEmpty ? const ['classic'] : g.modes;
         final router = GoRouter.of(context);
         return ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
-          GameThumbnail(g.id, look: look, radius: 20),
+          const SizedBox(height: 4),
+          Center(child: GameLogo(g.id, size: 96)),
           const SizedBox(height: 14),
-          Semantics(header: true, child: Text(title, style: Theme.of(ctx).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700))),
+          Semantics(
+              header: true,
+              child: Text(title, style: Theme.of(ctx).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700))),
           const SizedBox(height: 8),
           Text(t('games.intro.${g.id}.how'), style: const TextStyle(fontSize: 16, height: 1.5)),
           const SizedBox(height: 8),
-          Text(t('games.intro.${g.id}.why'), style: TextStyle(fontSize: 15, height: 1.5, color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
+          Text(t('games.intro.${g.id}.why'),
+              style: TextStyle(fontSize: 15, height: 1.5, color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 16),
           for (final (i, m) in modes.indexed) ...[
             if (i > 0) const SizedBox(height: 8),

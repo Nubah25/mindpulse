@@ -9,8 +9,7 @@ import 'package:mindpulse_api/api.dart';
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **soundOn** | **bool** |  | [optional] 
-**effectsVolume** | **num** |  | [optional] 
-**musicVolume** | **num** |  | [optional] 
+**volume** | **num** |  | [optional] 
 **hapticsOn** | **bool** |  | [optional] 
 **options** | [**GameSettingsOptions**](GameSettingsOptions.md) |  | [optional] 
 

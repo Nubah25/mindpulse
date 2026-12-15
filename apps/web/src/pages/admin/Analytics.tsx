@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, call } from '../../api/client';
 import { Card, ErrorText, PageTitle, Segmented, Spinner, cx } from '../../components/ui';
+import { GameLogo } from '../../games/GameLogo';
 
 type Days = '7' | '30' | '90';
 const HIDDEN = 'Fewer than 10 people';
@@ -77,7 +78,7 @@ export function Analytics() {
               <tbody>
                 {a.games.map((g) => (
                   <tr key={g.gameId} className="border-t border-sand-200 dark:border-ink-700">
-                    <td className="py-2">{g.title}</td>
+                    <td className="py-2"><span className="flex items-center gap-2"><GameLogo id={g.gameId} size={32} />{g.title}</span></td>
                     <Cell v={num(g.players)} /><Cell v={num(g.sessions)} /><Cell v={pct(g.completionRate)} />
                   </tr>
                 ))}

@@ -1881,7 +1881,7 @@ export interface components {
             updatedAt: string;
             /** @description Order in the Games hub (1 = first). */
             sortOrder?: number;
-            /** @description The game's colour identity, e.g. {"from":"#FFD8C2","to":"#F7B9C4","ink":"#3A2A2E"}. */
+            /** @description The game's colour identity, e.g. {"from":"#F9BE9E","to":"#EC8EA8","ink":"#3A2A2E"}. */
             colorTokens?: {
                 [key: string]: string;
             };
@@ -2049,9 +2049,20 @@ export interface components {
             platform?: "mobile" | "web";
         };
         GameSettings: {
+            /** @description One sound setting for every game (the games have no music). */
             soundOn: boolean;
-            effectsVolume: number;
-            musicVolume: number;
+            /** @description The games' sound-effect volume, 0 to 1 (default 0.6). */
+            volume: number;
+            /**
+             * @deprecated
+             * @description Same as volume. Read by app versions installed before the one-volume change.
+             */
+            effectsVolume?: number;
+            /**
+             * @deprecated
+             * @description Always 0 (no game music). Read by older app versions.
+             */
+            musicVolume?: number;
             hapticsOn: boolean;
             options: {
                 tapToSlice?: boolean;
@@ -2062,8 +2073,7 @@ export interface components {
         };
         GameSettingsInput: {
             soundOn?: boolean;
-            effectsVolume?: number;
-            musicVolume?: number;
+            volume?: number;
             hapticsOn?: boolean;
             options?: {
                 tapToSlice?: boolean;

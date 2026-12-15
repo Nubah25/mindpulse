@@ -288,10 +288,11 @@ gamesRouter.put(
 // ───────────── Settings ─────────────
 
 const optionsSchema = z.object({ tapToSlice: z.boolean().optional(), canvasSync: z.boolean().optional() }).strict();
+// One sound setting: on/off and one volume. Fields sent by older app versions (effectsVolume, musicVolume) are
+// ignored, so those apps keep working.
 const settingsSchema = z.object({
   soundOn: z.boolean().optional(),
-  effectsVolume: z.number().min(0).max(1).optional(),
-  musicVolume: z.number().min(0).max(1).optional(),
+  volume: z.number().min(0).max(1).optional(),
   hapticsOn: z.boolean().optional(),
   options: optionsSchema.optional(),
 });
@@ -311,11 +312,13 @@ async function settingsDto(userId: string) {
   const asked = recent.filter((r) => localParts(tz, r.startedAt).date === today).length;
   return {
     soundOn: s?.soundOn ?? true,
-    effectsVolume: s?.effectsVolume ?? 0.6,
-    musicVolume: s?.musicVolume ?? 0.4,
+    volume: s?.volume ?? 0.6,
     hapticsOn: s?.hapticsOn ?? true,
     options: { tapToSlice: false, canvasSync: false, ...((s?.options ?? {}) as Record<string, unknown>) },
     feelingPromptsLeftToday: Math.max(0, FEELING_PROMPTS_PER_DAY - asked),
+    // Deprecated, read-only: phone apps installed before the one-volume change still read these.
+    effectsVolume: s?.volume ?? 0.6,
+    musicVolume: 0,
   };
 }
 

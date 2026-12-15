@@ -18,7 +18,11 @@ import 'package:flutter/material.dart';
 import 'package:mindpulse_games/mindpulse_games.dart';
 import 'package:web/web.dart' as web;
 
-void main() => runApp(const EmbedApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  GameLogo.precache();
+  runApp(const EmbedApp());
+}
 
 const _channel = 'mindpulse-game';
 

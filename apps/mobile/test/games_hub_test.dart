@@ -16,8 +16,10 @@ import 'phase4_test.dart' as h;
 
 h.FakeApi gamesApi() {
   final f = h.FakeApi();
-  f.routes['GET /games/settings'] = (_) => {'soundOn': true, 'effectsVolume': 0.6, 'musicVolume': 0.4, 'hapticsOn': true, 'options': {'tapToSlice': false, 'canvasSync': false}, 'feelingPromptsLeftToday': 2};
-  f.routes['PUT /games/settings'] = (r) => {...(jsonDecode(r.body) as Map<String, dynamic>), 'feelingPromptsLeftToday': 2};
+  // Settings are remembered, like the server does (one sound setting for the hub and every game).
+  final settings = <String, dynamic>{'soundOn': true, 'volume': 0.6, 'hapticsOn': true, 'options': {'tapToSlice': false, 'canvasSync': false}, 'feelingPromptsLeftToday': 2};
+  f.routes['GET /games/settings'] = (_) => settings;
+  f.routes['PUT /games/settings'] = (r) => settings..addAll(jsonDecode(r.body) as Map<String, dynamic>);
   f.routes['GET /games/progress'] = (_) => [];
   f.routes['POST /games/sessions'] = (r) {
     final items = (jsonDecode(r.body) as Map<String, dynamic>)['sessions'] as List;
@@ -26,7 +28,7 @@ h.FakeApi gamesApi() {
   f.routes['GET /games'] = (_) => [
         {
           'id': 'echoes_of_joy', 'title': 'Echoes of Joy', 'titleBn': 'আনন্দের প্রতিধ্বনি', 'config': {'cards': ['sunrise', 'tea']},
-          'updatedAt': '2026-12-14T00:00:00.000Z', 'sortOrder': 1, 'colorTokens': {'from': '#FFD8C2', 'to': '#F6A6B2', 'ink': '#5A2B35'},
+          'updatedAt': '2026-12-14T00:00:00.000Z', 'sortOrder': 1, 'colorTokens': {'from': '#F9BE9E', 'to': '#EC8EA8', 'ink': '#3A2A2E'},
           'thumbnailKey': 'echoes_of_joy', 'modes': ['classic'], 'goodFor': 'memory',
         },
       ];
@@ -71,7 +73,7 @@ void main() {
       expect(find.text(m), findsOneWidget);
     }
     expect(find.bySemanticsLabel(RegExp('^Echoes of Joy. Match warm, happy moments. Memory')), findsOneWidget);
-    expect(find.byType(GameThumbnail), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is GameLogo && w.id == 'echoes_of_joy' && w.size == 64), findsOneWidget); // the logo leads the card
     expect(find.byTooltip('Sound on — turn off'), findsOneWidget);
   });
 
@@ -81,6 +83,27 @@ void main() {
     await tester.tap(find.byTooltip('Sound on — turn off'));
     await tester.pumpAndSettle();
     expect(api.lastBody('PUT', '/games/settings'), containsPair('soundOn', false));
+  });
+
+  testWidgets('the hub sound switch and a game top bar switch are the same setting', (tester) async {
+    GameSound.enabled = false;
+    await h.pumpScreen(tester, gamesApi(), const SizedBox(), size: const Size(420, 900), routes: routes);
+    GoRouter.of(tester.element(find.byType(SizedBox).first)).go('/games');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Sound on — turn off'));
+    await tester.pumpAndSettle();
+    GoRouter.of(tester.element(find.text('Echoes of Joy'))).push('/games/echoes_of_joy');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Let's play"));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Sound off — turn on'), findsOneWidget); // muted in the game too
+    await tester.tap(find.byTooltip('Sound off — turn on'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Sound on — turn off'), findsOneWidget); // and back on in the hub
   });
 
   testWidgets('a mood suggests the best available game, shown first with the reason', (tester) async {
@@ -112,6 +135,7 @@ void main() {
         ];
     await h.pumpScreen(tester, api, const GamesScreen(), size: const Size(420, 900));
     expect(find.bySemanticsLabel('Continue: Echoes of Joy, Level 2'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is GameLogo && w.size == 40), findsOneWidget);
   });
 
   testWidgets('a card opens the intro sheet (how to play, why it helps), and Play starts the game', (tester) async {
@@ -123,9 +147,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(h.i18n.lookup('en', 'games.intro.echoes_of_joy.how')), findsOneWidget);
     expect(find.text(h.i18n.lookup('en', 'games.intro.echoes_of_joy.why')), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is GameLogo && w.size == 96), findsOneWidget); // large logo on the intro
     await tester.tap(find.widgetWithText(FilledButton, 'Play'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is GameLogo && w.size == 28), findsOneWidget); // small logo in the game's top bar
     // First launch on this phone: the how-to-play card comes first, once.
     expect(find.text("Let's play"), findsOneWidget);
   });
@@ -181,7 +207,7 @@ void main() {
     final api = gamesApi();
     await h.pumpScreen(tester, api, const SizedBox(), size: const Size(420, 900));
     final repo = ProviderScope.containerOf(tester.element(find.byType(SizedBox).first)).read(gamesRepoProvider);
-    await repo.saveSettings(const GameSettingsData(soundOn: false, musicVolume: 0.2));
+    await repo.saveSettings(const GameSettingsData(soundOn: false, volume: 0.2));
     expect(api.lastBody('PUT', '/games/settings'), containsPair('soundOn', false));
     // Offline later: the cached settings are used, and no feeling question (the daily limit can't be checked).
     api.routes['GET /games/settings'] = (_) => throw const SocketException('offline');

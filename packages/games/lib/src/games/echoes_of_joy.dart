@@ -42,9 +42,9 @@ class EchoesOfJoyGame extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GameShell(
         ctx: ctx,
+        gameId: 'echoes_of_joy',
         title: ctx.t('Echoes of Joy', 'আনন্দের প্রতিধ্বনি'),
         mode: 'classic',
-        music: 'stream',
         background: const Color(0xFFFFF6F1),
         howToPlay: ctx.t(
           'Turn over two cards at a time to find the matching pairs of happy moments. There is no timer — take your time. When every pair is found, you can note which one felt good today.',

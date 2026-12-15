@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core.dart';
 import 'haptics.dart';
 import 'host.dart';
+import 'look.dart';
 import 'sound.dart';
 
 /// A soft stat for the end sheet ("6 pairs found", "2 min"). Never a score to beat, never "you lost".
@@ -49,21 +50,21 @@ class GameShell extends StatefulWidget {
   const GameShell({
     super.key,
     required this.ctx,
+    required this.gameId,
     required this.title,
     required this.howToPlay,
     required this.builder,
     this.mode,
-    this.music,
     this.background,
   });
 
   final GameContext ctx;
+  /// The game's id: its logo shows in the top bar and on the end sheet.
+  final String gameId;
   final String title;
   final String howToPlay;
   final String? mode;
 
-  /// A calm background loop (see [GameSound.loops]), if the game has one.
-  final String? music;
   final Color? background;
   final Widget Function(BuildContext context, ShellController shell) builder;
 
@@ -77,7 +78,10 @@ class GameShell extends StatefulWidget {
 enum _Sheet { none, pause, end, howTo }
 
 class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
-  late GameSettingsData settings = widget.ctx.host.settings;
+  late GameSettingsData settings = widget.ctx.host.startMuted ? widget.ctx.host.settings.copyWith(soundOn: false) : widget.ctx.host.settings;
+
+  /// Muted only because the phone is on silent; cleared once the person touches the sound switch.
+  late bool _silentStart = widget.ctx.host.startMuted;
   late final ShellController controller = ShellController._(this, settings);
   DateTime startedAt = clock.now();
   int generation = 0;
@@ -103,7 +107,6 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (sheet == _Sheet.howTo) controller.paused.value = true;
-    if (widget.music != null) controller.sound.music(widget.music!);
   }
 
   @override
@@ -203,7 +206,14 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
     setState(() => settings = s);
     controller.sound.update(s);
     controller.haptics.enabled = s.hapticsOn;
-    c.host.onSettingsChanged?.call(s);
+    // Muted by the phone's silent mode: other changes are saved, but not that mute.
+    c.host.onSettingsChanged?.call(_silentStart ? s.copyWith(soundOn: c.host.settings.soundOn) : s);
+  }
+
+  /// The sound switch (top bar and pause sheet).
+  void _setSound(bool on) {
+    _silentStart = false;
+    _setSettings(settings.copyWith(soundOn: on));
   }
 
   @override
@@ -243,6 +253,8 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
       child: Row(children: [
         IconButton(tooltip: c.t('Back', 'ফিরে যান'), iconSize: 26, onPressed: sheet == _Sheet.none ? _pause : _leave, icon: const Icon(Icons.arrow_back_rounded, color: Calm.sageDeep)),
+        GameLogo(widget.gameId, size: 28),
+        const SizedBox(width: 8),
         Expanded(
           child: Semantics(
             header: true,
@@ -252,7 +264,7 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
         IconButton(
           tooltip: muted ? c.t('Sound off — turn on', 'শব্দ বন্ধ — চালু করুন') : c.t('Sound on — turn off', 'শব্দ চালু — বন্ধ করুন'),
           iconSize: 26,
-          onPressed: () => _setSettings(settings.copyWith(soundOn: muted)),
+          onPressed: () => _setSound(muted),
           icon: Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Calm.sageDeep),
         ),
         IconButton(
@@ -305,8 +317,18 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
       CalmButton(secondary: true, label: c.t('How to play', 'কীভাবে খেলবেন'), icon: Icons.help_outline_rounded, onPressed: () => setState(() => showHowTo = !showHowTo)),
       if (showHowTo) Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text(widget.howToPlay, style: const TextStyle(fontSize: 16, height: 1.5, color: Calm.ink))),
       const SizedBox(height: 12),
-      _volume(c.t('Sound effects', 'শব্দ'), settings.effectsVolume, (v) => settings.copyWith(effectsVolume: v)),
-      _volume(c.t('Music', 'সংগীত'), settings.musicVolume, (v) => settings.copyWith(musicVolume: v)),
+      // One sound setting, the same one as the top bar's switch and the Games hub's.
+      Material(
+        type: MaterialType.transparency,
+        child: SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+          title: Text(c.t('Sound', 'শব্দ'), style: const TextStyle(fontSize: 16, color: Calm.ink)),
+          value: settings.soundOn,
+          activeThumbColor: Calm.sage,
+          onChanged: _setSound,
+        ),
+      ),
+      _volume(c.t('Volume', 'ভলিউম'), settings.volume, (v) => settings.copyWith(volume: v)),
       const SizedBox(height: 8),
       Row(children: [
         Expanded(child: CalmButton(secondary: true, label: c.t('Restart', 'আবার শুরু'), icon: Icons.replay_rounded, onPressed: _restart)),
@@ -347,8 +369,12 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
     final completed = ended?.completed ?? false;
     final message = _message ?? (completed ? c.t('Lovely — well done.', 'চমৎকার — খুব ভালো করেছেন।') : c.t('Thanks for taking a moment for yourself.', 'নিজের জন্য একটু সময় দেওয়ার জন্য ধন্যবাদ।'));
     return _panel(label: message, children: [
-      const Icon(Icons.spa_rounded, size: 44, color: Calm.sage),
-      const SizedBox(height: 8),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        GameLogo(widget.gameId, size: 36),
+        const SizedBox(width: 10),
+        Flexible(child: Text(widget.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Calm.sageDeep))),
+      ]),
+      const SizedBox(height: 12),
       Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, height: 1.4, fontWeight: FontWeight.w600, color: Calm.ink)),
       if (_stats.isNotEmpty) ...[
         const SizedBox(height: 12),

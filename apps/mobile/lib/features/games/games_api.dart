@@ -90,8 +90,7 @@ class GamesRepo {
     try {
       await _api.games.saveGameSettings(GameSettingsInput(
         soundOn: s.soundOn,
-        effectsVolume: s.effectsVolume,
-        musicVolume: s.musicVolume,
+        volume: s.volume,
         hapticsOn: s.hapticsOn,
         options: GameSettingsOptions(tapToSlice: s.options['tapToSlice'] as bool?, canvasSync: s.options['canvasSync'] as bool?),
       ));

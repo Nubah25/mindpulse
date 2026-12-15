@@ -7,16 +7,17 @@ import 'package:mindpulse_api/api.dart';
 import 'package:mindpulse_games/mindpulse_games.dart';
 
 import '../../core/i18n.dart';
+import 'device_sound.dart';
 import 'games_api.dart';
 import 'games_hub.dart';
 
-export 'games_hub.dart' show GamesScreen, gameCatalogueProvider, moodSuggestions, suggestedGame, continueFrom;
+export 'games_hub.dart' show GamesScreen, gameCatalogueProvider, gamesSoundProvider, moodSuggestions, suggestedGame, continueFrom;
 
-/// What a game needs before it starts: the person's settings and its saved progress.
-final _gameStartProvider = FutureProvider.autoDispose.family<({GameSettingsData settings, int feelingPromptsLeft, Map<String, dynamic>? progress}), String>((ref, gameId) async {
+/// What a game needs before it starts: the person's settings, its saved progress, and whether the phone is silent.
+final _gameStartProvider = FutureProvider.autoDispose.family<({GameSettingsData settings, int feelingPromptsLeft, Map<String, dynamic>? progress, bool silent}), String>((ref, gameId) async {
   final repo = ref.read(gamesRepoProvider);
   final s = await repo.settings();
-  return (settings: s.settings, feelingPromptsLeft: s.feelingPromptsLeft, progress: await repo.progress(gameId));
+  return (settings: s.settings, feelingPromptsLeft: s.feelingPromptsLeft, progress: await repo.progress(gameId), silent: await ref.read(deviceSilentProvider)());
 });
 
 /// One game, full screen, inside its shell. Sessions go through the offline queue; crisis words in a reflection
@@ -72,16 +73,20 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
     }
   }
 
-  GameHost _host(({GameSettingsData settings, int feelingPromptsLeft, Map<String, dynamic>? progress}) start) {
+  GameHost _host(({GameSettingsData settings, int feelingPromptsLeft, Map<String, dynamic>? progress, bool silent}) start) {
     final repo = ref.read(gamesRepoProvider);
     return GameHost(
       settings: start.settings,
       feelingPromptsLeft: start.feelingPromptsLeft,
       progress: start.progress,
       firstLaunch: _firstLaunch,
+      startMuted: start.silent,
       onSession: (r) => _session(r),
       onExit: _exit,
-      onSettingsChanged: repo.saveSettings,
+      onSettingsChanged: (s) async {
+        await repo.saveSettings(s);
+        ref.invalidate(gamesSoundProvider); // the hub's switch shows the same setting when the person comes back
+      },
       onProgress: (state) {
         _progressDebounce?.cancel();
         _progressDebounce = Timer(const Duration(seconds: 1), () => repo.saveProgress(widget.gameId, state));

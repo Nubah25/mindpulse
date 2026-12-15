@@ -1,19 +1,17 @@
 /**
- * The Games hub's shared pieces on the web: each game's colour identity (the same values as the app's GameLook and
- * the API's colorTokens), its original thumbnail (the very same SVG files the app uses), and the mood suggestions.
+ * The Games hub's shared pieces on the web: each game's colour identity (the same values as the app's GameLook, the
+ * API's colorTokens and the Tailwind `game-<id>-start/end` tokens), its logo (the very same SVG files the app uses,
+ * copied from assets/games/logos by `npm run sync:logos`), and the mood suggestions.
  */
 import type { Schemas } from '../api/client';
+import tokens from './tokens.json';
 
 export interface Look { from: string; to: string; ink: string }
 
-// Theme tokens: the built-in fallback when the API sends none (kept in step with packages/games look.dart).
-export const GAME_LOOKS: Record<string, Look> = {
-  echoes_of_joy: { from: '#FFD8C2', to: '#F7B9C4', ink: '#3A2A2E' }, // warm peach → soft rose
-  mindword: { from: '#B9D7CE', to: '#C8F0DF', ink: '#1F3C3A' }, // sage → mint
-  candy_bloom: { from: '#F9C6DA', to: '#D9C8F3', ink: '#3B2747' }, // pink → lavender
-  fresh_slash: { from: '#FFB8A1', to: '#FFE38A', ink: '#4A2A12' }, // coral → sunny yellow
-  mood_canvas: { from: '#BFE0F7', to: '#D8CBF2', ink: '#1E2F4A' }, // sky blue → lilac
-};
+// The built-in fallback when the API sends no colorTokens.
+export const GAME_LOOKS: Record<string, Look> = Object.fromEntries(
+  Object.entries(tokens).map(([id, t]) => [id, { from: t.start, to: t.end, ink: t.ink }]),
+);
 const DEFAULT_LOOK: Look = { from: '#DCEBE6', to: '#F4EFE6', ink: '#1D2329' };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -25,11 +23,28 @@ export function lookOf(id: string, tokens?: Record<string, string> | null): Look
 
 export const gradient = (l: Look) => `linear-gradient(135deg, ${l.from}, ${l.to})`;
 
-// The same original SVGs the app draws (packages/games/assets/thumbnails), bundled by Vite.
-const svgs = import.meta.glob('../../../../packages/games/assets/thumbnails/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-export const THUMBNAILS: Record<string, string> = Object.fromEntries(
-  Object.entries(svgs).map(([path, url]) => [path.split('/').pop()!.replace(/\.svg$/, ''), url]),
-);
+/** A very light tint of the game's gradient (about 11%), laid over the card's own surface colour. */
+export const tint = (l: Look, alpha = 0x1c) => {
+  const a = alpha.toString(16).padStart(2, '0');
+  return `linear-gradient(135deg, ${l.from}${a}, ${l.to}${a})`;
+};
+
+/** Game id → logo file in public/game-logos (the same files as the app's assets/logos). */
+export const LOGO_FILES: Record<string, string> = {
+  echoes_of_joy: 'echoes-of-joy',
+  mindword: 'mindword',
+  candy_bloom: 'candy-bloom',
+  fresh_slash: 'fresh-slash',
+  mood_canvas: 'moodcanvas',
+};
+const SMALL_VARIANTS = new Set(['mindword', 'fresh-slash']);
+
+/** The logo's URL, or null for a game without one (a retired game). Below 32 px the simplified variant is used. */
+export function logoUrl(id: string, size = 64): string | null {
+  const f = LOGO_FILES[id];
+  if (!f) return null;
+  return `/game-logos/${f}${size < 32 && SMALL_VARIANTS.has(f) ? '-small' : ''}.svg`;
+}
 
 /** "How are you feeling?" → the games that suit that mood, best first (same as the app). */
 export const MOOD_SUGGESTIONS: Record<string, string[]> = {
