@@ -33,13 +33,18 @@ class ShellController extends ChangeNotifier {
   }
 
   /// How the game reports where it is if the person leaves early (for the session log and the end sheet).
-  void setPartial(GameResult Function() partial, {List<SoftStat> Function()? stats}) {
+  /// Returning null means there's nothing to log (e.g. Candy Bloom's garden path, between levels).
+  void setPartial(GameResult? Function() partial, {List<SoftStat> Function()? stats}) {
     _shell._partial = partial;
     _shell._partialStats = stats;
   }
 
   /// The game is finished: show the end sheet (warm message, soft stats, Play again / Back to games).
   void finish(GameResult result, {List<SoftStat> stats = const [], String? message}) => _shell._finish(result, stats, message, completed: true);
+
+  /// A part of the game is done (a Candy Bloom level): log it as its own session and keep playing, no end sheet.
+  /// The session clock starts over for the next part.
+  void logSession(GameResult result) => _shell._logPart(result);
 }
 
 /// The frame every game runs in (all five games): a top bar (back, title, sound, pause), a pause sheet (Resume ·
@@ -88,7 +93,7 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
   // First launch: "How to play" first (the game waits behind it).
   late _Sheet sheet = widget.ctx.host.firstLaunch ? _Sheet.howTo : _Sheet.none;
   bool showHowTo = false;
-  GameResult Function()? _partial;
+  GameResult? Function()? _partial;
   List<SoftStat> Function()? _partialStats;
 
   // The end sheet.
@@ -148,12 +153,12 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
         mode: r.mode ?? widget.mode ?? widget.ctx.mode,
       );
 
-  void _finish(GameResult result, List<SoftStat> stats, String? message, {required bool completed}) {
+  void _finish(GameResult? result, List<SoftStat> stats, String? message, {required bool completed}) {
     controller.paused.value = true;
     controller.sound.play('fx_finish');
     controller.haptics.bump();
     setState(() {
-      _ended = _withShellMetrics(result);
+      _ended = _withMetricsOrNull(result);
       _stats = stats;
       _message = message;
       _feeling = null;
@@ -162,7 +167,14 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
     });
   }
 
-  GameResult _partialResult() => _partial?.call() ?? const GameResult(completed: false, metrics: {});
+  GameResult? _partialResult() => _partial == null ? const GameResult(completed: false, metrics: {}) : _partial!();
+
+  GameResult? _withMetricsOrNull(GameResult? r) => r == null ? null : _withShellMetrics(r);
+
+  void _logPart(GameResult result) {
+    c.host.onSession(_withShellMetrics(result));
+    startedAt = clock.now();
+  }
 
   /// Log this session once (with the feeling, if answered).
   void _record() {
@@ -180,7 +192,7 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
       return;
     }
     if (clock.now().difference(startedAt) < GameShell.endSheetAfter) {
-      _ended = _withShellMetrics(_partialResult());
+      _ended = _withMetricsOrNull(_partialResult());
       _record();
       c.host.onExit();
       return;
@@ -387,7 +399,7 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
             ),
         ]),
       ],
-      if (_feelingLeft > 0) ...[const SizedBox(height: 16), _feelingRow()],
+      if (_feelingLeft > 0 && _ended != null) ...[const SizedBox(height: 16), _feelingRow()],
       const SizedBox(height: 16),
       CalmButton(label: c.t('Play again', 'আবার খেলুন'), icon: Icons.replay_rounded, onPressed: () => _restart(record: true)),
       const SizedBox(height: 8),

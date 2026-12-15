@@ -33,6 +33,7 @@ recordings or samples. The team wrote the generator, and the output is released 
 | --- | --- |
 | `fx_flip`, `fx_match`, `fx_pop`, `fx_finish` (`.wav`) | short, soft effects that answer what the person does |
 | `fx_tap`, `fx_soft`, `fx_solve`, `fx_sparkle` (`.wav`) | MindWord: key tap, a very quiet wrong-letter tap (10 dB below the others), word-solved chime, hint sparkle |
+| `fx_swish`, `fx_bloom1`–`fx_bloom5`, `fx_shimmer`, `fx_garden` (`.wav`) | Candy Bloom: swap swish, rising cascade chimes, special-piece shimmer, garden-complete chime |
 
 The games have no background music or ambient loops.
 
@@ -49,6 +50,16 @@ themes (death, self-harm, illness, violence, failure, loneliness) on each test r
 
 Spoken pronunciation on the Word Card uses the device's own text-to-speech engine through the `flutter_tts`
 package (MIT licence), so no recordings ship with the game.
+
+## Gardens: `packages/games/assets/candy_bloom/`
+
+| File | What | Source | Licence |
+| --- | --- | --- | --- |
+| `levels.json` | Candy Bloom's 60 built-in gardens (tiles, dew, seed pods, goals, moves, stars); the same file is the API's starting config (`apps/api/prisma/candy-bloom-levels.json`) | designed by the MindPulse team; built by `dart run tool/make_levels.dart`, which plays each garden hundreds of times with the game's own checker to set its moves and stars | CC0 1.0 |
+
+The flowers (heart, star, leaf, circle, diamond and swirl, the seed pod and the Rainbow Seed) are simple shapes drawn
+in code (`lib/src/games/candy_bloom/pieces.dart`) by the team. No artwork, sounds or level designs come from any
+other match-three game.
 
 ## Fonts
 
