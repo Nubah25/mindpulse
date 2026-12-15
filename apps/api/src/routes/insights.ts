@@ -81,9 +81,11 @@ insightsRouter.get(
           SELECT DISTINCT ON (user_id) user_id, band FROM daily_risk_index
           WHERE date >= ${ymd(from)}::date ORDER BY user_id, date DESC
         ) latest GROUP BY band`,
-      prisma.$queryRaw<{ game_id: string; title: string; sessions: bigint; players: bigint; completed: bigint }[]>`
+      prisma.$queryRaw<{ game_id: string; title: string; sessions: bigint; players: bigint; completed: bigint; delta_users: bigint; delta_avg: number | null }[]>`
         SELECT g.id AS game_id, g.title, COUNT(s.id)::bigint AS sessions, COUNT(DISTINCT s.user_id)::bigint AS players,
-               COUNT(s.id) FILTER (WHERE s.completed)::bigint AS completed
+               COUNT(s.id) FILTER (WHERE s.completed)::bigint AS completed,
+               COUNT(DISTINCT s.user_id) FILTER (WHERE s.metrics ? 'frustrationDelta')::bigint AS delta_users,
+               (AVG((s.metrics->>'frustrationDelta')::numeric) FILTER (WHERE s.metrics ? 'frustrationDelta'))::float8 AS delta_avg
         FROM games g LEFT JOIN game_sessions s ON s.game_id = g.id AND s.started_at >= ${from}
         GROUP BY g.id, g.title ORDER BY sessions DESC, g.title`,
       prisma.$queryRaw<{ messages: bigint; conversations: bigint; users: bigint; flagged: bigint }[]>`
@@ -139,6 +141,8 @@ insightsRouter.get(
         players: k(n(g.players), n(g.players)),
         sessions: k(n(g.players), n(g.sessions)),
         completionRate: k(n(g.players), n(g.sessions) ? Math.round((n(g.completed) / n(g.sessions)) * 1000) / 1000 : 0),
+        // Fresh Slash Release: how much "how frustrated or tense" changed after a round (after − before, on 1–5).
+        ...(g.game_id === 'fresh_slash' ? { avgFrustrationDelta: k(n(g.delta_users), g.delta_avg == null ? null : Math.round(g.delta_avg * 100) / 100) } : {}),
       })),
       chatbot: k(n(ch?.users), { messages: n(ch?.messages), conversations: n(ch?.conversations), users: n(ch?.users), flagged: n(ch?.flagged) }),
       // Music: which moods people listen for, how often the "after" mood was better, how often the bundled fallback served.
