@@ -2,33 +2,32 @@ import '../core.dart';
 
 /// Sound, haptics and per-game options (GET/PUT /games/settings). Saved per person and synced.
 class GameSettingsData {
-  const GameSettingsData({this.soundOn = true, this.effectsVolume = 0.6, this.musicVolume = 0.4, this.hapticsOn = true, this.options = const {}});
+  const GameSettingsData({this.soundOn = true, this.volume = 0.6, this.hapticsOn = true, this.options = const {}});
 
+  /// One sound setting for every game: on/off and one volume (there is no game music).
   final bool soundOn;
-  final double effectsVolume;
-  final double musicVolume;
+  final double volume;
   final bool hapticsOn;
 
   /// e.g. {'tapToSlice': false, 'canvasSync': false}
   final Map<String, Object?> options;
 
-  GameSettingsData copyWith({bool? soundOn, double? effectsVolume, double? musicVolume, bool? hapticsOn, Map<String, Object?>? options}) => GameSettingsData(
+  GameSettingsData copyWith({bool? soundOn, double? volume, bool? hapticsOn, Map<String, Object?>? options}) => GameSettingsData(
         soundOn: soundOn ?? this.soundOn,
-        effectsVolume: effectsVolume ?? this.effectsVolume,
-        musicVolume: musicVolume ?? this.musicVolume,
+        volume: volume ?? this.volume,
         hapticsOn: hapticsOn ?? this.hapticsOn,
         options: options ?? this.options,
       );
 
   factory GameSettingsData.fromJson(Map<String, dynamic> j) => GameSettingsData(
         soundOn: j['soundOn'] != false,
-        effectsVolume: (j['effectsVolume'] as num?)?.toDouble() ?? 0.6,
-        musicVolume: (j['musicVolume'] as num?)?.toDouble() ?? 0.4,
+        // `effectsVolume`: settings cached by an older version of the app.
+        volume: ((j['volume'] ?? j['effectsVolume']) as num?)?.toDouble() ?? 0.6,
         hapticsOn: j['hapticsOn'] != false,
         options: j['options'] is Map ? Map<String, Object?>.from(j['options'] as Map) : const {},
       );
 
-  Map<String, Object?> toJson() => {'soundOn': soundOn, 'effectsVolume': effectsVolume, 'musicVolume': musicVolume, 'hapticsOn': hapticsOn, 'options': options};
+  Map<String, Object?> toJson() => {'soundOn': soundOn, 'volume': volume, 'hapticsOn': hapticsOn, 'options': options};
 }
 
 /// What the host app (phone or web portal) gives a game, and how the game talks back. The games never call the
@@ -39,6 +38,7 @@ class GameHost {
     this.feelingPromptsLeft = 0,
     this.progress,
     this.firstLaunch = false,
+    this.startMuted = false,
     required this.onSession,
     required this.onExit,
     this.onSettingsChanged,
@@ -55,6 +55,10 @@ class GameHost {
 
   /// The first time this game is opened on this device: "How to play" shows by itself (only that once).
   final bool firstLaunch;
+
+  /// The phone is on silent or Do Not Disturb: this visit starts muted. The saved setting is left as it is, and
+  /// the person can still turn sound on.
+  final bool startMuted;
 
   /// Log one finished (or left) session. Called once per session; "Play again" starts a new one.
   final void Function(GameResult result) onSession;

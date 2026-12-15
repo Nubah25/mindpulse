@@ -373,15 +373,3 @@ lib/model/weekly_reminder.dart
 lib/model/wp_question.dart
 lib/model/wp_scores.dart
 pubspec.yaml
-test/game_config_test.dart
-test/game_history_item_test.dart
-test/game_progress_input_test.dart
-test/game_progress_test.dart
-test/game_session_batch_item_test.dart
-test/game_session_batch_result_results_inner_session_test.dart
-test/game_session_batch_result_results_inner_test.dart
-test/game_session_batch_result_test.dart
-test/game_settings_input_test.dart
-test/game_settings_options_test.dart
-test/game_settings_test.dart
-test/upload_game_sessions_request_test.dart

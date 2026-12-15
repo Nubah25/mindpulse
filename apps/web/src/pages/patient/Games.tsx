@@ -58,7 +58,7 @@ export function Games() {
   const soundOn = settings.data?.soundOn ?? true;
   const toggleSound = () => {
     const s = settings.data;
-    const body = { soundOn: !soundOn, effectsVolume: s?.effectsVolume ?? 0.6, musicVolume: s?.musicVolume ?? 0.4, hapticsOn: s?.hapticsOn ?? true, options: s?.options ?? {} };
+    const body = { soundOn: !soundOn, volume: s?.volume ?? 0.6, hapticsOn: s?.hapticsOn ?? true, options: s?.options ?? {} };
     void call(api.PUT('/games/settings', { body })).then((r) => qc.setQueryData(['games', 'settings'], r)).catch(() => {});
   };
 
@@ -271,8 +271,8 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
       } else if (msg.event === 'exit') {
         onClose(savedAny.current ? t('games.saved') : undefined);
       } else if (msg.event === 'settings' && msg.settings) {
-        const { soundOn, effectsVolume, musicVolume, hapticsOn, options } = msg.settings as Schemas['GameSettingsInput'];
-        void call(api.PUT('/games/settings', { body: { soundOn, effectsVolume, musicVolume, hapticsOn, options } })).then((s) => qc.setQueryData(['games', 'settings'], s)).catch(() => {});
+        const { soundOn, volume, hapticsOn, options } = msg.settings as Schemas['GameSettingsInput'];
+        void call(api.PUT('/games/settings', { body: { soundOn, volume, hapticsOn, options } })).then((s) => qc.setQueryData(['games', 'settings'], s)).catch(() => {});
       } else if (msg.event === 'progress' && msg.state) {
         const state = msg.state;
         window.clearTimeout(progressTimer.current);

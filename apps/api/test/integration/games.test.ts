@@ -1,4 +1,6 @@
 import { randomUUID } from 'crypto';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../src/lib/prisma';
@@ -146,14 +148,20 @@ describe('progress and settings', () => {
     expect((await put({}, '2026-12-14T12:00:00.000Z').then(() => api().put(`/api/v1/games/progress/${RETIRED.id}`).set(p.auth).send({ state: {}, updatedAt: '2026-12-14T12:00:00.000Z' }))).status).toBe(410);
   });
 
-  it('settings: sound, volumes, haptics and options are saved; "How do you feel now?" at most twice a day', async () => {
+  it('settings: one sound setting (on/off + volume), haptics and options are saved; "How do you feel now?" at most twice a day', async () => {
     const p = await patient();
     expect((await api().get('/api/v1/games/settings').set(p.auth)).body).toEqual({
-      soundOn: true, effectsVolume: 0.6, musicVolume: 0.4, hapticsOn: true, options: { tapToSlice: false, canvasSync: false }, feelingPromptsLeftToday: 2,
+      soundOn: true, volume: 0.6, hapticsOn: true, options: { tapToSlice: false, canvasSync: false }, feelingPromptsLeftToday: 2,
+      effectsVolume: 0.6, musicVolume: 0, // deprecated, read-only, for older installed apps
     });
-    const upd = await api().put('/api/v1/games/settings').set(p.auth).send({ soundOn: false, musicVolume: 0.2, options: { tapToSlice: true } });
-    expect(upd.body).toMatchObject({ soundOn: false, musicVolume: 0.2, effectsVolume: 0.6, options: { tapToSlice: true, canvasSync: false } });
-    expect((await api().put('/api/v1/games/settings').set(p.auth).send({ effectsVolume: 2 })).status).toBe(400);
+    const upd = await api().put('/api/v1/games/settings').set(p.auth).send({ soundOn: false, volume: 0.2, options: { tapToSlice: true } });
+    expect(upd.body).toMatchObject({ soundOn: false, volume: 0.2, options: { tapToSlice: true, canvasSync: false } });
+    expect((await api().put('/api/v1/games/settings').set(p.auth).send({ volume: 2 })).status).toBe(400);
+    // Older apps still send two volumes: accepted, but only soundOn and volume are stored (no game music).
+    const legacy = await api().put('/api/v1/games/settings').set(p.auth).send({ soundOn: true, effectsVolume: 0.9, musicVolume: 0.9 });
+    expect(legacy.status).toBe(200);
+    expect(legacy.body).toMatchObject({ soundOn: true, volume: 0.2, effectsVolume: 0.2, musicVolume: 0 });
+    expect(Object.keys((await prisma.gameSettings.findUnique({ where: { userId: p.user.id } }))!)).not.toContain('musicVolume');
     expect((await api().put('/api/v1/games/settings').set(p.auth).send({ options: { unknown: true } })).status).toBe(400);
 
     await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [echoes({ feelingAfter: 4 })] });
@@ -179,5 +187,17 @@ describe('admin', () => {
     expect(bad.status).toBe(400);
     expect(bad.body.error.code).toBe('crisis_keyword');
     expect((await api().put('/api/v1/admin/games/echoes_of_joy/config').set(auth).send({ config: { ...cfg, cards: [] } })).status).toBe(400);
+  });
+
+  it('the one-volume migration keeps each person\'s effects volume and drops the music volume', async () => {
+    const sql = readFileSync(join(__dirname, '../../prisma/migrations/20261216120000_games_one_sound_setting/migration.sql'), 'utf8')
+      .replaceAll('"game_settings"', '"tmp_game_settings_migration"');
+    await prisma.$executeRawUnsafe('DROP TABLE IF EXISTS "tmp_game_settings_migration"');
+    await prisma.$executeRawUnsafe('CREATE TABLE "tmp_game_settings_migration" ("user_id" TEXT PRIMARY KEY, "effects_volume" DOUBLE PRECISION NOT NULL DEFAULT 0.6, "music_volume" DOUBLE PRECISION NOT NULL DEFAULT 0.4)');
+    await prisma.$executeRawUnsafe(`INSERT INTO "tmp_game_settings_migration" VALUES ('a', 0.25, 0.9), ('b', 0.8, 0.1)`);
+    for (const stmt of sql.split(';').map((x) => x.replace(/--.*$/gm, '').trim()).filter(Boolean)) await prisma.$executeRawUnsafe(stmt);
+    const rows = await prisma.$queryRawUnsafe<Record<string, unknown>[]>('SELECT * FROM "tmp_game_settings_migration" ORDER BY "user_id"');
+    expect(rows).toEqual([{ user_id: 'a', volume: 0.25 }, { user_id: 'b', volume: 0.8 }]);
+    await prisma.$executeRawUnsafe('DROP TABLE "tmp_game_settings_migration"');
   });
 });

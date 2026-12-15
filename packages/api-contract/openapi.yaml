@@ -3640,18 +3640,25 @@ components:
       type: object
       required:
         - soundOn
-        - effectsVolume
-        - musicVolume
+        - volume
         - hapticsOn
         - options
         - feelingPromptsLeftToday
       properties:
         soundOn:
           type: boolean
+          description: One sound setting for every game (the games have no music).
+        volume:
+          type: number
+          description: The games' sound-effect volume, 0 to 1 (default 0.6).
         effectsVolume:
           type: number
+          deprecated: true
+          description: Same as volume. Read by app versions installed before the one-volume change.
         musicVolume:
           type: number
+          deprecated: true
+          description: Always 0 (no game music). Read by older app versions.
         hapticsOn:
           type: boolean
         options:
@@ -3669,11 +3676,7 @@ components:
       properties:
         soundOn:
           type: boolean
-        effectsVolume:
-          type: number
-          minimum: 0
-          maximum: 1
-        musicVolume:
+        volume:
           type: number
           minimum: 0
           maximum: 1

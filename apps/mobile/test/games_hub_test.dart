@@ -16,7 +16,7 @@ import 'phase4_test.dart' as h;
 
 h.FakeApi gamesApi() {
   final f = h.FakeApi();
-  f.routes['GET /games/settings'] = (_) => {'soundOn': true, 'effectsVolume': 0.6, 'musicVolume': 0.4, 'hapticsOn': true, 'options': {'tapToSlice': false, 'canvasSync': false}, 'feelingPromptsLeftToday': 2};
+  f.routes['GET /games/settings'] = (_) => {'soundOn': true, 'volume': 0.6, 'hapticsOn': true, 'options': {'tapToSlice': false, 'canvasSync': false}, 'feelingPromptsLeftToday': 2};
   f.routes['PUT /games/settings'] = (r) => {...(jsonDecode(r.body) as Map<String, dynamic>), 'feelingPromptsLeftToday': 2};
   f.routes['GET /games/progress'] = (_) => [];
   f.routes['POST /games/sessions'] = (r) {
@@ -181,7 +181,7 @@ void main() {
     final api = gamesApi();
     await h.pumpScreen(tester, api, const SizedBox(), size: const Size(420, 900));
     final repo = ProviderScope.containerOf(tester.element(find.byType(SizedBox).first)).read(gamesRepoProvider);
-    await repo.saveSettings(const GameSettingsData(soundOn: false, musicVolume: 0.2));
+    await repo.saveSettings(const GameSettingsData(soundOn: false, volume: 0.2));
     expect(api.lastBody('PUT', '/games/settings'), containsPair('soundOn', false));
     // Offline later: the cached settings are used, and no feeling question (the daily limit can't be checked).
     api.routes['GET /games/settings'] = (_) => throw const SocketException('offline');

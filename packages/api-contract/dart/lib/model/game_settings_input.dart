@@ -14,8 +14,7 @@ class GameSettingsInput {
   /// Returns a new [GameSettingsInput] instance.
   GameSettingsInput({
     this.soundOn,
-    this.effectsVolume,
-    this.musicVolume,
+    this.volume,
     this.hapticsOn,
     this.options,
   });
@@ -36,17 +35,7 @@ class GameSettingsInput {
   /// source code must fall back to having a nullable type.
   /// Consider adding a "default:" property in the specification file to hide this note.
   ///
-  num? effectsVolume;
-
-  /// Minimum value: 0
-  /// Maximum value: 1
-  ///
-  /// Please note: This property should have been non-nullable! Since the specification file
-  /// does not include a default value (using the "default:" property), however, the generated
-  /// source code must fall back to having a nullable type.
-  /// Consider adding a "default:" property in the specification file to hide this note.
-  ///
-  num? musicVolume;
+  num? volume;
 
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
@@ -67,8 +56,7 @@ class GameSettingsInput {
   @override
   bool operator ==(Object other) => identical(this, other) || other is GameSettingsInput &&
     other.soundOn == soundOn &&
-    other.effectsVolume == effectsVolume &&
-    other.musicVolume == musicVolume &&
+    other.volume == volume &&
     other.hapticsOn == hapticsOn &&
     other.options == options;
 
@@ -76,13 +64,12 @@ class GameSettingsInput {
   int get hashCode =>
     // ignore: unnecessary_parenthesis
     (soundOn == null ? 0 : soundOn!.hashCode) +
-    (effectsVolume == null ? 0 : effectsVolume!.hashCode) +
-    (musicVolume == null ? 0 : musicVolume!.hashCode) +
+    (volume == null ? 0 : volume!.hashCode) +
     (hapticsOn == null ? 0 : hapticsOn!.hashCode) +
     (options == null ? 0 : options!.hashCode);
 
   @override
-  String toString() => 'GameSettingsInput[soundOn=$soundOn, effectsVolume=$effectsVolume, musicVolume=$musicVolume, hapticsOn=$hapticsOn, options=$options]';
+  String toString() => 'GameSettingsInput[soundOn=$soundOn, volume=$volume, hapticsOn=$hapticsOn, options=$options]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -91,15 +78,10 @@ class GameSettingsInput {
     } else {
       json[r'soundOn'] = null;
     }
-    if (this.effectsVolume != null) {
-      json[r'effectsVolume'] = this.effectsVolume;
+    if (this.volume != null) {
+      json[r'volume'] = this.volume;
     } else {
-      json[r'effectsVolume'] = null;
-    }
-    if (this.musicVolume != null) {
-      json[r'musicVolume'] = this.musicVolume;
-    } else {
-      json[r'musicVolume'] = null;
+      json[r'volume'] = null;
     }
     if (this.hapticsOn != null) {
       json[r'hapticsOn'] = this.hapticsOn;
@@ -130,12 +112,9 @@ class GameSettingsInput {
 
       return GameSettingsInput(
         soundOn: mapValueOfType<bool>(json, r'soundOn'),
-        effectsVolume: json[r'effectsVolume'] == null
+        volume: json[r'volume'] == null
             ? null
-            : num.parse('${json[r'effectsVolume']}'),
-        musicVolume: json[r'musicVolume'] == null
-            ? null
-            : num.parse('${json[r'musicVolume']}'),
+            : num.parse('${json[r'volume']}'),
         hapticsOn: mapValueOfType<bool>(json, r'hapticsOn'),
         options: GameSettingsOptions.fromJson(json[r'options']),
       );
