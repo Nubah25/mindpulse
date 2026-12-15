@@ -34,6 +34,7 @@ recordings or samples. The team wrote the generator, and the output is released 
 | `fx_flip`, `fx_match`, `fx_pop`, `fx_finish` (`.wav`) | short, soft effects that answer what the person does |
 | `fx_tap`, `fx_soft`, `fx_solve`, `fx_sparkle` (`.wav`) | MindWord: key tap, a very quiet wrong-letter tap (10 dB below the others), word-solved chime, hint sparkle |
 | `fx_swish`, `fx_bloom1`–`fx_bloom5`, `fx_shimmer`, `fx_garden` (`.wav`) | Candy Bloom: swap swish, rising cascade chimes, special-piece shimmer, garden-complete chime |
+| `fx_whoosh`, `fx_slice1`–`fx_slice3`, `fx_combo`, `fx_round` (`.wav`) | Fresh Slash: fast-swipe whoosh, juicy slices, combo sparkle, end-of-round chime |
 
 The games have no background music or ambient loops.
 
