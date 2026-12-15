@@ -11,18 +11,20 @@ import 'src/common/host.dart';
 import 'src/core.dart';
 import 'src/games/candy_bloom/candy_bloom.dart';
 import 'src/games/echoes_of_joy.dart';
+import 'src/games/fresh_slash/fresh_slash.dart';
 import 'src/games/mindword/mindword.dart';
 
 export 'src/common/host.dart' show GameHost, GameSettingsData;
 export 'src/games/candy_bloom/check.dart' show checkLevel, LevelCheck;
 export 'src/games/candy_bloom/engine.dart' show Level;
+export 'src/games/fresh_slash/fresh_slash.dart' show needsSupportCard;
 export 'src/common/look.dart' show GameLook, GameLogo;
 export 'src/common/shell.dart' show GameShell, ShellController, SoftStat;
 export 'src/common/sound.dart' show GameSound;
 export 'src/core.dart' show GameResult, GameDone, GameContext, Calm;
 
 /// Playable game ids, in the order the hub shows them.
-const gameIds = ['echoes_of_joy', 'mindword', 'candy_bloom'];
+const gameIds = ['echoes_of_joy', 'mindword', 'candy_bloom', 'fresh_slash'];
 
 /// Builds the game for [id], or null for an id that isn't (or is no longer) a game — the host then shows the
 /// hub with a gentle "This game has been retired" note instead.
@@ -37,6 +39,7 @@ Widget? buildGame(String id, {required Map<String, dynamic> config, required Str
     'echoes_of_joy' => EchoesOfJoyGame(ctx, key: key),
     'mindword' => MindWordGame(ctx, key: key),
     'candy_bloom' => CandyBloomGame(ctx, key: key),
+    'fresh_slash' => FreshSlashGame(ctx, key: key),
     _ => null,
   };
 }

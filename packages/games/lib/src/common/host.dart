@@ -43,6 +43,7 @@ class GameHost {
     required this.onExit,
     this.onSettingsChanged,
     this.onProgress,
+    this.onSupport,
   });
 
   final GameSettingsData settings;
@@ -68,6 +69,11 @@ class GameHost {
 
   final void Function(GameSettingsData settings)? onSettingsChanged;
   final void Function(Map<String, dynamic> state)? onProgress;
+
+  /// Open a place to get support from inside a game (Fresh Slash's "Still feeling a lot?" card): `chat` (talk to
+  /// MindPulse), `safe_box`, or `support` (Get support now). The host leaves the game and goes there. Null: the
+  /// card offers only "Not now".
+  final void Function(String where)? onSupport;
 
   /// A host for games run without one (package tests, the old single-callback hosts): [done] both logs and exits.
   factory GameHost.legacy(GameDone done) {
