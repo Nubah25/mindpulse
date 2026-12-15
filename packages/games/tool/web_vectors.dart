@@ -2,7 +2,7 @@
 // scores as the phone (JavaScript numbers differ from Dart's on the phone, so this is checked, not assumed).
 //   cd packages/games
 //   dart compile js -O1 tool/web_vectors.dart -o build/web_vectors.js && node build/web_vectors.js
-// Exits 1 on any difference. CI runs it after the games tests.
+// Exits 1 on any difference. test/candy_bloom_web_vectors_test.dart runs it with the games tests (and so in CI).
 // ignore_for_file: avoid_print
 import 'dart:convert';
 
