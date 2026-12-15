@@ -2,7 +2,7 @@
 /// from GET /games (`config`); each game reports a [GameResult] the host logs with POST /games/sessions.
 ///
 /// The Games section has exactly five games, in this order: Echoes of Joy, MindWord, Candy Bloom, Fresh Slash
-/// and MoodCanvas. The four new ones are added here as each is built; until then only Echoes of Joy is listed.
+/// and MoodCanvas. The new ones are added here as each is built.
 library;
 
 import 'package:flutter/widgets.dart';
@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import 'src/common/host.dart';
 import 'src/core.dart';
 import 'src/games/echoes_of_joy.dart';
+import 'src/games/mindword/mindword.dart';
 
 export 'src/common/host.dart' show GameHost, GameSettingsData;
 export 'src/common/look.dart' show GameLook, GameLogo;
@@ -18,7 +19,7 @@ export 'src/common/sound.dart' show GameSound;
 export 'src/core.dart' show GameResult, GameDone, GameContext, Calm;
 
 /// Playable game ids, in the order the hub shows them.
-const gameIds = ['echoes_of_joy'];
+const gameIds = ['echoes_of_joy', 'mindword'];
 
 /// Builds the game for [id], or null for an id that isn't (or is no longer) a game — the host then shows the
 /// hub with a gentle "This game has been retired" note instead.
@@ -31,6 +32,7 @@ Widget? buildGame(String id, {required Map<String, dynamic> config, required Str
   final ctx = GameContext(config: config, lang: lang, onDone: onDone ?? (_) {}, host: host, mode: mode);
   return switch (id) {
     'echoes_of_joy' => EchoesOfJoyGame(ctx, key: key),
+    'mindword' => MindWordGame(ctx, key: key),
     _ => null,
   };
 }
