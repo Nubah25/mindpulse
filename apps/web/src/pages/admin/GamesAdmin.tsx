@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api, call } from '../../api/client';
 import { Button, Card, ErrorText } from '../../components/ui';
 import { GameLogo } from '../../games/GameLogo';
+import { CandyLevelEditor, type CandyLevel } from './CandyLevelEditor';
 
 /** Edits each Games-section game's content (Echoes of Joy cards; the new games' words, levels and designs) as JSON. */
 export function GamesAdmin() {
@@ -20,9 +21,10 @@ export function GamesAdmin() {
     if (game) {
       setText(JSON.stringify(game.config, null, 2));
       setJsonError(null);
-      setSaved(false);
     }
   }, [game]);
+  // "Saved" stays after the list reloads with the saved content; it clears when another game is picked.
+  useEffect(() => setSaved(false), [game?.id]);
 
   const save = useMutation({
     mutationFn: (config: Record<string, unknown>) => call(api.PUT('/admin/games/{id}/config', { params: { path: { id: game!.id } }, body: { config } })),
@@ -63,6 +65,15 @@ export function GamesAdmin() {
         {game && (
           <Card className="space-y-3">
             <h2 className="text-xl font-semibold">{game.title} <span className="font-mono text-sm text-ink-500">{game.id}</span></h2>
+            {game.id === 'candy_bloom' && Array.isArray((game.config as { levels?: unknown }).levels) ? (
+              <CandyLevelEditor
+                levels={(game.config as { levels: CandyLevel[] }).levels}
+                onSave={(levels) => { setSaved(false); save.reset(); save.mutate({ levels }); }}
+                saving={save.isPending}
+                error={save.error}
+                saved={saved}
+              />
+            ) : (<>
             {game.id === 'mindword' && <p id="cfg-help" className="max-w-3xl text-sm text-ink-600 dark:text-ink-300">{t('adminGames.mindwordHelp')}</p>}
             <label htmlFor="cfg" className="sr-only">{game.title} config</label>
             <textarea
@@ -79,6 +90,7 @@ export function GamesAdmin() {
               <Button onClick={submit} disabled={save.isPending}>{t('adminGames.save')}</Button>
               {saved && <span role="status" className="text-sage-700 dark:text-sage-200">✓ {t('adminGames.saved')}</span>}
             </div>
+            </>)}
           </Card>
         )}
       </div>

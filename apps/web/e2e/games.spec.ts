@@ -229,3 +229,90 @@ test('MindWord Clue Mode: pick a category, "Show me the word", and the Word Card
   expect((await (await saved).json()).results[0].status).toBe('created');
   await expect(page).toHaveURL(/\/app\/games$/);
 });
+
+test('Candy Bloom: its card and intro; a garden on the path, the hint shows a move, and the attempt is logged', async ({ page }) => {
+  await freshPatient(page, 'games');
+  await page.goto('/app/games');
+  const card = page.getByRole('button', { name: /Candy Bloom/ });
+  await expect(card.locator('img')).toHaveAttribute('src', '/game-logos/candy-bloom.svg');
+  await card.click();
+  const intro = page.getByRole('dialog');
+  for (const m of ['Garden Levels', 'Zen Garden']) await expect(intro.getByRole('button', { name: new RegExp(m) })).toBeVisible();
+  await intro.getByRole('button', { name: /Garden Levels/ }).click();
+  await expect(page).toHaveURL(/play=candy_bloom&mode=levels/);
+  const f = await enableSemantics(page);
+  await press(f, "Let's play");
+  await expect(f.getByText('Garden Levels')).toBeVisible();
+  await press(f, 'Garden 1, ready to play');
+  await expect(f.getByText('Level 1')).toBeVisible();
+  await expect(f.getByText(/^10 moves left$/)).toBeVisible();
+  await snap(page, 'g-candy-garden');
+
+  // After a quiet moment two flowers wiggle: press them, one then the other, to swap.
+  const hinted = f.getByRole('button', { name: /, try this one$/ });
+  await expect(hinted).toHaveCount(2, { timeout: 15_000 });
+  await hinted.nth(0).dispatchEvent('click');
+  await hinted.nth(1).dispatchEvent('click');
+  await expect(f.getByText(/^9 moves left$/)).toBeVisible();
+
+  let body = '';
+  await page.route('**/api/v1/games/sessions', async (route) => {
+    body = route.request().postData() ?? '';
+    await route.continue();
+  });
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
+  await leave(f);
+  const res = await saved;
+  expect((await res.json()).results[0].status).toBe('created');
+  const sent = JSON.parse(body) as { sessions: { gameId: string; mode: string; metrics: Record<string, unknown> }[] };
+  expect(sent.sessions[0]).toMatchObject({ gameId: 'candy_bloom', mode: 'levels' });
+  expect(sent.sessions[0].metrics).toMatchObject({ mode: 'levels', levelId: 1, movesUsed: 1, hintsShown: 1, stars: 0 });
+});
+
+test('Candy Bloom Zen Garden: no moves or score; leaving logs blooms grown', async ({ page }) => {
+  await freshPatient(page, 'games');
+  await page.goto('/app/games?play=candy_bloom&mode=zen');
+  const f = await enableSemantics(page);
+  await press(f, "Let's play");
+  await expect(f.getByRole('button', { name: /, row 8, column 8$/ })).toBeVisible();
+  await expect(f.getByText(/moves left/)).toHaveCount(0);
+  await snap(page, 'g-candy-zen');
+  let body = '';
+  await page.route('**/api/v1/games/sessions', async (route) => {
+    body = route.request().postData() ?? '';
+    await route.continue();
+  });
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
+  await leave(f);
+  expect((await (await saved).json()).results[0].status).toBe('created');
+  const sent = JSON.parse(body) as { sessions: { mode: string; metrics: Record<string, unknown> }[] };
+  expect(sent.sessions[0].metrics).toMatchObject({ mode: 'zen', bloomsGrown: 0 });
+  expect(sent.sessions[0].metrics).not.toHaveProperty('score');
+});
+
+test('admin: the Candy Bloom level editor paints tiles, checks a garden with the game itself, and saves', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('admin@mindpulse.dev');
+  await page.getByLabel('Password').fill('MindPulse!2026');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL(/\/admin$/);
+  await page.goto('/admin/games');
+  await page.getByRole('button', { name: 'Candy Bloom' }).click();
+  await expect(page.getByLabel('Garden', { exact: true })).toHaveValue('0');
+  await expect(page.getByLabel('Moves')).toHaveValue('10');
+  await page.getByLabel('Moves').fill('12');
+  await page.getByRole('radio', { name: 'Dew' }).check();
+  await page.getByRole('gridcell', { name: 'Row 4, column 4: Open' }).click();
+  await expect(page.getByRole('gridcell', { name: 'Row 4, column 4: Dew' })).toBeVisible();
+  await expect(page.getByText('Clear all the dew')).toBeVisible(); // the dew goal comes with the dew
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /of plays finish on 8 × 8/ })).toBeVisible({ timeout: 90_000 });
+  await snap(page, 'g-candy-editor');
+  // Back as it was, then save: the server checks every garden again.
+  await page.getByRole('radio', { name: 'Open' }).check();
+  await page.getByRole('gridcell', { name: 'Row 4, column 4: Dew' }).click();
+  await expect(page.getByText('Clear all the dew')).toHaveCount(0);
+  await page.getByLabel('Moves').fill('10');
+  await page.getByRole('button', { name: 'Save content' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+});

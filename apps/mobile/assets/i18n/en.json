@@ -222,7 +222,56 @@
     "save": "Save content",
     "saved": "Saved",
     "invalidJson": "That is not valid JSON.",
-    "mindwordHelp": "MindWord has 300 built-in words. Add your own under \"words\" (each with word, category, difficulty, pos, clue, definition, example, and optionally synonym and affirmation) or hide built-in ones by listing them under \"hide\". Words about death, self-harm, illness, violence, failure or loneliness are refused."
+    "mindwordHelp": "MindWord has 300 built-in words. Add your own under \"words\" (each with word, category, difficulty, pos, clue, definition, example, and optionally synonym and affirmation) or hide built-in ones by listing them under \"hide\". Words about death, self-harm, illness, violence, failure or loneliness are refused.",
+    "candyHelp": "Candy Bloom has 60 built-in gardens. Pick a garden, paint its tiles, set its moves, flowers and goals, then Check it: the game plays it many times and at least 80% of plays should finish (on the 8 × 8 board and on the 7 × 7 board small phones get). Play test opens it in the real game. Save keeps every garden at once.",
+    "candy": {
+      "level": "Garden",
+      "levelN": "Garden {{n}} (id {{id}})",
+      "add": "Add a garden",
+      "remove": "Remove this garden",
+      "brush": "Paint tiles as",
+      "tile": {
+        "open": "Open",
+        "blocked": "Blocked",
+        "dew": "Dew"
+      },
+      "board": "Garden tiles",
+      "cell": "Row {{row}}, column {{col}}: {{kind}}",
+      "boardHelp": "Every column needs at least 3 open tiles. Dew adds a “clear the dew” goal by itself.",
+      "moves": "Moves",
+      "types": "Kinds of flower (4–6)",
+      "seed": "Board seed",
+      "newSeed": "New seed",
+      "pods": "Seed pods (0–3)",
+      "stars": "Score for 1, 2 and 3 stars",
+      "goals": "Goals (up to 3)",
+      "goal": {
+        "collect": "Gather flowers",
+        "score": "Reach a score",
+        "dew": "Clear all the dew",
+        "pods": "Bring down {{n}} seed pods"
+      },
+      "count": "How many",
+      "removeGoal": "Remove goal",
+      "addCollect": "Add a flower goal",
+      "addScore": "Add a score goal",
+      "piece": {
+        "rose": "Rose (heart)",
+        "lemon": "Lemon (star)",
+        "mint": "Mint (leaf)",
+        "berry": "Berry (circle)",
+        "sky": "Sky (diamond)",
+        "peach": "Peach (swirl)"
+      },
+      "check": "Check",
+      "checking": "Checking… the game is playing this garden.",
+      "checkResult": "{{large}} of plays finish on 8 × 8, {{small}} on 7 × 7.",
+      "tooHard": "Below 80%: give it more moves or an easier goal.",
+      "unreadable": "The game can't read this garden. Check its goals and tiles.",
+      "playTest": "Play test",
+      "close": "Close",
+      "checker": "Level checker"
+    }
   },
   "journal": {
     "title": "Journal",

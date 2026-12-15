@@ -7,6 +7,10 @@
 ///   embed  → parent: {event: 'session', result: {completed, metrics, freeText?, mode?, feelingAfter?}}  (each session)
 ///   embed  → parent: {event: 'settings', settings: {...}}   ·   {event: 'progress', state: {...}}
 ///   embed  → parent: {event: 'exit'}                         (back to the Games hub)
+/// The admin's Candy Bloom level editor also loads /games/index.html?tool=check (no game on screen):
+///   parent → embed:  {type: 'mindpulse-game', event: 'check', requestId, level}
+///   embed  → parent: {event: 'checked', requestId, large: {plays, finished, finishRate, ok, medianMoves}, small: {...}}
+///   (the game's own checker plays the level on 8 × 8 and on the 7 × 7 board small phones get; null = unreadable)
 /// The portal logs sessions (with its offline queue) and saves settings and progress with the patient's own
 /// token; the embed never talks to the API itself.
 library;
@@ -51,7 +55,9 @@ class _EmbedAppState extends State<EmbedApp> {
     web.window.addEventListener('message', ((web.MessageEvent e) {
       if (e.origin != web.window.location.origin) return; // only the portal that hosts us
       final data = _decode(e.data);
-      if (data == null || data['type'] != _channel || data['event'] != 'init') return;
+      if (data == null || data['type'] != _channel) return;
+      if (data['event'] == 'check') return _check(data);
+      if (data['event'] != 'init') return;
       final cfg = data['config'];
       setState(() {
         config = cfg is Map ? Map<String, dynamic>.from(cfg) : <String, dynamic>{};
@@ -62,6 +68,13 @@ class _EmbedAppState extends State<EmbedApp> {
       });
     }).toJS);
     _post({'event': 'ready', 'game': id});
+  }
+
+  /// Candy Bloom's level editor: can this level be finished? (60 plays on each board size.)
+  void _check(Map<String, dynamic> data) {
+    final level = Level.fromJson(data['level']);
+    Map<String, Object>? run(Level? l) => l == null ? null : checkLevel(l, plays: 60).toJson();
+    _post({'event': 'checked', 'requestId': data['requestId'], 'large': run(level), 'small': run(level?.narrowed(7))});
   }
 
   /// The portal always sends a JSON string; anything else is ignored.
@@ -98,6 +111,7 @@ class _EmbedAppState extends State<EmbedApp> {
 
   @override
   Widget build(BuildContext context) {
+    if (params['tool'] == 'check') return const SizedBox.shrink();
     final game = config == null ? null : buildGame(id, config: config!, lang: lang, host: _host, mode: mode);
     return MaterialApp(
       debugShowCheckedModeBanner: false,

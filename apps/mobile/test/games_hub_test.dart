@@ -183,6 +183,39 @@ void main() {
     expect(find.bySemanticsLabel(RegExp(r'^Guess 1, ')), findsOneWidget);
   });
 
+  testWidgets('Candy Bloom: its intro offers Garden Levels and Zen Garden; a garden left part-way can be continued', (tester) async {
+    GameSound.enabled = false;
+    final api = twoGames();
+    final two = api.routes['GET /games']!;
+    api.routes['GET /games'] = (r) => [
+          ...(two(r) as List),
+          {
+            'id': 'candy_bloom', 'title': 'Candy Bloom', 'titleBn': 'ক্যান্ডি ব্লুম', 'config': <String, dynamic>{'levels': []}, 'updatedAt': '2026-12-15T00:00:00.000Z', 'sortOrder': 3,
+            'colorTokens': {'from': '#F7A9C4', 'to': '#B7A2EA', 'ink': '#3B2747'}, 'thumbnailKey': 'candy_bloom', 'modes': ['levels', 'zen'], 'goodFor': 'concentration',
+          },
+        ];
+    api.routes['GET /games/progress'] = (_) => [
+          {'gameId': 'candy_bloom', 'state': {'mode': 'levels', 'reached': 4, 'resume': {'label': 'Level 5', 'labelBn': 'লেভেল 5'}}, 'updatedAt': '2026-12-15T00:00:00.000Z'},
+        ];
+    await h.pumpScreen(tester, api, const SizedBox(), size: const Size(420, 1400), routes: routes);
+    GoRouter.of(tester.element(find.byType(SizedBox).first)).go('/games');
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Continue: Candy Bloom, Level 5'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Candy Bloom')).last);
+    await tester.pumpAndSettle();
+    expect(find.text(h.i18n.lookup('en', 'games.intro.candy_bloom.how')), findsOneWidget);
+    for (final m in ['Garden Levels', 'Zen Garden']) {
+      expect(find.text(m), findsOneWidget, reason: m);
+    }
+    await tester.tap(find.text('Zen Garden'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Let's play"));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.bySemanticsLabel(RegExp(r', row 8, column 8$')), findsOneWidget); // the Zen Garden board
+    expect(find.textContaining('moves'), findsNothing);
+  });
+
   testWidgets('an old link to a retired game lands on the hub with a gentle note, never an error', (tester) async {
     await h.pumpScreen(tester, gamesApi(), const SizedBox(), size: const Size(420, 900), routes: routes);
     GoRouter.of(tester.element(find.byType(SizedBox).first)).go('/games/a_retired_game');
