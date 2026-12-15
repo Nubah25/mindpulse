@@ -1,4 +1,4 @@
-/// Seeded random numbers shared by the games (MindWord's Daily Word, Candy Bloom's boards). Same seed, same
+/// Seeded random numbers shared by the games (MindWord's Daily Word, Candy Bloom's boards, Fresh Slash's fruit). Same seed, same
 /// numbers, on the phone and in the browser.
 library;
 
@@ -24,6 +24,9 @@ class Mulberry32 {
 
   /// 0 ≤ n < [max].
   int nextInt(int max) => (nextUint32() / 4294967296 * max).floor();
+
+  /// 0 ≤ x < 1.
+  double nextDouble() => nextUint32() / 4294967296;
 
   /// Where the generator is, so a saved game continues with the same numbers.
   int get state => _a;
