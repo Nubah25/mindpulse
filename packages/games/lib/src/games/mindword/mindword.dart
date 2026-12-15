@@ -205,9 +205,10 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
     final p = puzzle;
     final inPlay = mode != 'daily' && p != null && !p.done && screen == _Screen.puzzle;
     final d = daily;
+    // The hub shows "Continue: MindWord, Peaceful word".
     final (label, labelBn) = mode == 'relax'
-        ? ('MindWord · Relax Mode', 'মাইন্ডওয়ার্ড · রিল্যাক্স মোড')
-        : ('MindWord · ${_catName(category, false)} word', 'মাইন্ডওয়ার্ড · ${_catName(category, true)} শব্দ');
+        ? ('Relax Mode', 'রিল্যাক্স মোড')
+        : ('${_catName(category, false)} word', '${_catName(category, true)} শব্দ');
     shell.saveProgress({
       'v': 1,
       'adaptive': adaptive.toJson(),
@@ -549,10 +550,12 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
     final total = bank!.inCategory(cat).length;
     final name = _catName(cat);
     final count = c.t('$n of $total words learned', '$total টির মধ্যে $nটি শব্দ শেখা হয়েছে');
+    // One button for screen readers (its own tap action: the InkWell's is hidden with the children).
     return Semantics(
       button: true,
-      label: '$name. ${mode == 'relax' ? '' : count}',
+      label: mode == 'relax' ? name : '$name. $count',
       excludeSemantics: true,
+      onTap: () => _pickCategory(cat),
       child: Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -712,6 +715,7 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
         var label = isLetter ? k.toUpperCase() : (k == 'enter' ? c.t('Enter', 'এন্টার') : '');
         var spoken = isLetter ? k.toUpperCase() : (k == 'enter' ? c.t('Enter', 'এন্টার') : c.t('Delete letter', 'অক্ষর মুছুন'));
         var enabled = true;
+        void tap() => clue != null ? _letter(k) : _dailyKey(k);
         if (clue != null && isLetter && clue.tried.contains(k)) {
           final right = clue.word.contains(k);
           bg = right ? const Color(0xFFDDF0E6) : const Color(0xFFF1F3F2);
@@ -736,13 +740,14 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
             enabled: enabled,
             label: spoken,
             excludeSemantics: true,
+            onTap: enabled ? tap : null,
             child: Material(
               color: bg,
               borderRadius: BorderRadius.circular(10),
               elevation: enabled ? 1 : 0,
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
-                onTap: !enabled ? null : () => clue != null ? _letter(k) : _dailyKey(k),
+                onTap: enabled ? tap : null,
                 child: Stack(children: [
                   Center(
                     child: k == 'back'

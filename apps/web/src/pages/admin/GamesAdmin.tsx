@@ -63,9 +63,11 @@ export function GamesAdmin() {
         {game && (
           <Card className="space-y-3">
             <h2 className="text-xl font-semibold">{game.title} <span className="font-mono text-sm text-ink-500">{game.id}</span></h2>
+            {game.id === 'mindword' && <p id="cfg-help" className="max-w-3xl text-sm text-ink-600 dark:text-ink-300">{t('adminGames.mindwordHelp')}</p>}
             <label htmlFor="cfg" className="sr-only">{game.title} config</label>
             <textarea
               id="cfg"
+              aria-describedby={game.id === 'mindword' ? 'cfg-help' : undefined}
               spellCheck={false}
               value={text}
               onChange={(e) => { setText(e.target.value); setSaved(false); }}

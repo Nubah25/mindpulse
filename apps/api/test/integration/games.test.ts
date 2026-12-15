@@ -43,14 +43,16 @@ describe('catalogue and content', () => {
   it('lists only the active Games-section games, in hub order, with colours, modes and "good for"', async () => {
     const p = await patient();
     const res = await api().get('/api/v1/games').set(p.auth);
-    expect(res.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy']); // the new four ship switched off
+    expect(res.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword']); // the other three ship switched off
     expect(res.body[0]).toMatchObject({ sortOrder: 1, goodFor: 'memory', modes: ['classic'], colorTokens: { from: '#F9BE9E', to: '#EC8EA8' } });
 
+    expect(res.body[1]).toMatchObject({ sortOrder: 2, goodFor: 'focus', modes: ['clue', 'daily', 'relax'], colorTokens: { from: '#AEDABF', to: '#5DAA98' } });
+
     // Turning a new game on puts it in its place.
-    await prisma.game.update({ where: { id: 'mindword' }, data: { isActive: true } });
-    const two = await api().get('/api/v1/games').set(p.auth);
-    expect(two.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword']);
-    await prisma.game.update({ where: { id: 'mindword' }, data: { isActive: false } });
+    await prisma.game.update({ where: { id: 'mood_canvas' }, data: { isActive: true } });
+    const three = await api().get('/api/v1/games').set(p.auth);
+    expect(three.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'mood_canvas']);
+    await prisma.game.update({ where: { id: 'mood_canvas' }, data: { isActive: false } });
   });
 
   it('a game\'s content comes with an ETag; unchanged content answers 304', async () => {
@@ -213,29 +215,24 @@ describe('MindWord', () => {
   };
 
   it('stores its metrics, and refuses unknown or impossible ones', async () => {
-    await prisma.game.update({ where: { id: 'mindword' }, data: { isActive: true } });
-    try {
-      const p = await patient();
-      const daily = { ...good, mode: 'daily', dailyWordSolved: true, dailyWordTries: 4 };
-      const ok = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [mindword(good), mindword(daily)] });
-      expect(ok.status).toBe(201);
-      expect(ok.body.results.map((r: { status: string }) => r.status)).toEqual(['created', 'created']);
-      const stored = await prisma.gameSession.findMany({ where: { userId: p.user.id, gameId: 'mindword' } });
-      expect(stored).toHaveLength(2);
-      expect(stored.map((s) => (s.metrics as Record<string, unknown>).mode).sort()).toEqual(['clue', 'daily']);
+    const p = await patient();
+    const daily = { ...good, mode: 'daily', dailyWordSolved: true, dailyWordTries: 4 };
+    const ok = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [mindword(good), mindword(daily)] });
+    expect(ok.status).toBe(201);
+    expect(ok.body.results.map((r: { status: string }) => r.status)).toEqual(['created', 'created']);
+    const stored = await prisma.gameSession.findMany({ where: { userId: p.user.id, gameId: 'mindword' } });
+    expect(stored).toHaveLength(2);
+    expect(stored.map((s) => (s.metrics as Record<string, unknown>).mode).sort()).toEqual(['clue', 'daily']);
 
-      for (const bad of [
-        { ...good, secretWord: 'calm' }, // nothing beyond the listed metrics
-        { ...good, wordsSolved: 9 }, // more solved than tried
-        { ...good, mode: 'speed' },
-        { ...good, category: 'sad' },
-        { ...good, dailyWordTries: 7 },
-      ]) {
-        const res = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [mindword(bad)] });
-        expect(res.body.results[0], JSON.stringify(bad)).toMatchObject({ status: 'rejected', error: 'validation_error' });
-      }
-    } finally {
-      await prisma.game.update({ where: { id: 'mindword' }, data: { isActive: false } });
+    for (const bad of [
+      { ...good, secretWord: 'calm' }, // nothing beyond the listed metrics
+      { ...good, wordsSolved: 9 }, // more solved than tried
+      { ...good, mode: 'speed' },
+      { ...good, category: 'sad' },
+      { ...good, dailyWordTries: 7 },
+    ]) {
+      const res = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [mindword(bad)] });
+      expect(res.body.results[0], JSON.stringify(bad)).toMatchObject({ status: 'rejected', error: 'validation_error' });
     }
   });
 

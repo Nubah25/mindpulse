@@ -70,7 +70,7 @@ void main() {
     expect(entry.category, 'peaceful');
     expect(entry.difficulty, 'easy'); // everyone starts at easy
     expect(find.text(entry.clue), findsOneWidget);
-    expect(f.progress.last['resume'], {'label': 'MindWord · Peaceful word', 'labelBn': 'মাইন্ডওয়ার্ড · শান্তিময় শব্দ'});
+    expect(f.progress.last['resume'], {'label': 'Peaceful word', 'labelBn': 'শান্তিময় শব্দ'});
 
     // A wrong letter just fades: its key is greyed out, nothing else happens.
     final wrong = 'qxjzvkwy'.split('').firstWhere((l) => !word.contains(l));
@@ -294,9 +294,47 @@ void main() {
     await pumpMindWord(tester, f.host(saved: {'current': {'mode': 'clue', 'category': _bank.lookup(long)!.category, 'puzzle': CluePuzzle(_bank.lookup(long)!).toJson()}}), width: 360);
     expect(tester.takeException(), isNull);
     expect(find.bySemanticsLabel(RegExp('^Word, ${long.length} letters')), findsOneWidget);
+    // Ten keys across a 360 dp phone can't each be 48 dp wide: they are 52 dp tall and about 28 dp wide, well
+    // above the 24 px WCAG 2.2 minimum (2.5.8). Everything else meets the 48 dp Android guideline (below).
+    for (final k in ['Q', 'P', 'A', 'M']) {
+      final r = tester.getSemantics(find.bySemanticsLabel(k)).rect;
+      expect(r.width, greaterThanOrEqualTo(28), reason: k);
+      expect(r.height, greaterThanOrEqualTo(48), reason: k);
+    }
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+  });
+
+  testWidgets('the category picker and the Word Card meet the 48 dp tap-target guideline at 360 dp', (tester) async {
+    final f = FakeHost();
+    await pumpMindWord(tester, f.host(), mode: 'clue', width: 360);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    await tester.tap(find.text('Peaceful'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.text('Show me the word'));
+    await tester.tap(find.text('Show me the word'));
+    await tester.pump(const Duration(milliseconds: 700));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
+  });
+
+  testWidgets('screen readers can press the category cards and the keyboard keys', (tester) async {
+    final handle = tester.ensureSemantics();
+    final f = FakeHost();
+    await pumpMindWord(tester, f.host(), mode: 'clue');
+    final peaceful = find.bySemanticsLabel('Peaceful. 0 of 60 words learned');
+    expect(tester.getSemantics(peaceful), containsSemantics(isButton: true, hasTapAction: true));
+    tester.semantics.tap(find.semantics.byLabel('Peaceful. 0 of 60 words learned'));
+    await tester.pump(const Duration(milliseconds: 300));
+    final word = currentWord(f);
+    final l = word[0].toUpperCase();
+    expect(tester.getSemantics(find.bySemanticsLabel(l)), containsSemantics(isButton: true, hasTapAction: true));
+    tester.semantics.tap(find.semantics.byLabel(l));
+    await tester.pump();
+    expect(find.bySemanticsLabel('$l, in the word'), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('Bangla labels', (tester) async {
