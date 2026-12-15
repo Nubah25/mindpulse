@@ -43,15 +43,16 @@ describe('catalogue and content', () => {
   it('lists only the active Games-section games, in hub order, with colours, modes and "good for"', async () => {
     const p = await patient();
     const res = await api().get('/api/v1/games').set(p.auth);
-    expect(res.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword']); // the other three ship switched off
+    expect(res.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'candy_bloom']); // the other two ship switched off
     expect(res.body[0]).toMatchObject({ sortOrder: 1, goodFor: 'memory', modes: ['classic'], colorTokens: { from: '#F9BE9E', to: '#EC8EA8' } });
 
     expect(res.body[1]).toMatchObject({ sortOrder: 2, goodFor: 'focus', modes: ['clue', 'daily', 'relax'], colorTokens: { from: '#AEDABF', to: '#5DAA98' } });
+    expect(res.body[2]).toMatchObject({ sortOrder: 3, goodFor: 'concentration', modes: ['levels', 'zen'], colorTokens: { from: '#F7A9C4', to: '#B7A2EA' } });
 
     // Turning a new game on puts it in its place.
     await prisma.game.update({ where: { id: 'mood_canvas' }, data: { isActive: true } });
     const three = await api().get('/api/v1/games').set(p.auth);
-    expect(three.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'mood_canvas']);
+    expect(three.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'candy_bloom', 'mood_canvas']);
     await prisma.game.update({ where: { id: 'mood_canvas' }, data: { isActive: false } });
   });
 
@@ -271,5 +272,74 @@ describe('MindWord', () => {
     const crisis = await put({ words: [{ ...word, example: 'Some days feel like there is no reason to live' }] });
     expect(crisis.status).toBe(400);
     expect(crisis.body.error.code).toBe('crisis_keyword');
+  });
+});
+
+describe('Candy Bloom', () => {
+  const candy = (metrics: Record<string, unknown>, mode = 'levels') => ({
+    clientId: randomUUID(), gameId: 'candy_bloom', mode, source: 'web',
+    startedAt: new Date(Date.now() - 120_000).toISOString(), endedAt: new Date().toISOString(), completed: true, localHour: 16, metrics,
+  });
+  const garden = {
+    mode: 'levels', levelId: 12, movesUsed: 18, extraMovesUsed: 0, score: 2450, matches: 22, cascadesMax: 3, specialsCreated: 2,
+    invalidSwaps: 1, hintsShown: 1, timeBetweenMovesMsMean: 3200, timeBetweenMovesMsStd: 900, stars: 2, bloomsGrown: 80, sessionLengthS: 95,
+  };
+  const zen = {
+    mode: 'zen', movesUsed: 40, matches: 45, cascadesMax: 4, specialsCreated: 3, invalidSwaps: 0, hintsShown: 0,
+    timeBetweenMovesMsMean: 4100, timeBetweenMovesMsStd: 1500, bloomsGrown: 160, sessionLengthS: 300,
+  };
+
+  it('stores one session per garden attempt (and per Zen Garden visit); refuses unknown or impossible metrics', async () => {
+    const p = await patient();
+    const ok = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [candy(garden), candy({ ...garden, levelId: 13, stars: 0 }), candy(zen, 'zen')] });
+    expect(ok.status).toBe(201);
+    expect(ok.body.results.map((r: { status: string }) => r.status)).toEqual(['created', 'created', 'created']);
+    const stored = await prisma.gameSession.findMany({ where: { userId: p.user.id, gameId: 'candy_bloom' } });
+    expect(stored).toHaveLength(3);
+
+    for (const bad of [
+      { ...garden, boardSeed: 9 }, // nothing beyond the listed metrics
+      { ...garden, stars: 4 },
+      { ...garden, extraMovesUsed: 10 }, // five extra moves are offered once
+      { ...garden, levelId: undefined }, // a garden attempt names its level
+      { ...zen, score: 100 }, // Zen Garden keeps no score
+      { ...zen, levelId: 3 },
+      { ...garden, mode: 'timed' },
+    ]) {
+      const res = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [candy(bad)] });
+      expect(res.body.results[0], JSON.stringify(bad)).toMatchObject({ status: 'rejected', error: 'validation_error' });
+    }
+  });
+
+  it('starts with the 60 built-in gardens; admins can edit them, and levels that would not work are refused', async () => {
+    const p = await patient();
+    const content = await api().get('/api/v1/games/candy_bloom/config').set(p.auth);
+    expect(content.status).toBe(200);
+    const builtIn = JSON.parse(readFileSync(join(__dirname, '../../prisma/candy-bloom-levels.json'), 'utf8'));
+    expect(content.body.config.levels).toEqual(builtIn.levels);
+
+    const admin = await createStaff('admin');
+    const auth = { Authorization: `Bearer ${admin.accessToken}` };
+    const put = (levels: unknown[]) => api().put('/api/v1/admin/games/candy_bloom/config').set(auth).send({ config: { levels } });
+    const edited = [...builtIn.levels];
+    edited[0] = { ...edited[0], moves: 14 };
+    const ok = await put(edited);
+    expect(ok.status).toBe(200);
+    expect(ok.body.config.levels[0].moves).toBe(14);
+
+    const cases: [unknown[], RegExp][] = [
+      [[{ ...edited[0], goals: [{ type: 'dew' }] }], /Level 1.*dew goal needs dew tiles/],
+      [[{ ...edited[0], stars: [3, 2, 1] }], /Level 1.*star scores must rise/],
+      [[edited[0], edited[0]], /unique/],
+      [[{ ...edited[0], w: 20 }], /Level 1/],
+    ];
+    for (const [levels, msg] of cases) {
+      const res = await put(levels);
+      expect(res.status, JSON.stringify(levels).slice(0, 80)).toBe(400);
+      expect(res.body.error.code).toBe('invalid_level');
+      expect(res.body.error.message).toMatch(msg);
+    }
+    const empty = await put([]);
+    expect(empty.status).toBe(400);
   });
 });

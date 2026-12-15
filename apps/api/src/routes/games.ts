@@ -28,6 +28,7 @@ import { isLateNight } from '../scoring';
 import { recomputeTodaySafe } from '../risk/engine';
 import { localParts } from '../lib/time';
 import { emergencyPayload } from './support';
+import { CANDY_MODES } from '../lib/candyBloom';
 import { MINDWORD_CATEGORIES, MINDWORD_DIFFICULTIES } from '../lib/mindword';
 
 export const gamesRouter = Router();
@@ -112,6 +113,28 @@ export const METRIC_SCHEMAS: Record<string, z.ZodTypeAny> = {
     })
     .strict()
     .refine((m) => m.wordsSolved <= m.wordsAttempted, { message: 'wordsSolved cannot be more than wordsAttempted', path: ['wordsSolved'] }),
+  // One session per garden attempt (Garden Levels), or one per visit (Zen Garden: no level, score or stars).
+  candy_bloom: z
+    .object({
+      ...shellMetrics,
+      mode: z.enum(CANDY_MODES),
+      levelId: z.number().int().min(1).max(9999).optional(),
+      movesUsed: z.number().int().min(0).max(100_000),
+      extraMovesUsed: z.number().int().min(0).max(5).optional(),
+      score: z.number().int().min(0).max(10_000_000).optional(),
+      matches: z.number().int().min(0).max(1_000_000),
+      cascadesMax: z.number().int().min(0).max(1000),
+      specialsCreated: z.number().int().min(0).max(100_000),
+      invalidSwaps: z.number().int().min(0).max(100_000),
+      hintsShown: z.number().int().min(0).max(100_000),
+      timeBetweenMovesMsMean: z.number().min(0).max(24 * 3600 * 1000),
+      timeBetweenMovesMsStd: z.number().min(0).max(24 * 3600 * 1000),
+      stars: z.number().int().min(0).max(3).optional(),
+      bloomsGrown: z.number().int().min(0).max(10_000_000),
+    })
+    .strict()
+    .refine((m) => (m.mode === 'levels') === (m.levelId !== undefined), { message: 'levelId is for Garden Levels only', path: ['levelId'] })
+    .refine((m) => m.mode === 'levels' || (m.score === undefined && m.stars === undefined), { message: 'Zen Garden keeps no score or stars', path: ['score'] }),
 };
 
 const sessionBase = z.object({
