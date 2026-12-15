@@ -201,3 +201,78 @@ describe('admin', () => {
     await prisma.$executeRawUnsafe('DROP TABLE "tmp_game_settings_migration"');
   });
 });
+
+describe('MindWord', () => {
+  const mindword = (metrics: Record<string, unknown>) => ({
+    clientId: randomUUID(), gameId: 'mindword', mode: 'clue', source: 'mobile',
+    startedAt: new Date(Date.now() - 300_000).toISOString(), endedAt: new Date().toISOString(), completed: true, localHour: 10, metrics,
+  });
+  const good = {
+    mode: 'clue', category: 'peaceful', difficulty: 'easy', wordsAttempted: 4, wordsSolved: 3, hintsUsed: 2, revealsUsed: 1,
+    wrongLettersMean: 1.5, timePerWordMsMean: 42_000, timePerWordMsStd: 9_000, wordsSaved: 1, sessionLengthS: 200,
+  };
+
+  it('stores its metrics, and refuses unknown or impossible ones', async () => {
+    await prisma.game.update({ where: { id: 'mindword' }, data: { isActive: true } });
+    try {
+      const p = await patient();
+      const daily = { ...good, mode: 'daily', dailyWordSolved: true, dailyWordTries: 4 };
+      const ok = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [mindword(good), mindword(daily)] });
+      expect(ok.status).toBe(201);
+      expect(ok.body.results.map((r: { status: string }) => r.status)).toEqual(['created', 'created']);
+      const stored = await prisma.gameSession.findMany({ where: { userId: p.user.id, gameId: 'mindword' } });
+      expect(stored).toHaveLength(2);
+      expect(stored.map((s) => (s.metrics as Record<string, unknown>).mode).sort()).toEqual(['clue', 'daily']);
+
+      for (const bad of [
+        { ...good, secretWord: 'calm' }, // nothing beyond the listed metrics
+        { ...good, wordsSolved: 9 }, // more solved than tried
+        { ...good, mode: 'speed' },
+        { ...good, category: 'sad' },
+        { ...good, dailyWordTries: 7 },
+      ]) {
+        const res = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [mindword(bad)] });
+        expect(res.body.results[0], JSON.stringify(bad)).toMatchObject({ status: 'rejected', error: 'validation_error' });
+      }
+    } finally {
+      await prisma.game.update({ where: { id: 'mindword' }, data: { isActive: false } });
+    }
+  });
+
+  it('admins can add calm words or hide built-in ones; heavy themes and crisis keywords are refused', async () => {
+    const admin = await createStaff('admin');
+    const auth = { Authorization: `Bearer ${admin.accessToken}` };
+    const put = (config: Record<string, unknown>) => api().put('/api/v1/admin/games/mindword/config').set(auth).send({ config: { hide: [], ...config } });
+    const word = { word: 'Meadow', category: 'relaxing', difficulty: 'easy', pos: 'noun', clue: 'A grassy field', definition: 'A field of grass and flowers.', example: 'We walked through the meadow.' };
+
+    const ok = await put({ words: [word], hide: ['Breeze'] });
+    expect(ok.status).toBe(200);
+    expect(ok.body.config).toEqual({ words: [{ ...word, word: 'meadow' }], hide: ['breeze'] });
+
+    const cases: [Record<string, unknown>, string][] = [
+      [{ words: [{ ...word, clue: 'A field where people feel lonely' }] }, 'banned_theme'],
+      [{ words: [{ ...word, example: 'It was the day of the funeral.' }] }, 'banned_theme'],
+      [{ words: [{ ...word, definition: 'I want to kill myself' }] }, 'banned_theme'],
+      [{ words: [{ ...word, affirmation: 'You are not worthless' }] }, 'banned_theme'],
+      [{ words: [{ ...word, clue: 'A meadow is a field' }] }, 'invalid_config'],
+      [{ words: [word, word] }, 'invalid_config'],
+      [{ words: [{ ...word, word: 'two words' }] }, 'invalid_config'],
+      [{ words: [{ ...word, category: 'gloomy' }] }, 'invalid_config'],
+      [{ words: [], somethingElse: 1 }, 'invalid_config'],
+      [{ words: [] }, 'ok'],
+    ];
+    for (const [config, code] of cases) {
+      const res = await put(config);
+      if (code === 'ok') {
+        expect(res.status).toBe(200);
+        continue;
+      }
+      expect(res.status, JSON.stringify(config)).toBe(400);
+      expect(res.body.error.code, JSON.stringify(res.body)).toBe(code);
+    }
+    // A crisis keyword outside the theme list is still caught by the shared check.
+    const crisis = await put({ words: [{ ...word, example: 'Some days feel like there is no reason to live' }] });
+    expect(crisis.status).toBe(400);
+    expect(crisis.body.error.code).toBe('crisis_keyword');
+  });
+});
