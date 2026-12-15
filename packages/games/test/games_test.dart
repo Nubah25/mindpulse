@@ -174,9 +174,10 @@ void main() {
       await tester.pump();
       await tester.tap(find.byTooltip('Pause'));
       await tester.pumpAndSettle();
+      expect(find.text('Music'), findsNothing); // no game music, anywhere
       await tester.drag(find.byType(Slider).last, const Offset(-200, 0));
       await tester.pumpAndSettle();
-      expect(f.settings.last.musicVolume, lessThan(0.4));
+      expect(f.settings.last.effectsVolume, lessThan(0.6));
     });
 
     testWidgets('the app going to the background pauses the game', (tester) async {

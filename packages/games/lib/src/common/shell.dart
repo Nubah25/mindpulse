@@ -53,7 +53,6 @@ class GameShell extends StatefulWidget {
     required this.howToPlay,
     required this.builder,
     this.mode,
-    this.music,
     this.background,
   });
 
@@ -62,8 +61,6 @@ class GameShell extends StatefulWidget {
   final String howToPlay;
   final String? mode;
 
-  /// A calm background loop (see [GameSound.loops]), if the game has one.
-  final String? music;
   final Color? background;
   final Widget Function(BuildContext context, ShellController shell) builder;
 
@@ -103,7 +100,6 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (sheet == _Sheet.howTo) controller.paused.value = true;
-    if (widget.music != null) controller.sound.music(widget.music!);
   }
 
   @override
@@ -306,7 +302,6 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
       if (showHowTo) Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text(widget.howToPlay, style: const TextStyle(fontSize: 16, height: 1.5, color: Calm.ink))),
       const SizedBox(height: 12),
       _volume(c.t('Sound effects', 'শব্দ'), settings.effectsVolume, (v) => settings.copyWith(effectsVolume: v)),
-      _volume(c.t('Music', 'সংগীত'), settings.musicVolume, (v) => settings.copyWith(musicVolume: v)),
       const SizedBox(height: 8),
       Row(children: [
         Expanded(child: CalmButton(secondary: true, label: c.t('Restart', 'আবার শুরু'), icon: Icons.replay_rounded, onPressed: _restart)),

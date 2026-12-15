@@ -29,8 +29,9 @@ recordings or samples. The team wrote the generator, and the output is released 
 
 | Files | Use |
 | --- | --- |
-| `rain`, `stream`, `waves`, `wind`, `birds`, `cafe`, `market` (`.wav`) | background loops (the music channel) |
-| `fx_flip`, `fx_match`, `fx_pop`, `fx_finish` (`.wav`) | short, soft effects (the effects channel) |
+| `fx_flip`, `fx_match`, `fx_pop`, `fx_finish` (`.wav`) | short, soft effects that answer what the person does |
+
+The games have no background music or ambient loops.
 
 ## Fonts
 
