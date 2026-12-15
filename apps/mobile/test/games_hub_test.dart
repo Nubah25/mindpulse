@@ -16,8 +16,10 @@ import 'phase4_test.dart' as h;
 
 h.FakeApi gamesApi() {
   final f = h.FakeApi();
-  f.routes['GET /games/settings'] = (_) => {'soundOn': true, 'volume': 0.6, 'hapticsOn': true, 'options': {'tapToSlice': false, 'canvasSync': false}, 'feelingPromptsLeftToday': 2};
-  f.routes['PUT /games/settings'] = (r) => {...(jsonDecode(r.body) as Map<String, dynamic>), 'feelingPromptsLeftToday': 2};
+  // Settings are remembered, like the server does (one sound setting for the hub and every game).
+  final settings = <String, dynamic>{'soundOn': true, 'volume': 0.6, 'hapticsOn': true, 'options': {'tapToSlice': false, 'canvasSync': false}, 'feelingPromptsLeftToday': 2};
+  f.routes['GET /games/settings'] = (_) => settings;
+  f.routes['PUT /games/settings'] = (r) => settings..addAll(jsonDecode(r.body) as Map<String, dynamic>);
   f.routes['GET /games/progress'] = (_) => [];
   f.routes['POST /games/sessions'] = (r) {
     final items = (jsonDecode(r.body) as Map<String, dynamic>)['sessions'] as List;
@@ -81,6 +83,27 @@ void main() {
     await tester.tap(find.byTooltip('Sound on — turn off'));
     await tester.pumpAndSettle();
     expect(api.lastBody('PUT', '/games/settings'), containsPair('soundOn', false));
+  });
+
+  testWidgets('the hub sound switch and a game top bar switch are the same setting', (tester) async {
+    GameSound.enabled = false;
+    await h.pumpScreen(tester, gamesApi(), const SizedBox(), size: const Size(420, 900), routes: routes);
+    GoRouter.of(tester.element(find.byType(SizedBox).first)).go('/games');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Sound on — turn off'));
+    await tester.pumpAndSettle();
+    GoRouter.of(tester.element(find.text('Echoes of Joy'))).push('/games/echoes_of_joy');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Let's play"));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Sound off — turn on'), findsOneWidget); // muted in the game too
+    await tester.tap(find.byTooltip('Sound off — turn on'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Sound on — turn off'), findsOneWidget); // and back on in the hub
   });
 
   testWidgets('a mood suggests the best available game, shown first with the reason', (tester) async {

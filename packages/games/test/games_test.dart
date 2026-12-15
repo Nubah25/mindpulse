@@ -174,7 +174,9 @@ void main() {
       await tester.pump();
       await tester.tap(find.byTooltip('Pause'));
       await tester.pumpAndSettle();
-      expect(find.text('Music'), findsNothing); // no game music, anywhere
+      expect(find.byType(Slider), findsOneWidget); // one sound setting: no music slider
+      expect(find.text('Sound'), findsOneWidget);
+      expect(find.text('Volume'), findsOneWidget);
       await tester.drag(find.byType(Slider).last, const Offset(-200, 0));
       await tester.pumpAndSettle();
       expect(f.settings.last.volume, lessThan(0.6));

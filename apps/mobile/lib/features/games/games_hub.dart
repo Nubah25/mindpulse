@@ -20,8 +20,8 @@ final _hubProgressProvider = FutureProvider.autoDispose<List<GameProgress>>((ref
   }
 });
 
-/// The sound setting shown in the hub header (global mute, saved and synced).
-final _hubSoundProvider = FutureProvider.autoDispose<GameSettingsData>(
+/// The sound setting shown in the hub header: the same one as every game's sound switch (saved and synced).
+final gamesSoundProvider = FutureProvider.autoDispose<GameSettingsData>(
     (ref) async => (await ref.read(gamesRepoProvider).settings()).settings);
 
 /// "How are you feeling?" → the games that suit that mood, best first. The first one that's available is suggested.
@@ -181,13 +181,13 @@ class _SoundSwitch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final s = ref.watch(_hubSoundProvider).valueOrNull ?? const GameSettingsData();
+    final s = ref.watch(gamesSoundProvider).valueOrNull ?? const GameSettingsData();
     return IconButton(
       tooltip: s.soundOn ? t('games.soundOn') : t('games.soundOff'),
       iconSize: 28,
       onPressed: () async {
         await ref.read(gamesRepoProvider).saveSettings(s.copyWith(soundOn: !s.soundOn));
-        ref.invalidate(_hubSoundProvider);
+        ref.invalidate(gamesSoundProvider);
       },
       icon: Icon(s.soundOn ? Icons.volume_up_rounded : Icons.volume_off_rounded),
     );

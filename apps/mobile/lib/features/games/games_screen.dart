@@ -11,7 +11,7 @@ import 'device_sound.dart';
 import 'games_api.dart';
 import 'games_hub.dart';
 
-export 'games_hub.dart' show GamesScreen, gameCatalogueProvider, moodSuggestions, suggestedGame, continueFrom;
+export 'games_hub.dart' show GamesScreen, gameCatalogueProvider, gamesSoundProvider, moodSuggestions, suggestedGame, continueFrom;
 
 /// What a game needs before it starts: the person's settings, its saved progress, and whether the phone is silent.
 final _gameStartProvider = FutureProvider.autoDispose.family<({GameSettingsData settings, int feelingPromptsLeft, Map<String, dynamic>? progress, bool silent}), String>((ref, gameId) async {
@@ -83,7 +83,10 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
       startMuted: start.silent,
       onSession: (r) => _session(r),
       onExit: _exit,
-      onSettingsChanged: repo.saveSettings,
+      onSettingsChanged: (s) async {
+        await repo.saveSettings(s);
+        ref.invalidate(gamesSoundProvider); // the hub's switch shows the same setting when the person comes back
+      },
       onProgress: (state) {
         _progressDebounce?.cancel();
         _progressDebounce = Timer(const Duration(seconds: 1), () => repo.saveProgress(widget.gameId, state));
