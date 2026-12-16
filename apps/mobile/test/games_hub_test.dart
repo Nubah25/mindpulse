@@ -52,7 +52,7 @@ void main() {
     GoRoute(path: '/games', builder: (_, s) => Scaffold(body: GamesScreen(key: ValueKey(s.uri.query), retired: s.uri.queryParameters['retired'] == '1'))),
     // As in lib/core/router.dart: the intro sheet's mode comes as ?mode=.
     GoRoute(path: '/games/:id', builder: (_, s) => PlayGameScreen(gameId: s.pathParameters['id']!, mode: s.uri.queryParameters['mode'])),
-    // Where a game's "Still feeling a lot?" card can go.
+    // Games never send the person here on their own (there's no support pop-up in games any more).
     GoRoute(path: '/chat', builder: (_, __) => const Scaffold(body: Text('The chat'))),
   ];
 
@@ -222,7 +222,7 @@ void main() {
     expect(find.textContaining('moves'), findsNothing);
   });
 
-  testWidgets('Fresh Slash: Angry suggests it; Release comes first; the support card\'s Chat leaves the game for the chat', (tester) async {
+  testWidgets('Fresh Slash: Angry suggests it; Release comes first; a very tense answer never pops up a support card', (tester) async {
     GameSound.enabled = false;
     final api = twoGames();
     final two = api.routes['GET /games']!;
@@ -259,10 +259,16 @@ void main() {
     }
     await tester.tap(find.bySemanticsLabel('5, a lot'));
     await tester.pump();
-    await tester.tap(find.text('Chat'));
+    // Straight on to the breaths: no "Get support" pop-up over the game, and the game stays open.
+    expect(find.textContaining('Still feeling a lot'), findsNothing);
+    expect(find.text('Get support now'), findsNothing);
+    expect(find.text('Breathe in…'), findsOneWidget);
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    await tester.tap(find.text('Back to games'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();
-    expect(find.text('The chat'), findsOneWidget);
+    expect(find.text('The chat'), findsNothing);
     final body = jsonDecode(api.requests.lastWhere((r) => r.url.path.endsWith('/games/sessions')).body) as Map<String, dynamic>;
     final s = (body['sessions'] as List).single as Map<String, dynamic>;
     expect(s, containsPair('gameId', 'fresh_slash'));

@@ -41,7 +41,8 @@ class HomeShell extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(child: child),
       // On the Companion the top bar's "Talk to a Helpline" takes this place, so nothing floats over the chat.
-      floatingActionButton: location.startsWith('/chat')
+      // Games stay a calm space: no support button floats over the game cards either (support is on every other tab).
+      floatingActionButton: location.startsWith('/chat') || location.startsWith('/games')
           ? null
           : FloatingActionButton.extended(
               heroTag: 'support',

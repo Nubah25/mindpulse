@@ -295,7 +295,7 @@ test('Candy Bloom Zen Garden: no moves or score; leaving logs blooms grown', asy
   expect(sent.sessions[0].metrics).not.toHaveProperty('score');
 });
 
-test('Fresh Slash: Angry suggests it, Release first; tense before and after, and "Still feeling a lot?" opens the chat', async ({ page }) => {
+test('Fresh Slash: Angry suggests it, Release first; tense before and after, no support pop-up, straight on to breathing', async ({ page }) => {
   test.setTimeout(240_000);
   await freshPatient(page, 'games');
   await page.goto('/app/games');
@@ -318,9 +318,11 @@ test('Fresh Slash: Angry suggests it, Release first; tense before and after, and
   // The 90-second round plays out; then the same question again.
   await expect(f.getByText('And now — how frustrated or tense do you feel?')).toBeVisible({ timeout: 120_000 });
   await press(f, '5, a lot');
-  await expect(f.getByRole('heading', { name: 'Still feeling a lot? Would you like to talk to MindPulse or open your Safe Box?' })).toBeVisible();
-  for (const b of ['Safe Box', 'Get support now', 'Not now']) await expect(f.getByRole('button', { name: b, exact: true })).toBeVisible();
-  await snap(page, 'g-slash-support');
+  // Even a very tense answer goes straight on to the breaths: nothing pops up over the game.
+  await expect(f.getByText('Breathe in…')).toBeVisible();
+  await expect(f.getByText(/Still feeling a lot/)).toHaveCount(0);
+  await expect(f.getByRole('button', { name: 'Get support now', exact: true })).toHaveCount(0);
+  await snap(page, 'g-slash-breathe');
 
   let body = '';
   await page.route('**/api/v1/games/sessions', async (route) => {
@@ -328,8 +330,9 @@ test('Fresh Slash: Angry suggests it, Release first; tense before and after, and
     await route.continue();
   });
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
-  await press(f, 'Chat');
-  await expect(page).toHaveURL(/\/app\/chat$/);
+  await press(f, 'Skip');
+  await press(f, 'Back to games');
+  await expect(page).toHaveURL(/\/app\/games/);
   const res = await (await saved).json();
   expect(res.results[0]).toMatchObject({ status: 'created', supportEvent: { level: 'comfort', trigger: 'game_frustration' } });
   const sent = JSON.parse(body) as { sessions: { gameId: string; mode: string; metrics: Record<string, unknown> }[] };

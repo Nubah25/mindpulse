@@ -130,14 +130,6 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
     }
   }
 
-  /// A game's "Still feeling a lot?" card: leave the game for the chat, the Safe Box or Get support now.
-  void _support(String where) {
-    final to = const {'chat': '/chat', 'safe_box': '/safebox', 'support': '/support'}[where];
-    if (to == null || _left || !mounted) return;
-    _left = true;
-    GoRouter.of(context).go(to);
-  }
-
   /// A MoodCanvas picture into the Safe Box (kept encrypted on this phone; only its title goes to the server).
   Future<bool> _addToSafeBox(Uint8List png, String title) async {
     try {
@@ -165,7 +157,6 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
       onSession: (r) => _session(r),
       onCheckpoint: (r) => unawaited(repo.saveDraft(widget.gameId, startedAt, r, _clientId)),
       onExit: _exit,
-      onSupport: _support,
       onSettingsChanged: (s) async {
         _canvasSync = s.options['canvasSync'] == true;
         await repo.saveSettings(s);

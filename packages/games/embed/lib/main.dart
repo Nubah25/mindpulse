@@ -7,7 +7,6 @@
 ///   embed  → parent: {event: 'session', result: {completed, metrics, freeText?, mode?, feelingAfter?}}  (each session)
 ///   embed  → parent: {event: 'settings', settings: {...}}   ·   {event: 'progress', state: {...}}
 ///   embed  → parent: {event: 'exit'}                         (back to the Games hub)
-///   embed  → parent: {event: 'support', where: 'chat' | 'safe_box' | 'support'}   (leave the game for help)
 ///   embed  → parent: {event: 'rpc', requestId, method, args}   MoodCanvas asks the page to do something:
 ///                    art.list · art.load {id} · art.save {artwork} · art.delete {id}   (My Gallery, kept in the
 ///                    browser; synced only when canvasSync is on) · export {png, name} · safebox.add {png, title}
@@ -149,10 +148,6 @@ class _EmbedAppState extends State<EmbedApp> {
     },
     onSettingsChanged: (s) => _post({'event': 'settings', 'settings': s.toJson()}),
     onProgress: (state) => _post({'event': 'progress', 'game': id, 'state': state}),
-    onSupport: (where) {
-      left = true;
-      _post({'event': 'support', 'game': id, 'where': where});
-    },
     artworks: _artworks,
     onExportImage: (png, name) => _ask('export', {'png': base64Encode(png), 'name': name}),
     onAddToSafeBox: (png, title) => _ask('safebox.add', {'png': base64Encode(png), 'title': title}),
