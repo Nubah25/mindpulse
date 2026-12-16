@@ -38,6 +38,8 @@ recordings or samples. The team wrote the generator, and the output is released 
 
 The games have no background music or ambient loops.
 
+MoodCanvas reuses `fx_pop`, `fx_shimmer`, `fx_sparkle` and `fx_tap` and adds no sound files.
+
 ## Words: `packages/games/assets/mindword/`
 
 | File | What | Source | Licence |
@@ -68,6 +70,20 @@ The 13 fruits (watermelon, orange, mango, kiwi, strawberry, pineapple, lychee, b
 grapes and jackfruit), their cut halves, the golden fruit, the juice drops and the confetti are simple shapes drawn in
 code (`lib/src/games/fresh_slash/fruits.dart`) by the team. Juice colours are kept soft (watermelon and strawberry
 splash pink and coral, never dark or blood-red). No artwork, sounds or designs come from any other fruit-slicing game.
+
+## Colouring pages: `packages/games/assets/mood_canvas/`
+
+| File | What | Source | Licence |
+| --- | --- | --- | --- |
+| `designs/*.svg` | MoodCanvas's 82 built-in colouring pages in 10 categories (mandalas, flowers, landscapes, animals, ocean, space, butterflies, cozy, happy things, kind words), simple to detailed | drawn by the MindPulse team for this project as plain SVG shapes; each file records its own source and licence | CC0 1.0 |
+| `index.json` | the list of designs with title, category, difficulty, area count, source and licence; the API seeds its design table from the same list | MindPulse team | CC0 1.0 |
+
+Every page is original line art made of simple shapes. None is traced or copied from a colouring book, app or
+website. The brushes, papers and palettes are drawn in code (`lib/src/games/mood_canvas/`) by the team.
+
+Designs an admin uploads (Admin → Games → MoodCanvas) must name their licence and source. The upload form records
+both, and the server checks every file before it is stored (closed areas only, no scripts, links or embedded
+images). The person uploading is responsible for having the right to use the file.
 
 ## Fonts
 
