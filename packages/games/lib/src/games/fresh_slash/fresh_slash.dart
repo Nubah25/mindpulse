@@ -155,6 +155,15 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
 
   // Screen.
   Size _size = Size.zero;
+
+  /// Fruit images, drawn once per size (made again if the screen's pixel density changes).
+  FruitSprites? _sprites;
+  FruitSprites sprites(double dpr) {
+    final s = _sprites;
+    if (s != null && s.dpr == dpr) return s;
+    s?.dispose();
+    return _sprites = FruitSprites(dpr);
+  }
   double get scale => _size.width <= 0 ? 1 : _size.width / Orchard.width;
 
   // Input.
@@ -194,6 +203,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
 
   @override
   void dispose() {
+    _sprites?.dispose();
     shell.paused.removeListener(_onPause);
     _ticker.dispose();
     _frame.dispose();
@@ -593,7 +603,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
             behavior: HitTestBehavior.opaque,
             child: Semantics(
               label: _fieldLabel(),
-              child: CustomPaint(painter: _OrchardPainter(this), size: size),
+              child: CustomPaint(painter: _OrchardPainter(this, MediaQuery.devicePixelRatioOf(context)), size: size),
             ),
           ),
         ),
@@ -770,8 +780,9 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
 }
 
 class _OrchardPainter extends CustomPainter {
-  _OrchardPainter(this.s) : super(repaint: s._frame);
+  _OrchardPainter(this.s, this.dpr) : super(repaint: s._frame);
   final _FreshSlashState s;
+  final double dpr;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -783,6 +794,7 @@ class _OrchardPainter extends CustomPainter {
 
     final scale = s.scale;
     final o = s.orchard;
+    final sprites = s.sprites(dpr);
     final t = s.t;
 
     for (final st in s.stains.items) {
@@ -800,7 +812,7 @@ class _OrchardPainter extends CustomPainter {
         canvas.drawCircle(Offset.zero, r * 1.35, Paint()..color = FS.gold.withValues(alpha: 0.25 + 0.1 * math.sin(t * 6)));
       }
       canvas.rotate((f.id.isEven ? 1 : -1) * (t - f.t0) * (0.6 + (f.id % 5) * 0.15));
-      paintFruit(canvas, f.kind, r, hp: f.hp);
+      sprites.draw(canvas, f.kind, r, hp: f.hp);
       canvas.restore();
     }
 
@@ -810,11 +822,11 @@ class _OrchardPainter extends CustomPainter {
       canvas.translate(p.x, p.y);
       canvas.rotate(p.rot);
       if (p.whole) {
-        paintFruit(canvas, p.kind, p.r);
+        sprites.draw(canvas, p.kind, p.r);
       } else {
         // Each half sits a little off the cut so the two read as separate pieces.
         canvas.translate(0, p.top ? -p.r * 0.06 : p.r * 0.06);
-        paintHalf(canvas, p.kind, p.r, top: p.top);
+        sprites.draw(canvas, p.kind, p.r, half: p.top);
       }
       canvas.restore();
     }
@@ -860,5 +872,5 @@ class _OrchardPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _OrchardPainter old) => old.s != s;
+  bool shouldRepaint(covariant _OrchardPainter old) => old.s != s || old.dpr != dpr;
 }

@@ -6,6 +6,7 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -327,5 +328,59 @@ void _fleshDetail(Canvas c, int kind, double r, Rect face) {
       }
     case -1:
       c.drawPath(_star(r * 0.2), _fill(Colors.white));
+  }
+}
+
+/// Each fruit drawn once into an image, then reused every frame (drawing a fruit from its shapes, clips and dots
+/// every frame is far too slow on slower phones and in browsers without a graphics card). One image per fruit,
+/// size, and whole / top half / bottom half (and a golden fruit's cracks). Sizes are rounded to 2 px.
+class FruitSprites {
+  FruitSprites(this.dpr);
+
+  /// Device pixels per logical pixel, so the images stay sharp.
+  final double dpr;
+  final Map<String, ui.Image> _images = {};
+
+  /// How far the art reaches beyond the radius (leaves, crowns, stems, the shadow).
+  static const reach = 1.45;
+
+  /// Draw [kind] centred at (0, 0) with radius [r]. [half]: null whole, true top half, false bottom half.
+  void draw(Canvas c, int kind, double r, {bool? half, int hp = goldenHits}) {
+    final rr = math.max(2.0, (r / 2).round() * 2.0);
+    final key = '$kind:$rr:${half == null ? 'w' : half ? 't' : 'b'}:${kind < 0 ? hp : 0}';
+    final img = _images[key] ??= _render(kind, rr, half, hp);
+    final ext = rr * reach;
+    final s = r / rr;
+    c.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      Rect.fromCenter(center: Offset.zero, width: 2 * ext * s, height: 2 * ext * s),
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
+
+  ui.Image _render(int kind, double r, bool? half, int hp) {
+    final ext = r * reach;
+    final px = (2 * ext * dpr).ceil();
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec);
+    c.scale(px / (2 * ext));
+    c.translate(ext, ext);
+    if (half == null) {
+      paintFruit(c, kind, r, hp: hp);
+    } else {
+      paintHalf(c, kind, r, top: half);
+    }
+    final picture = rec.endRecording();
+    final img = picture.toImageSync(px, px);
+    picture.dispose();
+    return img;
+  }
+
+  void dispose() {
+    for (final i in _images.values) {
+      i.dispose();
+    }
+    _images.clear();
   }
 }
