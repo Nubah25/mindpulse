@@ -9,7 +9,7 @@ test.use({
 test.describe.configure({ timeout: 120_000 });
 
 async function record(page: Page, ms = 2500) {
-  await page.getByRole('tab', { name: 'Voice' }).click();
+  await page.getByRole('tablist', { name: 'New entry' }).getByRole('tab', { name: 'Voice' }).click();
   await expect(page.getByText("Voice notes are private and aren't checked by anyone.")).toBeVisible();
   await page.getByRole('button', { name: 'Start recording' }).click();
   await expect(page.getByText('Recording', { exact: true })).toBeVisible();
@@ -66,9 +66,95 @@ test('a blocked microphone explains how to allow it and offers Write instead', a
   });
   await freshPatient(page, 'vjdeny');
   await page.goto('/app/journal');
-  await page.getByRole('tab', { name: 'Voice' }).click();
+  await page.getByRole('tablist', { name: 'New entry' }).getByRole('tab', { name: 'Voice' }).click();
   await page.getByRole('button', { name: 'Start recording' }).click();
   await expect(page.getByRole('alert')).toContainText('The microphone is blocked.');
   await page.getByRole('button', { name: 'Write instead' }).click();
   await expect(page.getByRole('tab', { name: 'Write' })).toHaveAttribute('aria-selected', 'true');
+});
+
+async function saveNote(page: Page, title: string) {
+  await record(page, 3000);
+  await page.getByLabel('Title (optional)').fill(title);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Your voice note is saved.' })).toBeVisible();
+}
+
+test('playback: plays in the list, one at a time, streams with Range; the full player seeks, skips and changes speed', async ({ page }) => {
+  await freshPatient(page, 'vjplay');
+  await page.goto('/app/journal');
+  await saveNote(page, 'First note');
+  await saveNote(page, 'Second note');
+  await page.getByRole('tablist', { name: 'Show' }).getByRole('tab', { name: 'Voice' }).click(); // the filter: voice notes only
+  await expect(page.getByRole('button', { name: 'Play First note' })).toBeVisible();
+
+  const ranges: number[] = [];
+  page.on('response', (r) => r.url().includes('/journal-audio/') && ranges.push(r.status()));
+  await page.getByRole('button', { name: 'Play First note' }).click();
+  await expect(page.getByRole('button', { name: 'Pause First note' })).toBeVisible();
+  await page.getByRole('button', { name: 'Play Second note' }).click();
+  await expect(page.getByRole('button', { name: 'Pause Second note' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play First note' })).toBeVisible(); // only one plays
+  expect(ranges.some((s) => s === 206 || s === 200)).toBe(true);
+  await page.getByRole('button', { name: 'Pause Second note' }).click();
+
+  await page.getByRole('button', { name: 'First note', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'First note' })).toBeVisible();
+  const slider = page.getByRole('slider', { name: 'Position in the recording' });
+  await expect(slider).toHaveAttribute('aria-valuetext', /0:00 of 0:0[23]/);
+  await page.getByRole('button', { name: 'Play First note' }).click();
+  await expect(page.getByRole('button', { name: 'Pause First note' })).toBeVisible();
+  await page.getByRole('radio', { name: '1.5×' }).click();
+  await expect(page.getByRole('radio', { name: '1.5×' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: 'Pause First note' }).click();
+  await slider.focus();
+  await page.keyboard.press('Home');
+  await expect(slider).toHaveAttribute('aria-valuenow', '0');
+  await page.keyboard.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuenow', /[23]/); // 5 s capped at the note's end
+  await page.getByRole('button', { name: 'Back 10 seconds' }).click();
+  await expect(slider).toHaveAttribute('aria-valuenow', '0');
+});
+
+test('an expired link during playback is renewed and carries on', async ({ page }) => {
+  await freshPatient(page, 'vjexp');
+  await page.goto('/app/journal');
+  await saveNote(page, 'Expiring note');
+  let first = true;
+  await page.route('**/api/v1/journal-audio/**', (route) => {
+    if (first) {
+      first = false;
+      return route.fulfill({ status: 410, contentType: 'application/json', body: '{"error":{"code":"link_expired"}}' });
+    }
+    return route.continue();
+  });
+  const links: string[] = [];
+  page.on('request', (r) => r.url().includes('/audio-url') && links.push(r.url()));
+  await page.getByRole('button', { name: 'Play Expiring note' }).click();
+  await expect(page.getByRole('button', { name: 'Pause Expiring note' })).toBeVisible();
+  expect(links.length).toBe(2); // a fresh link after the expired one
+  await expect(page.getByText("This recording couldn't play right now.")).toHaveCount(0);
+});
+
+test('the opened note: rename, mood, download the original, delete with one confirmation', async ({ page }) => {
+  await freshPatient(page, 'vjedit');
+  await page.goto('/app/journal');
+  await saveNote(page, 'Edit me');
+  await page.getByRole('button', { name: 'Edit me', exact: true }).click();
+  await page.getByLabel('Title', { exact: true }).fill('Evening walk');
+  await page.getByRole('button', { name: 'Save title' }).click();
+  await expect(page.getByRole('heading', { name: 'Evening walk' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Great' }).click();
+  await expect(page.getByRole('radio', { name: 'Great' })).toHaveAttribute('aria-checked', 'true');
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download original' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^voice-note-\d{4}-\d{2}-\d{2}\.(m4a|webm|ogg)$/);
+
+  await page.getByRole('button', { name: 'Delete recording' }).click();
+  await expect(page.getByText("Delete this recording? This can't be undone.")).toBeVisible();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Journal', level: 1 })).toBeVisible();
+  await expect(page.getByText('Evening walk')).toHaveCount(0);
 });

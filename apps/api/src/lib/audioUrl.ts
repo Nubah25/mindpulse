@@ -4,6 +4,7 @@
  * owner and the exact storage key, and is checked against the database on every request: a deleted entry stops
  * playing at once. Links are never logged.
  */
+import { randomBytes } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { env } from './env';
 
@@ -20,7 +21,8 @@ export interface AudioClaims {
 
 export function signAudioToken(c: AudioClaims, seconds = AUDIO_LINK_SECONDS) {
   const exp = Math.floor(Date.now() / 1000) + seconds;
-  return jwt.sign({ e: c.entryId, u: c.userId, k: c.key, exp }, secret(), { audience: AUDIENCE, algorithm: 'HS256', noTimestamp: true });
+  // jwtid: every link is different, so a renewed link always makes the player load again.
+  return jwt.sign({ e: c.entryId, u: c.userId, k: c.key, exp }, secret(), { audience: AUDIENCE, algorithm: 'HS256', noTimestamp: true, jwtid: randomBytes(6).toString('base64url') });
 }
 
 export type Verified = { ok: true; claims: AudioClaims } | { ok: false; reason: 'expired' | 'invalid' };

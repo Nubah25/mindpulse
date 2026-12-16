@@ -403,6 +403,40 @@
       "discard": "Discard",
       "discardConfirm": "Discard this voice note? It hasn't reached your account yet, so it will be gone for good.",
       "signOutWarning": "Voice notes waiting to upload: {{count}}. They stay on this device and upload the next time you sign in. Sign out anyway?"
+    },
+    "today": "Today",
+    "showMore": "Show more",
+    "voiceEmpty": "No voice notes yet. When typing feels like too much, you can just talk.",
+    "writtenEmpty": "No written entries yet.",
+    "filters": {
+      "label": "Show",
+      "all": "All",
+      "written": "Written",
+      "voice": "Voice"
+    },
+    "player": {
+      "play": "Play {{title}}",
+      "pause": "Pause {{title}}",
+      "loading": "Loading the recording…",
+      "seek": "Position in the recording",
+      "seekValue": "{{now}} of {{total}}",
+      "elapsed": "Played:",
+      "total": "Length:",
+      "back10": "Back 10 seconds",
+      "fwd10": "Forward 10 seconds",
+      "speed": "Playback speed",
+      "error": "This recording couldn't play right now.",
+      "retry": "Try again"
+    },
+    "entry": {
+      "back": "Back to journal",
+      "rename": "Title",
+      "saveTitle": "Save title",
+      "mood": "Mood",
+      "updated": "Saved.",
+      "download": "Download original",
+      "delete": "Delete recording",
+      "deleteConfirm": "Delete this recording? This can't be undone."
     }
   },
   "safebox": {

@@ -4,17 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 
 import '../../core/i18n.dart';
-import '../../core/realtime.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import 'journal_audio.dart';
+import 'voice_entry.dart';
 import 'voice_pending.dart';
 import 'voice_recorder.dart';
-
-final journalProvider = FutureProvider.autoDispose<List<JournalEntry>>((ref) async {
-  ref.watch(dataVersionProvider);
-  return (await ref.read(apiProvider).journal.listJournal(limit: 20)) ?? [];
-});
 
 /// The journal: write, or record a voice note. A voice note is the patient's own recording, kept so they can
 /// listen again; it is never turned into text. Written entries pass the crisis check as before.
@@ -27,7 +23,7 @@ class JournalScreen extends ConsumerStatefulWidget {
 
 class _JournalScreenState extends ConsumerState<JournalScreen> {
   final _text = TextEditingController();
-  String _mode = 'write';
+  String _mode = 'write', _filter = 'all';
   bool _busy = false, _saved = false;
   String? _error, _comfortEvent;
 
@@ -45,7 +41,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
     });
     try {
       final res = await ref.read(apiProvider).journal.createTextJournal(CreateTextJournalRequest(text: _text.text.trim(), source_: CreateTextJournalRequestSource_Enum.fromJson('mobile')));
-      ref.invalidate(journalProvider);
+      ref.invalidate(journalListProvider);
       final ev = res?.supportEvent;
       if (ev != null && ev.level.toJson() == 'emergency' && mounted) return context.go('/support?event=${ev.id}');
       setState(() {
@@ -60,7 +56,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
   }
 
   void _voiceSaved(Map<String, dynamic>? body) {
-    ref.invalidate(journalProvider);
+    ref.invalidate(journalListProvider);
     final ev = body?['supportEvent'] as Map<String, dynamic>?;
     if (ev == null) return;
     if (ev['level'] == 'emergency') {
@@ -75,7 +71,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        content: Text('${t('journal.deleteEntry')}?'),
+        content: Text(e.type.toJson() == 'voice' ? t('journal.entry.deleteConfirm') : '${t('journal.deleteEntry')}?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('common.cancel'))),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(t('common.delete'))),
@@ -84,14 +80,16 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
     );
     if (ok != true) return;
     await ref.read(apiProvider).journal.deleteJournal(e.id);
-    ref.invalidate(journalProvider);
+    if (e.type.toJson() == 'voice') await ref.read(journalPlayerProvider.notifier).forget(e.id);
+    ref.invalidate(journalListProvider);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final lang = ref.watch(localeProvider);
-    final entries = ref.watch(journalProvider);
+    final entries = ref.watch(journalListProvider(_filter));
+    ref.watch(journalPlayerProvider); // one player for the Journal; released when the Journal closes
 
     return ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 100), children: [
       Text(t('journal.title'), style: Theme.of(context).textTheme.headlineSmall),
@@ -130,15 +128,40 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
       const SizedBox(height: 24),
       Text(t('journal.past'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 8),
-      const PendingVoiceList(),
+      Semantics(
+        label: t('journal.filters.label'),
+        child: SegmentedButton<String>(
+          segments: [
+            ButtonSegment(value: 'all', label: Text(t('journal.filters.all'))),
+            ButtonSegment(value: 'text', label: Text(t('journal.filters.written'))),
+            ButtonSegment(value: 'voice', label: Text(t('journal.filters.voice'))),
+          ],
+          selected: {_filter},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => setState(() => _filter = s.first),
+        ),
+      ),
+      const SizedBox(height: 8),
+      if (_filter != 'text') const PendingVoiceList(),
       ...entries.when(
         loading: () => const [Center(child: CircularProgressIndicator())],
         error: (e, _) => [ErrorBanner(friendlyError(e, t('common.error')))],
-        data: (list) => list.isEmpty
-            ? [Text(t('journal.empty'))]
+        data: (page) => page.items.isEmpty
+            ? [Text(_filter == 'voice' ? t('journal.voiceEmpty') : _filter == 'text' ? t('journal.writtenEmpty') : t('journal.empty'))]
             : [
-                for (final e in list)
-                  if (e.type.toJson() == 'voice') _voiceCard(e, t, lang) else _textCard(e, t),
+                for (final (day, items) in _groups(page.items, t, lang)) ...[
+                  Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Semantics(header: true, child: Text(day, style: Theme.of(context).textTheme.labelLarge))),
+                  for (final e in items)
+                    if (e.type.toJson() == 'voice')
+                      VoiceCard(key: ValueKey(e.id), entry: e, when: _time(e.recordedAt ?? e.createdAt), onDelete: () => _delete(e))
+                    else
+                      _textCard(e, t),
+                ],
+                if (page.hasMore)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton(onPressed: () => ref.read(journalListProvider(_filter).notifier).more(), child: Text(t('journal.showMore'))),
+                  ),
               ],
       ),
     ]);
@@ -147,7 +170,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
   Widget _textCard(JournalEntry e, Translate t) => Card(
         child: ListTile(
           leading: const Icon(Icons.edit_note_rounded),
-          title: Text(_when(e.createdAt, t('journal.yesterday'))),
+          title: Text(_time(e.createdAt)),
           subtitle: Text('“${e.text}”', maxLines: 2, overflow: TextOverflow.ellipsis),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             _MoodChip(mood: e.mood.toJson(), label: t('journal.moods.${e.mood.toJson()}')),
@@ -156,35 +179,23 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
         ),
       );
 
-  Widget _voiceCard(JournalEntry e, Translate t, String lang) {
-    final at = e.recordedAt ?? e.createdAt;
-    final title = (e.title?.isNotEmpty ?? false) ? e.title! : t('journal.review.defaultTitle', {'when': noteWhen(context, at, lang)});
-    final missing = e.audioStatus?.toJson() == 'missing';
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.mic_none_rounded),
-        title: Text(title),
-        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text([_when(at, t('journal.yesterday')), if (e.durationMs != null) mmss(e.durationMs!)].join(' · ')),
-          if (missing) Text(t('journal.olderNoAudio'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          if (e.text.isNotEmpty) Text('“${e.text}”', maxLines: 2, overflow: TextOverflow.ellipsis),
-        ]),
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (e.feeling != null) Semantics(label: t('journal.faces.${e.feeling}'), excludeSemantics: true, child: Text(moodFaces[e.feeling! - 1], style: const TextStyle(fontSize: 22))),
-          IconButton(tooltip: t('journal.deleteEntry'), onPressed: () => _delete(e), icon: const Icon(Icons.close)),
-        ]),
-      ),
-    );
-  }
+  String _time(DateTime d) => TimeOfDay.fromDateTime(d.toLocal()).format(context);
 
-  String _when(DateTime d, String yesterday) {
-    final l = d.toLocal();
+  /// Entries by day, newest first: "Today", "Yesterday", or the date.
+  List<(String, List<JournalEntry>)> _groups(List<JournalEntry> list, Translate t, String lang) {
+    final out = <String, List<JournalEntry>>{};
     final now = DateTime.now();
-    final days = DateTime(now.year, now.month, now.day).difference(DateTime(l.year, l.month, l.day)).inDays;
-    final time = TimeOfDay.fromDateTime(l).format(context);
-    if (days == 0) return time;
-    if (days == 1) return '$yesterday, $time';
-    return '${l.day}/${l.month}, $time';
+    for (final e in list) {
+      final l = (e.recordedAt ?? e.createdAt).toLocal();
+      final days = DateTime(now.year, now.month, now.day).difference(DateTime(l.year, l.month, l.day)).inDays;
+      final label = days == 0
+          ? t('journal.today')
+          : days == 1
+              ? t('journal.yesterday')
+              : MaterialLocalizations.of(context).formatFullDate(l);
+      (out[label] ??= []).add(e);
+    }
+    return [for (final e in out.entries) (e.key, e.value)];
   }
 }
 

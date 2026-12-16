@@ -121,7 +121,7 @@ void main() {
       voiceNoteStoreProvider.overrideWithValue(store),
       voiceDepsProvider.overrideWithValue(VoiceDeps(recorder: () => rec, player: () => player, pauseMusic: (_) {})),
     ]);
-    await tester.tap(find.text('Voice'));
+    await tester.tap(find.text('Voice').first); // the new-entry choice (the list filter has one too)
     await tester.pumpAndSettle();
     return (store, rec, player);
   }
