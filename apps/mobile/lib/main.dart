@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mindpulse_games/mindpulse_games.dart' show GameLogo;
@@ -13,6 +14,14 @@ import 'core/theme.dart';
 Future<void> main() async {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    // Edge to edge on every Android version (Android 15 and later already insist): the app draws behind clear
+    // status and navigation bars, and each screen keeps its content clear of them (SafeArea / app bars).
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarContrastEnforced: false,
+    ));
     // In a release build a widget that fails to build is drawn as a plain grey box. Show a readable message
     // instead, so a tester can say what went wrong.
     ErrorWidget.builder = (details) => StartupProblem(message: details.exceptionAsString());
@@ -71,6 +80,18 @@ class MindPulseApp extends ConsumerWidget {
       supportedLocales: const [Locale('en'), Locale('bn')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: ref.watch(routerProvider),
+      // Clear system bars: their icons follow the app's light or dark look (app bars set their own on top).
+      builder: (context, child) {
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarContrastEnforced: false,
+          ),
+          child: child!,
+        );
+      },
     );
   }
 }
