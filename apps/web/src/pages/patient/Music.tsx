@@ -281,9 +281,9 @@ function Favourites() {
           <Input id="music-search" type="search" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder={t('music.searchPlaceholder')} />
           <Button type="submit" variant="secondary" disabled={!q.trim()}>{t('music.search')}</Button>
         </form>
-        {term && (search.isPending ? <Spinner /> : search.error ? <ErrorText error={search.error} /> : search.data!.tracks.length === 0 ? <p className="text-ink-500">{t('music.searchEmpty')}</p> : (
+        {term && (search.isPending ? <Spinner /> : search.error ? <ErrorText error={search.error} /> : !search.data?.tracks?.length ? <p className="text-ink-500">{t('music.searchEmpty')}</p> : (
           <ul className="space-y-2" aria-label={t('music.search')}>
-            {search.data!.tracks.map((tr) => <TrackRow key={tr.id} track={tr} onPlay={() => play(p, search.data!.tracks, tr)} />)}
+            {search.data.tracks.map((tr) => <TrackRow key={tr.id} track={tr} onPlay={() => play(p, search.data!.tracks!, tr)} />)}
           </ul>
         ))}
         <form className="space-y-1.5" onSubmit={(e: FormEvent) => { e.preventDefault(); setMsg(null); addYt.mutate(); }}>

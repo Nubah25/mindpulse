@@ -191,12 +191,18 @@ class ApiClient {
           return Adherence.fromJson(value);
         case 'AdherenceDaysInner':
           return AdherenceDaysInner.fromJson(value);
+        case 'AdminBlockMusicRequest':
+          return AdminBlockMusicRequest.fromJson(value);
         case 'AdminCheckMoodCanvasDesignRequest':
           return AdminCheckMoodCanvasDesignRequest.fromJson(value);
         case 'AdminCreateQuestionSetVersion201Response':
           return AdminCreateQuestionSetVersion201Response.fromJson(value);
         case 'AdminGetMoodCanvasDesign200Response':
           return AdminGetMoodCanvasDesign200Response.fromJson(value);
+        case 'AdminListBlockedMusic200Response':
+          return AdminListBlockedMusic200Response.fromJson(value);
+        case 'AdminListMusicCategories200Response':
+          return AdminListMusicCategories200Response.fromJson(value);
         case 'AdminQuestion':
           return AdminQuestion.fromJson(value);
         case 'AdminQuestionSet':
@@ -375,10 +381,26 @@ class ApiClient {
           return MoodCanvasSaved.fromJson(value);
         case 'MoodCanvasSvgCheck':
           return MoodCanvasSvgCheck.fromJson(value);
+        case 'MusicBlockedTrack':
+          return MusicBlockedTrack.fromJson(value);
+        case 'MusicCatalogueTrack':
+          return MusicCatalogueTrack.fromJson(value);
+        case 'MusicCategoryConfig':
+          return MusicCategoryConfig.fromJson(value);
+        case 'MusicCategoryConfigAudius':
+          return MusicCategoryConfigAudius.fromJson(value);
+        case 'MusicCategoryConfigJamendo':
+          return MusicCategoryConfigJamendo.fromJson(value);
+        case 'MusicCategoryId':
+          return MusicCategoryIdTypeTransformer().decode(value);
+        case 'MusicCategorySetting':
+          return MusicCategorySetting.fromJson(value);
         case 'MusicInsights':
           return MusicInsights.fromJson(value);
         case 'MusicInsightsInsight':
           return MusicInsightsInsight.fromJson(value);
+        case 'MusicLicence':
+          return MusicLicence.fromJson(value);
         case 'MusicMix':
           return MusicMix.fromJson(value);
         case 'MusicMixSupport':
@@ -389,10 +411,14 @@ class ApiClient {
           return MusicMoods.fromJson(value);
         case 'MusicMoodsMoodsInner':
           return MusicMoodsMoodsInner.fromJson(value);
+        case 'MusicPlayback':
+          return MusicPlayback.fromJson(value);
         case 'MusicSearch':
           return MusicSearch.fromJson(value);
         case 'MusicTrack':
           return MusicTrack.fromJson(value);
+        case 'MusicTrackPage':
+          return MusicTrackPage.fromJson(value);
         case 'MusicUsage':
           return MusicUsage.fromJson(value);
         case 'MusicUsageMoodsInner':

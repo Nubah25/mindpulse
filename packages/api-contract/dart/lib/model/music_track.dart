@@ -32,7 +32,7 @@ class MusicTrack {
 
   String id;
 
-  /// bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; youtube = YouTube's own player only
+  /// bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; audius = Audius (Open Music License); youtube = YouTube's own player only
   MusicTrackSource_Enum source_;
 
   /// Bundled file name, Jamendo track id, or YouTube video id
@@ -258,10 +258,11 @@ class MusicTrack {
   };
 }
 
-/// bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; youtube = YouTube's own player only
+/// bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; audius = Audius (Open Music License); youtube = YouTube's own player only
 enum MusicTrackSource_Enum {
   bundled._(r'bundled'),
   jamendo._(r'jamendo'),
+  audius._(r'audius'),
   youtube._(r'youtube'),
   ;
 
@@ -323,6 +324,7 @@ class MusicTrackSource_EnumTypeTransformer {
       switch (data) {
         case r'bundled': return MusicTrackSource_Enum.bundled;
         case r'jamendo': return MusicTrackSource_Enum.jamendo;
+        case r'audius': return MusicTrackSource_Enum.audius;
         case r'youtube': return MusicTrackSource_Enum.youtube;
         default:
           if (!allowNull) {

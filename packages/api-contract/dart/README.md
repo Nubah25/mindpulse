@@ -75,6 +75,7 @@ Class | Method | HTTP request | Description
 ------------ | ------------- | ------------- | -------------
 *AdminApi* | [**adminAnalytics**](doc//AdminApi.md#adminanalytics) | **GET** /admin/analytics | 
 *AdminApi* | [**adminAuditLogs**](doc//AdminApi.md#adminauditlogs) | **GET** /admin/audit-logs | 
+*AdminApi* | [**adminBlockMusic**](doc//AdminApi.md#adminblockmusic) | **POST** /admin/music/blocked | 
 *AdminApi* | [**adminCheckMoodCanvasDesign**](doc//AdminApi.md#admincheckmoodcanvasdesign) | **POST** /admin/mood-canvas/designs/check | 
 *AdminApi* | [**adminCreateCrisisKeyword**](doc//AdminApi.md#admincreatecrisiskeyword) | **POST** /admin/crisis-keywords | 
 *AdminApi* | [**adminCreateHelpline**](doc//AdminApi.md#admincreatehelpline) | **POST** /admin/helplines | 
@@ -85,19 +86,24 @@ Class | Method | HTTP request | Description
 *AdminApi* | [**adminDeleteMoodCanvasDesign**](doc//AdminApi.md#admindeletemoodcanvasdesign) | **DELETE** /admin/mood-canvas/designs/{id} | 
 *AdminApi* | [**adminEvaluateModel**](doc//AdminApi.md#adminevaluatemodel) | **POST** /admin/model-reports/evaluate | 
 *AdminApi* | [**adminGetMoodCanvasDesign**](doc//AdminApi.md#admingetmoodcanvasdesign) | **GET** /admin/mood-canvas/designs/{id} | 
+*AdminApi* | [**adminListBlockedMusic**](doc//AdminApi.md#adminlistblockedmusic) | **GET** /admin/music/blocked | 
 *AdminApi* | [**adminListCrisisKeywords**](doc//AdminApi.md#adminlistcrisiskeywords) | **GET** /admin/crisis-keywords | 
 *AdminApi* | [**adminListGames**](doc//AdminApi.md#adminlistgames) | **GET** /admin/games | 
 *AdminApi* | [**adminListHelplines**](doc//AdminApi.md#adminlisthelplines) | **GET** /admin/helplines | 
 *AdminApi* | [**adminListMoodCanvasDesigns**](doc//AdminApi.md#adminlistmoodcanvasdesigns) | **GET** /admin/mood-canvas/designs | 
+*AdminApi* | [**adminListMusicCategories**](doc//AdminApi.md#adminlistmusiccategories) | **GET** /admin/music/categories | 
 *AdminApi* | [**adminListQuestionSets**](doc//AdminApi.md#adminlistquestionsets) | **GET** /admin/question-sets | 
 *AdminApi* | [**adminModelReports**](doc//AdminApi.md#adminmodelreports) | **GET** /admin/model-reports | 
 *AdminApi* | [**adminModeration**](doc//AdminApi.md#adminmoderation) | **GET** /admin/moderation | 
+*AdminApi* | [**adminResetMusicCategory**](doc//AdminApi.md#adminresetmusiccategory) | **DELETE** /admin/music/categories/{id} | 
 *AdminApi* | [**adminResolveFlag**](doc//AdminApi.md#adminresolveflag) | **POST** /admin/moderation/{id}/resolve | 
 *AdminApi* | [**adminRevealFlag**](doc//AdminApi.md#adminrevealflag) | **POST** /admin/moderation/{id}/reveal | 
+*AdminApi* | [**adminUnblockMusic**](doc//AdminApi.md#adminunblockmusic) | **DELETE** /admin/music/blocked/{ref} | 
 *AdminApi* | [**adminUpdateCrisisKeyword**](doc//AdminApi.md#adminupdatecrisiskeyword) | **PUT** /admin/crisis-keywords/{id} | 
 *AdminApi* | [**adminUpdateGameConfig**](doc//AdminApi.md#adminupdategameconfig) | **PUT** /admin/games/{id}/config | 
 *AdminApi* | [**adminUpdateHelpline**](doc//AdminApi.md#adminupdatehelpline) | **PUT** /admin/helplines/{id} | 
 *AdminApi* | [**adminUpdateMoodCanvasDesign**](doc//AdminApi.md#adminupdatemoodcanvasdesign) | **PATCH** /admin/mood-canvas/designs/{id} | 
+*AdminApi* | [**adminUpdateMusicCategory**](doc//AdminApi.md#adminupdatemusiccategory) | **PUT** /admin/music/categories/{id} | 
 *AdminApi* | [**approveMedicine**](doc//AdminApi.md#approvemedicine) | **POST** /admin/medicine-library/{id}/approve | 
 *AdminApi* | [**createMedicine**](doc//AdminApi.md#createmedicine) | **POST** /admin/medicine-library | 
 *AdminApi* | [**getPrescriptionFile**](doc//AdminApi.md#getprescriptionfile) | **GET** /admin/prescription-reviews/{id}/file | 
@@ -172,8 +178,12 @@ Class | Method | HTTP request | Description
 *MusicApi* | [**createPlaylist**](doc//MusicApi.md#createplaylist) | **POST** /music/playlists | 
 *MusicApi* | [**deleteMusicHistory**](doc//MusicApi.md#deletemusichistory) | **DELETE** /music/history | 
 *MusicApi* | [**deletePlaylist**](doc//MusicApi.md#deleteplaylist) | **DELETE** /music/playlists/{id} | 
+*MusicApi* | [**getMusicCategoryTracks**](doc//MusicApi.md#getmusiccategorytracks) | **GET** /music/categories/{id}/tracks | 
 *MusicApi* | [**getMusicInsights**](doc//MusicApi.md#getmusicinsights) | **GET** /music/insights | 
 *MusicApi* | [**getMusicMix**](doc//MusicApi.md#getmusicmix) | **GET** /music/mix | 
+*MusicApi* | [**getMusicPlayback**](doc//MusicApi.md#getmusicplayback) | **POST** /music/tracks/{ref}/playback | 
+*MusicApi* | [**getMusicTrack**](doc//MusicApi.md#getmusictrack) | **GET** /music/tracks/{ref} | 
+*MusicApi* | [**getMusicTrending**](doc//MusicApi.md#getmusictrending) | **GET** /music/trending | 
 *MusicApi* | [**getPlaylist**](doc//MusicApi.md#getplaylist) | **GET** /music/playlists/{id} | 
 *MusicApi* | [**listMusicFavorites**](doc//MusicApi.md#listmusicfavorites) | **GET** /music/favorites | 
 *MusicApi* | [**listMusicMoods**](doc//MusicApi.md#listmusicmoods) | **GET** /music/moods | 
@@ -217,9 +227,12 @@ Class | Method | HTTP request | Description
  - [AddYoutubeFavoriteRequest](doc//AddYoutubeFavoriteRequest.md)
  - [Adherence](doc//Adherence.md)
  - [AdherenceDaysInner](doc//AdherenceDaysInner.md)
+ - [AdminBlockMusicRequest](doc//AdminBlockMusicRequest.md)
  - [AdminCheckMoodCanvasDesignRequest](doc//AdminCheckMoodCanvasDesignRequest.md)
  - [AdminCreateQuestionSetVersion201Response](doc//AdminCreateQuestionSetVersion201Response.md)
  - [AdminGetMoodCanvasDesign200Response](doc//AdminGetMoodCanvasDesign200Response.md)
+ - [AdminListBlockedMusic200Response](doc//AdminListBlockedMusic200Response.md)
+ - [AdminListMusicCategories200Response](doc//AdminListMusicCategories200Response.md)
  - [AdminQuestion](doc//AdminQuestion.md)
  - [AdminQuestionSet](doc//AdminQuestionSet.md)
  - [AdminResolveFlagRequest](doc//AdminResolveFlagRequest.md)
@@ -309,15 +322,25 @@ Class | Method | HTTP request | Description
  - [MoodCanvasDifficulty](doc//MoodCanvasDifficulty.md)
  - [MoodCanvasSaved](doc//MoodCanvasSaved.md)
  - [MoodCanvasSvgCheck](doc//MoodCanvasSvgCheck.md)
+ - [MusicBlockedTrack](doc//MusicBlockedTrack.md)
+ - [MusicCatalogueTrack](doc//MusicCatalogueTrack.md)
+ - [MusicCategoryConfig](doc//MusicCategoryConfig.md)
+ - [MusicCategoryConfigAudius](doc//MusicCategoryConfigAudius.md)
+ - [MusicCategoryConfigJamendo](doc//MusicCategoryConfigJamendo.md)
+ - [MusicCategoryId](doc//MusicCategoryId.md)
+ - [MusicCategorySetting](doc//MusicCategorySetting.md)
  - [MusicInsights](doc//MusicInsights.md)
  - [MusicInsightsInsight](doc//MusicInsightsInsight.md)
+ - [MusicLicence](doc//MusicLicence.md)
  - [MusicMix](doc//MusicMix.md)
  - [MusicMixSupport](doc//MusicMixSupport.md)
  - [MusicMood](doc//MusicMood.md)
  - [MusicMoods](doc//MusicMoods.md)
  - [MusicMoodsMoodsInner](doc//MusicMoodsMoodsInner.md)
+ - [MusicPlayback](doc//MusicPlayback.md)
  - [MusicSearch](doc//MusicSearch.md)
  - [MusicTrack](doc//MusicTrack.md)
+ - [MusicTrackPage](doc//MusicTrackPage.md)
  - [MusicUsage](doc//MusicUsage.md)
  - [MusicUsageMoodsInner](doc//MusicUsageMoodsInner.md)
  - [OnboardingRequest](doc//OnboardingRequest.md)

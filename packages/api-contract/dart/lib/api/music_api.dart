@@ -280,6 +280,70 @@ class MusicApi {
     }
   }
 
+  /// Performs an HTTP 'GET /music/categories/{id}/tracks' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [MusicCategoryId] id (required):
+  ///
+  /// * [String] cursor:
+  ///
+  /// * [int] limit:
+  Future<Response> getMusicCategoryTracksWithHttpInfo(MusicCategoryId id, { String? cursor, int? limit, Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/categories/{id}/tracks'
+      .replaceAll('{id}', id.toString());
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    if (cursor != null) {
+      queryParams.addAll(_queryParams('', 'cursor', cursor));
+    }
+    if (limit != null) {
+      queryParams.addAll(_queryParams('', 'limit', limit));
+    }
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [MusicCategoryId] id (required):
+  ///
+  /// * [String] cursor:
+  ///
+  /// * [int] limit:
+  Future<MusicTrackPage?> getMusicCategoryTracks(MusicCategoryId id, { String? cursor, int? limit, Future<void>? abortTrigger, }) async {
+    final response = await getMusicCategoryTracksWithHttpInfo(id, cursor: cursor, limit: limit, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'MusicTrackPage',) as MusicTrackPage;
+    
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /music/insights' operation and returns the [Response].
   Future<Response> getMusicInsightsWithHttpInfo({ Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
@@ -374,6 +438,170 @@ class MusicApi {
     // FormatException when trying to decode an empty string.
     if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
       return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'MusicMix',) as MusicMix;
+    
+    }
+    return null;
+  }
+
+  /// A link to play the song, fetched when needed. Play it without the bearer token. It never contains a key, and is never stored. 120 a minute per person.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] ref (required):
+  Future<Response> getMusicPlaybackWithHttpInfo(String ref, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/tracks/{ref}/playback'
+      .replaceAll('{ref}', ref);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// A link to play the song, fetched when needed. Play it without the bearer token. It never contains a key, and is never stored. 120 a minute per person.
+  ///
+  /// Parameters:
+  ///
+  /// * [String] ref (required):
+  Future<MusicPlayback?> getMusicPlayback(String ref, { Future<void>? abortTrigger, }) async {
+    final response = await getMusicPlaybackWithHttpInfo(ref, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'MusicPlayback',) as MusicPlayback;
+    
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /music/tracks/{ref}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] ref (required):
+  ///   Song reference, e.g. audius:D7KyD
+  Future<Response> getMusicTrackWithHttpInfo(String ref, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/tracks/{ref}'
+      .replaceAll('{ref}', ref);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] ref (required):
+  ///   Song reference, e.g. audius:D7KyD
+  Future<MusicCatalogueTrack?> getMusicTrack(String ref, { Future<void>? abortTrigger, }) async {
+    final response = await getMusicTrackWithHttpInfo(ref, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'MusicCatalogueTrack',) as MusicCatalogueTrack;
+    
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /music/trending' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] cursor:
+  ///
+  /// * [int] limit:
+  Future<Response> getMusicTrendingWithHttpInfo({ String? cursor, int? limit, Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/trending';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    if (cursor != null) {
+      queryParams.addAll(_queryParams('', 'cursor', cursor));
+    }
+    if (limit != null) {
+      queryParams.addAll(_queryParams('', 'limit', limit));
+    }
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] cursor:
+  ///
+  /// * [int] limit:
+  Future<MusicTrackPage?> getMusicTrending({ String? cursor, int? limit, Future<void>? abortTrigger, }) async {
+    final response = await getMusicTrendingWithHttpInfo(cursor: cursor, limit: limit, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'MusicTrackPage',) as MusicTrackPage;
     
     }
     return null;
@@ -689,13 +917,31 @@ class MusicApi {
     }
   }
 
-  /// Performs an HTTP 'GET /music/search' operation and returns the [Response].
+  /// With a `cursor` parameter (empty for the first page) the answer is `{ items, nextCursor, partial, support }` (Audius first, Jamendo when `settled`, the bundled tracks if both are down). Without one it is the older `{ source, tracks }`. 30 searches a minute per person.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
   /// Parameters:
   ///
   /// * [String] q (required):
   ///
   /// * [int] page:
-  Future<Response> searchMusicWithHttpInfo(String q, { int? page, Future<void>? abortTrigger, }) async {
+  ///   Older contract only
+  ///
+  /// * [String] cursor:
+  ///   Send it (empty for the first page) to get the new paged answer
+  ///
+  /// * [int] limit:
+  ///
+  /// * [String] genre:
+  ///
+  /// * [String] mood:
+  ///
+  /// * [String] instrumental:
+  ///
+  /// * [String] settled:
+  ///   true after Enter or a pause in typing: Jamendo joins and the crisis keyword check runs
+  Future<Response> searchMusicWithHttpInfo(String q, { int? page, String? cursor, int? limit, String? genre, String? mood, String? instrumental, String? settled, Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/music/search';
 
@@ -709,6 +955,24 @@ class MusicApi {
       queryParams.addAll(_queryParams('', 'q', q));
     if (page != null) {
       queryParams.addAll(_queryParams('', 'page', page));
+    }
+    if (cursor != null) {
+      queryParams.addAll(_queryParams('', 'cursor', cursor));
+    }
+    if (limit != null) {
+      queryParams.addAll(_queryParams('', 'limit', limit));
+    }
+    if (genre != null) {
+      queryParams.addAll(_queryParams('', 'genre', genre));
+    }
+    if (mood != null) {
+      queryParams.addAll(_queryParams('', 'mood', mood));
+    }
+    if (instrumental != null) {
+      queryParams.addAll(_queryParams('', 'instrumental', instrumental));
+    }
+    if (settled != null) {
+      queryParams.addAll(_queryParams('', 'settled', settled));
     }
 
     const contentTypes = <String>[];
@@ -726,13 +990,30 @@ class MusicApi {
     );
   }
 
+  /// With a `cursor` parameter (empty for the first page) the answer is `{ items, nextCursor, partial, support }` (Audius first, Jamendo when `settled`, the bundled tracks if both are down). Without one it is the older `{ source, tracks }`. 30 searches a minute per person.
+  ///
   /// Parameters:
   ///
   /// * [String] q (required):
   ///
   /// * [int] page:
-  Future<MusicSearch?> searchMusic(String q, { int? page, Future<void>? abortTrigger, }) async {
-    final response = await searchMusicWithHttpInfo(q, page: page, abortTrigger: abortTrigger,);
+  ///   Older contract only
+  ///
+  /// * [String] cursor:
+  ///   Send it (empty for the first page) to get the new paged answer
+  ///
+  /// * [int] limit:
+  ///
+  /// * [String] genre:
+  ///
+  /// * [String] mood:
+  ///
+  /// * [String] instrumental:
+  ///
+  /// * [String] settled:
+  ///   true after Enter or a pause in typing: Jamendo joins and the crisis keyword check runs
+  Future<MusicSearch?> searchMusic(String q, { int? page, String? cursor, int? limit, String? genre, String? mood, String? instrumental, String? settled, Future<void>? abortTrigger, }) async {
+    final response = await searchMusicWithHttpInfo(q, page: page, cursor: cursor, limit: limit, genre: genre, mood: mood, instrumental: instrumental, settled: settled, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }

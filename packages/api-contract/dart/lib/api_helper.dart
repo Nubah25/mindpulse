@@ -61,6 +61,9 @@ String parameterToString(dynamic value) {
   if (value is MoodCanvasDifficulty) {
     return MoodCanvasDifficultyTypeTransformer().encode(value).toString();
   }
+  if (value is MusicCategoryId) {
+    return MusicCategoryIdTypeTransformer().encode(value).toString();
+  }
   if (value is MusicMood) {
     return MusicMoodTypeTransformer().encode(value).toString();
   }

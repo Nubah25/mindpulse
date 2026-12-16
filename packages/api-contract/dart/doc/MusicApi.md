@@ -15,8 +15,12 @@ Method | HTTP request | Description
 [**createPlaylist**](MusicApi.md#createplaylist) | **POST** /music/playlists | 
 [**deleteMusicHistory**](MusicApi.md#deletemusichistory) | **DELETE** /music/history | 
 [**deletePlaylist**](MusicApi.md#deleteplaylist) | **DELETE** /music/playlists/{id} | 
+[**getMusicCategoryTracks**](MusicApi.md#getmusiccategorytracks) | **GET** /music/categories/{id}/tracks | 
 [**getMusicInsights**](MusicApi.md#getmusicinsights) | **GET** /music/insights | 
 [**getMusicMix**](MusicApi.md#getmusicmix) | **GET** /music/mix | 
+[**getMusicPlayback**](MusicApi.md#getmusicplayback) | **POST** /music/tracks/{ref}/playback | 
+[**getMusicTrack**](MusicApi.md#getmusictrack) | **GET** /music/tracks/{ref} | 
+[**getMusicTrending**](MusicApi.md#getmusictrending) | **GET** /music/trending | 
 [**getPlaylist**](MusicApi.md#getplaylist) | **GET** /music/playlists/{id} | 
 [**listMusicFavorites**](MusicApi.md#listmusicfavorites) | **GET** /music/favorites | 
 [**listMusicMoods**](MusicApi.md#listmusicmoods) | **GET** /music/moods | 
@@ -308,6 +312,57 @@ void (empty response body)
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **getMusicCategoryTracks**
+> MusicTrackPage getMusicCategoryTracks(id, cursor, limit)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = MusicApi();
+final id = ; // MusicCategoryId | 
+final cursor = cursor_example; // String | 
+final limit = 56; // int | 
+
+try {
+    final result = api_instance.getMusicCategoryTracks(id, cursor, limit);
+    print(result);
+} catch (e) {
+    print('Exception when calling MusicApi->getMusicCategoryTracks: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | [**MusicCategoryId**](.md)|  | 
+ **cursor** | **String**|  | [optional] 
+ **limit** | **int**|  | [optional] 
+
+### Return type
+
+[**MusicTrackPage**](MusicTrackPage.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **getMusicInsights**
 > MusicInsights getMusicInsights()
 
@@ -388,6 +443,151 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**MusicMix**](MusicMix.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getMusicPlayback**
+> MusicPlayback getMusicPlayback(ref)
+
+
+
+A link to play the song, fetched when needed. Play it without the bearer token. It never contains a key, and is never stored. 120 a minute per person.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = MusicApi();
+final ref = ref_example; // String | 
+
+try {
+    final result = api_instance.getMusicPlayback(ref);
+    print(result);
+} catch (e) {
+    print('Exception when calling MusicApi->getMusicPlayback: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **ref** | **String**|  | 
+
+### Return type
+
+[**MusicPlayback**](MusicPlayback.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getMusicTrack**
+> MusicCatalogueTrack getMusicTrack(ref)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = MusicApi();
+final ref = ref_example; // String | Song reference, e.g. audius:D7KyD
+
+try {
+    final result = api_instance.getMusicTrack(ref);
+    print(result);
+} catch (e) {
+    print('Exception when calling MusicApi->getMusicTrack: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **ref** | **String**| Song reference, e.g. audius:D7KyD | 
+
+### Return type
+
+[**MusicCatalogueTrack**](MusicCatalogueTrack.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getMusicTrending**
+> MusicTrackPage getMusicTrending(cursor, limit)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = MusicApi();
+final cursor = cursor_example; // String | 
+final limit = 56; // int | 
+
+try {
+    final result = api_instance.getMusicTrending(cursor, limit);
+    print(result);
+} catch (e) {
+    print('Exception when calling MusicApi->getMusicTrending: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **cursor** | **String**|  | [optional] 
+ **limit** | **int**|  | [optional] 
+
+### Return type
+
+[**MusicTrackPage**](MusicTrackPage.md)
 
 ### Authorization
 
@@ -719,9 +919,11 @@ void (empty response body)
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **searchMusic**
-> MusicSearch searchMusic(q, page)
+> MusicSearch searchMusic(q, page, cursor, limit, genre, mood, instrumental, settled)
 
 
+
+With a `cursor` parameter (empty for the first page) the answer is `{ items, nextCursor, partial, support }` (Audius first, Jamendo when `settled`, the bundled tracks if both are down). Without one it is the older `{ source, tracks }`. 30 searches a minute per person.
 
 ### Example
 ```dart
@@ -735,10 +937,16 @@ import 'package:mindpulse_api/api.dart';
 
 final api_instance = MusicApi();
 final q = q_example; // String | 
-final page = 56; // int | 
+final page = 56; // int | Older contract only
+final cursor = cursor_example; // String | Send it (empty for the first page) to get the new paged answer
+final limit = 56; // int | 
+final genre = genre_example; // String | 
+final mood = mood_example; // String | 
+final instrumental = instrumental_example; // String | 
+final settled = settled_example; // String | true after Enter or a pause in typing: Jamendo joins and the crisis keyword check runs
 
 try {
-    final result = api_instance.searchMusic(q, page);
+    final result = api_instance.searchMusic(q, page, cursor, limit, genre, mood, instrumental, settled);
     print(result);
 } catch (e) {
     print('Exception when calling MusicApi->searchMusic: $e\n');
@@ -750,7 +958,13 @@ try {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **q** | **String**|  | 
- **page** | **int**|  | [optional] 
+ **page** | **int**| Older contract only | [optional] 
+ **cursor** | **String**| Send it (empty for the first page) to get the new paged answer | [optional] 
+ **limit** | **int**|  | [optional] 
+ **genre** | **String**|  | [optional] 
+ **mood** | **String**|  | [optional] 
+ **instrumental** | **String**|  | [optional] 
+ **settled** | **String**| true after Enter or a pause in typing: Jamendo joins and the crisis keyword check runs | [optional] 
 
 ### Return type
 

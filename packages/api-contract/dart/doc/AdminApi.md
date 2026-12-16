@@ -11,6 +11,7 @@ Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**adminAnalytics**](AdminApi.md#adminanalytics) | **GET** /admin/analytics | 
 [**adminAuditLogs**](AdminApi.md#adminauditlogs) | **GET** /admin/audit-logs | 
+[**adminBlockMusic**](AdminApi.md#adminblockmusic) | **POST** /admin/music/blocked | 
 [**adminCheckMoodCanvasDesign**](AdminApi.md#admincheckmoodcanvasdesign) | **POST** /admin/mood-canvas/designs/check | 
 [**adminCreateCrisisKeyword**](AdminApi.md#admincreatecrisiskeyword) | **POST** /admin/crisis-keywords | 
 [**adminCreateHelpline**](AdminApi.md#admincreatehelpline) | **POST** /admin/helplines | 
@@ -21,19 +22,24 @@ Method | HTTP request | Description
 [**adminDeleteMoodCanvasDesign**](AdminApi.md#admindeletemoodcanvasdesign) | **DELETE** /admin/mood-canvas/designs/{id} | 
 [**adminEvaluateModel**](AdminApi.md#adminevaluatemodel) | **POST** /admin/model-reports/evaluate | 
 [**adminGetMoodCanvasDesign**](AdminApi.md#admingetmoodcanvasdesign) | **GET** /admin/mood-canvas/designs/{id} | 
+[**adminListBlockedMusic**](AdminApi.md#adminlistblockedmusic) | **GET** /admin/music/blocked | 
 [**adminListCrisisKeywords**](AdminApi.md#adminlistcrisiskeywords) | **GET** /admin/crisis-keywords | 
 [**adminListGames**](AdminApi.md#adminlistgames) | **GET** /admin/games | 
 [**adminListHelplines**](AdminApi.md#adminlisthelplines) | **GET** /admin/helplines | 
 [**adminListMoodCanvasDesigns**](AdminApi.md#adminlistmoodcanvasdesigns) | **GET** /admin/mood-canvas/designs | 
+[**adminListMusicCategories**](AdminApi.md#adminlistmusiccategories) | **GET** /admin/music/categories | 
 [**adminListQuestionSets**](AdminApi.md#adminlistquestionsets) | **GET** /admin/question-sets | 
 [**adminModelReports**](AdminApi.md#adminmodelreports) | **GET** /admin/model-reports | 
 [**adminModeration**](AdminApi.md#adminmoderation) | **GET** /admin/moderation | 
+[**adminResetMusicCategory**](AdminApi.md#adminresetmusiccategory) | **DELETE** /admin/music/categories/{id} | 
 [**adminResolveFlag**](AdminApi.md#adminresolveflag) | **POST** /admin/moderation/{id}/resolve | 
 [**adminRevealFlag**](AdminApi.md#adminrevealflag) | **POST** /admin/moderation/{id}/reveal | 
+[**adminUnblockMusic**](AdminApi.md#adminunblockmusic) | **DELETE** /admin/music/blocked/{ref} | 
 [**adminUpdateCrisisKeyword**](AdminApi.md#adminupdatecrisiskeyword) | **PUT** /admin/crisis-keywords/{id} | 
 [**adminUpdateGameConfig**](AdminApi.md#adminupdategameconfig) | **PUT** /admin/games/{id}/config | 
 [**adminUpdateHelpline**](AdminApi.md#adminupdatehelpline) | **PUT** /admin/helplines/{id} | 
 [**adminUpdateMoodCanvasDesign**](AdminApi.md#adminupdatemoodcanvasdesign) | **PATCH** /admin/mood-canvas/designs/{id} | 
+[**adminUpdateMusicCategory**](AdminApi.md#adminupdatemusiccategory) | **PUT** /admin/music/categories/{id} | 
 [**approveMedicine**](AdminApi.md#approvemedicine) | **POST** /admin/medicine-library/{id}/approve | 
 [**createMedicine**](AdminApi.md#createmedicine) | **POST** /admin/medicine-library | 
 [**getPrescriptionFile**](AdminApi.md#getprescriptionfile) | **GET** /admin/prescription-reviews/{id}/file | 
@@ -145,6 +151,53 @@ Name | Type | Description  | Notes
 ### HTTP request headers
 
  - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminBlockMusic**
+> MusicBlockedTrack adminBlockMusic(adminBlockMusicRequest)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final adminBlockMusicRequest = AdminBlockMusicRequest(); // AdminBlockMusicRequest | 
+
+try {
+    final result = api_instance.adminBlockMusic(adminBlockMusicRequest);
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminBlockMusic: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **adminBlockMusicRequest** | [**AdminBlockMusicRequest**](AdminBlockMusicRequest.md)|  | 
+
+### Return type
+
+[**MusicBlockedTrack**](MusicBlockedTrack.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
  - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
@@ -624,6 +677,49 @@ Name | Type | Description  | Notes
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **adminListBlockedMusic**
+> AdminListBlockedMusic200Response adminListBlockedMusic()
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+
+try {
+    final result = api_instance.adminListBlockedMusic();
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminListBlockedMusic: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**AdminListBlockedMusic200Response**](AdminListBlockedMusic200Response.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **adminListCrisisKeywords**
 > List<CrisisKeyword> adminListCrisisKeywords()
 
@@ -796,6 +892,49 @@ This endpoint does not need any parameter.
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **adminListMusicCategories**
+> AdminListMusicCategories200Response adminListMusicCategories()
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+
+try {
+    final result = api_instance.adminListMusicCategories();
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminListMusicCategories: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**AdminListMusicCategories200Response**](AdminListMusicCategories200Response.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **adminListQuestionSets**
 > List<AdminQuestionSet> adminListQuestionSets()
 
@@ -933,6 +1072,52 @@ Name | Type | Description  | Notes
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **adminResetMusicCategory**
+> adminResetMusicCategory(id)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final id = ; // MusicCategoryId | 
+
+try {
+    api_instance.adminResetMusicCategory(id);
+} catch (e) {
+    print('Exception when calling AdminApi->adminResetMusicCategory: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | [**MusicCategoryId**](.md)|  | 
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: Not defined
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **adminResolveFlag**
 > ModerationFlag adminResolveFlag(id, adminResolveFlagRequest)
 
@@ -1030,6 +1215,52 @@ Name | Type | Description  | Notes
 
  - **Content-Type**: application/json
  - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminUnblockMusic**
+> adminUnblockMusic(ref)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final ref = ref_example; // String | 
+
+try {
+    api_instance.adminUnblockMusic(ref);
+} catch (e) {
+    print('Exception when calling AdminApi->adminUnblockMusic: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **ref** | **String**|  | 
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: Not defined
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -1219,6 +1450,54 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**MoodCanvasAdminDesign**](MoodCanvasAdminDesign.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminUpdateMusicCategory**
+> adminUpdateMusicCategory(id, musicCategoryConfig)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final id = ; // MusicCategoryId | 
+final musicCategoryConfig = MusicCategoryConfig(); // MusicCategoryConfig | 
+
+try {
+    api_instance.adminUpdateMusicCategory(id, musicCategoryConfig);
+} catch (e) {
+    print('Exception when calling AdminApi->adminUpdateMusicCategory: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | [**MusicCategoryId**](.md)|  | 
+ **musicCategoryConfig** | [**MusicCategoryConfig**](MusicCategoryConfig.md)|  | 
+
+### Return type
+
+void (empty response body)
 
 ### Authorization
 

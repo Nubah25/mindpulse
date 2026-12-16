@@ -16,6 +16,7 @@ Name | Type | Description | Notes
 **trackCount** | **int** |  | 
 **createdAt** | [**DateTime**](DateTime.md) |  | [optional] 
 **updatedAt** | [**DateTime**](DateTime.md) |  | [optional] 
+**support** | **bool** | Create / rename only — the name contains a crisis keyword; offer support | [optional] 
 **tracks** | [**List<MusicTrack>**](MusicTrack.md) |  | [default to const []]
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
