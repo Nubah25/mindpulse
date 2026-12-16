@@ -2,7 +2,12 @@ import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
-import { _forgetKnownTracks } from '../src/routes/music';
+import { _forgetKnownTracks, _forgetLiveTracks } from '../src/routes/music';
+import { _clearMusicCache } from '../src/music/cache';
+import { _resetUsage } from '../src/music/budget';
+import { _resetProviderState } from '../src/music/http';
+import { invalidateBlocked } from '../src/music/catalog';
+import { invalidateCategories } from '../src/music/categories';
 import { resetBuiltInDesignsCache } from '../src/lib/moodCanvas';
 
 export const app = createApp();
@@ -14,7 +19,18 @@ export async function resetDb() {
     SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} CASCADE`);
   _forgetKnownTracks(); // the tables were emptied, so this process's memory of saved tracks is stale
+  resetMusicMemory();
   resetBuiltInDesignsCache(); // …and of the MoodCanvas designs copied in
+}
+
+/** Music's in-memory state (page cache, budgets, provider pauses, blocklist, live details). */
+export function resetMusicMemory() {
+  _forgetLiveTracks();
+  _clearMusicCache();
+  _resetUsage();
+  _resetProviderState();
+  invalidateBlocked();
+  invalidateCategories();
 }
 
 let n = 0;
