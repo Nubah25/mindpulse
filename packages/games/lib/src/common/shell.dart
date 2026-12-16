@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -82,6 +84,9 @@ class GameShell extends StatefulWidget {
   /// Leaving within this time logs the session and closes straight away; after it, the end sheet comes first.
   static const endSheetAfter = Duration(seconds: 30);
 
+  /// How often the session so far goes to the host as a draft ([GameHost.onCheckpoint]).
+  static const checkpointEvery = Duration(seconds: 15);
+
   @override
   State<GameShell> createState() => _GameShellState();
 }
@@ -108,6 +113,7 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
   String? _message;
   int? _feeling;
   bool _recorded = false;
+  Timer? _checkpoints;
   /// "How do you feel now?" prompts left today (at most two a day across all games).
   late int _feelingLeft = widget.ctx.host.feelingPromptsLeft;
 
@@ -119,10 +125,12 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
     HardwareKeyboard.instance.addHandler(_onKey);
     WidgetsBinding.instance.addObserver(this);
     if (sheet == _Sheet.howTo) controller.paused.value = true;
+    if (c.host.onCheckpoint != null) _checkpoints = Timer.periodic(GameShell.checkpointEvery, (_) => _checkpoint());
   }
 
   @override
   void dispose() {
+    _checkpoints?.cancel();
     HardwareKeyboard.instance.removeHandler(_onKey);
     WidgetsBinding.instance.removeObserver(this);
     controller.sound.dispose();
@@ -136,7 +144,17 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.inactive) {
       if (sheet == _Sheet.none) _pause();
+      _checkpoint(); // the tab or app may not come back
     }
+  }
+
+  /// The session so far, for the host to keep as a draft. On the end sheet that's the finished result (until it's
+  /// logged); otherwise what the game has done up to now.
+  void _checkpoint() {
+    final send = c.host.onCheckpoint;
+    if (send == null || !mounted) return;
+    final r = sheet == _Sheet.end ? (_recorded ? null : _ended) : _withMetricsOrNull(_partialResult());
+    if (r != null) send(r);
   }
 
   int get _seconds => clock.now().difference(startedAt).inSeconds;

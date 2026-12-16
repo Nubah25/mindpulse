@@ -42,6 +42,8 @@ class PlayGameScreen extends ConsumerStatefulWidget {
 
 class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
   DateTime startedAt = DateTime.now();
+  /// The client id of the session being played: its drafts and the finished session share it.
+  String _clientId = newClientId();
   Timer? _progressDebounce;
 
   /// Progress waiting for its debounced save; sent at once if the screen closes first (e.g. Emergency Support).
@@ -101,12 +103,18 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
     _progressDebounce?.cancel();
     final pending = _pendingProgress;
     if (pending != null) unawaited(_repo.saveProgress(widget.gameId, pending));
+    // Left without the finished session (a deep link, the system closing the screen): its draft is queued. The
+    // shared client id means it can't be counted twice if the session was logged after all.
+    unawaited(_repo.queueDraft(_clientId).then((_) => _repo.flush()));
     super.dispose();
   }
 
   Future<void> _session(GameResult r) async {
-    final res = await ref.read(gamesRepoProvider).record(widget.gameId, startedAt, r);
+    final clientId = _clientId;
+    final started = startedAt;
     startedAt = DateTime.now(); // "Play again" starts a new session
+    _clientId = newClientId();
+    final res = await ref.read(gamesRepoProvider).record(widget.gameId, started, r, clientId: clientId);
     final ev = res?.results.map((x) => x.supportEvent).whereType<SupportEvent>().where((e) => e.level == SupportEventLevelEnum.emergency).firstOrNull;
     if (ev != null && mounted) GoRouter.of(context).go('/support?event=${ev.id}');
   }
@@ -155,6 +163,7 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
       startMuted: start.silent,
       softerEffects: _softerEffects,
       onSession: (r) => _session(r),
+      onCheckpoint: (r) => unawaited(repo.saveDraft(widget.gameId, startedAt, r, _clientId)),
       onExit: _exit,
       onSupport: _support,
       onSettingsChanged: (s) async {
