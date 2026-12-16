@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
@@ -9,6 +11,7 @@ import 'package:mindpulse_games/mindpulse_games.dart';
 
 import '../../core/i18n.dart';
 import '../../core/session.dart';
+import '../music/player.dart' show musicPlayerProvider;
 import '../safebox/safebox_store.dart';
 import 'artworks.dart';
 import 'device_sound.dart';
@@ -40,6 +43,16 @@ class PlayGameScreen extends ConsumerStatefulWidget {
 class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
   DateTime startedAt = DateTime.now();
   Timer? _progressDebounce;
+
+  /// Progress waiting for its debounced save; sent at once if the screen closes first (e.g. Emergency Support).
+  Map<String, dynamic>? _pendingProgress;
+  late final GamesRepo _repo = ref.read(gamesRepoProvider);
+
+  /// The person's music: asked about (once) before the game starts if it is playing.
+  late final ProviderContainer _container = ProviderScope.containerOf(context, listen: false);
+  bool _musicDecided = false;
+  bool _pausedMusic = false;
+  bool _softerEffects = false;
   bool _left = false;
 
   /// MoodCanvas: "Keep my artwork in sync" as it is now (it can be switched inside the game).
@@ -52,14 +65,42 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
   @override
   void initState() {
     super.initState();
-    final repo = ref.read(gamesRepoProvider);
+    enterGameScreen(widget.gameId);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _decideMusic());
+    final repo = _repo;
     _firstLaunch = repo.firstLaunch(widget.gameId);
     repo.markSeen(widget.gameId);
   }
 
+  /// Music from the Music feature is playing: pause it for the game, or keep it and play effects softer beneath it.
+  /// The first time, ask; after that, do what the person chose.
+  Future<void> _decideMusic() async {
+    if (!mounted) return;
+    if (_container.read(musicPlayerProvider).playing) {
+      final prefs = ref.read(prefsProvider);
+      var choice = prefs.getString(musicChoiceKey);
+      if (choice == null) {
+        choice = await askAboutMusic(context, ref.read(tProvider));
+        if (choice != null) await prefs.setString(musicChoiceKey, choice);
+      }
+      if (choice == 'pause') {
+        await _container.read(musicPlayerProvider.notifier).pause();
+        _pausedMusic = true;
+      } else {
+        _softerEffects = true;
+      }
+    }
+    if (mounted) setState(() => _musicDecided = true);
+  }
+
   @override
   void dispose() {
+    leaveGameScreen();
+    // The music we paused for the game carries on.
+    if (_pausedMusic && !_container.read(musicPlayerProvider).playing) unawaited(_container.read(musicPlayerProvider.notifier).toggle());
     _progressDebounce?.cancel();
+    final pending = _pendingProgress;
+    if (pending != null) unawaited(_repo.saveProgress(widget.gameId, pending));
     super.dispose();
   }
 
@@ -112,6 +153,7 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
       progress: start.progress,
       firstLaunch: _firstLaunch,
       startMuted: start.silent,
+      softerEffects: _softerEffects,
       onSession: (r) => _session(r),
       onExit: _exit,
       onSupport: _support,
@@ -121,8 +163,12 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
         ref.invalidate(gamesSoundProvider); // the hub's switch shows the same setting when the person comes back
       },
       onProgress: (state) {
+        _pendingProgress = state;
         _progressDebounce?.cancel();
-        _progressDebounce = Timer(const Duration(seconds: 1), () => repo.saveProgress(widget.gameId, state));
+        _progressDebounce = Timer(const Duration(seconds: 1), () {
+          _pendingProgress = null;
+          repo.saveProgress(widget.gameId, state);
+        });
       },
       artworks: _artworks ??= PhoneArtworkStore(ref.read(apiProvider).client, syncOn: () => _canvasSync),
       onExportImage: sharePng,
@@ -137,9 +183,10 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
     final lang = ref.watch(localeProvider);
     final catalogue = ref.watch(gameCatalogueProvider);
     final start = ref.watch(_gameStartProvider(widget.gameId));
+    final loading = GameLoading(gameId: widget.gameId, label: t('common.loading'));
     return Scaffold(
       body: catalogue.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => loading,
         error: (_, __) => Center(child: Text(t('common.error'))),
         data: (list) {
           final g = list.where((x) => x.id == widget.gameId).firstOrNull;
@@ -150,8 +197,9 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
             });
             return const SizedBox.shrink();
           }
+          if (!_musicDecided) return loading;
           return start.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => loading,
             error: (_, __) => Center(child: Text(t('common.error'))),
             data: (s) => buildGame(g.id, config: Map<String, dynamic>.from(g.config), lang: lang, host: _host(s), mode: widget.mode)!,
           );
@@ -160,3 +208,84 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
     );
   }
 }
+
+/// Phones narrower than this (shortest side, logical pixels) count as phones; wider ones are tablets.
+const tabletShortestSide = 600.0;
+
+/// Android: a game runs full screen (a swipe from the edge shows the system bars for a moment) and, on a phone,
+/// stays upright. MoodCanvas may rotate, and tablets keep every orientation.
+void enterGameScreen(String gameId, {TargetPlatform? platform, Size? screen}) {
+  if ((platform ?? defaultTargetPlatform) != TargetPlatform.android) return;
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+  final view = WidgetsBinding.instance.platformDispatcher.views.first;
+  final size = screen ?? view.physicalSize / view.devicePixelRatio;
+  final phone = size.shortestSide < tabletShortestSide;
+  if (phone && gameId != 'mood_canvas') {
+    unawaited(SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]));
+  }
+}
+
+/// Back to the app's usual edge-to-edge layout, in any orientation.
+void leaveGameScreen({TargetPlatform? platform}) {
+  if ((platform ?? defaultTargetPlatform) != TargetPlatform.android) return;
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+  unawaited(SystemChrome.setPreferredOrientations(const []));
+}
+
+/// While a game gets ready: its logo, breathing softly (a plain logo when Reduce motion is on).
+class GameLoading extends StatefulWidget {
+  const GameLoading({super.key, required this.gameId, required this.label});
+  final String gameId;
+  final String label;
+
+  @override
+  State<GameLoading> createState() => _GameLoadingState();
+}
+
+class _GameLoadingState extends State<GameLoading> with SingleTickerProviderStateMixin {
+  late final AnimationController _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _glow.value = 1;
+    } else if (!_glow.isAnimating) {
+      _glow.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _glow.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: widget.label,
+        liveRegion: true,
+        child: Center(
+          child: FadeTransition(
+            opacity: Tween(begin: 0.45, end: 1.0).animate(CurvedAnimation(parent: _glow, curve: Curves.easeInOut)),
+            child: ExcludeSemantics(child: GameLogo(widget.gameId, size: 96)),
+          ),
+        ),
+      );
+}
+
+/// The answer to "Pause your music while playing?" ('pause' or 'keep'), asked once.
+const musicChoiceKey = 'games.musicChoice';
+
+/// "Pause your music while playing?" Returns 'pause', 'keep', or null if dismissed (asked again next time).
+Future<String?> askAboutMusic(BuildContext context, String Function(String key) t) => showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t('games.musicAsk.title')),
+        content: Text(t('games.musicAsk.body')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, 'keep'), child: Text(t('games.musicAsk.keep'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, 'pause'), child: Text(t('games.musicAsk.pause'))),
+        ],
+      ),
+    );

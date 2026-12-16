@@ -13,7 +13,7 @@ typedef SoftStat = (String label, String value);
 /// What a game uses from its shell: pause state, sound, haptics, progress, and how to finish.
 class ShellController extends ChangeNotifier {
   ShellController._(this._shell, GameSettingsData settings)
-      : sound = GameSound(settings),
+      : sound = GameSound(settings, gain: _shell.widget.ctx.host.softerEffects ? 0.5 : 1),
         haptics = GameHaptics(enabled: settings.hapticsOn);
 
   final _GameShellState _shell;

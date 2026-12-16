@@ -10,6 +10,10 @@ import { GameLogo } from '../../games/GameLogo';
 import { useAuth } from '../../auth/AuthContext';
 import { artworksSupported, deleteArtwork, downloadPng, listLocal, loadLocal, pngBlob, saveArtwork, syncAll, type Artwork } from '../../lib/artworks';
 import { putItem, safeboxSupported } from '../../lib/safebox';
+import { usePlayer } from '../../music/player';
+
+/** The answer to "Pause your music while playing?" ('pause' or 'keep'), asked once in this browser. */
+const MUSIC_CHOICE_KEY = 'mindpulse.games.musicChoice';
 
 type Game = Schemas['Game'];
 const CHANNEL = 'mindpulse-game';
@@ -225,6 +229,7 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
   const started = useRef(new Date());
   const savedAny = useRef(false);
   const progressTimer = useRef<number>();
+  const pendingSave = useRef<() => void>();
   const [loaded, setLoaded] = useState(false);
   const settings = useQuery({ queryKey: ['games', 'settings'], queryFn: () => call(api.GET('/games/settings')) });
   const progress = useQuery({ queryKey: ['games', 'progress'], queryFn: () => call(api.GET('/games/progress')) });
@@ -233,9 +238,38 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
   // Read once per opening: the how-to-play card shows on a game's very first launch in this browser.
   const [firstLaunch] = useState(() => isFirstLaunch(game.id));
 
+  // The person's music (the Music feature): if it is playing, pause it for the game or keep it with softer game
+  // sounds. Asked the first time; after that the answer stands.
+  const player = usePlayer();
+  const playerRef = useRef(player);
+  playerRef.current = player;
+  const pausedMusic = useRef(false);
+  const [music, setMusic] = useState<'ask' | 'pause' | 'keep' | 'none'>(() => {
+    if (!player.playing) return 'none';
+    const saved = localStorage.getItem(MUSIC_CHOICE_KEY);
+    return saved === 'pause' || saved === 'keep' ? saved : 'ask';
+  });
+  useEffect(() => {
+    if (music === 'pause' && !pausedMusic.current && playerRef.current.playing) {
+      pausedMusic.current = true;
+      playerRef.current.toggle();
+    }
+  }, [music]);
+  // The music paused for the game carries on afterwards.
+  useEffect(
+    () => () => {
+      if (pausedMusic.current && !playerRef.current.playing) playerRef.current.toggle();
+    },
+    [],
+  );
+  const answerMusic = (choice: 'pause' | 'keep') => {
+    localStorage.setItem(MUSIC_CHOICE_KEY, choice);
+    setMusic(choice);
+  };
+
   // Start the game once both the embed and the person's settings/progress are ready.
   useEffect(() => {
-    if (!embedReady || !ready) return;
+    if (!embedReady || !ready || music === 'ask') return;
     setLoaded(true);
     frame.current?.contentWindow?.postMessage(JSON.stringify({
       type: CHANNEL, event: 'init', config: game.config ?? {},
@@ -244,9 +278,10 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
       feelingPromptsLeft: settings.data?.feelingPromptsLeftToday ?? 0,
       progress: progress.data?.find((p) => p.gameId === game.id)?.state ?? null,
       firstLaunch,
+      softerEffects: music === 'keep',
     }), window.location.origin);
     markSeen(game.id);
-  }, [embedReady, ready, game, settings.data, progress.data, firstLaunch]);
+  }, [embedReady, ready, game, settings.data, progress.data, firstLaunch, music]);
 
   useEffect(() => {
     const userId = me?.id ?? 'anon';
@@ -322,17 +357,27 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
         }
       } else if (msg.event === 'progress' && msg.state) {
         const state = msg.state;
-        window.clearTimeout(progressTimer.current);
-        progressTimer.current = window.setTimeout(() => {
+        const save = () => {
+          pendingSave.current = undefined;
           void call(api.PUT('/games/progress/{gameId}', { params: { path: { gameId: game.id } }, body: { state, updatedAt: new Date().toISOString(), platform: 'web' } })).catch(() => {});
-        }, 1000);
+        };
+        pendingSave.current = save;
+        window.clearTimeout(progressTimer.current);
+        progressTimer.current = window.setTimeout(save, 1000);
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [game, nav, onClose, qc, t, me?.id]);
 
-  useEffect(() => () => window.clearTimeout(progressTimer.current), []);
+  // Leaving the page (e.g. Get support now) before the debounced save: send it now rather than lose it.
+  useEffect(
+    () => () => {
+      window.clearTimeout(progressTimer.current);
+      pendingSave.current?.();
+    },
+    [],
+  );
 
   // While a game is open, the browser tab shows that game's logo.
   useEffect(() => {
@@ -362,7 +407,25 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
 
   return (
     <div role="dialog" aria-modal="true" aria-label={(lang === 'bn' && game.titleBn) || game.title} className="fixed inset-0 z-50 bg-sand-50 dark:bg-ink-950">
-      {!loaded && <p className="absolute inset-0 grid place-items-center text-ink-500">{t('games.loading')}</p>}
+      {!loaded && (
+        // While the game gets ready: its logo, glowing softly (still when the person prefers less motion).
+        <div role="status" className="absolute inset-0 grid place-items-center">
+          <span className="sr-only">{t('games.loading')}</span>
+          <GameLogo id={game.id} size={96} className="motion-safe:animate-pulse" />
+        </div>
+      )}
+      {music === 'ask' && (
+        <div className="absolute inset-0 z-10 grid place-items-center bg-ink-950/30 p-4">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="music-ask-title" aria-describedby="music-ask-body" className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl dark:bg-ink-900">
+            <h2 id="music-ask-title" className="text-lg font-semibold text-ink-900 dark:text-sand-50">{t('games.musicAsk.title')}</h2>
+            <p id="music-ask-body" className="mt-2 text-ink-700 dark:text-sand-200">{t('games.musicAsk.body')}</p>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => answerMusic('keep')} className="min-h-12 rounded-2xl px-4 font-medium text-sage-800 hover:bg-sage-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-300 dark:text-sage-200 dark:hover:bg-ink-800">{t('games.musicAsk.keep')}</button>
+              <button type="button" autoFocus onClick={() => answerMusic('pause')} className="min-h-12 rounded-2xl bg-sage-600 px-4 font-medium text-white hover:bg-sage-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-300">{t('games.musicAsk.pause')}</button>
+            </div>
+          </div>
+        </div>
+      )}
       <iframe
         ref={frame}
         title={(lang === 'bn' && game.titleBn) || game.title}

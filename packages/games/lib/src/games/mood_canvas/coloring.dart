@@ -143,7 +143,13 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
     saver.dispose();
     ripple.dispose();
     sparkle.dispose();
-    layer.dispose();
+    // Leaving without a pause first (e.g. Emergency Support takes over): save the picture, then let the layer go.
+    final last = doc.isBlank || saver.isSaved(doc) ? null : saver.save(doc);
+    if (last == null) {
+      layer.dispose();
+    } else {
+      last.whenComplete(layer.dispose);
+    }
     view.dispose();
     repaint.dispose();
     _toastTimer?.cancel();

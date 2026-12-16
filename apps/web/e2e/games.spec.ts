@@ -534,3 +534,34 @@ test('admin: MoodCanvas designs — the built-in ones, an upload checked and pre
   await page.getByLabel('SVG file').setInputFiles({ name: 'open.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg.replace('V200H0Z', 'V200H0')) });
   await expect(page.getByRole('alert')).toContainText('Area "hill" is not closed');
 });
+
+test('music playing: a game asks once to pause it, pauses it for the game and plays it again after', async ({ page }) => {
+  test.setTimeout(120_000);
+  await freshPatient(page, 'games');
+  await page.getByRole('link', { name: 'Music' }).first().click();
+  await page.getByRole('radio', { name: /Anxious/ }).click();
+  await page.getByRole('button', { name: /Play all/ }).click();
+  const toggle = page.getByRole('button', { name: 'Pause', exact: true }).first(); // the mini-player, playing
+  await expect(toggle).toBeVisible();
+
+  await page.getByRole('link', { name: 'Games' }).first().click(); // in-app, so the music keeps going
+  await page.getByRole('button', { name: /Echoes of Joy/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Play/ }).click();
+  const ask = page.getByRole('alertdialog', { name: 'Pause your music while playing?' });
+  await expect(ask).toBeVisible();
+  await snap(page, 'g-music-ask');
+  await ask.getByRole('button', { name: 'Pause my music' }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Play', exact: true }).first()).toBeAttached(); // paused for the game
+  await expect(page.getByText('Opening the game…')).toHaveCount(0, { timeout: 60_000 });
+
+  await page.keyboard.press('Escape'); // leave the game
+  await expect(page.getByRole('button', { name: 'Pause', exact: true }).first()).toBeVisible(); // playing again
+
+  // Next time: no question, the same answer.
+  await page.getByRole('button', { name: /Echoes of Joy/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Play/ }).click();
+  await expect(page.getByText('Opening the game…')).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Play', exact: true }).first()).toBeAttached();
+});

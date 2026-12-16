@@ -527,7 +527,13 @@
     "saved": "Saved. Nicely done.",
     "notSaved": "Your session could not be saved, but that is okay.",
     "loading": "Opening the game…",
-    "retired": "This game has been retired. Try one of our new ones!"
+    "retired": "This game has been retired. Try one of our new ones!",
+    "musicAsk": {
+      "title": "Pause your music while playing?",
+      "body": "If it keeps playing, game sounds will be softer underneath it. We'll remember your choice.",
+      "pause": "Pause my music",
+      "keep": "Keep it playing"
+    }
   },
   "signup": {
     "fullName": "Full name",

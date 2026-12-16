@@ -3,7 +3,7 @@
 /// Protocol (same origin only):
 ///   page   → /games/index.html?game=<id>&lang=en|bn[&mode=<mode>]   (in an iframe)
 ///   embed  → parent: {type: 'mindpulse-game', event: 'ready'}
-///   parent → embed:  {type: 'mindpulse-game', event: 'init', config, settings, feelingPromptsLeft, progress, firstLaunch}
+///   parent → embed:  {type: 'mindpulse-game', event: 'init', config, settings, feelingPromptsLeft, progress, firstLaunch, softerEffects}
 ///   embed  → parent: {event: 'session', result: {completed, metrics, freeText?, mode?, feelingAfter?}}  (each session)
 ///   embed  → parent: {event: 'settings', settings: {...}}   ·   {event: 'progress', state: {...}}
 ///   embed  → parent: {event: 'exit'}                         (back to the Games hub)
@@ -53,6 +53,7 @@ class _EmbedAppState extends State<EmbedApp> {
   int feelingPromptsLeft = 0;
   Map<String, dynamic>? progress;
   bool firstLaunch = false;
+  bool softerEffects = false;
   bool left = false;
 
   @override
@@ -72,6 +73,7 @@ class _EmbedAppState extends State<EmbedApp> {
         feelingPromptsLeft = (data['feelingPromptsLeft'] as num?)?.toInt() ?? 0;
         progress = data['progress'] is Map ? Map<String, dynamic>.from(data['progress'] as Map) : null;
         firstLaunch = data['firstLaunch'] == true;
+        softerEffects = data['softerEffects'] == true;
       });
     }).toJS);
     _post({'event': 'ready', 'game': id});
@@ -137,6 +139,7 @@ class _EmbedAppState extends State<EmbedApp> {
     feelingPromptsLeft: feelingPromptsLeft,
     progress: progress,
     firstLaunch: firstLaunch,
+    softerEffects: softerEffects,
     onSession: (r) => _post({'event': 'session', 'game': id, 'result': r.toJson()}),
     onExit: () {
       if (left) return;

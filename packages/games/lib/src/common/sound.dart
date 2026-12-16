@@ -12,7 +12,14 @@ import 'host.dart';
 /// Audio failures (no device, browser autoplay rules, tests) never break a game. On the web nothing plays before
 /// the person has touched the page (the browser's rule).
 class GameSound {
-  GameSound(this._settings);
+  GameSound(this._settings, {this.gain = 1});
+
+  /// Extra quieting on top of the volume setting (0.5 while the person's own music keeps playing).
+  final double gain;
+
+  /// Effects mix with whatever else is playing: they never take audio focus, so they don't stop the person's music
+  /// (the Music feature or another app) and nothing else is paused by a pop.
+  static final _mix = AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build();
 
   /// Off in tests and wherever audio isn't wanted (the limits above still apply; see [debugOnPlay]).
   static bool enabled = true;
@@ -68,10 +75,14 @@ class GameSound {
   }
 
   Future<void> _start(String name) => _safe(() async {
-        if (_players.length < maxAtOnce) _players.add(AudioPlayer()..audioCache = _cache);
+        if (_players.length < maxAtOnce) {
+          final p = AudioPlayer()..audioCache = _cache;
+          _players.add(p);
+          await _safe(() => p.setAudioContext(_mix));
+        }
         final p = _players[_next++ % _players.length];
         await p.stop();
-        await p.setVolume(_settings.volume);
+        await p.setVolume(_settings.volume * gain);
         await p.play(AssetSource('$name.wav'));
       });
 

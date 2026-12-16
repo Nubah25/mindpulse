@@ -12,6 +12,9 @@ import 'package:mindpulse/features/games/games_api.dart';
 import 'package:mindpulse/features/games/games_screen.dart';
 import 'package:mindpulse_games/mindpulse_games.dart';
 
+import 'package:mindpulse/features/music/player.dart';
+
+import 'music_test.dart' show FakeAudio, tracks;
 import 'phase4_test.dart' as h;
 
 h.FakeApi gamesApi() {
@@ -325,4 +328,72 @@ void main() {
     expect(s.settings.soundOn, isFalse);
     expect(s.feelingPromptsLeft, 0);
   });
+
+  testWidgets('music playing: asked once whether to pause it; paused for the game, back on after, the answer remembered', (tester) async {
+    GameSound.enabled = false;
+    final audio = FakeAudio();
+    await h.pumpScreen(tester, gamesApi(), const SizedBox(), size: const Size(420, 900), routes: routes, overrides: [audioBackendProvider.overrideWithValue(audio)]);
+    final router = GoRouter.of(tester.element(find.byType(SizedBox).first));
+    final container = ProviderScope.containerOf(tester.element(find.byType(SizedBox).first));
+    container.read(musicPlayerProvider.notifier).play(tracks(1), mood: 'anxious');
+    await tester.pump();
+    expect(container.read(musicPlayerProvider).playing, isTrue);
+
+    Future<void> playAndLeave() async {
+      if (find.text("Let's play").evaluate().isNotEmpty) {
+        await tester.tap(find.text("Let's play"));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byTooltip('Pause'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exit'));
+      await tester.pumpAndSettle();
+    }
+
+    router.go('/games');
+    await tester.pumpAndSettle();
+    router.push('/games/echoes_of_joy');
+    await steps(tester); // the loading logo glows behind the question, so it never "settles"
+    expect(find.text('Pause your music while playing?'), findsOneWidget);
+    expect(find.byTooltip('Pause'), findsNothing); // the game waits for the answer
+    await tester.tap(find.text('Pause my music'));
+    await tester.pumpAndSettle();
+    expect(audio.paused, isTrue);
+    expect(container.read(musicPlayerProvider).playing, isFalse);
+    await playAndLeave();
+    expect(audio.paused, isFalse, reason: 'the music carries on after the game');
+    expect(container.read(musicPlayerProvider).playing, isTrue);
+
+    // Next time: no question, the same answer.
+    router.push('/games/echoes_of_joy');
+    await tester.pumpAndSettle();
+    expect(find.text('Pause your music while playing?'), findsNothing);
+    expect(container.read(musicPlayerProvider).playing, isFalse);
+    await playAndLeave();
+    expect(container.read(musicPlayerProvider).playing, isTrue);
+  });
+
+  testWidgets('music playing and kept: the game starts without touching it', (tester) async {
+    GameSound.enabled = false;
+    final audio = FakeAudio();
+    await h.pumpScreen(tester, gamesApi(), const SizedBox(), size: const Size(420, 900), routes: routes, overrides: [audioBackendProvider.overrideWithValue(audio)]);
+    final router = GoRouter.of(tester.element(find.byType(SizedBox).first));
+    final container = ProviderScope.containerOf(tester.element(find.byType(SizedBox).first));
+    container.read(musicPlayerProvider.notifier).play(tracks(1), mood: 'anxious');
+    await tester.pump();
+    router.push('/games/echoes_of_joy');
+    await steps(tester);
+    await tester.tap(find.text('Keep it playing'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(container.read(musicPlayerProvider).playing, isTrue);
+    expect(audio.paused, isFalse);
+  });
+}
+
+/// A few frames, for screens with a looping animation (pumpAndSettle would wait forever).
+Future<void> steps(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
 }
