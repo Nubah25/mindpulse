@@ -411,7 +411,7 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(color: Calm.sageLight, borderRadius: BorderRadius.circular(16)),
-              child: Text('$value $label', style: const TextStyle(fontSize: 15, color: Calm.sageDeep, fontWeight: FontWeight.w600)),
+              child: Text('${c.digits(value)} $label', style: const TextStyle(fontSize: 15, color: Calm.sageDeep, fontWeight: FontWeight.w600)),
             ),
         ]),
       ],

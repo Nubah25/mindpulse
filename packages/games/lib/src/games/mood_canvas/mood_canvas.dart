@@ -456,7 +456,8 @@ class _MoodCanvasAppState extends State<_MoodCanvasApp> {
 
   String _date(DateTime d) {
     const en = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${d.day} ${en[d.month - 1]} ${d.year}';
+    const bn = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রি', 'মে', 'জুন', 'জুলাই', 'আগ', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
+    return c.digits('${d.day} ${(c.bn ? bn : en)[d.month - 1]} ${d.year}');
   }
 
   String _kind(ArtworkMeta a) => a.mode == 'free'

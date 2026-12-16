@@ -299,9 +299,9 @@ void main() {
     final levels = [easy(1)];
     await pumpCandy(tester, f.host(), mode: 'levels', levels: levels, lang: 'bn');
     expect(find.text('বাগানের লেভেল'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('বাগান 1, খেলার জন্য প্রস্তুত'));
+    await tester.tap(find.bySemanticsLabel('বাগান ১, খেলার জন্য প্রস্তুত'));
     await tester.pump();
-    expect(find.text('লেভেল 1'), findsOneWidget);
+    expect(find.text('লেভেল ১'), findsOneWidget);
   });
 
   test('the 60 built-in gardens: bundled in the game and the same file the API seeds from', () {

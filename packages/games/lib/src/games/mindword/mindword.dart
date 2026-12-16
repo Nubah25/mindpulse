@@ -707,7 +707,7 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
   /// The on-screen keyboard. Clue Mode: tried letters fade (or turn green). Daily Word: keys carry the best mark.
   Widget _keyboard({CluePuzzle? clue, Map<String, Mark>? marks}) {
     return LayoutBuilder(builder: (context, box) {
-      final w = (box.maxWidth - 9 * 5) / 10;
+      final w = (box.maxWidth - 10 * 5) / 10; // each cell is w + 5 (its share of the gaps);
       Widget key(String k, {double flex = 1}) {
         final isLetter = k.length == 1;
         Color bg = Colors.white, fg = MW.ink;
@@ -732,30 +732,39 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
           };
           spoken = '$spoken, ${_markWord(m)}';
         }
+        // The tap area takes in half the gap on each side, so there is no dead space between keys
+        // (ten keys across a 360-wide phone can't each be 48 wide, as on the phone's own keyboard).
         return SizedBox(
-          width: w * flex + (flex - 1) * 5,
-          height: 52,
+          width: w * flex + (flex - 1) * 5 + 5,
+          height: 58,
           child: Semantics(
             button: true,
             enabled: enabled,
             label: spoken,
             excludeSemantics: true,
             onTap: enabled ? tap : null,
-            child: Material(
-              color: bg,
-              borderRadius: BorderRadius.circular(10),
-              elevation: enabled ? 1 : 0,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: enabled ? tap : null,
-                child: Stack(children: [
-                  Center(
-                    child: k == 'back'
-                        ? Icon(Icons.backspace_outlined, color: fg, size: 22)
-                        : Text(label, style: TextStyle(fontSize: isLetter ? 20 : 15, fontWeight: FontWeight.w700, color: fg)),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: enabled ? tap : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 3),
+                child: Material(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(10),
+                  elevation: enabled ? 1 : 0,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: enabled ? tap : null,
+                    child: Stack(children: [
+                      Center(
+                        child: k == 'back'
+                            ? Icon(Icons.backspace_outlined, color: fg, size: 22)
+                            : Text(label, style: TextStyle(fontSize: isLetter ? 20 : 15, fontWeight: FontWeight.w700, color: fg)),
+                      ),
+                      if (badge != null) Positioned(right: 3, top: 1, child: Text(badge, style: TextStyle(fontSize: 11, color: fg, fontWeight: FontWeight.w700))),
+                    ]),
                   ),
-                  if (badge != null) Positioned(right: 3, top: 1, child: Text(badge, style: TextStyle(fontSize: 11, color: fg, fontWeight: FontWeight.w700))),
-                ]),
+                ),
               ),
             ),
           ),
@@ -763,14 +772,12 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
       }
 
       return Column(children: [
-        for (final (i, row) in _rows.indexed) ...[
-          if (i > 0) const SizedBox(height: 6),
+        for (final (i, row) in _rows.indexed)
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            if (clue == null && i == 2) ...[key('enter', flex: 1.5), const SizedBox(width: 5)],
-            for (final (j, l) in row.split('').indexed) ...[if (j > 0) const SizedBox(width: 5), key(l)],
-            if (clue == null && i == 2) ...[const SizedBox(width: 5), key('back', flex: 1.5)],
+            if (clue == null && i == 2) key('enter', flex: 1.5),
+            for (final l in row.split('')) key(l),
+            if (clue == null && i == 2) key('back', flex: 1.5),
           ]),
-        ],
       ]);
     });
   }

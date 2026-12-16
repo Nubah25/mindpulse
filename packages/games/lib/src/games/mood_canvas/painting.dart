@@ -313,14 +313,15 @@ class PaintingScreenState extends State<PaintingScreen> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               if (eraser)
-                LabeledSlider(label: c.t('Eraser', 'ইরেজার'), value: eraserSize, min: 1, max: 100, onChanged: (v) => both(() => eraserSize = v), preview: SizeDot(size: shown, color: 0xFF9AA0A6, opacity: 0.5))
+                LabeledSlider(bn: c.bn, label: c.t('Eraser', 'ইরেজার'), value: eraserSize, min: 1, max: 100, onChanged: (v) => both(() => eraserSize = v), preview: SizeDot(size: shown, color: 0xFF9AA0A6, opacity: 0.5))
               else ...[
-                LabeledSlider(label: c.t('Size', 'আকার'), value: size, min: 1, max: 100, onChanged: (v) => both(() => size = v), preview: SizeDot(size: shown, color: color, opacity: opacity)),
-                LabeledSlider(label: c.t('Opacity', 'ঘনত্ব'), value: opacity * 100, min: 5, max: 100, format: (v) => '${v.round()}%', onChanged: (v) => both(() => opacity = v / 100)),
+                LabeledSlider(bn: c.bn, label: c.t('Size', 'আকার'), value: size, min: 1, max: 100, onChanged: (v) => both(() => size = v), preview: SizeDot(size: shown, color: color, opacity: opacity)),
+                LabeledSlider(bn: c.bn, label: c.t('Opacity', 'ঘনত্ব'), value: opacity * 100, min: 5, max: 100, format: (v) => '${v.round()}%', onChanged: (v) => both(() => opacity = v / 100)),
                 const SizedBox(height: 4),
                 BrushPreview(brush: brush, color: color, size: max(2, size / 3), opacity: opacity, width: 260, height: 56),
               ],
               LabeledSlider(
+                bn: c.bn,
                 label: c.t('Smooth', 'মসৃণ'),
                 value: smoothing * 100,
                 min: 0,

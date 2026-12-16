@@ -360,8 +360,8 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              LabeledSlider(label: c.t('Size', 'আকার'), value: size, min: 1, max: 100, onChanged: (v) => both(() => size = v), preview: SizeDot(size: size * 0.5, color: color, opacity: opacity)),
-              LabeledSlider(label: c.t('Opacity', 'ঘনত্ব'), value: opacity * 100, min: 5, max: 100, format: (v) => '${v.round()}%', onChanged: (v) => both(() => opacity = v / 100)),
+              LabeledSlider(bn: c.bn, label: c.t('Size', 'আকার'), value: size, min: 1, max: 100, onChanged: (v) => both(() => size = v), preview: SizeDot(size: size * 0.5, color: color, opacity: opacity)),
+              LabeledSlider(bn: c.bn, label: c.t('Opacity', 'ঘনত্ব'), value: opacity * 100, min: 5, max: 100, format: (v) => '${v.round()}%', onChanged: (v) => both(() => opacity = v / 100)),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(c.t('Stay inside the area', 'জায়গার ভেতরে থাকুন')),

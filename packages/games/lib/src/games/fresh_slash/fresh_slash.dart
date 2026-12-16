@@ -627,9 +627,9 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
           final left = orchard.timeLeft?.ceil() ?? 0;
           final time = '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}';
           return Row(children: [
-            _chip(Icons.timer_outlined, time, c.t('$left seconds left', '$left সেকেন্ড বাকি')),
+            _chip(Icons.timer_outlined, c.digits(time), c.t('$left seconds left', '$left সেকেন্ড বাকি')),
             const Spacer(),
-            _chip(Icons.local_florist_outlined, '${orchard.score}', c.t('${orchard.score} points', '${orchard.score} পয়েন্ট')),
+            _chip(Icons.local_florist_outlined, c.n(orchard.score), c.t('${orchard.score} points', '${orchard.score} পয়েন্ট')),
           ]);
         },
       );
@@ -695,10 +695,11 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         for (var i = 1; i <= 5; i++)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            // 5 × (52 + 4) = 280: fits the card on a 360-wide phone.
+            padding: const EdgeInsets.symmetric(horizontal: 2),
             child: Semantics(
               button: true,
-              label: i == 1 ? c.t('1, not at all', '১, একদম না') : i == 5 ? c.t('5, a lot', '৫, অনেক') : (c.bn ? '১২৩৪৫'[i - 1] : '$i'),
+              label: i == 1 ? c.t('1, not at all', '১, একদম না') : i == 5 ? c.t('5, a lot', '৫, অনেক') : c.n(i),
               // The tap lives on this node too: excludeSemantics hides the InkWell's own tap from screen readers.
               onTap: () => before ? _answerBefore(i) : _answerAfter(i),
               excludeSemantics: true,
@@ -710,7 +711,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
                   onTap: () => before ? _answerBefore(i) : _answerAfter(i),
                   child: SizedBox.square(
                     dimension: 52,
-                    child: Center(child: Text(c.bn ? '১২৩৪৫'[i - 1] : '$i', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: FS.ink))),
+                    child: Center(child: Text(c.n(i), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: FS.ink))),
                   ),
                 ),
               ),

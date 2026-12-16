@@ -189,8 +189,11 @@ Future<BrushKind?> pickBrush(BuildContext context, GameContext c, {required Brus
 
 /// A labelled slider with its value read out ("Size 24").
 class LabeledSlider extends StatelessWidget {
-  const LabeledSlider({super.key, required this.label, required this.value, required this.min, required this.max, required this.onChanged, this.format, this.preview});
+  const LabeledSlider({super.key, required this.label, required this.value, required this.min, required this.max, required this.onChanged, this.format, this.preview, this.bn = false});
   final String label;
+
+  /// Bangla digits for the value.
+  final bool bn;
   final double value, min, max;
   final ValueChanged<double> onChanged;
   final String Function(double v)? format;
@@ -198,7 +201,8 @@ class LabeledSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = format?.call(value) ?? value.round().toString();
+    final raw = format?.call(value) ?? value.round().toString();
+    final text = bn ? GameContext.bnDigits(raw) : raw;
     return Row(children: [
       SizedBox(width: 76, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, color: Calm.ink))),
       Expanded(
@@ -296,7 +300,7 @@ class _ColorPickerState extends State<_ColorPicker> {
               void at(Offset p) => _set(hsv.withSaturation((p.dx / box.maxWidth).clamp(0, 1)).withValue(1 - (p.dy / box.maxHeight).clamp(0, 1)));
               return Semantics(
                 label: c.t('Saturation and brightness', 'গাঢ়তা ও উজ্জ্বলতা'),
-                value: '${(hsv.saturation * 100).round()}%, ${(hsv.value * 100).round()}%',
+                value: widget.c.digits('${(hsv.saturation * 100).round()}%, ${(hsv.value * 100).round()}%'),
                 child: GestureDetector(
                   onPanDown: (d) => at(d.localPosition),
                   onPanUpdate: (d) => at(d.localPosition),

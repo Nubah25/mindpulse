@@ -600,7 +600,7 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
           label: c.t('${g.movesLeft} moves left', '${g.movesLeft}টি চাল বাকি'),
           excludeSemantics: true,
           child: Column(children: [
-            Text('${math.max(0, g.movesLeft)}', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: CB.ink)),
+            Text(c.n(math.max(0, g.movesLeft)), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: CB.ink)),
             Text(c.t('moves', 'চাল'), style: const TextStyle(fontSize: 13, color: CB.soft)),
           ]),
         ),
@@ -618,7 +618,7 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
       GoalKind.pods => (const PieceView(podType, size: 22), c.t('seed pods', 'বীজের খোসা')),
     };
     return Semantics(
-      label: '$what: $done ${c.t('of', 'এর মধ্যে')} $need${finished ? c.t(', done', ', সম্পূর্ণ') : ''}',
+      label: '$what: ${c.n(done)} ${c.t('of', 'এর মধ্যে')} ${c.n(need)}${finished ? c.t(', done', ', সম্পূর্ণ') : ''}',
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -626,7 +626,7 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           icon,
           const SizedBox(width: 6),
-          Text(finished ? '✓' : '$done/$need', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: CB.ink)),
+          Text(finished ? '✓' : '${c.n(done)}/${c.n(need)}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: CB.ink)),
         ]),
       ),
     );
@@ -842,7 +842,7 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
           Semantics(
             label: c.t('$total stars so far', 'এ পর্যন্ত $totalটি তারা'),
             excludeSemantics: true,
-            child: Row(children: [const Icon(Icons.star_rounded, color: Color(0xFFE9B63A)), const SizedBox(width: 4), Text('$total', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: CB.ink))]),
+            child: Row(children: [const Icon(Icons.star_rounded, color: Color(0xFFE9B63A)), const SizedBox(width: 4), Text(c.n(total), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: CB.ink))]),
           ),
         ]),
       ),
@@ -894,7 +894,7 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
                 boxShadow: isNext ? [BoxShadow(color: CB.lavender.withValues(alpha: 0.5), blurRadius: 14)] : null,
               ),
               child: open
-                  ? Text('${i + 1}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white))
+                  ? Text(c.n(i + 1), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white))
                   : const Icon(Icons.spa_outlined, color: Color(0xFFB9A9B4)),
             ),
             const SizedBox(height: 4),
