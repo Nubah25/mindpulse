@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -14,11 +13,6 @@ const _modes = ['release', 'zen', 'frenzy'];
 /// Breathing cycles after a Release round (skippable), and how long each one is.
 const breathCycles = 3;
 const breathSeconds = 8.0;
-
-/// Does this answer call for the "Still feeling a lot?" card? A 5 after the round that is higher than before (or
-/// with no "before"), or a 5 for the second time today ([fivesToday] counts this session's 5s too). The API uses
-/// the same rule to log a comfort support event.
-bool needsSupportCard({int? before, int? after, required int fivesToday}) => (after == 5 && (before == null || before < 5)) || fivesToday >= 2;
 
 /// Swipe to slice fruit tossed into the air: a juicy, physical way to let off steam. Release (the default when
 /// someone feels angry): an optional "how tense do you feel?", a 90-second round, the same question again, then
@@ -65,7 +59,7 @@ class FreshSlashGame extends StatelessWidget {
   }
 }
 
-enum _Phase { before, play, after, support, breathe, done }
+enum _Phase { before, play, after, breathe, done }
 
 // ───────────── Pooled bits for the screen (halves, droplets, stains, confetti) ─────────────
 
@@ -185,14 +179,11 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
   // Release: how tense, before and after.
   int? before, after;
   bool _logged = false;
-  int _fivesToday = 0;
 
   @override
   void initState() {
     super.initState();
     shell.setPartial(_partial, stats: _softStats);
-    final f = shell.savedProgress?['fives'];
-    if (f is Map && f['day'] == _today) _fivesToday = (f['n'] as num?)?.toInt() ?? 0;
     shell.paused.addListener(_onPause);
     _ticker.start();
     _onPause();
@@ -209,11 +200,6 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
     _frame.dispose();
     _hud.dispose();
     super.dispose();
-  }
-
-  String get _today {
-    final d = clock.now();
-    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 
   bool get tapToSlice => shell.sound.settings.options['tapToSlice'] == true;
@@ -482,7 +468,6 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
       before = v;
       phase = _Phase.play;
     });
-    if (v == 5) _countFive();
   }
 
   void _roundOver() {
@@ -503,31 +488,13 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
     }
   }
 
+  /// After the round: the same question, then three slow breaths. (No pop-up in between: games stay a quiet
+  /// space. A very tense answer is still noted on the server as a comfort moment, without interrupting.)
   void _answerAfter(int? v) {
     after = v;
-    if (v == 5) _countFive();
-    setState(() => phase = needsSupportCard(before: before, after: after, fivesToday: _fivesToday) ? _Phase.support : _Phase.breathe);
+    setState(() => phase = _Phase.breathe);
     _phaseT = 0;
   }
-
-  void _countFive() {
-    _fivesToday++;
-    shell.saveProgress({'mode': widget.mode, 'fives': {'day': _today, 'n': _fivesToday}});
-  }
-
-  /// The support card: log the round first (the server notes it as a comfort moment), then let the host go there.
-  void _support(String where) {
-    if (!_logged) {
-      _logged = true;
-      shell.logSession(_result(completed: true));
-    }
-    c.host.onSupport?.call(where);
-  }
-
-  void _notNow() => setState(() {
-        phase = _Phase.breathe;
-        _phaseT = 0;
-      });
 
   void _endBreathing() {
     if (phase != _Phase.breathe) return;
@@ -538,11 +505,6 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
     if (phase == _Phase.done) return;
     setState(() => phase = _Phase.done);
     final r = _result(completed: true);
-    if (_logged) {
-      // Already logged from the support card: the end sheet still shows, without logging it twice.
-      shell.finish(GameResult(completed: true, metrics: const {}, mode: widget.mode), stats: _softStats(), message: _message());
-      return;
-    }
     _logged = true;
     shell.finish(r, stats: _softStats(), message: _message());
   }
@@ -614,7 +576,6 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
         if (phase == _Phase.play) Positioned(left: 16, right: 16, top: 64, child: _banner()),
         if (phase == _Phase.before) Center(child: _scale(before: true)),
         if (phase == _Phase.after) Center(child: _scale(before: false)),
-        if (phase == _Phase.support) Center(child: _supportCard()),
         if (phase == _Phase.breathe) Positioned.fill(child: _breathing()),
       ]);
     });
@@ -723,28 +684,6 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
       ]),
       const SizedBox(height: 14),
       CalmButton(secondary: true, label: c.t('Skip', 'বাদ দিন'), onPressed: () => before ? _answerBefore(null) : _answerAfter(null)),
-    ]);
-  }
-
-  Widget _supportCard() {
-    final title = c.t('Still feeling a lot? Would you like to talk to MindPulse or open your Safe Box?', 'এখনও খুব ভারী লাগছে? MindPulse-এর সাথে কথা বলবেন, নাকি আপনার সেফ বক্স খুলবেন?');
-    final can = c.host.onSupport != null;
-    return _card([
-      Semantics(header: true, liveRegion: true, child: Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, height: 1.4, fontWeight: FontWeight.w700, color: FS.ink))),
-      const SizedBox(height: 16),
-      if (can) ...[
-        CalmButton(label: c.t('Chat', 'চ্যাট'), icon: Icons.chat_bubble_outline_rounded, onPressed: () => _support('chat')),
-        const SizedBox(height: 8),
-        CalmButton(secondary: true, label: c.t('Safe Box', 'সেফ বক্স'), icon: Icons.inventory_2_outlined, onPressed: () => _support('safe_box')),
-        const SizedBox(height: 8),
-        CalmButton(secondary: true, label: c.t('Get support now', 'এখনই সহায়তা নিন'), icon: Icons.support_rounded, onPressed: () => _support('support')),
-        const SizedBox(height: 8),
-      ],
-      TextButton(
-        onPressed: _notNow,
-        style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: FS.soft, textStyle: const TextStyle(fontSize: 16)),
-        child: Text(c.t('Not now', 'এখন না')),
-      ),
     ]);
   }
 

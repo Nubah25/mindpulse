@@ -1,8 +1,7 @@
 /**
  * Fresh Slash (phase 5). The game's Release mode asks "How frustrated or tense do you feel?" (1–5, optional)
- * before and after a 90-second round. When the answer suggests the person is still carrying a lot, the game shows
- * "Still feeling a lot?" (chat · Safe Box · Get support now · Not now) and the API logs a comfort support event.
- * The rule is the same on both sides (packages/games: needsSupportCard).
+ * before and after a 90-second round. When the answer suggests the person is still carrying a lot, the API quietly
+ * logs a comfort support event. The game itself shows nothing extra: games stay a calm space, with no pop-up.
  */
 export const FRESH_MODES = ['release', 'zen', 'frenzy'] as const;
 
