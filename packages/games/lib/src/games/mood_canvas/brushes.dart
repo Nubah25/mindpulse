@@ -128,18 +128,22 @@ void _paintOne(Canvas canvas, Stroke s) {
       if (pts.length == 1) {
         canvas.drawLine(pts.first.offset - nib, pts.first.offset + nib, Paint()..color = p.color..strokeWidth = max(1, w * 0.12));
       }
+      // One path (separate pieces would show faint seams where their soft
+      // edges meet), every piece turned the same way so none cancel out.
+      final path = Path();
       for (var i = 1; i < pts.length; i++) {
         final a = pts[i - 1], b = pts[i];
         final na = nib * (0.5 + 0.5 * a.p), nb = nib * (0.5 + 0.5 * b.p);
-        canvas.drawPath(
-            Path()
-              ..moveTo(a.x - na.dx, a.y - na.dy)
-              ..lineTo(a.x + na.dx, a.y + na.dy)
-              ..lineTo(b.x + nb.dx, b.y + nb.dy)
-              ..lineTo(b.x - nb.dx, b.y - nb.dy)
-              ..close(),
-            p);
+        var quad = [a.offset - na, a.offset + na, b.offset + nb, b.offset - nb];
+        var area = 0.0;
+        for (var k = 0; k < 4; k++) {
+          final u = quad[k], v = quad[(k + 1) % 4];
+          area += u.dx * v.dy - v.dx * u.dy;
+        }
+        if (area < 0) quad = quad.reversed.toList();
+        path.addPolygon(quad, true);
       }
+      canvas.drawPath(path, p);
 
     case BrushKind.neon:
       // A soft glow of the colour around a bright core.
@@ -211,7 +215,9 @@ void _variableWidth(Canvas canvas, List<StrokePoint> pts, double w, Paint fill) 
     if (d.distance == 0) continue;
     final n = Offset(-d.dy, d.dx) / d.distance;
     final ra = max(0.4, w * 0.5 * (0.35 + 0.65 * pts[i - 1].p));
-    path.addPolygon([a + n * ra, b + n * r, b - n * r, a - n * ra], true);
+    // Same (clockwise) winding as the circles: with the opposite one the
+    // non-zero fill would cancel where they overlap and leave holes.
+    path.addPolygon([a - n * ra, b - n * r, b + n * r, a + n * ra], true);
   }
   canvas.drawPath(path, fill);
 }

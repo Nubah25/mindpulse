@@ -1,9 +1,11 @@
+import 'dart:math';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mindpulse_games/src/games/mood_canvas/brushes.dart';
 import 'package:mindpulse_games/src/games/mood_canvas/document.dart';
 import 'package:mindpulse_games/src/games/mood_canvas/palettes.dart';
 import 'package:mindpulse_games/src/games/mood_canvas/raster.dart';
@@ -190,6 +192,29 @@ void main() {
       final wobble = s.skip(5).take(10).map((o) => o.dy).reduce((a, b) => a > b ? a : b) - s.skip(5).take(10).map((o) => o.dy).reduce((a, b) => a < b ? a : b);
       expect(wobble, lessThan(1.5));
       expect(smoothPoints(pts, 0), same(pts));
+    });
+  });
+
+  testWidgets('ink pen and calligraphy lines are solid all along: no holes or seams where their pieces meet', (tester) async {
+    await tester.runAsync(() async {
+      final pts = [for (var i = 0; i <= 12; i++) StrokePoint(10 + i * 14.0, 50 + 20 * sin(i / 2), 1)];
+      final rec = PictureRecorder();
+      paintStroke(Canvas(rec), Stroke(brush: BrushKind.ink, color: 0xFF3366CC, size: 12, points: pts, seed: 1));
+      final img = await rec.endRecording().toImage(200, 100);
+      final px = (await img.toByteData())!;
+      // Sample along the centre line between the points.
+      for (final (pos, _) in walk(pts, 1.5)) {
+        final alpha = px.getUint8(((pos.dy.round() * 200) + pos.dx.round()) * 4 + 3);
+        expect(alpha, 255, reason: 'hole at $pos');
+      }
+      // Calligraphy, straight across: no faint seams where its pieces meet.
+      final across = [for (var i = 0; i <= 12; i++) StrokePoint(10 + i * 14.0, 50, 1)];
+      final rec2 = PictureRecorder();
+      paintStroke(Canvas(rec2), Stroke(brush: BrushKind.calligraphy, color: 0xFF3366CC, size: 16, points: across, seed: 1));
+      final px2 = (await (await rec2.endRecording().toImage(200, 100)).toByteData())!;
+      for (var x = 14; x < 176; x++) {
+        expect(px2.getUint8((50 * 200 + x) * 4 + 3), 255, reason: 'seam at x=$x');
+      }
     });
   });
 }
