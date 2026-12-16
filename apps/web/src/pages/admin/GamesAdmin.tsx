@@ -5,6 +5,7 @@ import { api, call } from '../../api/client';
 import { Button, Card, ErrorText } from '../../components/ui';
 import { GameLogo } from '../../games/GameLogo';
 import { CandyLevelEditor, type CandyLevel } from './CandyLevelEditor';
+import { MoodCanvasDesigns } from './MoodCanvasDesigns';
 
 /** Edits each Games-section game's content (Echoes of Joy cards; the new games' words, levels and designs) as JSON. */
 export function GamesAdmin() {
@@ -65,7 +66,9 @@ export function GamesAdmin() {
         {game && (
           <Card className="space-y-3">
             <h2 className="text-xl font-semibold">{game.title} <span className="font-mono text-sm text-ink-500">{game.id}</span></h2>
-            {game.id === 'candy_bloom' && Array.isArray((game.config as { levels?: unknown }).levels) ? (
+            {game.id === 'mood_canvas' ? (
+              <MoodCanvasDesigns />
+            ) : game.id === 'candy_bloom' && Array.isArray((game.config as { levels?: unknown }).levels) ? (
               <CandyLevelEditor
                 levels={(game.config as { levels: CandyLevel[] }).levels}
                 onSave={(levels) => { setSaved(false); save.reset(); save.mutate({ levels }); }}
