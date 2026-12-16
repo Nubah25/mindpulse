@@ -1,5 +1,6 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindpulse_games/mindpulse_games.dart';
 import 'package:mindpulse_games/src/games/echoes_of_joy.dart' show nextEchoesLevel;
@@ -199,6 +200,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Paused'), findsOneWidget);
       await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(f.exits, 1);
+    });
+
+    testWidgets('Escape on a keyboard does what back does; a dialog on top closes first', (tester) async {
+      final f = FakeHost();
+      await pumpGame(tester, 'echoes_of_joy', f.host());
+      final ctx = tester.element(find.text('Echoes of Joy').first);
+      showDialog<void>(context: ctx, builder: (_) => const AlertDialog(content: Text('A dialog')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('A dialog'), findsNothing);
+      expect(find.text('Paused'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Paused'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(f.exits, 1);
     });
