@@ -9,6 +9,8 @@ import { addDays, dateOnly, localParts, ymd } from '../lib/time';
 import { computeDailyRisk } from '../risk/engine';
 import { ensureBundledModelReport, evaluateModel } from '../lib/modelReports';
 import { runDueNudges, runMedicineReminders, runWeeklyProgressReminders } from './reminders';
+import { pruneMusicCache } from '../music/cache';
+import { pruneMusicTracks } from '../music/catalog';
 
 /** Nightly risk index at 02:30 in each user's own time zone, for the day that just ended. */
 export async function runNightlyRisk(now = new Date()) {
@@ -56,6 +58,12 @@ export function startJobs() {
       .then((n) => n && console.log(`[jobs] storage deletions retried: ${n} removed`))
       .catch((e) => console.error('[jobs] storage deletions', e));
   });
+  // Nightly 03:15: drop song references nobody uses any more, and expired shared-cache rows.
+  cron.schedule('15 3 * * *', () => {
+    Promise.all([pruneMusicTracks(), pruneMusicCache()])
+      .then(([t, c]) => console.log(`[jobs] music pruned: ${t} unused song reference(s), ${c.count} cache row(s)`))
+      .catch((e) => console.error('[jobs] music prune', e));
+  });
   ensureBundledModelReport().catch((e) => console.error('[jobs] model report', e));
-  console.log('[jobs] scheduled: reminders (every 15 min), nightly risk index (02:30 local), weekly model evaluation (Mon 04:00), storage deletion retries (hourly)');
+  console.log('[jobs] scheduled: reminders (every 15 min), nightly risk index (02:30 local), weekly model evaluation (Mon 04:00), storage deletion retries (hourly), music prune (03:15)');
 }

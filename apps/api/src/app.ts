@@ -27,6 +27,7 @@ import { assessmentsRouter } from './routes/assessments';
 import { reportsRouter } from './routes/reports';
 import { insightsRouter } from './routes/insights';
 import { musicRouter } from './routes/music';
+import { musicAdminRouter } from './routes/musicAdmin';
 import { weeklyProgressRouter } from './routes/weeklyProgress';
 import { notifyOnWrite, realtimeEnabled } from './lib/realtime';
 
@@ -86,6 +87,7 @@ export function createApp() {
   // Before adminRouter: its /admin guard is admin-only, but the medicine workflow is shared with reviewers.
   v1.use(staffRouter);
   v1.use(insightsRouter);
+  v1.use(musicAdminRouter); // before adminRouter, with its own admin guard
   v1.use(adminRouter);
   app.use('/api/v1', v1);
 
