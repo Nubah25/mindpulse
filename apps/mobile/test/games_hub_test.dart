@@ -329,6 +329,44 @@ void main() {
     expect(s.feelingPromptsLeft, 0);
   });
 
+  testWidgets('offline after a first visit: the hub and the games still open (content kept on the phone)', (tester) async {
+    GameSound.enabled = false;
+    final api = gamesApi();
+    await h.pumpScreen(tester, api, const SizedBox(), size: const Size(420, 900), routes: routes);
+    final router = GoRouter.of(tester.element(find.byType(SizedBox).first));
+    router.go('/games');
+    await tester.pumpAndSettle();
+    expect(find.text('Echoes of Joy'), findsOneWidget); // seen once, online
+
+    // Now everything fails, as with no connection.
+    for (final k in [...api.routes.keys]) {
+      api.routes[k] = (_) => throw const SocketException('offline');
+    }
+    // As after the app is closed and opened again: nothing held in memory.
+    ProviderScope.containerOf(tester.element(find.byType(SizedBox).first)).invalidate(gameCatalogueProvider);
+    router.go('/games?again=1');
+    await tester.pumpAndSettle();
+    expect(find.text('Echoes of Joy'), findsOneWidget);
+    expect(find.text('Something went wrong'), findsNothing);
+    router.push('/games/echoes_of_joy');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Pause'), findsOneWidget); // the game itself
+    expect(find.bySemanticsLabel(RegExp(r'^Hidden card')), findsWidgets);
+  });
+
+  testWidgets('a setting changed offline goes up when back online, not replaced by the older copy', (tester) async {
+    final api = gamesApi();
+    await h.pumpScreen(tester, api, const SizedBox(), size: const Size(420, 900));
+    final repo = ProviderScope.containerOf(tester.element(find.byType(SizedBox).first)).read(gamesRepoProvider);
+    final online = api.routes['PUT /games/settings']!;
+    api.routes['PUT /games/settings'] = (_) => throw const SocketException('offline');
+    await repo.saveSettings(const GameSettingsData(soundOn: false, volume: 0.3));
+    api.routes['PUT /games/settings'] = online;
+    final s = await repo.settings(); // back online
+    expect(api.lastBody('PUT', '/games/settings'), containsPair('soundOn', false));
+    expect(s.settings.soundOn, isFalse);
+  });
+
   testWidgets('music playing: asked once whether to pause it; paused for the game, back on after, the answer remembered', (tester) async {
     GameSound.enabled = false;
     final audio = FakeAudio();
