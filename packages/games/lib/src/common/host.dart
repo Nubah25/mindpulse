@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import '../core.dart';
+import 'artworks.dart';
 
 /// Sound, haptics and per-game options (GET/PUT /games/settings). Saved per person and synced.
 class GameSettingsData {
@@ -44,6 +47,10 @@ class GameHost {
     this.onSettingsChanged,
     this.onProgress,
     this.onSupport,
+    this.artworks,
+    this.onExportImage,
+    this.onAddToSafeBox,
+    this.onSetWallpaper,
   });
 
   final GameSettingsData settings;
@@ -74,6 +81,18 @@ class GameHost {
   /// MindPulse), `safe_box`, or `support` (Get support now). The host leaves the game and goes there. Null: the
   /// card offers only "Not now".
   final void Function(String where)? onSupport;
+
+  /// MoodCanvas's My Gallery. Null: pictures live only as long as the game is open.
+  final ArtworkStore? artworks;
+
+  /// Save or share a picture as a PNG file ([name] without extension). Returns whether it worked.
+  final Future<bool> Function(Uint8List png, String name)? onExportImage;
+
+  /// Put a picture in the person's Safe Box (kept encrypted on their device). Null: the button is hidden.
+  final Future<bool> Function(Uint8List png, String title)? onAddToSafeBox;
+
+  /// Android only: set a picture as the phone's wallpaper. Null elsewhere (the button is hidden).
+  final Future<bool> Function(Uint8List png)? onSetWallpaper;
 
   /// A host for games run without one (package tests, the old single-callback hosts): [done] both logs and exits.
   factory GameHost.legacy(GameDone done) {

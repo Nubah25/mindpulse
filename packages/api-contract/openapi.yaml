@@ -651,6 +651,120 @@ paths:
                 $ref: "#/components/schemas/GameSettings"
         "400":
           $ref: "#/components/responses/Error"
+  /games/mood-canvas/designs:
+    get:
+      tags:
+        - games
+      operationId: listMoodCanvasDesigns
+      description: MoodCanvas's switched-on coloring designs, in display order. Built-in designs ship inside the app, so their SVG is left out; uploaded ones include it.
+      parameters:
+        - name: category
+          in: query
+          schema:
+            $ref: "#/components/schemas/MoodCanvasCategory"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MoodCanvasDesign"
+        "400":
+          $ref: "#/components/responses/Error"
+  /games/mood-canvas/designs/{id}:
+    get:
+      tags:
+        - games
+      operationId: getMoodCanvasDesignSvg
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The design's SVG (closed paths with ids inside g#regions, plus g#lines).
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+        "404":
+          $ref: "#/components/responses/Error"
+  /games/mood-canvas/artworks:
+    get:
+      tags:
+        - games
+      operationId: listMoodCanvasArtworks
+      description: The person's synced pictures (only kept while "Keep my artwork in sync" is on). No pixels here, only a thumbnail.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MoodCanvasArtworkMeta"
+  /games/mood-canvas/artworks/{id}:
+    get:
+      tags:
+        - games
+      operationId: getMoodCanvasArtwork
+      parameters:
+        - $ref: "#/components/parameters/ArtworkId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoodCanvasArtwork"
+        "404":
+          $ref: "#/components/responses/Error"
+    put:
+      tags:
+        - games
+      operationId: saveMoodCanvasArtwork
+      description: >-
+        Keep a private, encrypted copy of a picture. Only while the person's canvasSync option is on (409 sync_off
+        otherwise). PNG at most 5 MB. Last write wins by updatedAt. Pictures are never analysed.
+      parameters:
+        - $ref: "#/components/parameters/ArtworkId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoodCanvasArtworkInput"
+      responses:
+        "200":
+          description: Updated (or, with applied false, an older copy that was ignored)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoodCanvasSaved"
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoodCanvasSaved"
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - games
+      operationId: deleteMoodCanvasArtwork
+      parameters:
+        - $ref: "#/components/parameters/ArtworkId"
+      responses:
+        "204":
+          description: Deleted
   /games/{id}/sessions:
     get:
       tags:
@@ -1664,6 +1778,147 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Game"
+  /admin/mood-canvas/designs:
+    get:
+      tags:
+        - admin
+      operationId: adminListMoodCanvasDesigns
+      responses:
+        "200":
+          description: Every design, built-in and uploaded, on or off (without SVGs)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MoodCanvasAdminDesign"
+    post:
+      tags:
+        - admin
+      operationId: adminCreateMoodCanvasDesign
+      description: Upload a design. The SVG must pass the check (closed paths with unique ids; nothing that runs code); the title and any words in it must not contain crisis keywords.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoodCanvasDesignInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoodCanvasAdminDesign"
+        "400":
+          $ref: "#/components/responses/Error"
+  /admin/mood-canvas/designs/check:
+    post:
+      tags:
+        - admin
+      operationId: adminCheckMoodCanvasDesign
+      description: Check an SVG without saving it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [svg]
+              properties:
+                svg:
+                  type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoodCanvasSvgCheck"
+  /admin/mood-canvas/designs/{id}:
+    get:
+      tags:
+        - admin
+      operationId: adminGetMoodCanvasDesign
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The design with its SVG
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/MoodCanvasAdminDesign"
+                  - type: object
+                    required: [svg]
+                    properties:
+                      svg:
+                        type: string
+        "404":
+          $ref: "#/components/responses/Error"
+    patch:
+      tags:
+        - admin
+      operationId: adminUpdateMoodCanvasDesign
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                category:
+                  $ref: "#/components/schemas/MoodCanvasCategory"
+                difficulty:
+                  $ref: "#/components/schemas/MoodCanvasDifficulty"
+                source:
+                  type: string
+                licence:
+                  type: string
+                isActive:
+                  type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoodCanvasAdminDesign"
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - admin
+      operationId: adminDeleteMoodCanvasDesign
+      description: Uploaded designs only; built-in ones can be switched off instead (400).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
   /medicine/today:
     get:
       tags:
@@ -2459,6 +2714,14 @@ components:
       required: true
       schema:
         type: string
+    ArtworkId:
+      name: id
+      in: path
+      required: true
+      description: The picture's id from the device (letters, digits, _ and -).
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9_-]{4,64}$"
   responses:
     Error:
       description: Error
@@ -3644,6 +3907,187 @@ components:
           enum:
             - mobile
             - web
+    MoodCanvasCategory:
+      type: string
+      enum: [flowers, landscapes, animals, space, butterflies, cozy, ocean, happy, mandala, inspirational]
+    MoodCanvasDifficulty:
+      type: string
+      enum: [simple, medium, detailed]
+    MoodCanvasDesign:
+      type: object
+      required: [id, title, category, difficulty, regions, source, licence]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        category:
+          $ref: "#/components/schemas/MoodCanvasCategory"
+        difficulty:
+          $ref: "#/components/schemas/MoodCanvasDifficulty"
+        regions:
+          type: integer
+          description: How many fillable areas the design has.
+        source:
+          type: string
+        licence:
+          type: string
+        svg:
+          type: string
+          description: Only for uploaded designs (built-in ones ship inside the app).
+    MoodCanvasAdminDesign:
+      type: object
+      required: [id, title, category, difficulty, regions, builtIn, source, licence, isActive, updatedAt]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        category:
+          $ref: "#/components/schemas/MoodCanvasCategory"
+        difficulty:
+          $ref: "#/components/schemas/MoodCanvasDifficulty"
+        regions:
+          type: integer
+        builtIn:
+          type: boolean
+        source:
+          type: string
+        licence:
+          type: string
+        isActive:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+    MoodCanvasDesignInput:
+      type: object
+      required: [title, category, difficulty, source, licence, svg]
+      properties:
+        title:
+          type: string
+        category:
+          $ref: "#/components/schemas/MoodCanvasCategory"
+        difficulty:
+          $ref: "#/components/schemas/MoodCanvasDifficulty"
+        source:
+          type: string
+        licence:
+          type: string
+        svg:
+          type: string
+    MoodCanvasSvgCheck:
+      type: object
+      required: [ok, regions, regionIds, problems]
+      properties:
+        ok:
+          type: boolean
+        regions:
+          type: integer
+        regionIds:
+          type: array
+          items:
+            type: string
+        title:
+          type: string
+        category:
+          type: string
+        difficulty:
+          type: string
+        problems:
+          type: array
+          items:
+            type: string
+    MoodCanvasArtworkMeta:
+      type: object
+      required: [id, mode, title, completed, progress, sizeBytes, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        mode:
+          type: string
+          enum: [free, coloring]
+        title:
+          type: string
+        designId:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        difficulty:
+          type: string
+          nullable: true
+        completed:
+          type: boolean
+        progress:
+          type: number
+        thumb:
+          type: string
+          nullable: true
+          description: A small PNG, base64.
+        sizeBytes:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    MoodCanvasArtwork:
+      allOf:
+        - $ref: "#/components/schemas/MoodCanvasArtworkMeta"
+        - type: object
+          required: [png, state]
+          properties:
+            png:
+              type: string
+              description: The picture, PNG as base64.
+            state:
+              type: object
+              additionalProperties: true
+              description: The steps to keep editing it.
+    MoodCanvasArtworkInput:
+      type: object
+      required: [mode, title, createdAt, updatedAt, png, state]
+      properties:
+        mode:
+          type: string
+          enum: [free, coloring]
+        title:
+          type: string
+        designId:
+          type: string
+        category:
+          $ref: "#/components/schemas/MoodCanvasCategory"
+        difficulty:
+          $ref: "#/components/schemas/MoodCanvasDifficulty"
+        completed:
+          type: boolean
+        progress:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        png:
+          type: string
+          description: PNG as base64, at most 5 MB.
+        thumb:
+          type: string
+        state:
+          type: object
+          additionalProperties: true
+    MoodCanvasSaved:
+      type: object
+      required: [id, applied]
+      properties:
+        id:
+          type: string
+        applied:
+          type: boolean
     GameSettings:
       type: object
       required:

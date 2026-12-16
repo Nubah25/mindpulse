@@ -326,7 +326,8 @@ run the full `npm run test:e2e` locally before a release.
   stored as SHA-256 hashes. Re-using a rotated token revokes the whole token family.
   Public registration can only create patients.
 - **Security pass (Phase 6).** helmet headers, CORS limited to the web origin, rate limits on auth, chat and
-  (broadly) every API route, 1 MB body limit, no stack traces or SQL in errors. A test sweeps **every**
+  (broadly) every API route, 1 MB body limit (8 MB only for synced MoodCanvas pictures; on Vercel the platform
+  refuses any request over about 4.5 MB, so a picture bigger than that stays on the device), no stack traces or SQL in errors. A test sweeps **every**
   endpoint in the OpenAPI spec: without a token each answers 401, and every `/admin` route refuses a patient
   (403); forged and `alg: none` tokens are rejected. `npm audit` (production): the remaining advisories are in
   zod 3 (needs the zod 4 rewrite; mitigated by the 1 MB body limit) and in Prisma's CLI-only build tools.

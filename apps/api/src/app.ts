@@ -14,6 +14,7 @@ import { meRouter } from './routes/me';
 import { onboardingRouter } from './routes/onboarding';
 import { supportRouter } from './routes/support';
 import { gamesRouter } from './routes/games';
+import { moodCanvasRouter } from './routes/moodCanvas';
 import { chatRouter } from './routes/chat';
 import { riskRouter } from './routes/risk';
 import { adminRouter } from './routes/admin';
@@ -34,6 +35,9 @@ export function createApp() {
   app.set('trust proxy', 1);
   app.use(helmet());
   app.use(cors({ origin: env.WEB_ORIGIN.split(','), credentials: true }));
+  // A synced MoodCanvas picture (PNG up to 5 MB, as base64) is bigger than everything else the API takes.
+  const bigJson = express.json({ limit: '8mb' });
+  app.use((req, res, next) => (/\/games\/mood-canvas\/artworks\//.test(req.path) ? bigJson(req, res, next) : next()));
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/health', (_req, res) => res.json({ ok: true, ...VERSION }));
@@ -66,6 +70,7 @@ export function createApp() {
   v1.use(meRouter);
   v1.use(onboardingRouter);
   v1.use(supportRouter);
+  v1.use(moodCanvasRouter);
   v1.use(gamesRouter);
   v1.use(chatRouter);
   v1.use(riskRouter);

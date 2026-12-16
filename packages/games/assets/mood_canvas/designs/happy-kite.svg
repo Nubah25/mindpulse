@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" data-title="Kite in the wind" data-category="happy" data-difficulty="simple">
+  <g id="regions" fill="#FFFFFF" stroke="#3B3A4A" stroke-width="2.5" stroke-linejoin="round">
+    <path id="r1" d="M0 0 L400 0 L400 400 L0 400 Z"/>
+    <path id="r2" d="M60 90 C50.7 85.3 68.3 64.7 75 60 C81.7 55.3 101.3 53.7 110 55 C118.7 56.3 135.3 64.7 140 70 C144.7 75.3 155.7 92.3 145 95 C134.3 97.7 69.3 94.7 60 90 Z"/>
+    <path id="r3" d="M250 60 L320 150 L250 260 L180 150 Z"/>
+    <path id="r4" d="M214.3 292.7 C222 288.3 234.6 298.4 235.7 307.3 C227 309.5 213 301.5 214.3 292.7 Z"/>
+    <path id="r5" d="M169.3 337.7 C177 333.3 189.6 343.4 190.7 352.3 C182 354.5 168 346.5 169.3 337.7 Z"/>
+    <path id="r6" d="M129.3 367.7 C137 363.3 149.6 373.4 150.7 382.3 C142 384.5 128 376.5 129.3 367.7 Z"/>
+  </g>
+  <g id="lines" fill="none" stroke="#3B3A4A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M250 60 L250 260"/>
+    <path d="M180 150 L320 150"/>
+    <path d="M250 260 C246.7 266.7 238.3 288.3 230 300 C221.7 311.7 211.7 320 200 330 C188.3 340 173.3 350 160 360 C146.7 370 126.7 385 120 390"/>
+
+  </g>
+</svg>

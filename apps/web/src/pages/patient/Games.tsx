@@ -7,6 +7,9 @@ import { ErrorText, Spinner } from '../../components/ui';
 import { flushSessions, recordSession } from '../../games/queue';
 import { MOOD_SUGGESTIONS, continueFrom, lookOf, logoUrl, suggestedGame, tint, isFirstLaunch, markSeen } from '../../games/look';
 import { GameLogo } from '../../games/GameLogo';
+import { useAuth } from '../../auth/AuthContext';
+import { artworksSupported, deleteArtwork, downloadPng, listLocal, loadLocal, pngBlob, saveArtwork, syncAll, type Artwork } from '../../lib/artworks';
+import { putItem, safeboxSupported } from '../../lib/safebox';
 
 type Game = Schemas['Game'];
 const CHANNEL = 'mindpulse-game';
@@ -207,7 +210,7 @@ function Intro({ game, title, onPlay, onClose }: { game: Game; title: string; on
 }
 
 type GameResultMsg = { completed: boolean; metrics: Record<string, unknown>; freeText?: string; mode?: string; feelingAfter?: number };
-type EmbedMsg = { type?: string; event?: string; result?: GameResultMsg; settings?: Record<string, unknown>; state?: Record<string, unknown>; where?: string };
+type EmbedMsg = { type?: string; event?: string; result?: GameResultMsg; settings?: Record<string, unknown>; state?: Record<string, unknown>; where?: string; requestId?: number; method?: string; args?: Record<string, unknown> };
 
 /** Where a game's "Still feeling a lot?" card can take the person. */
 const SUPPORT_ROUTES: Record<string, string> = { chat: '/app/chat', safe_box: '/app/safebox', support: '/app/support' };
@@ -217,6 +220,7 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
   const { t } = useTranslation();
   const nav = useNavigate();
   const qc = useQueryClient();
+  const { me } = useAuth();
   const frame = useRef<HTMLIFrameElement>(null);
   const started = useRef(new Date());
   const savedAny = useRef(false);
@@ -245,6 +249,42 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
   }, [embedReady, ready, game, settings.data, progress.data, firstLaunch]);
 
   useEffect(() => {
+    const userId = me?.id ?? 'anon';
+    const sync = () => (qc.getQueryData(['games', 'settings']) as Schemas['GameSettings'] | undefined)?.options?.canvasSync === true;
+    let synced = false;
+    const embedCall = async (method: string, a: Record<string, unknown>): Promise<unknown> => {
+      switch (method) {
+        case 'art.list':
+          if (!artworksSupported()) return [];
+          // Once per opening, with sync on: bring pictures from other devices (never waits more than 4 s).
+          if (sync() && !synced) {
+            synced = true;
+            await Promise.race([syncAll(userId), new Promise((r) => setTimeout(r, 4000))]);
+          }
+          return listLocal(userId);
+        case 'art.load':
+          return loadLocal(userId, String(a.id));
+        case 'art.save':
+          return saveArtwork(userId, a.artwork as Artwork, sync());
+        case 'art.delete':
+          return deleteArtwork(userId, String(a.id), sync());
+        case 'export':
+          downloadPng(String(a.png), String(a.name || 'moodcanvas'));
+          return true;
+        case 'safebox.add': {
+          if (!safeboxSupported()) throw new Error('unsupported');
+          const id = crypto.randomUUID();
+          const title = String(a.title || 'MoodCanvas');
+          await putItem(userId, { id, kind: 'photo', title, caption: 'MoodCanvas', blob: pngBlob(String(a.png)), createdAt: new Date().toISOString() });
+          // As with every Safe Box item, only the title and kind go to the server.
+          await call(api.POST('/safebox/meta', { body: { localItemId: id, kind: 'photo', title } })).catch(() => undefined);
+          void qc.invalidateQueries({ queryKey: ['safebox'] });
+          return true;
+        }
+        default:
+          throw new Error(`unknown ${method}`);
+      }
+    };
     const onMessage = async (e: MessageEvent) => {
       // Only our own embed, in our own iframe.
       if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow || typeof e.data !== 'string') return;
@@ -271,6 +311,15 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
       } else if (msg.event === 'settings' && msg.settings) {
         const { soundOn, volume, hapticsOn, options } = msg.settings as Schemas['GameSettingsInput'];
         void call(api.PUT('/games/settings', { body: { soundOn, volume, hapticsOn, options } })).then((s) => qc.setQueryData(['games', 'settings'], s)).catch(() => {});
+      } else if (msg.event === 'rpc' && typeof msg.requestId === 'number' && msg.method) {
+        // MoodCanvas: My Gallery, export and Safe Box (the game asks; this page does it and answers).
+        const reply = (ok: boolean, data?: unknown) =>
+          frame.current?.contentWindow?.postMessage(JSON.stringify({ type: CHANNEL, event: 'reply', requestId: msg.requestId, ok, data: data ?? null }), window.location.origin);
+        try {
+          reply(true, await embedCall(msg.method, msg.args ?? {}));
+        } catch {
+          reply(false);
+        }
       } else if (msg.event === 'progress' && msg.state) {
         const state = msg.state;
         window.clearTimeout(progressTimer.current);
@@ -281,7 +330,7 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [game, nav, onClose, qc, t]);
+  }, [game, nav, onClose, qc, t, me?.id]);
 
   useEffect(() => () => window.clearTimeout(progressTimer.current), []);
 

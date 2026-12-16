@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" data-title="Shooting star" data-category="space" data-difficulty="simple">
+  <g id="regions" fill="#FFFFFF" stroke="#3B3A4A" stroke-width="2.5" stroke-linejoin="round">
+    <path id="r1" d="M0 0 L400 0 L400 400 L0 400 Z"/>
+    <path id="r2" d="M270 130 C257.6 185.7 71.6 323.2 38.8 321.2 C43.1 288.7 213 131.7 270 130 Z"/>
+    <path id="r3" d="M270 130 C255.4 164.1 121 267.4 100.5 270.2 C107.1 250.6 233.7 137.9 270 130 Z"/>
+    <path id="r4" d="M270 80 L284.7 109.8 L317.6 114.5 L293.8 137.7 L299.4 170.5 L270 155 L240.6 170.5 L246.2 137.7 L222.4 114.5 L255.3 109.8 Z"/>
+    <path id="r5" d="M314.8 96.9 L317.6 103.1 L323.8 106 L317.6 108.8 L314.8 115 L311.9 108.8 L305.7 106 L311.9 103.1 Z"/>
+    <path id="r6" d="M205.1 37 L208.1 43.4 L214.5 46.4 L208.1 49.4 L205.1 55.8 L202.1 49.4 L195.7 46.4 L202.1 43.4 Z"/>
+    <path id="r7" d="M77.8 353.5 L81 360.5 L88 363.7 L81 366.9 L77.8 373.9 L74.6 366.9 L67.6 363.7 L74.6 360.5 Z"/>
+    <path id="r8" d="M66 24.8 L69 31.2 L75.3 34.2 L69 37.1 L66 43.5 L63 37.1 L56.7 34.2 L63 31.2 Z"/>
+  </g>
+  <g id="lines" fill="none" stroke="#3B3A4A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+
+
+  </g>
+</svg>

@@ -43,18 +43,20 @@ describe('catalogue and content', () => {
   it('lists only the active Games-section games, in hub order, with colours, modes and "good for"', async () => {
     const p = await patient();
     const res = await api().get('/api/v1/games').set(p.auth);
-    expect(res.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'candy_bloom', 'fresh_slash']); // MoodCanvas ships switched off
+    expect(res.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'candy_bloom', 'fresh_slash', 'mood_canvas']);
     expect(res.body[0]).toMatchObject({ sortOrder: 1, goodFor: 'memory', modes: ['classic'], colorTokens: { from: '#F9BE9E', to: '#EC8EA8' } });
 
     expect(res.body[1]).toMatchObject({ sortOrder: 2, goodFor: 'focus', modes: ['clue', 'daily', 'relax'], colorTokens: { from: '#AEDABF', to: '#5DAA98' } });
     expect(res.body[2]).toMatchObject({ sortOrder: 3, goodFor: 'concentration', modes: ['levels', 'zen'], colorTokens: { from: '#F7A9C4', to: '#B7A2EA' } });
     expect(res.body[3]).toMatchObject({ sortOrder: 4, goodFor: 'release', modes: ['release', 'zen', 'frenzy'], colorTokens: { from: '#FF9F80', to: '#FFD26C' } });
 
-    // Turning a new game on puts it in its place.
-    await prisma.game.update({ where: { id: 'mood_canvas' }, data: { isActive: true } });
-    const three = await api().get('/api/v1/games').set(p.auth);
-    expect(three.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'candy_bloom', 'fresh_slash', 'mood_canvas']);
+    expect(res.body[4]).toMatchObject({ sortOrder: 5, goodFor: 'calm', modes: ['coloring', 'free'], colorTokens: { from: '#9CD2F2', to: '#C0A6EE' } });
+
+    // Switching a game off takes it out of the hub.
     await prisma.game.update({ where: { id: 'mood_canvas' }, data: { isActive: false } });
+    const four = await api().get('/api/v1/games').set(p.auth);
+    expect(four.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'candy_bloom', 'fresh_slash']);
+    await prisma.game.update({ where: { id: 'mood_canvas' }, data: { isActive: true } });
   });
 
   it('a game\'s content comes with an ETag; unchanged content answers 304', async () => {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,9 @@ import 'package:mindpulse_api/api.dart';
 import 'package:mindpulse_games/mindpulse_games.dart';
 
 import '../../core/i18n.dart';
+import '../../core/session.dart';
+import '../safebox/safebox_store.dart';
+import 'artworks.dart';
 import 'device_sound.dart';
 import 'games_api.dart';
 import 'games_hub.dart';
@@ -37,6 +41,10 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
   DateTime startedAt = DateTime.now();
   Timer? _progressDebounce;
   bool _left = false;
+
+  /// MoodCanvas: "Keep my artwork in sync" as it is now (it can be switched inside the game).
+  bool _canvasSync = false;
+  PhoneArtworkStore? _artworks;
 
   /// Read once, before the game starts: the how-to-play card shows on a game's very first launch only.
   late final bool _firstLaunch;
@@ -81,8 +89,23 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
     GoRouter.of(context).go(to);
   }
 
+  /// A MoodCanvas picture into the Safe Box (kept encrypted on this phone; only its title goes to the server).
+  Future<bool> _addToSafeBox(Uint8List png, String title) async {
+    try {
+      final id = SafeboxEntry.newId();
+      await ref.read(safeboxStoreProvider).put(SafeboxEntry(id: id, kind: 'photo', title: title, caption: 'MoodCanvas', bytes: png, mime: 'image/png', createdAt: DateTime.now()));
+      try {
+        await ref.read(apiProvider).safebox.createSafeboxMeta(SafeboxItemInput(localItemId: id, kind: SafeboxItemInputKindEnum.photo, title: title));
+      } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   GameHost _host(({GameSettingsData settings, int feelingPromptsLeft, Map<String, dynamic>? progress, bool silent}) start) {
     final repo = ref.read(gamesRepoProvider);
+    _canvasSync = start.settings.options['canvasSync'] == true;
     return GameHost(
       settings: start.settings,
       feelingPromptsLeft: start.feelingPromptsLeft,
@@ -93,6 +116,7 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
       onExit: _exit,
       onSupport: _support,
       onSettingsChanged: (s) async {
+        _canvasSync = s.options['canvasSync'] == true;
         await repo.saveSettings(s);
         ref.invalidate(gamesSoundProvider); // the hub's switch shows the same setting when the person comes back
       },
@@ -100,6 +124,10 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
         _progressDebounce?.cancel();
         _progressDebounce = Timer(const Duration(seconds: 1), () => repo.saveProgress(widget.gameId, state));
       },
+      artworks: _artworks ??= PhoneArtworkStore(ref.read(apiProvider).client, syncOn: () => _canvasSync),
+      onExportImage: sharePng,
+      onAddToSafeBox: _addToSafeBox,
+      onSetWallpaper: wallpaperSetter(),
     );
   }
 

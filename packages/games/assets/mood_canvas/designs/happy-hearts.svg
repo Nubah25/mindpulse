@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" data-title="Lots of hearts" data-category="happy" data-difficulty="simple">
+  <g id="regions" fill="#FFFFFF" stroke="#3B3A4A" stroke-width="2.5" stroke-linejoin="round">
+    <path id="r1" d="M0 0 L400 0 L400 400 L0 400 Z"/>
+    <path id="r2" d="M200 281 C182 258.5 110 222.5 110 177.5 C110 123.5 182 119 200 164 C218 119 290 123.5 290 177.5 C290 222.5 218 258.5 200 281 Z"/>
+    <path id="r3" d="M80 111.5 C73 102.8 45 88.8 45 71.3 C45 50.3 73 48.5 80 66 C87 48.5 115 50.3 115 71.3 C115 88.8 87 102.8 80 111.5 Z"/>
+    <path id="r4" d="M320 126 C312 116 280 100 280 80 C280 56 312 54 320 74 C328 54 360 56 360 80 C360 100 328 116 320 126 Z"/>
+    <path id="r5" d="M90 356 C82 346 50 330 50 310 C50 286 82 284 90 304 C98 284 130 286 130 310 C130 330 98 346 90 356 Z"/>
+    <path id="r6" d="M320 351.5 C313 342.8 285 328.8 285 311.3 C285 290.3 313 288.5 320 306 C327 288.5 355 290.3 355 311.3 C355 328.8 327 342.8 320 351.5 Z"/>
+    <path id="r7" d="M200 240.5 C191 229.3 155 211.3 155 188.8 C155 161.8 191 159.5 200 182 C209 159.5 245 161.8 245 188.8 C245 211.3 209 229.3 200 240.5 Z"/>
+  </g>
+  <g id="lines" fill="none" stroke="#3B3A4A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+
+
+  </g>
+</svg>
