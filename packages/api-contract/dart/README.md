@@ -148,8 +148,12 @@ Class | Method | HTTP request | Description
 *JournalApi* | [**createTextJournal**](doc//JournalApi.md#createtextjournal) | **POST** /journal/text | 
 *JournalApi* | [**createVoiceJournal**](doc//JournalApi.md#createvoicejournal) | **POST** /journal/voice | 
 *JournalApi* | [**deleteJournal**](doc//JournalApi.md#deletejournal) | **DELETE** /journal/{id} | 
-*JournalApi* | [**deleteJournalAudio**](doc//JournalApi.md#deletejournalaudio) | **DELETE** /journal/{id}/audio | 
+*JournalApi* | [**getJournalAudioUrl**](doc//JournalApi.md#getjournalaudiourl) | **GET** /journal/{id}/audio-url | 
+*JournalApi* | [**getJournalEntry**](doc//JournalApi.md#getjournalentry) | **GET** /journal/{id} | 
+*JournalApi* | [**getJournalSettings**](doc//JournalApi.md#getjournalsettings) | **GET** /journal/settings | 
 *JournalApi* | [**listJournal**](doc//JournalApi.md#listjournal) | **GET** /journal | 
+*JournalApi* | [**streamJournalAudio**](doc//JournalApi.md#streamjournalaudio) | **GET** /journal-audio/{token} | 
+*JournalApi* | [**updateJournalEntry**](doc//JournalApi.md#updatejournalentry) | **PATCH** /journal/{id} | 
 *MedicineApi* | [**createPrescription**](doc//MedicineApi.md#createprescription) | **POST** /medicine/prescriptions | 
 *MedicineApi* | [**deletePrescription**](doc//MedicineApi.md#deleteprescription) | **DELETE** /medicine/prescriptions/{id} | 
 *MedicineApi* | [**deletePrescriptionUpload**](doc//MedicineApi.md#deleteprescriptionupload) | **DELETE** /medicine/uploads/{id} | 
@@ -249,7 +253,6 @@ Class | Method | HTTP request | Description
  - [ConversationSummary](doc//ConversationSummary.md)
  - [CreateConversationRequest](doc//CreateConversationRequest.md)
  - [CreateTextJournalRequest](doc//CreateTextJournalRequest.md)
- - [CreateVoiceJournalRequest](doc//CreateVoiceJournalRequest.md)
  - [CrisisKeyword](doc//CrisisKeyword.md)
  - [CrisisKeywordInput](doc//CrisisKeywordInput.md)
  - [DeleteMyAccountRequest](doc//DeleteMyAccountRequest.md)
@@ -275,6 +278,8 @@ Class | Method | HTTP request | Description
  - [GameSettingsInput](doc//GameSettingsInput.md)
  - [GameSettingsOptions](doc//GameSettingsOptions.md)
  - [GameUsage](doc//GameUsage.md)
+ - [GetJournalAudioUrl200Response](doc//GetJournalAudioUrl200Response.md)
+ - [GetJournalSettings200Response](doc//GetJournalSettings200Response.md)
  - [GetRealtimeInfo200Response](doc//GetRealtimeInfo200Response.md)
  - [Helpline](doc//Helpline.md)
  - [HelplineInput](doc//HelplineInput.md)
@@ -370,6 +375,7 @@ Class | Method | HTTP request | Description
  - [SubmitOnboarding201ResponseAssessment](doc//SubmitOnboarding201ResponseAssessment.md)
  - [SupportEvent](doc//SupportEvent.md)
  - [TrackRef](doc//TrackRef.md)
+ - [UpdateJournalEntryRequest](doc//UpdateJournalEntryRequest.md)
  - [UpdateListenSessionRequest](doc//UpdateListenSessionRequest.md)
  - [UpdateWeeklyReminderRequest](doc//UpdateWeeklyReminderRequest.md)
  - [UploadGameSessionsRequest](doc//UploadGameSessionsRequest.md)

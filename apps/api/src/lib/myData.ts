@@ -11,6 +11,10 @@
 import { decrypt } from './crypto';
 import { prisma } from './prisma';
 import { softLabelFor } from '../risk/rules';
+import { signAudioToken } from './audioUrl';
+
+/** How long the download link for each voice recording in the file works. */
+export const EXPORT_LINK_SECONDS = 24 * 60 * 60;
 
 /** Prisma models (by name) whose rows go into the export. */
 export const EXPORTED_TABLES = [
@@ -24,6 +28,7 @@ export const EXPORTED_TABLES = [
 export const NOT_EXPORTED: Record<string, string> = {
   RefreshToken: 'Sign-in tokens: secrets that keep you signed in, not information about you.',
   ModerationFlag: 'Records staff use to review safety alerts. Ask the MindPulse team if you would like to see them.',
+  StoredFile: 'Your voice recordings themselves (too big for this file). Each voice note below has a link that downloads the original recording for 24 hours.',
 };
 
 const NOT_INCLUDED = [
@@ -38,7 +43,8 @@ const NOT_INCLUDED = [
 const plain = (s: string | null | undefined) => (s == null ? null : decrypt(s));
 const q = (questionKey: string, text: string) => ({ questionKey, question: text });
 
-export async function exportMyData(userId: string) {
+/** `baseUrl` (e.g. https://host/api/v1) makes each kept voice recording a 24-hour download link. */
+export async function exportMyData(userId: string, opts: { baseUrl?: string } = {}) {
   const w = { where: { userId } } as const;
   const old = { orderBy: { createdAt: 'asc' as const } };
   const [
@@ -93,7 +99,26 @@ export async function exportMyData(userId: string) {
     devices,
     checkins: checkins.map(({ answers: a, userId: _u, ...c }) => ({ ...c, answers: answers(a) })),
     assessments: assessments.map(({ answers: a, userId: _u, ...c }) => ({ ...c, answers: answers(a) })),
-    journal: journal.map((e) => ({ ...noIds(e), text: plain(e.text), transcript: plain(e.transcript) })),
+    journal: journal.map((e) => {
+      const base = { type: e.type, source: e.source, createdAt: e.createdAt, deletedAt: e.deletedAt, crisisFlag: e.crisisFlag };
+      if (e.type === 'text') return { ...base, text: plain(e.text), sentimentScore: e.sentimentScore };
+      const ready = e.audioStatus === 'ready' && e.audioKey && opts.baseUrl;
+      return {
+        ...base,
+        title: plain(e.title),
+        mood: e.mood,
+        recordedAt: e.recordedAt,
+        durationMs: e.audioDurationMs,
+        audio: e.audioStatus ?? 'missing',
+        audioType: e.audioMime,
+        audioSha256: e.audioSha256,
+        // Older voice entries from before recordings were kept: their words, which are all that was saved.
+        ...(e.transcript || e.text ? { text: plain(e.transcript ?? e.text) } : {}),
+        ...(ready
+          ? { downloadUrl: `${opts.baseUrl}/journal-audio/${signAudioToken({ entryId: e.id, userId, key: e.audioKey! }, EXPORT_LINK_SECONDS)}?download=1` }
+          : {}),
+      };
+    }),
     chat: chats.map((c) => ({
       ...noIds(c),
       messages: c.messages.map((m) => ({ role: m.role, content: plain(m.content), language: m.language, riskLevel: m.riskLevel, createdAt: m.createdAt })),

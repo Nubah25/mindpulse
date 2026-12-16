@@ -32,7 +32,8 @@ export function Journal() {
         if (dict.listening) dict.stop();
         const transcript = dict.transcript.trim();
         if (!transcript) throw new Error(t('journal.nothingHeard'));
-        return call(api.POST('/journal/voice', { body: { transcript, durationSec: dict.seconds, source: 'web' } }));
+        // Interim: the server now answers this old transcript upload with 410 update_app; the recorder replaces it.
+        return call(api.POST('/journal/voice', { body: { transcript, durationSec: dict.seconds, source: 'web' } as never }));
       }
       return call(api.POST('/journal/text', { body: { text: text.trim(), source: 'web' } }));
     },

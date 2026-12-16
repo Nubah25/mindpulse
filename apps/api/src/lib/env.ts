@@ -13,6 +13,11 @@ const schema = z.object({
   WEB_ORIGIN: z.string().default('http://localhost:5173'),
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_MODEL: z.string().optional().default(''),
+  // Voice notes: the longest recording, in seconds (the apps read it from GET /journal/settings).
+  VOICE_JOURNAL_MAX_SECONDS: z.coerce.number().int().min(10).max(300).default(60),
+  // Where recordings are kept: postgres (default; works on Vercel) or local (STORAGE_DIR, a Docker volume).
+  STORAGE_DRIVER: z.enum(['postgres', 'local']).default('postgres'),
+  STORAGE_DIR: z.string().optional(),
 });
 
 export const env = schema.parse(process.env);

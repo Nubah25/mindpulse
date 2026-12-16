@@ -12,6 +12,8 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 const ZERO_UUID = '00000000-0000-4000-8000-000000000000';
 /** Endpoints that are meant to work without signing in. */
 const PUBLIC = new Set(['POST /auth/register', 'POST /auth/login', 'POST /auth/refresh', 'POST /auth/logout', 'GET /realtime']);
+/** Not public data: a signed, 10-minute link is the key (an <audio> element can't send a token). */
+const SIGNED_LINK = new Set(['GET /journal-audio/{token}']);
 
 const routes = Object.entries(spec.paths).flatMap(([p, ops]) =>
   METHODS.filter((m) => ops[m] && ops[m]['x-status'] !== 'planned').map((m) => ({ method: m, path: p, url: `/api/v1${p.replace(/\{[^}]+\}/g, (k) => (k === '{type}' ? 'daily' : ZERO_UUID))}` })),
@@ -26,6 +28,11 @@ describe('security sweep over every implemented endpoint in the OpenAPI spec', (
     const open: string[] = [];
     for (const r of routes) {
       if (PUBLIC.has(`${r.method.toUpperCase()} ${r.path}`)) continue;
+      if (SIGNED_LINK.has(`${r.method.toUpperCase()} ${r.path}`)) {
+        const res = await api()[r.method](r.url);
+        if (res.status !== 403) open.push(`${r.method.toUpperCase()} ${r.path} → ${res.status}`);
+        continue;
+      }
       const res = await api()[r.method](r.url).send({});
       if (res.status !== 401) open.push(`${r.method.toUpperCase()} ${r.path} → ${res.status}`);
     }

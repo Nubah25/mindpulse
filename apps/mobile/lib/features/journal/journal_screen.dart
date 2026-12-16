@@ -99,7 +99,8 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
       final JournalResult? res;
       if (_mode == 'voice') {
         if (_transcript.trim().isEmpty) throw StateError(t('journal.nothingHeard'));
-        res = await api.createVoiceJournal(CreateVoiceJournalRequest(transcript: _transcript.trim(), durationSec: _seconds, source_: CreateVoiceJournalRequestSource_Enum.fromJson('mobile')));
+        // Interim: voice notes are saved as recordings now; the recorder that replaces dictation is the next step.
+        throw StateError(t('journal.nothingHeard'));
       } else {
         res = await api.createTextJournal(CreateTextJournalRequest(text: _text.text.trim(), source_: CreateTextJournalRequestSource_Enum.fromJson('mobile')));
       }

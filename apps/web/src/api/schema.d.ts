@@ -248,8 +248,24 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description The web portal transcribes on the device and sends only the transcript (audio is not uploaded). */
+        /** @description Saves a voice note: the recording itself, kept byte for byte (never transcribed or analysed). Retrying with the same clientEntryId returns the saved entry (200) instead of making a second one. A JSON body (the old transcript upload) is refused with 410 update_app. */
         post: operations["createVoiceJournal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/journal/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getJournalSettings"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -279,26 +295,46 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["getJournalEntry"];
         put?: never;
         post?: never;
+        /** @description Deletes the entry and every stored copy of its recording. */
         delete: operations["deleteJournal"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description A voice note's title and mood. The title is checked for crisis words. */
+        patch: operations["updateJournalEntry"];
         trace?: never;
     };
-    "/journal/{id}/audio": {
+    "/journal/{id}/audio-url": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** @description A private link to the recording that works for about 10 minutes. `original` downloads the file as recorded. */
+        get: operations["getJournalAudioUrl"];
         put?: never;
         post?: never;
-        delete: operations["deleteJournalAudio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/journal-audio/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Streams a recording from a signed link (from /journal/{id}/audio-url). Supports Range requests (206) so players can seek. Cache-Control is private, no-store. */
+        get: operations["streamJournalAudio"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2418,10 +2454,20 @@ export interface components {
             id: string;
             /** @enum {string} */
             type: "text" | "voice";
+            /** @description The words of a text entry. Empty for voice notes, except older ones whose audio wasn't kept. */
             text: string;
+            title?: string | null;
             /** @enum {string} */
             mood: "low" | "okay" | "calm";
+            /** @description The mood face picked for a voice note (1 lowest – 5). */
+            feeling?: number | null;
             hasAudio?: boolean;
+            audioStatus?: ("ready" | "missing" | "deleted") | null;
+            audioMime?: string | null;
+            durationMs?: number | null;
+            waveform?: number[] | null;
+            recordedAt?: string | null;
+            clientEntryId?: string | null;
             crisisFlag?: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -2679,6 +2725,7 @@ export interface components {
             };
             journal: {
                 entries: number;
+                voiceNotes?: number;
                 calm: number;
                 okay: number;
                 low: number;
@@ -3409,15 +3456,38 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    transcript: string;
-                    durationSec?: number;
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description M4A/AAC (phones, Safari), WebM/Opus or Ogg/Opus (other browsers).
+                     */
+                    audio: string;
+                    /** Format: uuid */
+                    clientEntryId: string;
+                    durationMs: number;
+                    /** Format: date-time */
+                    recordedAt: string;
+                    /** @description Hex SHA-256 of the audio file, checked on arrival. */
+                    sha256: string;
+                    title?: string;
+                    mood?: number;
+                    /** @description JSON array of up to 200 peaks between 0 and 1. */
+                    waveform?: string;
                     /** @enum {string} */
                     source?: "mobile" | "web";
                 };
             };
         };
         responses: {
+            /** @description Already saved (a retry) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalResult"];
+                };
+            };
             /** @description Created */
             201: {
                 headers: {
@@ -3428,12 +3498,41 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getJournalSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        maxSeconds: number;
+                    };
+                };
+            };
         };
     };
     listJournal: {
         parameters: {
             query?: {
                 limit?: number;
+                type?: "all" | "text" | "voice";
+                /** @description The id of the last entry already shown; returns the entries after it. */
+                cursor?: string;
             };
             header?: never;
             path?: never;
@@ -3450,6 +3549,29 @@ export interface operations {
                     "application/json": components["schemas"]["JournalEntry"][];
                 };
             };
+        };
+    };
+    getJournalEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"];
+                };
+            };
+            404: components["responses"]["Error"];
         };
     };
     deleteJournal: {
@@ -3473,7 +3595,7 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
-    deleteJournalAudio: {
+    updateJournalEntry: {
         parameters: {
             query?: never;
             header?: never;
@@ -3482,10 +3604,92 @@ export interface operations {
             };
             cookie?: never;
         };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title?: string | null;
+                    mood?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getJournalAudioUrl: {
+        parameters: {
+            query?: {
+                variant?: "playback" | "original";
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
         requestBody?: never;
         responses: {
-            /** @description Deleted */
-            204: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                        mimeType: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    streamJournalAudio: {
+        parameters: {
+            query?: {
+                download?: "1";
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recording */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/*": string;
+                };
+            };
+            /** @description Part of the recording */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            /** @description Range not satisfiable */
+            416: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -16,8 +16,16 @@ class JournalEntry {
     required this.id,
     required this.type,
     required this.text,
+    this.title,
     required this.mood,
+    this.feeling,
     this.hasAudio,
+    this.audioStatus,
+    this.audioMime,
+    this.durationMs,
+    this.waveform = const [],
+    this.recordedAt,
+    this.clientEntryId,
     this.crisisFlag,
     required this.createdAt,
   });
@@ -26,9 +34,15 @@ class JournalEntry {
 
   JournalEntryTypeEnum type;
 
+  /// The words of a text entry. Empty for voice notes, except older ones whose audio wasn't kept.
   String text;
 
+  String? title;
+
   JournalEntryMoodEnum mood;
+
+  /// The mood face picked for a voice note (1 lowest – 5).
+  int? feeling;
 
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
@@ -37,6 +51,18 @@ class JournalEntry {
   /// Consider adding a "default:" property in the specification file to hide this note.
   ///
   bool? hasAudio;
+
+  JournalEntryAudioStatusEnum? audioStatus;
+
+  String? audioMime;
+
+  int? durationMs;
+
+  List<num>? waveform;
+
+  DateTime? recordedAt;
+
+  String? clientEntryId;
 
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
@@ -53,8 +79,16 @@ class JournalEntry {
     other.id == id &&
     other.type == type &&
     other.text == text &&
+    other.title == title &&
     other.mood == mood &&
+    other.feeling == feeling &&
     other.hasAudio == hasAudio &&
+    other.audioStatus == audioStatus &&
+    other.audioMime == audioMime &&
+    other.durationMs == durationMs &&
+    _deepEquality.equals(other.waveform, waveform) &&
+    other.recordedAt == recordedAt &&
+    other.clientEntryId == clientEntryId &&
     other.crisisFlag == crisisFlag &&
     other.createdAt == createdAt;
 
@@ -64,24 +98,72 @@ class JournalEntry {
     (id.hashCode) +
     (type.hashCode) +
     (text.hashCode) +
+    (title == null ? 0 : title!.hashCode) +
     (mood.hashCode) +
+    (feeling == null ? 0 : feeling!.hashCode) +
     (hasAudio == null ? 0 : hasAudio!.hashCode) +
+    (audioStatus == null ? 0 : audioStatus!.hashCode) +
+    (audioMime == null ? 0 : audioMime!.hashCode) +
+    (durationMs == null ? 0 : durationMs!.hashCode) +
+    (waveform == null ? 0 : waveform!.hashCode) +
+    (recordedAt == null ? 0 : recordedAt!.hashCode) +
+    (clientEntryId == null ? 0 : clientEntryId!.hashCode) +
     (crisisFlag == null ? 0 : crisisFlag!.hashCode) +
     (createdAt.hashCode);
 
   @override
-  String toString() => 'JournalEntry[id=$id, type=$type, text=$text, mood=$mood, hasAudio=$hasAudio, crisisFlag=$crisisFlag, createdAt=$createdAt]';
+  String toString() => 'JournalEntry[id=$id, type=$type, text=$text, title=$title, mood=$mood, feeling=$feeling, hasAudio=$hasAudio, audioStatus=$audioStatus, audioMime=$audioMime, durationMs=$durationMs, waveform=$waveform, recordedAt=$recordedAt, clientEntryId=$clientEntryId, crisisFlag=$crisisFlag, createdAt=$createdAt]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
       json[r'id'] = this.id;
       json[r'type'] = this.type;
       json[r'text'] = this.text;
+    if (this.title != null) {
+      json[r'title'] = this.title;
+    } else {
+      json[r'title'] = null;
+    }
       json[r'mood'] = this.mood;
+    if (this.feeling != null) {
+      json[r'feeling'] = this.feeling;
+    } else {
+      json[r'feeling'] = null;
+    }
     if (this.hasAudio != null) {
       json[r'hasAudio'] = this.hasAudio;
     } else {
       json[r'hasAudio'] = null;
+    }
+    if (this.audioStatus != null) {
+      json[r'audioStatus'] = this.audioStatus;
+    } else {
+      json[r'audioStatus'] = null;
+    }
+    if (this.audioMime != null) {
+      json[r'audioMime'] = this.audioMime;
+    } else {
+      json[r'audioMime'] = null;
+    }
+    if (this.durationMs != null) {
+      json[r'durationMs'] = this.durationMs;
+    } else {
+      json[r'durationMs'] = null;
+    }
+    if (this.waveform != null) {
+      json[r'waveform'] = this.waveform;
+    } else {
+      json[r'waveform'] = null;
+    }
+    if (this.recordedAt != null) {
+      json[r'recordedAt'] = this.recordedAt!.toUtc().toIso8601String();
+    } else {
+      json[r'recordedAt'] = null;
+    }
+    if (this.clientEntryId != null) {
+      json[r'clientEntryId'] = this.clientEntryId;
+    } else {
+      json[r'clientEntryId'] = null;
     }
     if (this.crisisFlag != null) {
       json[r'crisisFlag'] = this.crisisFlag;
@@ -120,8 +202,18 @@ class JournalEntry {
         id: mapValueOfType<String>(json, r'id')!,
         type: JournalEntryTypeEnum.fromJson(json[r'type'])!,
         text: mapValueOfType<String>(json, r'text')!,
+        title: mapValueOfType<String>(json, r'title'),
         mood: JournalEntryMoodEnum.fromJson(json[r'mood'])!,
+        feeling: mapValueOfType<int>(json, r'feeling'),
         hasAudio: mapValueOfType<bool>(json, r'hasAudio'),
+        audioStatus: JournalEntryAudioStatusEnum.fromJson(json[r'audioStatus']),
+        audioMime: mapValueOfType<String>(json, r'audioMime'),
+        durationMs: mapValueOfType<int>(json, r'durationMs'),
+        waveform: json[r'waveform'] is Iterable
+            ? (json[r'waveform'] as Iterable).cast<num>().toList(growable: false)
+            : const [],
+        recordedAt: mapDateTime(json, r'recordedAt', r''),
+        clientEntryId: mapValueOfType<String>(json, r'clientEntryId'),
         crisisFlag: mapValueOfType<bool>(json, r'crisisFlag'),
         createdAt: mapDateTime(json, r'createdAt', r'')!,
       );
@@ -334,6 +426,86 @@ class JournalEntryMoodEnumTypeTransformer {
 
   /// The singleton instance of this transformer.
   static JournalEntryMoodEnumTypeTransformer? _instance;
+}
+
+
+
+enum JournalEntryAudioStatusEnum {
+  ready._(r'ready'),
+  missing._(r'missing'),
+  deleted._(r'deleted'),
+  ;
+
+  /// Instantiate a new enum with the provided value.
+  const JournalEntryAudioStatusEnum._(this._value);
+
+  /// The underlying value of this enum member.
+  final String _value;
+
+  @override
+  String toString() => _value;
+
+  /// Encodes this enum as a value suitable for JSON.
+  String toJson() => _value;
+
+  /// Returns the instance of [JournalEntryAudioStatusEnum] that was successfully decoded
+  /// from the passed [value] on success, null otherwise.
+  static JournalEntryAudioStatusEnum? fromJson(dynamic value) => JournalEntryAudioStatusEnumTypeTransformer().decode(value);
+
+  /// Returns a [List] containing instances of [JournalEntryAudioStatusEnum]
+  /// that were successfully decoded from the passed [JSON][json].
+  static List<JournalEntryAudioStatusEnum> listFromJson(dynamic json, {bool growable = false,}) {
+    final result = <JournalEntryAudioStatusEnum>[];
+    if (json is List && json.isNotEmpty) {
+      for (final row in json) {
+        final value = JournalEntryAudioStatusEnum.fromJson(row);
+        if (value != null) {
+          result.add(value);
+        }
+      }
+    }
+    return result.toList(growable: growable);
+  }
+}
+
+/// Transformation class that can [encode] an instance of [JournalEntryAudioStatusEnum] to String,
+/// and [decode] dynamic data back to [JournalEntryAudioStatusEnum].
+class JournalEntryAudioStatusEnumTypeTransformer {
+  factory JournalEntryAudioStatusEnumTypeTransformer() => _instance ??= const JournalEntryAudioStatusEnumTypeTransformer._();
+
+  const JournalEntryAudioStatusEnumTypeTransformer._();
+
+  String encode(JournalEntryAudioStatusEnum data) => data._value;
+
+  /// Returns the instance of [JournalEntryAudioStatusEnum] that was successfully decoded
+  /// from the passed [data] value on success, null otherwise.
+  ///
+  /// If [allowNull] is true and the [dynamic value][data] cannot be decoded successfully,
+  /// then null is returned. However, if [allowNull] is false and the [dynamic value][data]
+  /// cannot be decoded successfully, then an [UnimplementedError] is thrown.
+  ///
+  /// The [allowNull] is very handy when an API changes and a new enum value is added or removed,
+  /// and users are still using an old app with the old code.
+  JournalEntryAudioStatusEnum? decode(dynamic data, {bool allowNull = true}) {
+    if (data is JournalEntryAudioStatusEnum) {
+      return data;
+    }
+    if (data != null) {
+      switch (data) {
+        case r'ready': return JournalEntryAudioStatusEnum.ready;
+        case r'missing': return JournalEntryAudioStatusEnum.missing;
+        case r'deleted': return JournalEntryAudioStatusEnum.deleted;
+        default:
+          if (!allowNull) {
+            throw ArgumentError('Unknown enum value to decode: $data');
+          }
+      }
+    }
+    return null;
+  }
+
+  /// The singleton instance of this transformer.
+  static JournalEntryAudioStatusEnumTypeTransformer? _instance;
 }
 
 

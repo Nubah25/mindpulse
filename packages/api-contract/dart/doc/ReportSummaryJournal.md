@@ -9,6 +9,7 @@ import 'package:mindpulse_api/api.dart';
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **entries** | **int** |  | 
+**voiceNotes** | **int** |  | [optional] 
 **calm** | **int** |  | 
 **okay** | **int** |  | 
 **low** | **int** |  | 

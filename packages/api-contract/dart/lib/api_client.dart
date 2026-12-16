@@ -263,8 +263,6 @@ class ApiClient {
           return CreateConversationRequest.fromJson(value);
         case 'CreateTextJournalRequest':
           return CreateTextJournalRequest.fromJson(value);
-        case 'CreateVoiceJournalRequest':
-          return CreateVoiceJournalRequest.fromJson(value);
         case 'CrisisKeyword':
           return CrisisKeyword.fromJson(value);
         case 'CrisisKeywordInput':
@@ -315,6 +313,10 @@ class ApiClient {
           return GameSettingsOptions.fromJson(value);
         case 'GameUsage':
           return GameUsage.fromJson(value);
+        case 'GetJournalAudioUrl200Response':
+          return GetJournalAudioUrl200Response.fromJson(value);
+        case 'GetJournalSettings200Response':
+          return GetJournalSettings200Response.fromJson(value);
         case 'GetRealtimeInfo200Response':
           return GetRealtimeInfo200Response.fromJson(value);
         case 'Helpline':
@@ -505,6 +507,8 @@ class ApiClient {
           return SupportEvent.fromJson(value);
         case 'TrackRef':
           return TrackRef.fromJson(value);
+        case 'UpdateJournalEntryRequest':
+          return UpdateJournalEntryRequest.fromJson(value);
         case 'UpdateListenSessionRequest':
           return UpdateListenSessionRequest.fromJson(value);
         case 'UpdateWeeklyReminderRequest':

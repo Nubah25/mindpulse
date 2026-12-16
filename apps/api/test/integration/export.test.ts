@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../src/lib/prisma';
-import { encrypt } from '../../src/lib/crypto';
+import fs from 'fs';
+import path from 'path';
+import { encrypt, sha256Bytes } from '../../src/lib/crypto';
+import { storage } from '../../src/lib/storage';
 import { EXPORTED_TABLES, NOT_EXPORTED } from '../../src/lib/myData';
 import { GAMES } from '../../prisma/seed-data';
 import { api, createStaff, registerPatient, resetDb } from '../helpers';
@@ -73,6 +76,39 @@ describe('download my data', () => {
 
     const log = await prisma.auditLog.findFirstOrThrow({ where: { action: 'export_data', actorId: id } });
     expect(JSON.stringify(log.details)).not.toContain('my private words');
+  });
+
+  it('voice notes: details and a 24-hour link to the original recording, never the storage key', async () => {
+    const p = await registerPatient();
+    const audio = fs.readFileSync(path.join(__dirname, '../fixtures/audio/note.m4a'));
+    const key = `journal/${p.user.id}/export-test.m4a`;
+    await storage().put(key, audio, { mimeType: 'audio/mp4', userId: p.user.id });
+    await prisma.journalEntry.create({
+      data: {
+        userId: p.user.id, type: 'voice', source: 'mobile', title: encrypt('walk home'), mood: 4, audioKey: key, audioMime: 'audio/mp4',
+        audioSizeBytes: audio.length, audioDurationMs: 3000, audioSha256: sha256Bytes(audio), audioStatus: 'ready', recordedAt: new Date(),
+      },
+    });
+    await prisma.journalEntry.create({ data: { userId: p.user.id, type: 'voice', source: 'web', transcript: encrypt('older words'), audioStatus: 'missing' } });
+
+    const res = await api().get('/api/v1/me/export').set(as(p));
+    expect(res.status).toBe(200);
+    const d = JSON.parse(res.text);
+    const [kept, older] = d.journal;
+    expect(kept).toMatchObject({ type: 'voice', title: 'walk home', mood: 4, durationMs: 3000, audio: 'ready', audioSha256: sha256Bytes(audio) });
+    expect(older).toMatchObject({ audio: 'missing', text: 'older words' });
+    expect(older).not.toHaveProperty('downloadUrl');
+    expect(res.text).not.toContain(key);
+
+    const url = new URL(kept.downloadUrl);
+    const file = await api().get(url.pathname + url.search).buffer(true).parse((r, cb) => {
+      const chunks: Buffer[] = [];
+      r.on('data', (c: Buffer) => chunks.push(c));
+      r.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(file.status).toBe(200);
+    expect(file.headers['content-disposition']).toContain('attachment');
+    expect(Buffer.compare(file.body as Buffer, audio)).toBe(0);
   });
 
   it('staff accounts are not exported this way', async () => {

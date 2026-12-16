@@ -19,7 +19,7 @@ import { chatRouter } from './routes/chat';
 import { riskRouter } from './routes/risk';
 import { adminRouter } from './routes/admin';
 import { checkinsRouter } from './routes/checkins';
-import { journalRouter } from './routes/journal';
+import { journalAudioRouter, journalRouter } from './routes/journal';
 import { safeboxRouter } from './routes/safebox';
 import { medicineRouter } from './routes/medicine';
 import { staffRouter } from './routes/staff';
@@ -76,6 +76,7 @@ export function createApp() {
   v1.use(riskRouter);
   v1.use(checkinsRouter);
   v1.use(weeklyProgressRouter);
+  v1.use(journalAudioRouter); // signed links, no bearer token (an <audio> element can't send one)
   v1.use(journalRouter);
   v1.use(safeboxRouter);
   v1.use(musicRouter);

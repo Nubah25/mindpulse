@@ -35,3 +35,19 @@ export function decrypt(stored: string | null | undefined): string | null {
 }
 
 export const sha256 = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
+
+/** Binary AES-256-GCM (stored files): iv (12) | tag (16) | ciphertext. */
+export function encryptBytes(plain: Buffer): Buffer {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key(), iv);
+  const ct = Buffer.concat([cipher.update(plain), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), ct]);
+}
+
+export function decryptBytes(stored: Buffer): Buffer {
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key(), stored.subarray(0, 12));
+  decipher.setAuthTag(stored.subarray(12, 28));
+  return Buffer.concat([decipher.update(stored.subarray(28)), decipher.final()]);
+}
+
+export const sha256Bytes = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');

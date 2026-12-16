@@ -10,9 +10,17 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **id** | **String** |  | 
 **type** | **String** |  | 
-**text** | **String** |  | 
+**text** | **String** | The words of a text entry. Empty for voice notes, except older ones whose audio wasn't kept. | 
+**title** | **String** |  | [optional] 
 **mood** | **String** |  | 
+**feeling** | **int** | The mood face picked for a voice note (1 lowest – 5). | [optional] 
 **hasAudio** | **bool** |  | [optional] 
+**audioStatus** | **String** |  | [optional] 
+**audioMime** | **String** |  | [optional] 
+**durationMs** | **int** |  | [optional] 
+**waveform** | **List<num>** |  | [optional] [default to const []]
+**recordedAt** | [**DateTime**](DateTime.md) |  | [optional] 
+**clientEntryId** | **String** |  | [optional] 
 **crisisFlag** | **bool** |  | [optional] 
 **createdAt** | [**DateTime**](DateTime.md) |  | 
 

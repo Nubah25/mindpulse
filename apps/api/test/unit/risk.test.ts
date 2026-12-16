@@ -83,6 +83,13 @@ describe('feature extraction', () => {
     expect(journalStrain({ sentimentScore: null, absolutistCount: 2, firstPersonRatio: 0.1 })).toBeUndefined();
   });
 
+  it('a day with only voice notes (no voice analysis) leaves voice out instead of counting it as zero', () => {
+    const r = computeRisk({ journal: 0.2, games: 0.3 }, []);
+    expect(r).not.toBeNull();
+    expect(r!.components).not.toHaveProperty('voice');
+    expect(voiceStrain({ pitchVariability: null, speechRate: null, pauseRatio: null })).toBeUndefined();
+  });
+
   it('voice strain rises with flat pitch, slow speech and long pauses', () => {
     const lively = voiceStrain({ pitchVariability: 45, speechRate: 4.2, pauseRatio: 0.15 })!;
     const flat = voiceStrain({ pitchVariability: 12, speechRate: 2.4, pauseRatio: 0.45 })!;
