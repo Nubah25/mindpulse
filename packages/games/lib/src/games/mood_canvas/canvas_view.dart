@@ -5,8 +5,12 @@
 //  - two fingers: pinch to zoom and move the page; a stroke just begun is dropped
 //  - mouse wheel / trackpad pinch: zoom at the pointer; space + drag or the
 //    middle button: move the page
-//  - a pen has been used: fingers only move the page (palm rejection), and very
-//    large touches (a resting palm) are always ignored
+//  - a pen has been used: fingers only move the page (palm rejection)
+//
+// A finger's reported touch size is NOT used to spot a palm: Android sends the
+// whole contact length (getToolMajor), about 50–75 logical pixels for an
+// ordinary fingertip on most phones, and it varies wildly between devices, so
+// any size limit ignores real taps and strokes on some phones.
 
 import 'dart:math';
 
@@ -137,7 +141,8 @@ class _CanvasViewState extends State<CanvasView> {
     c.changed();
   }
 
-  bool _isPalm(PointerEvent e) => e.kind == PointerDeviceKind.touch && (e.radiusMajor > 36 || (_penSeen));
+  /// Fingers only move the page once a pen has been used on this canvas.
+  bool _isPalm(PointerEvent e) => e.kind == PointerDeviceKind.touch && _penSeen;
 
   double _pressure(PointerEvent e) {
     if (e.kind != PointerDeviceKind.stylus && e.kind != PointerDeviceKind.invertedStylus) return 1;
