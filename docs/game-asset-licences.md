@@ -62,6 +62,13 @@ The flowers (heart, star, leaf, circle, diamond and swirl, the seed pod and the 
 in code (`lib/src/games/candy_bloom/pieces.dart`) by the team. No artwork, sounds or level designs come from any
 other match-three game.
 
+## Fruit: Fresh Slash
+
+The 13 fruits (watermelon, orange, mango, kiwi, strawberry, pineapple, lychee, banana, apple, coconut, dragon fruit,
+grapes and jackfruit), their cut halves, the golden fruit, the juice drops and the confetti are simple shapes drawn in
+code (`lib/src/games/fresh_slash/fruits.dart`) by the team. Juice colours are kept soft (watermelon and strawberry
+splash pink and coral, never dark or blood-red). No artwork, sounds or designs come from any other fruit-slicing game.
+
 ## Fonts
 
 | Font | Where | Licence |

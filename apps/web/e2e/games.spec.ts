@@ -290,6 +290,79 @@ test('Candy Bloom Zen Garden: no moves or score; leaving logs blooms grown', asy
   expect(sent.sessions[0].metrics).not.toHaveProperty('score');
 });
 
+test('Fresh Slash: Angry suggests it, Release first; tense before and after, and "Still feeling a lot?" opens the chat', async ({ page }) => {
+  test.setTimeout(240_000);
+  await freshPatient(page, 'games');
+  await page.goto('/app/games');
+  await page.getByRole('button', { name: 'Angry' }).click();
+  const suggested = page.getByRole('button', { name: /Suggested for you.*Fresh Slash.*Let some of it out/ });
+  await expect(suggested).toBeVisible();
+  await expect(suggested.locator('img')).toHaveAttribute('src', '/game-logos/fresh-slash.svg');
+  await suggested.click();
+  const intro = page.getByRole('dialog');
+  await expect(intro.getByRole('button')).toContainText(['Release', 'Zen Orchard', 'Frenzy']);
+  await intro.getByRole('button', { name: /Release/ }).click();
+  await expect(page).toHaveURL(/play=fresh_slash&mode=release/);
+  const f = await enableSemantics(page);
+  await press(f, "Let's play");
+  await expect(f.getByText('How frustrated or tense do you feel?')).toBeVisible();
+  await press(f, '2');
+  await expect(f.getByText(/^\d+ seconds left$/)).toBeVisible();
+  await snap(page, 'g-slash-release');
+
+  // The 90-second round plays out; then the same question again.
+  await expect(f.getByText('And now — how frustrated or tense do you feel?')).toBeVisible({ timeout: 120_000 });
+  await press(f, '5, a lot');
+  await expect(f.getByRole('heading', { name: 'Still feeling a lot? Would you like to talk to MindPulse or open your Safe Box?' })).toBeVisible();
+  for (const b of ['Safe Box', 'Get support now', 'Not now']) await expect(f.getByRole('button', { name: b, exact: true })).toBeVisible();
+  await snap(page, 'g-slash-support');
+
+  let body = '';
+  await page.route('**/api/v1/games/sessions', async (route) => {
+    body = route.request().postData() ?? '';
+    await route.continue();
+  });
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
+  await press(f, 'Chat');
+  await expect(page).toHaveURL(/\/app\/chat$/);
+  const res = await (await saved).json();
+  expect(res.results[0]).toMatchObject({ status: 'created', supportEvent: { level: 'comfort', trigger: 'game_frustration' } });
+  const sent = JSON.parse(body) as { sessions: { gameId: string; mode: string; metrics: Record<string, unknown> }[] };
+  expect(sent.sessions[0]).toMatchObject({ gameId: 'fresh_slash', mode: 'release' });
+  expect(sent.sessions[0].metrics).toMatchObject({ mode: 'release', frustrationBefore: 2, frustrationAfter: 5, frustrationDelta: 3 });
+});
+
+test('Fresh Slash Zen Orchard: no timer or points, a swipe slices, leaving logs the visit', async ({ page }) => {
+  await freshPatient(page, 'games');
+  await page.goto('/app/games?play=fresh_slash&mode=zen');
+  const f = await enableSemantics(page);
+  await press(f, "Let's play");
+  await expect(f.getByText(/seconds left|points/)).toHaveCount(0);
+  // Swipe across the orchard a few times, as a person would.
+  const box = (await page.locator('iframe').boundingBox())!;
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(500);
+    const y = box.y + box.height * (0.3 + (i % 3) * 0.1);
+    await page.mouse.move(box.x + 10, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 10, y, { steps: 8 });
+    await page.mouse.up();
+  }
+  await snap(page, 'g-slash-zen');
+  let body = '';
+  await page.route('**/api/v1/games/sessions', async (route) => {
+    body = route.request().postData() ?? '';
+    await route.continue();
+  });
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
+  await leave(f);
+  expect((await (await saved).json()).results[0].status).toBe('created');
+  const m = (JSON.parse(body) as { sessions: { metrics: Record<string, unknown> }[] }).sessions[0].metrics;
+  expect(m).toMatchObject({ mode: 'zen' });
+  expect(m.swipes as number).toBeGreaterThan(5);
+  expect(m).not.toHaveProperty('frustrationBefore');
+});
+
 test('admin: the Candy Bloom level editor paints tiles, checks a garden with the game itself, and saves', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill('admin@mindpulse.dev');
