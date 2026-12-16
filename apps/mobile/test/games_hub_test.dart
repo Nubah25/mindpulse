@@ -125,7 +125,8 @@ void main() {
   });
 
   test('suggestions skip games that are not available', () {
-    expect(suggestedGame('stressed', ['echoes_of_joy']), 'echoes_of_joy'); // MoodCanvas isn't out yet
+    expect(suggestedGame('stressed', ['echoes_of_joy', 'mood_canvas']), 'mood_canvas'); // colouring something calm
+    expect(suggestedGame('stressed', ['echoes_of_joy']), 'echoes_of_joy'); // MoodCanvas switched off
     expect(suggestedGame('angry', ['echoes_of_joy', 'fresh_slash']), 'fresh_slash');
     expect(suggestedGame(null, ['echoes_of_joy']), isNull);
     expect(suggestedGame('bored', const <String>[]), isNull);

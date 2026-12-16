@@ -39,7 +39,7 @@ describe('MoodCanvas', () => {
     const p = await patient();
     const games = await api().get('/api/v1/games').set(p.auth);
     const mc = games.body.find((g: { id: string }) => g.id === 'mood_canvas');
-    expect(mc).toMatchObject({ sortOrder: 5, modes: ['free', 'coloring'], goodFor: 'calm' });
+    expect(mc).toMatchObject({ sortOrder: 5, modes: ['coloring', 'free'], goodFor: 'calm' });
     expect(mc.config.designs).toHaveLength(BUILT_IN_DESIGNS.length);
     expect(mc.config.designs[0]).toMatchObject({ category: 'flowers', difficulty: 'simple', source: 'MindPulse team', licence: 'CC0-1.0' });
     expect(mc.config.designs.every((d: { svg?: string }) => d.svg === undefined)).toBe(true);

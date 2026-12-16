@@ -8,6 +8,10 @@
 ///   embed  → parent: {event: 'settings', settings: {...}}   ·   {event: 'progress', state: {...}}
 ///   embed  → parent: {event: 'exit'}                         (back to the Games hub)
 ///   embed  → parent: {event: 'support', where: 'chat' | 'safe_box' | 'support'}   (leave the game for help)
+///   embed  → parent: {event: 'rpc', requestId, method, args}   MoodCanvas asks the page to do something:
+///                    art.list · art.load {id} · art.save {artwork} · art.delete {id}   (My Gallery, kept in the
+///                    browser; synced only when canvasSync is on) · export {png, name} · safebox.add {png, title}
+///   parent → embed:  {type: 'mindpulse-game', event: 'reply', requestId, ok, data}
 /// The admin's Candy Bloom level editor also loads /games/index.html?tool=check (no game on screen):
 ///   parent → embed:  {type: 'mindpulse-game', event: 'check', requestId, level}
 ///   embed  → parent: {event: 'checked', requestId, large: {plays, finished, finishRate, ok, medianMoves}, small: {...}}
@@ -16,6 +20,7 @@
 /// token; the embed never talks to the API itself.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
 
@@ -58,6 +63,7 @@ class _EmbedAppState extends State<EmbedApp> {
       final data = _decode(e.data);
       if (data == null || data['type'] != _channel) return;
       if (data['event'] == 'check') return _check(data);
+      if (data['event'] == 'reply') return _reply(data);
       if (data['event'] != 'init') return;
       final cfg = data['config'];
       setState(() {
@@ -76,6 +82,37 @@ class _EmbedAppState extends State<EmbedApp> {
     final level = Level.fromJson(data['level']);
     Map<String, Object>? run(Level? l) => l == null ? null : checkLevel(l, plays: 60).toJson();
     _post({'event': 'checked', 'requestId': data['requestId'], 'large': run(level), 'small': run(level?.narrowed(7))});
+  }
+
+  // Requests to the page (MoodCanvas), answered with 'reply'.
+  int _nextRequest = 1;
+  final _waiting = <int, Completer<Object?>>{};
+
+  Future<Object?> _rpc(String method, [Map<String, Object?> args = const {}]) {
+    final id = _nextRequest++;
+    final done = Completer<Object?>();
+    _waiting[id] = done;
+    _post({'event': 'rpc', 'requestId': id, 'method': method, 'args': args});
+    return done.future.timeout(const Duration(seconds: 30), onTimeout: () {
+      _waiting.remove(id);
+      throw TimeoutException(method);
+    });
+  }
+
+  void _reply(Map<String, dynamic> data) {
+    final c = _waiting.remove((data['requestId'] as num?)?.toInt());
+    if (c == null) return;
+    data['ok'] == true ? c.complete(data['data']) : c.completeError(StateError('failed'));
+  }
+
+  late final ArtworkStore _artworks = _PageArtworkStore(_rpc);
+
+  Future<bool> _ask(String method, Map<String, Object?> args) async {
+    try {
+      return await _rpc(method, args) == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// The portal always sends a JSON string; anything else is ignored.
@@ -112,6 +149,9 @@ class _EmbedAppState extends State<EmbedApp> {
       left = true;
       _post({'event': 'support', 'game': id, 'where': where});
     },
+    artworks: _artworks,
+    onExportImage: (png, name) => _ask('export', {'png': base64Encode(png), 'name': name}),
+    onAddToSafeBox: (png, title) => _ask('safebox.add', {'png': base64Encode(png), 'title': title}),
   );
 
   @override
@@ -129,4 +169,28 @@ class _EmbedAppState extends State<EmbedApp> {
       ),
     );
   }
+}
+
+/// My Gallery kept by the portal page (IndexedDB in the browser; synced only when the person chose to).
+class _PageArtworkStore implements ArtworkStore {
+  _PageArtworkStore(this.rpc);
+  final Future<Object?> Function(String method, [Map<String, Object?> args]) rpc;
+
+  @override
+  Future<List<ArtworkMeta>> list() async {
+    final v = await rpc('art.list');
+    return [for (final m in (v as List? ?? const [])) if (m is Map) ArtworkMeta.fromJson(Map<String, dynamic>.from(m))];
+  }
+
+  @override
+  Future<Artwork?> load(String id) async {
+    final v = await rpc('art.load', {'id': id});
+    return v is Map ? Artwork.fromJson(Map<String, dynamic>.from(v)) : null;
+  }
+
+  @override
+  Future<void> save(Artwork artwork) => rpc('art.save', {'artwork': artwork.toJson()});
+
+  @override
+  Future<void> delete(String id) => rpc('art.delete', {'id': id});
 }

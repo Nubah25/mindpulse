@@ -1,6 +1,8 @@
 package dev.mindpulse.mindpulse
 
 import android.app.NotificationManager
+import android.app.WallpaperManager
+import android.graphics.BitmapFactory
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
@@ -14,6 +16,24 @@ class MainActivity : FlutterActivity() {
         // Games start muted when the phone is on silent, vibrate or Do Not Disturb (read-only; no permission needed).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mindpulse/device_sound").setMethodCallHandler { call, result ->
             if (call.method == "isSilent") result.success(isSilent()) else result.notImplemented()
+        }
+        // MoodCanvas: "Set as wallpaper" for a finished picture (SET_WALLPAPER is a normal permission).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mindpulse/wallpaper").setMethodCallHandler { call, result ->
+            if (call.method != "setWallpaper") return@setMethodCallHandler result.notImplemented()
+            val png = call.argument<ByteArray>("png")
+            if (png == null) return@setMethodCallHandler result.success(false)
+            Thread {
+                val ok = try {
+                    val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
+                    if (bitmap == null) false else {
+                        WallpaperManager.getInstance(applicationContext).setBitmap(bitmap)
+                        true
+                    }
+                } catch (e: Exception) {
+                    false
+                }
+                runOnUiThread { result.success(ok) }
+            }.start()
         }
     }
 

@@ -6,6 +6,8 @@
     <!-- Medicine dose reminders scheduled on the device (Taken / Skipped buttons) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- MoodCanvas: "Set as wallpaper" (a normal permission, granted at install). -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- No Android auto-backup: the sign-in is kept in encrypted storage whose key never leaves the phone, so
          restoring it on a new install can't be read (a known cause of apps failing to open). -->
     <application

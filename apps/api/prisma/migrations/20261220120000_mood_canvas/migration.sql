@@ -49,4 +49,5 @@ CREATE INDEX "mood_canvas_designs_category_is_active_idx" ON "mood_canvas_design
 ALTER TABLE "mood_canvas_artworks" ADD CONSTRAINT "mood_canvas_artworks_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 
-UPDATE "games" SET "is_active" = true, "updated_at" = now() WHERE "id" = 'mood_canvas';
+-- Coloring first: it's the calm default (the hub suggests it for "Stressed"); Free Painting is the second button.
+UPDATE "games" SET "is_active" = true, "modes" = '["coloring","free"]'::jsonb, "updated_at" = now() WHERE "id" = 'mood_canvas';
