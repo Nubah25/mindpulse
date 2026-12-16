@@ -61,7 +61,7 @@ void main() {
     await tester.pump();
     expect(find.text('Level 1'), findsOneWidget);
     expect(find.bySemanticsLabel('10 moves left'), findsOneWidget);
-    expect(f.progress.last['resume'], {'label': 'Level 1', 'labelBn': 'লেভেল 1'});
+    expect(f.progress.last['resume'], {'label': 'Level 1', 'labelBn': 'লেভেল ১'});
 
     final g = saved(f, levels);
     await tapSwap(tester, g, g.findMove()!);
