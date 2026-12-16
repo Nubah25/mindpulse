@@ -32,7 +32,7 @@ on focus).
 | Path | What |
 | --- | --- |
 | `apps/api` | Express + TypeScript + Prisma API |
-| `apps/ai` | Python FastAPI service (NLP/voice features, ML risk model) |
+| `apps/ai` | Python FastAPI service (NLP features, ML risk model) |
 | `apps/web` | React + Vite portal (patient `/app`, admin `/admin`) |
 | `apps/mobile` | Flutter patient app |
 | `packages/games` | The five calming games (mobile + Flutter-web embed) — see [docs/games.md](docs/games.md) |
@@ -104,6 +104,11 @@ The sounds are synthesised by `node packages/games/tool/gen_sounds.mjs` (no thir
 
 Music: works out of the box with 8 tracks composed for MindPulse (CC0). Set `JAMENDO_CLIENT_ID` in
 `apps/api/.env` for the full free Creative Commons catalogue — see [docs/music.md](docs/music.md).
+
+Voice journal: recordings are stored encrypted in Postgres by default (`STORAGE_DRIVER=postgres`, also on
+Vercel). Docker uses `STORAGE_DRIVER=local` with the `journal_audio` volume, so recordings survive
+`docker compose down && up`. `VOICE_JOURNAL_MAX_SECONDS` (default 60) sets the length limit for both apps. See
+[docs/voice-journal.md](docs/voice-journal.md).
 
 Mobile: see [apps/mobile/README.md](apps/mobile/README.md).
 
@@ -209,8 +214,8 @@ About ten minutes, on the live site or a local stack. Use the demo accounts belo
 1. **Sign up on the phone** (or `/register` on the web): name, age, email, an emergency contact, the
    disclaimer, then the 5-question screening. Answering the self-harm question above *Not at all* opens
    Emergency Support straight away — try it once to see the helplines and the *Call my trusted person* button.
-2. **Play a game** on the phone (*Home → Calming games*), **record a voice journal** (*Home → Journal*,
-   mic button) and **chat** with the companion. In *Settings*, pick the day and time for your Weekly
+2. **Play a game** on the phone (*Home → Calming games*), **record a voice journal** (*Home → Journal → Voice*,
+   mic button; it is kept as a recording you can play back on the web too) and **chat** with the companion. In *Settings*, pick the day and time for your Weekly
    Progress reminder.
 3. **Log in on the web** with the same account: Today shows the soft risk label; *Journal*, *Chat* and
    *Progress* show what you did on the phone. With a local stack, keep both open:
@@ -259,6 +264,7 @@ cd apps/web
 npm run test:unit   # player queue, SSE decoding, every string in English and Bangla (no server needed)
 npx playwright install chromium   # once
 npm run test:e2e    # browser tests; needs the API running on :4000 with the seed loaded
+                    # (voice-journal.spec.ts records with Chromium's fake microphone and runs axe on every voice state)
 
 cd apps/mobile && flutter test     # widget tests
 cd packages/games && flutter test  # plays each game to the end, checks metrics, sound levels, assets, a11y and Bangla
@@ -287,6 +293,11 @@ run the full `npm run test:e2e` locally before a release.
   Flutter's guidelines — Android 48 dp / iOS 44 pt tap targets, a screen-reader label on everything tappable,
   and WCAG text contrast (`apps/mobile/test/a11y_test.dart`, in the mobile CI job). This audit found and fixed
   chip labels that rendered white on light surfaces, and rose text that was too dark in dark mode.
+- **Voice journal:** every state (ready, recording, paused, review, saved with the support card, playing, the opened
+  note, the empty list) is scanned with axe in light and dark (`apps/web/e2e/voice-journal.spec.ts`), and the
+  phone's recording, review, list and player screens pass the same Flutter guidelines. Recording state is shown
+  with text and an icon, not colour alone; the seek bar works with the keyboard and announces "0:12 of 0:45".
+  This found a too-faint speed selector before a note plays, now fixed.
 - Calm palette, 17 px body text, reduced-motion respected, English and Bangla throughout.
 
 ## Safety design
@@ -295,7 +306,7 @@ run the full `npm run test:e2e` locally before a release.
   client opens Emergency Support before home. As a second safety net, Today opens it automatically for
   any emergency event that was never shown (e.g. triggered on the other device), then keeps a banner
   until the user acknowledges it. Opening and acknowledging are both logged.
-- **AI companion safety.** Every chat message and game free-text (and, from Phase 4, journal text and voice transcripts) goes through the
+- **AI companion safety.** Every chat message, game free-text, written journal entry and voice-note title goes through the
   crisis pipeline on the server before any LLM reply: English/Bangla keyword match, then a
   Gemini classifier with structured JSON output. If either says *crisis*, the LLM reply is skipped,
   a fixed human-reviewable safety message is returned with helplines, the trusted-contact button
@@ -311,6 +322,10 @@ run the full `npm run test:e2e` locally before a release.
   still appear in Progress and the PDF as *Earlier answers*.
 - **Daily risk index** — transparent rules (v1) plus an ML model (v2) that can only *raise* a day's band,
   never lower it; see [docs/risk-model.md](docs/risk-model.md). Patients see only a soft label.
+- **Voice journal.** A voice note is the patient's own recording, kept byte for byte so they can listen again on the
+  web or the phone. It is never transcribed, never sent to a speech or AI service, and never analysed. Only the owner
+  can play it (others, admins included, get 404); playback uses 10-minute signed links. The lowest mood face brings a
+  gentle support card, and crisis words are checked in the typed title. Details: [docs/voice-journal.md](docs/voice-journal.md).
 - **Admin privacy.** Analytics are aggregates only and any figure resting on fewer than 10 people is
   hidden (`null`). No admin screen shows a single patient's journal, chat or answers; the moderation queue
   hides flagged text until an admin gives a reason, and every reveal is audit-logged. Patients appear only
@@ -321,8 +336,8 @@ run the full `npm run test:e2e` locally before a release.
   Each write response carries any `supportEvent` it triggered.
 - **Scoring is pure and unit-tested** (`apps/api/src/scoring`): routine score, weekly bands and
   trend, PHQ-9/GAD-7 bands, monthly verdict, escalation triggers, risk bands.
-- **Encryption at rest.** Journal text, transcripts, chat content and game free text are stored as
-  AES-256-GCM ciphertext (`src/lib/crypto.ts`).
+- **Encryption at rest.** Journal text, voice-note titles, older transcripts, chat content and game free text are stored as
+  AES-256-GCM ciphertext (`src/lib/crypto.ts`); voice recordings are stored encrypted too (`src/lib/storage.ts`).
 - **Auth.** bcrypt (cost 12), 15-minute JWT access tokens (HS256 pinned), rotating opaque refresh tokens
   stored as SHA-256 hashes. Re-using a rotated token revokes the whole token family.
   Public registration can only create patients.
@@ -332,6 +347,7 @@ run the full `npm run test:e2e` locally before a release.
   endpoint in the OpenAPI spec: without a token each answers 401, and every `/admin` route refuses a patient
   (403); forged and `alg: none` tokens are rejected. `npm audit` (production): the remaining advisories are in
   zod 3 (needs the zod 4 rewrite; mitigated by the 1 MB body limit) and in Prisma's CLI-only build tools.
+- **Download my data.** `GET /me/export` gives the person one JSON file with everything kept about them (text decrypted for them); *Settings → Download my data* on web and phone. What is left out, and why, is listed inside the file — see [docs/games.md](docs/games.md#download-my-data).
 - **Delete my data.** `DELETE /me/account` (password required) removes the account and every row about
   the person in one transaction — moderation flags included, which have no foreign key. The audit log keeps
   only a one-way pseudonym. The phone also wipes its Safe Box (files and key) and its reminders.

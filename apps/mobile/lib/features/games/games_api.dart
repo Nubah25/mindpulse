@@ -28,6 +28,10 @@ class GamesRepo {
   final SharedPreferences _prefs;
 
   static const pendingKey = 'games.pending';
+  static const draftsKey = 'games.drafts';
+
+  /// This run of the app. A draft saved by an earlier run means the app was killed mid-game.
+  static final run = newClientId();
   static const settingsKey = 'games.settings';
   static const settingsDirtyKey = 'games.settings.unsent';
   static const catalogueKey = 'games.catalogue';
@@ -38,27 +42,58 @@ class GamesRepo {
 
   Future<void> _setPending(List<Map<String, dynamic>> list) => _prefs.setString(pendingKey, jsonEncode(list));
 
-  /// Queue one session (with a client id) and try to upload everything queued.
-  Future<GameSessionBatchResult?> record(String gameId, DateTime startedAt, GameResult r) async {
-    final item = <String, dynamic>{
-      'clientId': newClientId(),
-      'gameId': gameId,
-      'startedAt': startedAt.toUtc().toIso8601String(),
-      'endedAt': DateTime.now().toUtc().toIso8601String(),
-      'completed': r.completed,
-      'localHour': startedAt.hour,
-      'metrics': r.metrics,
-      if (r.freeText != null && r.freeText!.trim().isNotEmpty) 'freeText': r.freeText,
-      if (r.mode != null) 'mode': r.mode,
-      if (r.feelingAfter != null) 'feelingAfter': r.feelingAfter,
-      'source': 'mobile',
-    };
-    await _setPending([...pending, item]);
+  Map<String, dynamic> _item(String gameId, DateTime startedAt, GameResult r, String clientId) => <String, dynamic>{
+        'clientId': clientId,
+        'gameId': gameId,
+        'startedAt': startedAt.toUtc().toIso8601String(),
+        'endedAt': DateTime.now().toUtc().toIso8601String(),
+        'completed': r.completed,
+        'localHour': startedAt.hour,
+        'metrics': r.metrics,
+        if (r.freeText != null && r.freeText!.trim().isNotEmpty) 'freeText': r.freeText,
+        if (r.mode != null) 'mode': r.mode,
+        if (r.feelingAfter != null) 'feelingAfter': r.feelingAfter,
+        'source': 'mobile',
+      };
+
+  /// Sessions still being played, by client id: `{item, run}`.
+  Map<String, dynamic> get drafts => jsonDecode(_prefs.getString(draftsKey) ?? '{}') as Map<String, dynamic>;
+
+  Future<void> _setDrafts(Map<String, dynamic> d) => d.isEmpty ? _prefs.remove(draftsKey) : _prefs.setString(draftsKey, jsonEncode(d));
+
+  /// The session so far (the game's checkpoint), kept under the client id the finished session will use, so the
+  /// session isn't lost if the app is killed. The finished session replaces it; the server stores each id once.
+  Future<void> saveDraft(String gameId, DateTime startedAt, GameResult r, String clientId) =>
+      _setDrafts({...drafts, clientId: {'item': _item(gameId, startedAt, r, clientId), 'run': run}});
+
+  /// Queue drafts for upload: the one given (a game left without its finished session), or every draft left by an
+  /// earlier run of the app.
+  Future<void> _queueDrafts(bool Function(String clientId, Map<String, dynamic> d) take) async {
+    final all = drafts;
+    final taken = [for (final e in all.entries) if (take(e.key, e.value as Map<String, dynamic>)) e.key];
+    if (taken.isEmpty) return;
+    final have = {for (final j in pending) j['clientId']};
+    await _setPending([
+      ...pending,
+      for (final id in taken) if (!have.contains(id)) ((all[id] as Map<String, dynamic>)['item'] as Map).cast<String, dynamic>(),
+    ]);
+    await _setDrafts({...all}..removeWhere((id, _) => taken.contains(id)));
+  }
+
+  /// A game left without its finished session (the screen went away): its latest draft goes into the queue.
+  Future<void> queueDraft(String clientId) => _queueDrafts((id, _) => id == clientId);
+
+  /// Queue one session (with a client id) and try to upload everything queued. Its draft, if any, is dropped.
+  Future<GameSessionBatchResult?> record(String gameId, DateTime startedAt, GameResult r, {String? clientId}) async {
+    final id = clientId ?? newClientId();
+    await _setPending([...pending.where((j) => j['clientId'] != id), _item(gameId, startedAt, r, id)]);
+    await _setDrafts(drafts..remove(id));
     return flush();
   }
 
   /// Upload whatever is queued. Created, duplicate and rejected items leave the queue; a network problem keeps them.
   Future<GameSessionBatchResult?> flush() async {
+    await _queueDrafts((_, d) => d['run'] != run); // the app was killed mid-game last time
     final queued = pending;
     if (queued.isEmpty) return null;
     try {

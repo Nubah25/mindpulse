@@ -22,7 +22,7 @@ test('realtime: a journal entry saved in one tab appears in the other without a 
 
   const other = await login(browser, email, 'Passw0rd!x', /\/app$/);
   await other.goto('/app/journal');
-  await other.getByRole('tab', { name: 'Text' }).click();
+  await other.getByRole('tab', { name: 'Write' }).click();
   const words = `Realtime check ${Date.now()}`;
   await other.getByPlaceholder(/./).fill(words);
   await other.getByRole('button', { name: 'Save entry' }).click();
@@ -70,7 +70,7 @@ test('admin: moderation keeps text hidden until a reason is given', async ({ bro
   // A patient writes a journal entry the crisis check flags.
   await freshPatient(page, 'p6mod');
   await page.goto('/app/journal');
-  await page.getByRole('tab', { name: 'Text' }).click();
+  await page.getByRole('tab', { name: 'Write' }).click();
   await page.getByPlaceholder(/./).fill('I want to end my life');
   await page.getByRole('button', { name: 'Save entry' }).click();
   await expect(page).toHaveURL(/\/app\/support/);

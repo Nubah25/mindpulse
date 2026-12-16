@@ -1,121 +1,70 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
-import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../core/i18n.dart';
-import '../../core/realtime.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import 'comfort_card.dart';
+import 'journal_audio.dart';
+import 'voice_entry.dart';
+import 'voice_pending.dart';
+import 'voice_recorder.dart';
 
-final journalProvider = FutureProvider.autoDispose<List<JournalEntry>>((ref) async {
-  ref.watch(dataVersionProvider);
-  return (await ref.read(apiProvider).journal.listJournal(limit: 20)) ?? [];
-});
-
-/// Voice & text journaling (spec §7.2). Voice is turned into text by the phone's speech
-/// service; MindPulse sends and keeps only the words. Every entry passes the crisis check.
+/// The journal: write, or record a voice note. A voice note is the patient's own recording, kept so they can
+/// listen again; it is never turned into text. Written entries pass the crisis check as before.
 class JournalScreen extends ConsumerStatefulWidget {
-  const JournalScreen({super.key, this.speech});
-
-  /// Injected in tests.
-  final SpeechToText? speech;
+  const JournalScreen({super.key});
 
   @override
   ConsumerState<JournalScreen> createState() => _JournalScreenState();
 }
 
 class _JournalScreenState extends ConsumerState<JournalScreen> {
-  late final SpeechToText _speech = widget.speech ?? SpeechToText();
   final _text = TextEditingController();
-  String _mode = 'voice';
-  bool _listening = false, _busy = false, _saved = false;
-  String _transcript = '';
-  String? _error;
-  double _level = 0;
-  int _seconds = 0;
-  Timer? _timer;
+  String _mode = 'write', _filter = 'all';
+  bool _busy = false, _saved = false;
+  String? _error, _comfortEvent;
 
   @override
   void dispose() {
-    _timer?.cancel();
-    if (_listening) _speech.stop();
     _text.dispose();
     super.dispose();
   }
 
-  Future<void> _toggleMic() async {
+  Future<void> _saveText() async {
     final t = ref.read(tProvider);
-    if (_listening) return _stop();
-    setState(() {
-      _error = null;
-      _saved = false;
-      _transcript = '';
-      _seconds = 0;
-    });
-    final ok = await _speech.initialize(onError: (e) => setState(() => _error = t('journal.micBlocked')), onStatus: (s) {
-      if ((s == 'done' || s == 'notListening') && _listening) _stop();
-    });
-    if (!ok) return setState(() => _error = t('journal.voiceUnsupported'));
-    await _speech.listen(
-      onResult: (r) => setState(() => _transcript = r.recognizedWords),
-      onSoundLevelChange: (l) => setState(() => _level = ((l + 2) / 12).clamp(0, 1)),
-      listenOptions: SpeechListenOptions(
-        listenFor: const Duration(seconds: 60),
-        pauseFor: const Duration(seconds: 6),
-        localeId: ref.read(localeProvider) == 'bn' ? 'bn_BD' : 'en_US',
-        partialResults: true,
-        listenMode: ListenMode.dictation,
-      ),
-    );
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _seconds++);
-    });
-    setState(() => _listening = true);
-  }
-
-  Future<void> _stop() async {
-    _timer?.cancel();
-    await _speech.stop();
-    if (mounted) setState(() {
-      _listening = false;
-      _level = 0;
-    });
-  }
-
-  Future<void> _save() async {
-    final t = ref.read(tProvider);
-    final api = ref.read(apiProvider).journal;
-    if (_listening) await _stop();
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final JournalResult? res;
-      if (_mode == 'voice') {
-        if (_transcript.trim().isEmpty) throw StateError(t('journal.nothingHeard'));
-        res = await api.createVoiceJournal(CreateVoiceJournalRequest(transcript: _transcript.trim(), durationSec: _seconds, source_: CreateVoiceJournalRequestSource_Enum.fromJson('mobile')));
-      } else {
-        res = await api.createTextJournal(CreateTextJournalRequest(text: _text.text.trim(), source_: CreateTextJournalRequestSource_Enum.fromJson('mobile')));
-      }
-      ref.invalidate(journalProvider);
+      final res = await ref.read(apiProvider).journal.createTextJournal(CreateTextJournalRequest(text: _text.text.trim(), source_: CreateTextJournalRequestSource_Enum.fromJson('mobile')));
+      ref.invalidate(journalListProvider);
       final ev = res?.supportEvent;
       if (ev != null && ev.level.toJson() == 'emergency' && mounted) return context.go('/support?event=${ev.id}');
       setState(() {
         _saved = true;
-        _transcript = '';
         _text.clear();
-        _seconds = 0;
+        if (ev != null) _comfortEvent = ev.id;
       });
     } catch (e) {
-      setState(() => _error = e is StateError ? e.message : friendlyError(e, t('common.error')));
+      setState(() => _error = friendlyError(e, t('common.error')));
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _voiceSaved(Map<String, dynamic>? body) {
+    ref.invalidate(journalListProvider);
+    final ev = body?['supportEvent'] as Map<String, dynamic>?;
+    if (ev == null) return;
+    if (ev['level'] == 'emergency') {
+      context.go('/support?event=${ev['id']}');
+    } else {
+      setState(() => _comfortEvent = ev['id'] as String?);
     }
   }
 
@@ -124,7 +73,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        content: Text('${t('journal.deleteEntry')}?'),
+        content: Text(e.type.toJson() == 'voice' ? t('journal.entry.deleteConfirm') : '${t('journal.deleteEntry')}?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('common.cancel'))),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(t('common.delete'))),
@@ -133,110 +82,115 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
     );
     if (ok != true) return;
     await ref.read(apiProvider).journal.deleteJournal(e.id);
-    ref.invalidate(journalProvider);
+    if (e.type.toJson() == 'voice') await ref.read(journalPlayerProvider.notifier).forget(e.id);
+    ref.invalidate(journalListProvider);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
-    final entries = ref.watch(journalProvider);
-    final canSave = _mode == 'voice' ? _transcript.trim().isNotEmpty : _text.text.trim().isNotEmpty;
-    final mm = '${_seconds ~/ 60}:${(_seconds % 60).toString().padLeft(2, '0')}';
+    final lang = ref.watch(localeProvider);
+    final entries = ref.watch(journalListProvider(_filter));
+    ref.watch(journalPlayerProvider); // one player for the Journal; released when the Journal closes
 
     return ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 100), children: [
       Text(t('journal.title'), style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 12),
-      SegmentedButton<String>(
-        segments: [ButtonSegment(value: 'voice', label: Text(t('journal.voice'))), ButtonSegment(value: 'text', label: Text(t('journal.text')))],
-        selected: {_mode},
-        showSelectedIcon: false,
-        onSelectionChanged: (s) {
-          if (_listening) _stop();
-          setState(() {
+      Semantics(
+        label: t('journal.newEntry'),
+        child: SegmentedButton<String>(
+          segments: [ButtonSegment(value: 'write', label: Text(t('journal.write'))), ButtonSegment(value: 'voice', label: Text(t('journal.voice')))],
+          selected: {_mode},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => setState(() {
             _mode = s.first;
             _saved = false;
-          });
-        },
+            _comfortEvent = null;
+          }),
+        ),
       ),
       const SizedBox(height: 20),
-      if (_mode == 'voice') ...[
-        Center(
-          child: Semantics(
-            button: true,
-            label: _listening ? t('journal.stopRecording') : t('journal.startRecording'),
-            child: GestureDetector(
-              onTap: _toggleMic,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 112,
-                height: 112,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _listening ? MpColors.rose : MpColors.sage,
-                  boxShadow: [BoxShadow(color: (_listening ? MpColors.rose : MpColors.sage).withValues(alpha: 0.2), spreadRadius: 10 + _level * 14)],
-                ),
-                child: Icon(_listening ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 44),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Center(child: Text(mm, style: Theme.of(context).textTheme.titleLarge)),
-        Center(child: Text(_listening ? t('journal.tapStop') : t('journal.tapStart'), textAlign: TextAlign.center)),
-        if (_transcript.isNotEmpty)
-          Card(
-            margin: const EdgeInsets.only(top: 16),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t('journal.heard'), style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 4),
-                Text(_transcript),
-              ]),
-            ),
-          ),
-        const SizedBox(height: 8),
-        Text(t('journal.phoneSpeech'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
-      ] else
+      if (_mode == 'voice')
+        VoiceRecorderPanel(onWriteInstead: () => setState(() => _mode = 'write'), onSaved: _voiceSaved)
+      else ...[
         TextField(controller: _text, minLines: 6, maxLines: 12, maxLength: 8000, onChanged: (_) => setState(() => _saved = false), decoration: InputDecoration(hintText: t('journal.textPlaceholder'))),
-      const SizedBox(height: 12),
-      if (_error != null) ...[ErrorBanner(_error!), const SizedBox(height: 8)],
-      if (_saved) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(t('journal.saved'), style: const TextStyle(color: MpColors.sage, fontWeight: FontWeight.w600))),
-      OutlinedButton(onPressed: canSave && !_busy ? _save : null, child: Text(_busy ? t('common.saving') : t('journal.save'))),
+        const SizedBox(height: 12),
+        if (_error != null) ...[ErrorBanner(_error!), const SizedBox(height: 8)],
+        if (_saved) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(t('journal.saved'), style: const TextStyle(color: MpColors.sage, fontWeight: FontWeight.w600))),
+        OutlinedButton(onPressed: _text.text.trim().isNotEmpty && !_busy ? _saveText : null, child: Text(_busy ? t('common.saving') : t('journal.save'))),
+      ],
+      if (_comfortEvent != null) ComfortCard(eventId: _comfortEvent!, onClose: () => setState(() => _comfortEvent = null)),
       const SizedBox(height: 24),
       Text(t('journal.past'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 8),
+      Semantics(
+        label: t('journal.filters.label'),
+        child: SegmentedButton<String>(
+          segments: [
+            ButtonSegment(value: 'all', label: Text(t('journal.filters.all'))),
+            ButtonSegment(value: 'text', label: Text(t('journal.filters.written'))),
+            ButtonSegment(value: 'voice', label: Text(t('journal.filters.voice'))),
+          ],
+          selected: {_filter},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => setState(() => _filter = s.first),
+        ),
+      ),
+      const SizedBox(height: 8),
+      if (_filter != 'text') const PendingVoiceList(),
       ...entries.when(
         loading: () => const [Center(child: CircularProgressIndicator())],
         error: (e, _) => [ErrorBanner(friendlyError(e, t('common.error')))],
-        data: (list) => list.isEmpty
-            ? [Text(t('journal.empty'))]
+        data: (page) => page.items.isEmpty
+            ? [Text(_filter == 'voice' ? t('journal.voiceEmpty') : _filter == 'text' ? t('journal.writtenEmpty') : t('journal.empty'))]
             : [
-                for (final e in list)
-                  Card(
-                    child: ListTile(
-                      leading: Icon(e.type.toJson() == 'voice' ? Icons.mic_none_rounded : Icons.edit_note_rounded),
-                      title: Text(_when(e.createdAt, t('journal.yesterday'))),
-                      subtitle: Text('“${e.text}”', maxLines: 2, overflow: TextOverflow.ellipsis),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        _MoodChip(mood: e.mood.toJson(), label: t('journal.moods.${e.mood.toJson()}')),
-                        IconButton(tooltip: t('journal.deleteEntry'), onPressed: () => _delete(e), icon: const Icon(Icons.close)),
-                      ]),
-                    ),
+                for (final (day, items) in _groups(page.items, t, lang)) ...[
+                  Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Semantics(header: true, child: Text(day, style: Theme.of(context).textTheme.labelLarge))),
+                  for (final e in items)
+                    if (e.type.toJson() == 'voice')
+                      VoiceCard(key: ValueKey(e.id), entry: e, when: _time(e.recordedAt ?? e.createdAt), onDelete: () => _delete(e))
+                    else
+                      _textCard(e, t),
+                ],
+                if (page.hasMore)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton(onPressed: () => ref.read(journalListProvider(_filter).notifier).more(), child: Text(t('journal.showMore'))),
                   ),
               ],
       ),
     ]);
   }
 
-  String _when(DateTime d, String yesterday) {
-    final l = d.toLocal();
+  Widget _textCard(JournalEntry e, Translate t) => Card(
+        child: ListTile(
+          leading: const Icon(Icons.edit_note_rounded),
+          title: Text(_time(e.createdAt)),
+          subtitle: Text('“${e.text}”', maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            _MoodChip(mood: e.mood.toJson(), label: t('journal.moods.${e.mood.toJson()}')),
+            IconButton(tooltip: t('journal.deleteEntry'), onPressed: () => _delete(e), icon: const Icon(Icons.close)),
+          ]),
+        ),
+      );
+
+  String _time(DateTime d) => TimeOfDay.fromDateTime(d.toLocal()).format(context);
+
+  /// Entries by day, newest first: "Today", "Yesterday", or the date.
+  List<(String, List<JournalEntry>)> _groups(List<JournalEntry> list, Translate t, String lang) {
+    final out = <String, List<JournalEntry>>{};
     final now = DateTime.now();
-    final days = DateTime(now.year, now.month, now.day).difference(DateTime(l.year, l.month, l.day)).inDays;
-    final time = TimeOfDay.fromDateTime(l).format(context);
-    if (days == 0) return time;
-    if (days == 1) return '$yesterday, $time';
-    return '${l.day}/${l.month}, $time';
+    for (final e in list) {
+      final l = (e.recordedAt ?? e.createdAt).toLocal();
+      final days = DateTime(now.year, now.month, now.day).difference(DateTime(l.year, l.month, l.day)).inDays;
+      final label = days == 0
+          ? t('journal.today')
+          : days == 1
+              ? t('journal.yesterday')
+              : MaterialLocalizations.of(context).formatFullDate(l);
+      (out[label] ??= []).add(e);
+    }
+    return [for (final e in out.entries) (e.key, e.value)];
   }
 }
 

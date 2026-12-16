@@ -637,3 +637,67 @@ async function login2(page: Page, email: string) {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/app$/);
 }
+
+test('closing the tab mid-game: the session so far is still logged, once', async ({ page, context }) => {
+  test.setTimeout(150_000);
+  const email = await freshPatient(page, 'games');
+  await openGame(page, 'echoes_of_joy');
+  // The game checks in every 15 s; the page keeps the latest as a draft.
+  const drafts = (p: Page) => p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mp.games.drafts') ?? '{}')) as { item: { gameId: string; metrics: { sessionLengthS?: number } } }[]);
+  await expect.poll(async () => (await drafts(page)).length, { timeout: 40_000 }).toBe(1);
+  expect((await drafts(page))[0].item.gameId).toBe('echoes_of_joy');
+
+  await page.close(); // no Exit, no Pause: the tab just goes
+
+  const two = await context.newPage();
+  await two.goto('/app/games');
+  await expect(two.getByRole('heading', { name: 'Games', level: 1 })).toBeVisible();
+  const login = await two.request.post('/api/v1/auth/login', { data: { email, password: 'Passw0rd!x' } });
+  const headers = { Authorization: `Bearer ${(await login.json()).accessToken}` };
+  const sessions = async () => (await (await two.request.get('/api/v1/games/sessions', { headers })).json()) as { gameId: string; completed: boolean; metrics: { sessionLengthS: number } }[];
+  await expect.poll(async () => (await sessions()).length, { timeout: 20_000 }).toBe(1);
+  const [s] = await sessions();
+  expect(s).toMatchObject({ gameId: 'echoes_of_joy', completed: false });
+  expect(s.metrics.sessionLengthS).toBeGreaterThanOrEqual(15);
+  expect(await drafts(two)).toHaveLength(0);
+  // Opening Games again doesn't send it twice.
+  await two.reload();
+  await expect(two.getByRole('heading', { name: 'Games', level: 1 })).toBeVisible();
+  await two.waitForTimeout(1500);
+  expect(await sessions()).toHaveLength(1);
+});
+
+test('offline on the web: a calm note instead of an endless wait, and a mute made offline is sent when back online', async ({ page, context }) => {
+  const email = await freshPatient(page, 'games');
+
+  // The game list can't load: say why, and Try again works once it can.
+  await page.route('**/api/v1/games', (r) => r.abort('internetdisconnected'));
+  await page.goto('/app/games');
+  await expect(page.getByRole('heading', { name: "You're offline" })).toBeVisible();
+  await snap(page, 'g-offline-hub');
+  await page.unroute('**/api/v1/games');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Games', level: 1 })).toBeVisible();
+
+  await context.setOffline(true);
+  // The sound switch still works, and the change waits in the browser.
+  await page.getByRole('button', { name: 'Sound on — turn off' }).click();
+  await expect(page.getByRole('button', { name: 'Sound off — turn on' })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mp.games.unsent') ?? '{}').settings?.soundOn)).toBe(false);
+  // Opening a game: the note, and Back to the hub (not "Opening the game…" for ever).
+  await page.getByRole('button', { name: /Echoes of Joy/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Play/ }).click();
+  await expect(page.getByRole('heading', { name: "You're offline" })).toBeVisible();
+  await snap(page, 'g-offline-game');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Games', level: 1 })).toBeVisible();
+
+  // Back online: the mute goes up by itself.
+  const sent = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/settings') && r.request().method() === 'PUT');
+  await context.setOffline(false);
+  expect((await sent).ok()).toBe(true);
+  const login = await page.request.post('/api/v1/auth/login', { data: { email, password: 'Passw0rd!x' } });
+  const s = await (await page.request.get('/api/v1/games/settings', { headers: { Authorization: `Bearer ${(await login.json()).accessToken}` } })).json();
+  expect(s.soundOn).toBe(false);
+  expect(await page.evaluate(() => localStorage.getItem('mp.games.unsent'))).toBeNull();
+});

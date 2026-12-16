@@ -316,6 +316,57 @@ void main() {
     expect(api.requests.where((r) => r.method == 'POST' && r.url.path.endsWith('/games/sessions')), hasLength(2));
   });
 
+  testWidgets('drafts: the app killed mid-game still logs the session (once); this run\'s draft waits for the finish', (tester) async {
+    final api = gamesApi();
+    await h.pumpScreen(tester, api, const SizedBox(), size: const Size(420, 900), routes: routes);
+    final container = ProviderScope.containerOf(tester.element(find.byType(SizedBox).first));
+    final prefs = container.read(prefsProvider);
+    final repo = container.read(gamesRepoProvider);
+    const partial = GameResult(completed: false, metrics: {'pairsFound': 2, 'mismatches': 1, 'pairsPerMinute': 1.0});
+    // Left by a run of the app that was killed.
+    await prefs.setString(GamesRepo.draftsKey, jsonEncode({
+      'old-id': {'run': 'an-earlier-run', 'item': {'clientId': 'old-id', 'gameId': 'echoes_of_joy', 'startedAt': '2026-12-16T08:00:00.000Z', 'completed': false, 'localHour': 8, 'metrics': partial.metrics, 'source': 'mobile'}},
+    }));
+    // This run's game in progress.
+    final live = newClientId();
+    await repo.saveDraft('mindword', DateTime.now(), const GameResult(completed: false, metrics: {}), live);
+    await repo.flush();
+    List<String> sent() => [
+          for (final r in api.requests.where((r) => r.method == 'POST' && r.url.path.endsWith('/games/sessions')))
+            for (final s in (jsonDecode(r.body) as Map)['sessions'] as List) (s as Map)['clientId'] as String,
+        ];
+    expect(sent(), ['old-id']);
+    expect(repo.drafts.keys, [live]);
+    // The finish replaces this run's draft, under the same id.
+    await repo.record('mindword', DateTime.now(), const GameResult(completed: true, metrics: {}), clientId: live);
+    expect(sent(), ['old-id', live]);
+    expect(repo.drafts, isEmpty);
+    expect(repo.pending, isEmpty);
+  });
+
+  testWidgets('drafts: a game screen that goes away mid-game queues the session so far', (tester) async {
+    final api = gamesApi();
+    await h.pumpScreen(tester, api, const SizedBox(), size: const Size(420, 900), routes: routes);
+    final router = GoRouter.of(tester.element(find.byType(SizedBox).first));
+    router.push('/games/echoes_of_joy');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Let's play"));
+    await tester.pumpAndSettle();
+    await tester.pump(GameShell.checkpointEvery);
+    final repo = ProviderScope.containerOf(tester.element(find.byTooltip('Pause'))).read(gamesRepoProvider);
+    expect(repo.drafts, hasLength(1));
+    final id = repo.drafts.keys.single;
+    router.go('/'); // no Exit: the screen just goes
+    await tester.pumpAndSettle();
+    final posted = [
+      for (final r in api.requests.where((r) => r.method == 'POST' && r.url.path.endsWith('/games/sessions')))
+        for (final s in (jsonDecode(r.body) as Map)['sessions'] as List) s as Map,
+    ];
+    expect(posted.map((s) => s['clientId']), [id]);
+    expect(posted.single, containsPair('completed', false));
+    expect(repo.drafts, isEmpty);
+  });
+
   testWidgets('settings are cached on the phone and sent to the server', (tester) async {
     final api = gamesApi();
     await h.pumpScreen(tester, api, const SizedBox(), size: const Size(420, 900));

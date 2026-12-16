@@ -55,6 +55,12 @@ String parameterToString(dynamic value) {
   if (value is DateTime) {
     return value.toUtc().toIso8601String();
   }
+  if (value is MoodCanvasCategory) {
+    return MoodCanvasCategoryTypeTransformer().encode(value).toString();
+  }
+  if (value is MoodCanvasDifficulty) {
+    return MoodCanvasDifficultyTypeTransformer().encode(value).toString();
+  }
   if (value is MusicMood) {
     return MusicMoodTypeTransformer().encode(value).toString();
   }

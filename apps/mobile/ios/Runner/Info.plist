@@ -7,9 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>MindPulse uses the microphone for voice journal entries and Safe Box voice notes.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>MindPulse turns your voice journal into text so you don't have to type.</string>
+	<string>MindPulse uses the microphone to record your voice journal notes (saved so you can listen again, never turned into text) and Safe Box voice notes.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Add comforting photos to your private Safe Box.</string>
 	<key>NSCameraUsageDescription</key>

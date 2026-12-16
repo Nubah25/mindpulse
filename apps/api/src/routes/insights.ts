@@ -181,8 +181,9 @@ insightsRouter.get(
 async function flaggedText(sourceType: string, sourceId: string) {
   switch (sourceType) {
     case 'journal': {
-      const e = await prisma.journalEntry.findUnique({ where: { id: sourceId }, select: { text: true, transcript: true, deletedAt: true } });
-      return e && !e.deletedAt ? decrypt(e.text ?? e.transcript) : null;
+      const e = await prisma.journalEntry.findUnique({ where: { id: sourceId }, select: { type: true, text: true, deletedAt: true } });
+      // Voice notes are private recordings: staff never see them or anything about them.
+      return e && !e.deletedAt && e.type === 'text' ? decrypt(e.text) : null;
     }
     case 'chat': {
       const m = await prisma.chatMessage.findUnique({ where: { id: sourceId }, select: { content: true } });

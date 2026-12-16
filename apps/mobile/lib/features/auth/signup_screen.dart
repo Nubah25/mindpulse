@@ -239,6 +239,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
                   const SizedBox(height: 24),
                   const Disclaimer(),
+                  const SizedBox(height: 8),
+                  Text(t('settings.voiceBody'), style: Theme.of(context).textTheme.bodyMedium),
                   CheckboxListTile(
                     value: _accept,
                     onChanged: (v) => setState(() => _accept = v ?? false),

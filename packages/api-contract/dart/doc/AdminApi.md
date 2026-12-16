@@ -11,15 +11,20 @@ Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**adminAnalytics**](AdminApi.md#adminanalytics) | **GET** /admin/analytics | 
 [**adminAuditLogs**](AdminApi.md#adminauditlogs) | **GET** /admin/audit-logs | 
+[**adminCheckMoodCanvasDesign**](AdminApi.md#admincheckmoodcanvasdesign) | **POST** /admin/mood-canvas/designs/check | 
 [**adminCreateCrisisKeyword**](AdminApi.md#admincreatecrisiskeyword) | **POST** /admin/crisis-keywords | 
 [**adminCreateHelpline**](AdminApi.md#admincreatehelpline) | **POST** /admin/helplines | 
+[**adminCreateMoodCanvasDesign**](AdminApi.md#admincreatemoodcanvasdesign) | **POST** /admin/mood-canvas/designs | 
 [**adminCreateQuestionSetVersion**](AdminApi.md#admincreatequestionsetversion) | **POST** /admin/question-sets/{id}/versions | 
 [**adminDeleteCrisisKeyword**](AdminApi.md#admindeletecrisiskeyword) | **DELETE** /admin/crisis-keywords/{id} | 
 [**adminDeleteHelpline**](AdminApi.md#admindeletehelpline) | **DELETE** /admin/helplines/{id} | 
+[**adminDeleteMoodCanvasDesign**](AdminApi.md#admindeletemoodcanvasdesign) | **DELETE** /admin/mood-canvas/designs/{id} | 
 [**adminEvaluateModel**](AdminApi.md#adminevaluatemodel) | **POST** /admin/model-reports/evaluate | 
+[**adminGetMoodCanvasDesign**](AdminApi.md#admingetmoodcanvasdesign) | **GET** /admin/mood-canvas/designs/{id} | 
 [**adminListCrisisKeywords**](AdminApi.md#adminlistcrisiskeywords) | **GET** /admin/crisis-keywords | 
 [**adminListGames**](AdminApi.md#adminlistgames) | **GET** /admin/games | 
 [**adminListHelplines**](AdminApi.md#adminlisthelplines) | **GET** /admin/helplines | 
+[**adminListMoodCanvasDesigns**](AdminApi.md#adminlistmoodcanvasdesigns) | **GET** /admin/mood-canvas/designs | 
 [**adminListQuestionSets**](AdminApi.md#adminlistquestionsets) | **GET** /admin/question-sets | 
 [**adminModelReports**](AdminApi.md#adminmodelreports) | **GET** /admin/model-reports | 
 [**adminModeration**](AdminApi.md#adminmoderation) | **GET** /admin/moderation | 
@@ -28,6 +33,7 @@ Method | HTTP request | Description
 [**adminUpdateCrisisKeyword**](AdminApi.md#adminupdatecrisiskeyword) | **PUT** /admin/crisis-keywords/{id} | 
 [**adminUpdateGameConfig**](AdminApi.md#adminupdategameconfig) | **PUT** /admin/games/{id}/config | 
 [**adminUpdateHelpline**](AdminApi.md#adminupdatehelpline) | **PUT** /admin/helplines/{id} | 
+[**adminUpdateMoodCanvasDesign**](AdminApi.md#adminupdatemoodcanvasdesign) | **PATCH** /admin/mood-canvas/designs/{id} | 
 [**approveMedicine**](AdminApi.md#approvemedicine) | **POST** /admin/medicine-library/{id}/approve | 
 [**createMedicine**](AdminApi.md#createmedicine) | **POST** /admin/medicine-library | 
 [**getPrescriptionFile**](AdminApi.md#getprescriptionfile) | **GET** /admin/prescription-reviews/{id}/file | 
@@ -143,6 +149,55 @@ Name | Type | Description  | Notes
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **adminCheckMoodCanvasDesign**
+> MoodCanvasSvgCheck adminCheckMoodCanvasDesign(adminCheckMoodCanvasDesignRequest)
+
+
+
+Check an SVG without saving it.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final adminCheckMoodCanvasDesignRequest = AdminCheckMoodCanvasDesignRequest(); // AdminCheckMoodCanvasDesignRequest | 
+
+try {
+    final result = api_instance.adminCheckMoodCanvasDesign(adminCheckMoodCanvasDesignRequest);
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminCheckMoodCanvasDesign: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **adminCheckMoodCanvasDesignRequest** | [**AdminCheckMoodCanvasDesignRequest**](AdminCheckMoodCanvasDesignRequest.md)|  | 
+
+### Return type
+
+[**MoodCanvasSvgCheck**](MoodCanvasSvgCheck.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **adminCreateCrisisKeyword**
 > CrisisKeyword adminCreateCrisisKeyword(crisisKeywordInput)
 
@@ -225,6 +280,55 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**Helpline**](Helpline.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminCreateMoodCanvasDesign**
+> MoodCanvasAdminDesign adminCreateMoodCanvasDesign(moodCanvasDesignInput)
+
+
+
+Upload a design. The SVG must pass the check (closed paths with unique ids; nothing that runs code); the title and any words in it must not contain crisis keywords.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final moodCanvasDesignInput = MoodCanvasDesignInput(); // MoodCanvasDesignInput | 
+
+try {
+    final result = api_instance.adminCreateMoodCanvasDesign(moodCanvasDesignInput);
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminCreateMoodCanvasDesign: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **moodCanvasDesignInput** | [**MoodCanvasDesignInput**](MoodCanvasDesignInput.md)|  | 
+
+### Return type
+
+[**MoodCanvasAdminDesign**](MoodCanvasAdminDesign.md)
 
 ### Authorization
 
@@ -380,6 +484,54 @@ void (empty response body)
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **adminDeleteMoodCanvasDesign**
+> adminDeleteMoodCanvasDesign(id)
+
+
+
+Uploaded designs only; built-in ones can be switched off instead (400).
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final id = id_example; // String | 
+
+try {
+    api_instance.adminDeleteMoodCanvasDesign(id);
+} catch (e) {
+    print('Exception when calling AdminApi->adminDeleteMoodCanvasDesign: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **adminEvaluateModel**
 > ModelReport adminEvaluateModel()
 
@@ -413,6 +565,53 @@ This endpoint does not need any parameter.
 ### Return type
 
 [**ModelReport**](ModelReport.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminGetMoodCanvasDesign**
+> AdminGetMoodCanvasDesign200Response adminGetMoodCanvasDesign(id)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final id = id_example; // String | 
+
+try {
+    final result = api_instance.adminGetMoodCanvasDesign(id);
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminGetMoodCanvasDesign: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+[**AdminGetMoodCanvasDesign200Response**](AdminGetMoodCanvasDesign200Response.md)
 
 ### Authorization
 
@@ -542,6 +741,49 @@ This endpoint does not need any parameter.
 ### Return type
 
 [**List<Helpline>**](Helpline.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminListMoodCanvasDesigns**
+> List<MoodCanvasAdminDesign> adminListMoodCanvasDesigns()
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+
+try {
+    final result = api_instance.adminListMoodCanvasDesigns();
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminListMoodCanvasDesigns: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**List<MoodCanvasAdminDesign>**](MoodCanvasAdminDesign.md)
 
 ### Authorization
 
@@ -928,6 +1170,55 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**Helpline**](Helpline.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminUpdateMoodCanvasDesign**
+> MoodCanvasAdminDesign adminUpdateMoodCanvasDesign(id, adminUpdateMoodCanvasDesignRequest)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final id = id_example; // String | 
+final adminUpdateMoodCanvasDesignRequest = AdminUpdateMoodCanvasDesignRequest(); // AdminUpdateMoodCanvasDesignRequest | 
+
+try {
+    final result = api_instance.adminUpdateMoodCanvasDesign(id, adminUpdateMoodCanvasDesignRequest);
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminUpdateMoodCanvasDesign: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+ **adminUpdateMoodCanvasDesignRequest** | [**AdminUpdateMoodCanvasDesignRequest**](AdminUpdateMoodCanvasDesignRequest.md)|  | 
+
+### Return type
+
+[**MoodCanvasAdminDesign**](MoodCanvasAdminDesign.md)
 
 ### Authorization
 

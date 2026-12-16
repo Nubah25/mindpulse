@@ -148,6 +148,59 @@ class AdminApi {
     return null;
   }
 
+  /// Check an SVG without saving it.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [AdminCheckMoodCanvasDesignRequest] adminCheckMoodCanvasDesignRequest (required):
+  Future<Response> adminCheckMoodCanvasDesignWithHttpInfo(AdminCheckMoodCanvasDesignRequest adminCheckMoodCanvasDesignRequest, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/mood-canvas/designs/check';
+
+    // ignore: prefer_final_locals
+    Object? postBody = adminCheckMoodCanvasDesignRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Check an SVG without saving it.
+  ///
+  /// Parameters:
+  ///
+  /// * [AdminCheckMoodCanvasDesignRequest] adminCheckMoodCanvasDesignRequest (required):
+  Future<MoodCanvasSvgCheck?> adminCheckMoodCanvasDesign(AdminCheckMoodCanvasDesignRequest adminCheckMoodCanvasDesignRequest, { Future<void>? abortTrigger, }) async {
+    final response = await adminCheckMoodCanvasDesignWithHttpInfo(adminCheckMoodCanvasDesignRequest, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'MoodCanvasSvgCheck',) as MoodCanvasSvgCheck;
+    
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'POST /admin/crisis-keywords' operation and returns the [Response].
   /// Parameters:
   ///
@@ -239,6 +292,59 @@ class AdminApi {
     // FormatException when trying to decode an empty string.
     if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
       return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Helpline',) as Helpline;
+    
+    }
+    return null;
+  }
+
+  /// Upload a design. The SVG must pass the check (closed paths with unique ids; nothing that runs code); the title and any words in it must not contain crisis keywords.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [MoodCanvasDesignInput] moodCanvasDesignInput (required):
+  Future<Response> adminCreateMoodCanvasDesignWithHttpInfo(MoodCanvasDesignInput moodCanvasDesignInput, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/mood-canvas/designs';
+
+    // ignore: prefer_final_locals
+    Object? postBody = moodCanvasDesignInput;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Upload a design. The SVG must pass the check (closed paths with unique ids; nothing that runs code); the title and any words in it must not contain crisis keywords.
+  ///
+  /// Parameters:
+  ///
+  /// * [MoodCanvasDesignInput] moodCanvasDesignInput (required):
+  Future<MoodCanvasAdminDesign?> adminCreateMoodCanvasDesign(MoodCanvasDesignInput moodCanvasDesignInput, { Future<void>? abortTrigger, }) async {
+    final response = await adminCreateMoodCanvasDesignWithHttpInfo(moodCanvasDesignInput, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'MoodCanvasAdminDesign',) as MoodCanvasAdminDesign;
     
     }
     return null;
@@ -384,6 +490,52 @@ class AdminApi {
     }
   }
 
+  /// Uploaded designs only; built-in ones can be switched off instead (400).
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<Response> adminDeleteMoodCanvasDesignWithHttpInfo(String id, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/mood-canvas/designs/{id}'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'DELETE',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Uploaded designs only; built-in ones can be switched off instead (400).
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<void> adminDeleteMoodCanvasDesign(String id, { Future<void>? abortTrigger, }) async {
+    final response = await adminDeleteMoodCanvasDesignWithHttpInfo(id, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+  }
+
   /// Re-evaluate the ML risk model against this database's weekly check-ins (last 90 days).
   ///
   /// Note: This method returns the HTTP [Response].
@@ -424,6 +576,55 @@ class AdminApi {
     // FormatException when trying to decode an empty string.
     if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
       return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'ModelReport',) as ModelReport;
+    
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /admin/mood-canvas/designs/{id}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<Response> adminGetMoodCanvasDesignWithHttpInfo(String id, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/mood-canvas/designs/{id}'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<AdminGetMoodCanvasDesign200Response?> adminGetMoodCanvasDesign(String id, { Future<void>? abortTrigger, }) async {
+    final response = await adminGetMoodCanvasDesignWithHttpInfo(id, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'AdminGetMoodCanvasDesign200Response',) as AdminGetMoodCanvasDesign200Response;
     
     }
     return null;
@@ -558,6 +759,51 @@ class AdminApi {
       final responseBody = await _decodeBodyBytes(response);
       return (await apiClient.deserializeAsync(responseBody, 'List<Helpline>') as List)
         .cast<Helpline>()
+        .toList(growable: false);
+
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /admin/mood-canvas/designs' operation and returns the [Response].
+  Future<Response> adminListMoodCanvasDesignsWithHttpInfo({ Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/mood-canvas/designs';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<List<MoodCanvasAdminDesign>?> adminListMoodCanvasDesigns({ Future<void>? abortTrigger, }) async {
+    final response = await adminListMoodCanvasDesignsWithHttpInfo(abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(responseBody, 'List<MoodCanvasAdminDesign>') as List)
+        .cast<MoodCanvasAdminDesign>()
         .toList(growable: false);
 
     }
@@ -984,6 +1230,59 @@ class AdminApi {
     // FormatException when trying to decode an empty string.
     if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
       return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Helpline',) as Helpline;
+    
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'PATCH /admin/mood-canvas/designs/{id}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [AdminUpdateMoodCanvasDesignRequest] adminUpdateMoodCanvasDesignRequest (required):
+  Future<Response> adminUpdateMoodCanvasDesignWithHttpInfo(String id, AdminUpdateMoodCanvasDesignRequest adminUpdateMoodCanvasDesignRequest, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/mood-canvas/designs/{id}'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody = adminUpdateMoodCanvasDesignRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'PATCH',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [AdminUpdateMoodCanvasDesignRequest] adminUpdateMoodCanvasDesignRequest (required):
+  Future<MoodCanvasAdminDesign?> adminUpdateMoodCanvasDesign(String id, AdminUpdateMoodCanvasDesignRequest adminUpdateMoodCanvasDesignRequest, { Future<void>? abortTrigger, }) async {
+    final response = await adminUpdateMoodCanvasDesignWithHttpInfo(id, adminUpdateMoodCanvasDesignRequest, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'MoodCanvasAdminDesign',) as MoodCanvasAdminDesign;
     
     }
     return null;

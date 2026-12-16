@@ -3,6 +3,7 @@
  * plain async function so it can be called from tests or moved to BullMQ later.
  */
 import cron from 'node-cron';
+import { retryStorageDeletions } from '../lib/storage';
 import { prisma } from '../lib/prisma';
 import { addDays, dateOnly, localParts, ymd } from '../lib/time';
 import { computeDailyRisk } from '../risk/engine';
@@ -49,6 +50,12 @@ export function startJobs() {
       .then((r) => console.log(`[jobs] model re-evaluated (${r.version})`))
       .catch((e) => console.error('[jobs] model evaluation', e));
   });
+  // Hourly: finish deleting any voice recording whose first delete attempt failed.
+  cron.schedule('10 * * * *', () => {
+    retryStorageDeletions()
+      .then((n) => n && console.log(`[jobs] storage deletions retried: ${n} removed`))
+      .catch((e) => console.error('[jobs] storage deletions', e));
+  });
   ensureBundledModelReport().catch((e) => console.error('[jobs] model report', e));
-  console.log('[jobs] scheduled: reminders (every 15 min), nightly risk index (02:30 local), weekly model evaluation (Mon 04:00)');
+  console.log('[jobs] scheduled: reminders (every 15 min), nightly risk index (02:30 local), weekly model evaluation (Mon 04:00), storage deletion retries (hourly)');
 }

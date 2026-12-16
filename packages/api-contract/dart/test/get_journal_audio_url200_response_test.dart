@@ -11,23 +11,23 @@
 import 'package:mindpulse_api/api.dart';
 import 'package:test/test.dart';
 
-// tests for CreateVoiceJournalRequest
+// tests for GetJournalAudioUrl200Response
 void main() {
-  // final instance = CreateVoiceJournalRequest();
+  // final instance = GetJournalAudioUrl200Response();
 
-  group('test CreateVoiceJournalRequest', () {
-    // String transcript
-    test('to test the property `transcript`', () async {
+  group('test GetJournalAudioUrl200Response', () {
+    // String url
+    test('to test the property `url`', () async {
       // TODO
     });
 
-    // num durationSec
-    test('to test the property `durationSec`', () async {
+    // String mimeType
+    test('to test the property `mimeType`', () async {
       // TODO
     });
 
-    // String source_ (default value: 'web')
-    test('to test the property `source_`', () async {
+    // DateTime expiresAt
+    test('to test the property `expiresAt`', () async {
       // TODO
     });
 

@@ -45,7 +45,7 @@ export async function buildReport(userId: string, period: Period) {
       select: { kind: true, submittedAt: true, answers: { select: { value: true, question: { select: { key: true } } } } },
     }),
     prisma.dailyRiskIndex.findMany({ where: { userId, date: { gte: new Date(from.toISOString().slice(0, 10)) } }, select: { band: true } }),
-    prisma.journalEntry.findMany({ where: { userId, deletedAt: null, createdAt: { gte: from } }, select: { sentimentScore: true } }),
+    prisma.journalEntry.findMany({ where: { userId, deletedAt: null, createdAt: { gte: from } }, select: { type: true, sentimentScore: true, mood: true } }),
     prisma.gameSession.findMany({ where: { userId, startedAt: { gte: from } }, select: { gameId: true, completed: true, game: { select: { title: true } } } }),
     prisma.medicineReminder.findMany({ where: { prescription: { userId }, scheduledFor: { gte: from, lt: to } }, select: { status: true, scheduledFor: true } }),
     prisma.assessment.findFirst({ where: { userId, kind: 'monthly' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true, verdict: true } }),
@@ -86,7 +86,16 @@ export async function buildReport(userId: string, period: Period) {
   for (const r of risk) bands[r.band]++;
 
   const jm = { calm: 0, okay: 0, low: 0 };
+  let voiceNotes = 0;
   for (const j of journal) {
+    if (j.type === 'voice') {
+      // A voice note's mood is the face the patient picked (1–5), if any; recordings are never analysed.
+      voiceNotes++;
+      if (j.mood != null && j.mood <= 2) jm.low++;
+      else if (j.mood != null && j.mood >= 4) jm.calm++;
+      else jm.okay++;
+      continue;
+    }
     const s = j.sentimentScore;
     if (s != null && s <= -0.2) jm.low++;
     else if (s != null && s >= 0.2) jm.calm++;
@@ -116,7 +125,7 @@ export async function buildReport(userId: string, period: Period) {
     weeklyProgress,
     earlier,
     dayLabels: { goodStretch: bands.low, steady: bands.moderate, tougher: bands.high },
-    journal: { entries: journal.length, ...jm },
+    journal: { entries: journal.length, voiceNotes, ...jm },
     games: { sessions: games.length, completed: games.filter((g) => g.completed).length, favourite },
     medicine: doseDays.size ? { daysWithDoses: doseDays.size, daysAllTaken } : null,
     monthlyCheck: { lastVerdict: monthly?.verdict ?? null, lastAt: monthly?.createdAt ?? null, nextDueAt: nextDue },
@@ -187,7 +196,7 @@ async function writePdf(res: Response, r: Report) {
   line('A tougher day', `${r.dayLabels.tougher} days`);
 
   section('Journal, games and medicines');
-  line('Journal entries', r.journal.entries ? `${r.journal.entries} (calm ${r.journal.calm}, okay ${r.journal.okay}, low ${r.journal.low})` : 'None');
+  line('Journal entries', r.journal.entries ? `${r.journal.entries}${r.journal.voiceNotes ? `, ${r.journal.voiceNotes} of them voice notes` : ''} (calm ${r.journal.calm}, okay ${r.journal.okay}, low ${r.journal.low})` : 'None');
   line('Calming games', r.games.sessions ? `${r.games.sessions} sessions${r.games.favourite ? `, most often ${r.games.favourite}` : ''}` : 'None');
   line('Medicines', r.medicine ? `all doses taken on ${r.medicine.daysAllTaken} of ${r.medicine.daysWithDoses} days` : 'No reminders set');
 

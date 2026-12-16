@@ -165,6 +165,7 @@ enum SupportEventTriggerEnum {
   weeklyProgressSafety._(r'weekly_progress_safety'),
   weeklyProgressPattern._(r'weekly_progress_pattern'),
   gameFrustration._(r'game_frustration'),
+  voiceLowMood._(r'voice_low_mood'),
   ;
 
   /// Instantiate a new enum with the provided value.
@@ -233,6 +234,7 @@ class SupportEventTriggerEnumTypeTransformer {
         case r'weekly_progress_safety': return SupportEventTriggerEnum.weeklyProgressSafety;
         case r'weekly_progress_pattern': return SupportEventTriggerEnum.weeklyProgressPattern;
         case r'game_frustration': return SupportEventTriggerEnum.gameFrustration;
+        case r'voice_low_mood': return SupportEventTriggerEnum.voiceLowMood;
         default:
           if (!allowNull) {
             throw ArgumentError('Unknown enum value to decode: $data');

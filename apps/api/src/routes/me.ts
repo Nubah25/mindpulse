@@ -8,6 +8,8 @@ import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth } from '../middleware/auth';
 import { stripNulls } from '../lib/body';
 import { sleepHoursBetween } from '../lib/time';
+import { exportMyData } from '../lib/myData';
+import { deleteStored } from '../lib/storage';
 
 export const meRouter = Router();
 meRouter.use('/me', requireAuth);
@@ -70,10 +72,27 @@ meRouter.put(
 );
 
 /**
+ * "Download my data": everything kept about the person, as a JSON file (see lib/myData.ts for what is left out).
+ * Patients only, like "Delete my data". The audit log records that an export happened, never what was in it.
+ */
+meRouter.get(
+  '/me/export',
+  asyncHandler(async (req, res) => {
+    if (req.user!.role !== 'patient') throw new HttpError(403, 'Staff data is managed by an administrator', 'forbidden');
+    const data = await exportMyData(req.user!.id, { baseUrl: `${req.protocol}://${req.get('host')}/api/v1` });
+    await audit(req, 'export_data', 'user', req.user!.id);
+    const day = data.about.exportedAt.slice(0, 10);
+    res.set('Cache-Control', 'no-store');
+    res.set('Content-Disposition', `attachment; filename="mindpulse-my-data-${day}.json"`);
+    res.type('application/json').send(JSON.stringify(data, null, 2));
+  }),
+);
+
+/**
  * "Delete my data" (spec §9.5). Needs the password again. Removes the person's account and every
  * row about them — profile, contacts, check-ins, assessments, journal, chat, games, risk, support
  * events, medicines, prescription files, devices, sessions — in one transaction. Nothing is kept in
- * files (voice is transcribed on the device; prescription files live encrypted in the database).
+ * files: voice recordings and prescription files are stored encrypted and are deleted with the account.
  * The audit log keeps only that *an* account was deleted, under a one-way pseudonym.
  */
 meRouter.delete(
@@ -85,12 +104,18 @@ meRouter.delete(
     if (user.role !== 'patient') throw new HttpError(403, 'Staff accounts are removed by an administrator', 'forbidden');
     if (!(await bcrypt.compare(password, user.passwordHash))) throw new HttpError(401, 'That password is not right', 'wrong_password');
 
+    // Recordings kept on disk (the local storage driver) don't cascade with the database rows: remember them first.
+    const recordings = await prisma.journalEntry.findMany({ where: { userId: user.id }, select: { audioKey: true, audioPlaybackKey: true } });
     const counts = await prisma.$transaction(async (tx) => {
       // Moderation flags store the user id without a foreign key, so they don't cascade.
       const flags = await tx.moderationFlag.deleteMany({ where: { userId: user.id } });
       await tx.user.delete({ where: { id: user.id } }); // every other table cascades from users
       return { moderationFlags: flags.count };
     });
+    for (const r of recordings) {
+      await deleteStored(r.audioKey);
+      await deleteStored(r.audioPlaybackKey);
+    }
     req.user = undefined; // the audit row must not point at the deleted account
     await audit(req, 'delete_account', 'user', null, { subject: `P-${sha256(user.id).slice(0, 6).toUpperCase()}`, ...counts });
     res.status(204).end();

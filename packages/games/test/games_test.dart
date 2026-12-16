@@ -15,9 +15,10 @@ class FakeHost {
   final sessions = <GameResult>[];
   final settings = <GameSettingsData>[];
   final progress = <Map<String, dynamic>>[];
+  final checkpoints = <GameResult>[];
   int exits = 0;
 
-  GameHost host({int feelingPromptsLeft = 2, GameSettingsData s = const GameSettingsData(), Map<String, dynamic>? saved}) => GameHost(
+  GameHost host({int feelingPromptsLeft = 2, GameSettingsData s = const GameSettingsData(), Map<String, dynamic>? saved, bool withCheckpoints = false}) => GameHost(
         settings: s,
         feelingPromptsLeft: feelingPromptsLeft,
         progress: saved,
@@ -25,6 +26,7 @@ class FakeHost {
         onExit: () => exits++,
         onSettingsChanged: settings.add,
         onProgress: progress.add,
+        onCheckpoint: withCheckpoints ? checkpoints.add : null,
       );
 }
 
@@ -202,6 +204,45 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(f.exits, 1);
+    });
+
+    testWidgets('checkpoints: the session so far goes to the host as a draft, then the finished one until it is logged', (tester) async {
+      final f = FakeHost();
+      await pumpGame(tester, 'echoes_of_joy', f.host(withCheckpoints: true));
+      await tester.pump(GameShell.checkpointEvery);
+      expect(f.checkpoints, hasLength(1));
+      expect(f.checkpoints.last.completed, isFalse);
+      expect(f.checkpoints.last.metrics['sessionLengthS'], greaterThanOrEqualTo(15));
+      // The tab is hidden (it may never come back): a checkpoint straight away.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pumpAndSettle();
+      expect(f.checkpoints.length, greaterThan(1));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Resume'));
+      await tester.pumpAndSettle();
+
+      await matchAllPairs(tester);
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+      await tester.pump(GameShell.checkpointEvery);
+      expect(f.checkpoints.last.completed, isTrue); // on the end sheet: the finished result
+      expect(f.sessions, isEmpty);
+      await tester.tap(find.text('Back to games'));
+      await tester.pumpAndSettle();
+      expect(f.sessions.single.completed, isTrue);
+      final n = f.checkpoints.length;
+      await tester.pump(GameShell.checkpointEvery);
+      expect(f.checkpoints, hasLength(n)); // logged: no more drafts of it
+      expect(f.checkpoints.every((c) => c.feelingAfter == null), isTrue);
+    });
+
+    testWidgets('no checkpoints for a host that does not ask for them', (tester) async {
+      final f = FakeHost();
+      await pumpGame(tester, 'echoes_of_joy', f.host());
+      await tester.pump(GameShell.checkpointEvery * 2);
+      expect(f.checkpoints, isEmpty);
     });
 
     testWidgets('Escape on a keyboard does what back does; a dialog on top closes first', (tester) async {

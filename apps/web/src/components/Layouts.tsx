@@ -6,6 +6,7 @@ import { prefetchPatientPages } from '../routes';
 import { useAuth } from '../auth/AuthContext';
 import { cx } from './ui';
 import { MiniPlayer, PlayerProvider } from '../music/player';
+import { usePendingVoice, useVoiceUploads } from '../journal/PendingNotes';
 
 const navItem = ({ isActive }: { isActive: boolean }) =>
   cx(
@@ -27,6 +28,13 @@ export function PatientLayout() {
   const { t } = useTranslation();
   const { signOut, me } = useAuth();
   useRealtime(me?.id);
+  // Voice notes saved while offline upload on their own; signing out warns if any are still waiting.
+  useVoiceUploads(me?.id);
+  const waiting = usePendingVoice(me?.id).length;
+  const leave = () => {
+    if (waiting && !window.confirm(t('journal.pending.signOutWarning', { count: waiting }))) return;
+    void signOut();
+  };
   // After the first screen is up, fetch the other patient pages in the background.
   useEffect(() => {
     const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500));
@@ -54,7 +62,7 @@ export function PatientLayout() {
         >
           {t('nav.support')}
         </Link>
-        <button onClick={() => void signOut()} className="mt-2 min-h-11 w-full rounded-xl text-sm text-ink-500 hover:bg-sand-100 dark:hover:bg-ink-900">
+        <button onClick={leave} className="mt-2 min-h-11 w-full rounded-xl text-sm text-ink-500 hover:bg-sand-100 dark:hover:bg-ink-900">
           {t('common.signOut')}
         </button>
       </aside>

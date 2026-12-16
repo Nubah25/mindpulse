@@ -1,12 +1,19 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, call, type Schemas } from '../../api/client';
+import { useAuth } from '../../auth/AuthContext';
 import { Button, Card, ErrorText, Segmented, cx } from '../../components/ui';
-import { mmss, speechSupported, useDictation } from '../../lib/speech';
+import { VoiceRecorder } from '../../journal/VoiceRecorder';
+import { PendingNotes } from '../../journal/PendingNotes';
+import { JournalAudioProvider } from '../../journal/JournalAudio';
+import { VoiceCard, VoiceEntry } from '../../journal/VoicePlayer';
+import { ComfortCard } from '../../journal/ComfortCard';
 
-type Mode = 'voice' | 'text';
+type Mode = 'write' | 'voice';
+type Filter = 'all' | 'text' | 'voice';
+const PAGE = 20;
 type Entry = Schemas['JournalEntry'];
 
 const MOOD_STYLE: Record<Entry['mood'], string> = {
@@ -15,34 +22,63 @@ const MOOD_STYLE: Record<Entry['mood'], string> = {
   calm: 'bg-sage-50 text-sage-800 dark:bg-sage-900 dark:text-sage-100',
 };
 
+/**
+ * The journal: write, or record a voice note. A voice note is the patient's own recording, kept so they can listen
+ * again; it is never turned into text. Written entries pass the crisis check as before.
+ */
+/** The Journal page; its player stops when the patient leaves it. */
 export function Journal() {
+  return (
+    <JournalAudioProvider>
+      <JournalPage />
+    </JournalAudioProvider>
+  );
+}
+
+function JournalPage() {
   const { t, i18n } = useTranslation();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const [mode, setMode] = useState<Mode>(speechSupported() ? 'voice' : 'text');
+  const { me } = useAuth();
+  const [mode, setMode] = useState<Mode>('write');
   const [text, setText] = useState('');
   const [saved, setSaved] = useState(false);
-  const dict = useDictation({ lang: i18n.language === 'bn' ? 'bn' : 'en', maxSeconds: 60 });
+  /** A comfort/extra-support event from the last save: a gentle support card, not a redirect. */
+  const [comfort, setComfort] = useState<string | null>(null);
 
-  const entries = useQuery({ queryKey: ['journal'], queryFn: () => call(api.GET('/journal', { params: { query: { limit: 20 } } })) });
+  const [filter, setFilter] = useState<Filter>('all');
+  const [params, setParams] = useSearchParams();
+  const openId = params.get('entry');
+  const entries = useInfiniteQuery({
+    queryKey: ['journal', filter],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => call(api.GET('/journal', { params: { query: { limit: PAGE, type: filter, ...(pageParam ? { cursor: pageParam } : {}) } } })),
+    getNextPageParam: (last) => (last.length === PAGE ? last[last.length - 1].id : undefined),
+  });
+  const list = entries.data?.pages.flat() ?? [];
+  const opened = useQuery({
+    queryKey: ['journal', 'entry', openId],
+    enabled: !!openId,
+    queryFn: () => call(api.GET('/journal/{id}', { params: { path: { id: openId! } } })),
+  });
+  const open = (id: string | null) => setParams(id ? { entry: id } : {}, { replace: false });
+
+  const afterSave = (supportEvent?: { id: string; level: string } | null) => {
+    void qc.invalidateQueries({ queryKey: ['journal'] });
+    void qc.invalidateQueries({ queryKey: ['risk'] });
+    if (supportEvent?.level === 'emergency') return nav(`/app/support?event=${supportEvent.id}`);
+    if (supportEvent) {
+      void qc.invalidateQueries({ queryKey: ['support'] });
+      setComfort(supportEvent.id);
+    }
+  };
 
   const save = useMutation({
-    mutationFn: async () => {
-      if (mode === 'voice') {
-        if (dict.listening) dict.stop();
-        const transcript = dict.transcript.trim();
-        if (!transcript) throw new Error(t('journal.nothingHeard'));
-        return call(api.POST('/journal/voice', { body: { transcript, durationSec: dict.seconds, source: 'web' } }));
-      }
-      return call(api.POST('/journal/text', { body: { text: text.trim(), source: 'web' } }));
-    },
+    mutationFn: () => call(api.POST('/journal/text', { body: { text: text.trim(), source: 'web' } })),
     onSuccess: (res) => {
-      void qc.invalidateQueries({ queryKey: ['journal'] });
-      void qc.invalidateQueries({ queryKey: ['risk'] });
-      if (res.supportEvent?.level === 'emergency') return nav(`/app/support?event=${res.supportEvent.id}`);
-      if (res.supportEvent) void qc.invalidateQueries({ queryKey: ['support'] });
+      afterSave(res.supportEvent);
+      if (res.supportEvent?.level === 'emergency') return;
       setText('');
-      dict.reset();
       setSaved(true);
     },
   });
@@ -52,96 +88,110 @@ export function Journal() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['journal'] }),
   });
 
-  const canSave = mode === 'voice' ? !!(dict.transcript || dict.interim) : !!text.trim();
-  const micError = dict.error === 'unsupported' ? t('journal.voiceUnsupported') : dict.error === 'mic' ? t('journal.micBlocked') : null;
+  if (openId) {
+    const e = list.find((x) => x.id === openId) ?? opened.data;
+    return (
+      <div className="mx-auto max-w-2xl space-y-5">
+        <h1 className="sr-only">{t('journal.title')}</h1>
+        {e ? <VoiceEntry entry={e} when={when(e.recordedAt ?? e.createdAt, i18n.language, t('journal.yesterday'))} onClose={() => open(null)} /> : <ErrorText error={opened.error} />}
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <h1 className="text-3xl font-semibold text-sage-800 dark:text-sage-100">{t('journal.title')}</h1>
       <Segmented
-        label={t('journal.title')}
+        label={t('journal.newEntry')}
         value={mode}
-        onChange={(m) => { if (dict.listening) dict.stop(); setMode(m); setSaved(false); }}
-        options={[{ value: 'voice', label: t('journal.voice') }, { value: 'text', label: t('journal.text') }]}
+        onChange={(m) => { setMode(m); setSaved(false); setComfort(null); }}
+        options={[{ value: 'write', label: t('journal.write') }, { value: 'voice', label: t('journal.voice') }]}
       />
 
-      {mode === 'voice' ? (
-        <section className="flex flex-col items-center gap-4 py-4" aria-live="polite">
-          {!speechSupported() ? (
-            <p className="rounded-2xl bg-sand-100 px-4 py-3 text-ink-700 dark:bg-ink-900 dark:text-sand-200">{t('journal.voiceUnsupported')}</p>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => { setSaved(false); if (dict.listening) dict.stop(); else void dict.start(); }}
-                aria-label={dict.listening ? t('journal.stopRecording') : t('journal.startRecording')}
-                aria-pressed={dict.listening}
-                className={cx(
-                  'grid h-28 w-28 place-items-center rounded-full text-white shadow ring-[10px] transition focus:outline-none focus-visible:ring-sage-300',
-                  dict.listening ? 'bg-rose-600 ring-rose-100 dark:ring-rose-700/30' : 'bg-sage-600 ring-sage-100 hover:bg-sage-700 dark:ring-sage-900',
-                )}
-              >
-                {dict.listening ? (
-                  <span aria-hidden className="h-8 w-8 rounded-md bg-white" />
-                ) : (
-                  <svg aria-hidden width="36" height="36" viewBox="0 0 24 24" fill="none"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor" /><path d="M5 11a7 7 0 0014 0M12 18v3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-                )}
-              </button>
-              <div aria-hidden className="flex h-8 items-end gap-1">
-                {dict.levels.map((l, i) => <span key={i} className="w-1 rounded-full bg-sage-600 transition-[height] dark:bg-sage-300" style={{ height: `${Math.round(l * 100)}%` }} />)}
-              </div>
-              <p className="text-lg font-semibold tabular-nums">{mmss(dict.seconds)}</p>
-              <p className="text-ink-500 dark:text-sand-200">{dict.listening ? t('journal.tapStop') : t('journal.tapStart')}</p>
-              {(dict.transcript || dict.interim) && (
-                <Card className="w-full !p-4">
-                  <p className="mb-1 text-sm font-medium text-ink-500">{t('journal.heard')}</p>
-                  <p className="whitespace-pre-wrap">{dict.transcript} <span className="text-ink-500">{dict.interim}</span></p>
-                </Card>
-              )}
-              {micError && <p role="alert" className="text-sm text-rose-600">{micError}</p>}
-              <p className="text-xs text-ink-500">{t('journal.onlyText')}</p>
-            </>
-          )}
-        </section>
+      {mode === 'voice' && me ? (
+        <VoiceRecorder userId={me.id} onSaved={(res) => afterSave(res?.supportEvent)} onWriteInstead={() => setMode('write')} />
       ) : (
-        <div>
-          <label htmlFor="journal-text" className="sr-only">{t('journal.text')}</label>
-          <textarea
-            id="journal-text" rows={7} maxLength={8000} value={text} onChange={(e) => { setText(e.target.value); setSaved(false); }}
-            placeholder={t('journal.textPlaceholder')}
-            className="w-full rounded-3xl border border-sand-300 bg-white p-4 text-base focus:border-sage-500 focus:outline-none focus:ring-4 focus:ring-sage-100 dark:border-ink-700 dark:bg-ink-900 dark:focus:ring-sage-900"
-          />
-        </div>
+        <>
+          <div>
+            <label htmlFor="journal-text" className="sr-only">{t('journal.write')}</label>
+            <textarea
+              id="journal-text" rows={7} maxLength={8000} value={text} onChange={(e) => { setText(e.target.value); setSaved(false); }}
+              placeholder={t('journal.textPlaceholder')}
+              className="w-full rounded-3xl border border-sand-300 bg-white p-4 text-base focus:border-sage-500 focus:outline-none focus:ring-4 focus:ring-sage-100 dark:border-ink-700 dark:bg-ink-900 dark:focus:ring-sage-900"
+            />
+          </div>
+          <ErrorText error={save.error} />
+          {saved && <p role="status" className="text-sage-700 dark:text-sage-200">{t('journal.saved')}</p>}
+          <Button block variant="secondary" disabled={!text.trim() || save.isPending} onClick={() => save.mutate()}>
+            {save.isPending ? t('common.saving') : t('journal.save')}
+          </Button>
+        </>
       )}
 
-      <ErrorText error={save.error} />
-      {saved && <p role="status" className="text-sage-700 dark:text-sage-200">{t('journal.saved')}</p>}
-      <Button block variant="secondary" disabled={!canSave || save.isPending} onClick={() => save.mutate()}>
-        {save.isPending ? t('common.saving') : t('journal.save')}
-      </Button>
+      {comfort && <ComfortCard eventId={comfort} onClose={() => setComfort(null)} />}
 
       <section aria-labelledby="past" className="space-y-3">
         <h2 id="past" className="font-semibold text-ink-500 dark:text-sand-200">{t('journal.past')}</h2>
-        {entries.data?.length === 0 && <p className="text-ink-500">{t('journal.empty')}</p>}
+        <Segmented
+          label={t('journal.filters.label')}
+          value={filter}
+          onChange={(v) => setFilter(v as Filter)}
+          options={[{ value: 'all', label: t('journal.filters.all') }, { value: 'text', label: t('journal.filters.written') }, { value: 'voice', label: t('journal.filters.voice') }]}
+        />
+        {me && filter !== 'text' && <PendingNotes userId={me.id} />}
+        {entries.isSuccess && list.length === 0 && (
+          <p className="text-ink-500">{filter === 'voice' ? t('journal.voiceEmpty') : filter === 'text' ? t('journal.writtenEmpty') : t('journal.empty')}</p>
+        )}
         <ErrorText error={entries.error} />
-        {entries.data?.map((e) => (
-          <Card key={e.id} className="!p-4">
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span className="font-semibold">{e.type === 'voice' && <span aria-hidden>🎙️ </span>}{when(e.createdAt, i18n.language, t('journal.yesterday'))}</span>
-              <span className="flex items-center gap-1">
-                <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-semibold', MOOD_STYLE[e.mood])}>{t(`journal.moods.${e.mood}`)}</span>
-                <button
-                  type="button" onClick={() => remove.mutate(e.id)} aria-label={t('journal.deleteEntry')}
-                  className="grid h-9 w-9 place-items-center rounded-full text-ink-500 hover:bg-sand-100 dark:hover:bg-ink-950"
-                >✕</button>
-              </span>
-            </div>
-            <p className="line-clamp-2 text-ink-500 dark:text-sand-200">“{e.text}”</p>
-          </Card>
+        {groups(list, i18n.language, t('journal.today'), t('journal.yesterday')).map(([day, items]) => (
+          <div key={day} className="space-y-3">
+            <h3 className="pt-2 text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-sand-200">{day}</h3>
+            {items.map((e) =>
+              e.type === 'voice' ? (
+                <VoiceCard key={e.id} entry={e} when={time(e.recordedAt ?? e.createdAt, i18n.language)} onOpen={() => open(e.id)} />
+              ) : (
+                <Card key={e.id} className="!p-4">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className="font-semibold">{time(e.createdAt, i18n.language)}</span>
+                    <span className="flex items-center gap-1">
+                      <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-semibold', MOOD_STYLE[e.mood])}>{t(`journal.moods.${e.mood}`)}</span>
+                      <button
+                        type="button" onClick={() => remove.mutate(e.id)} aria-label={t('journal.deleteEntry')}
+                        className="grid h-12 w-12 place-items-center rounded-full text-ink-500 hover:bg-sand-100 dark:hover:bg-ink-950"
+                      >✕</button>
+                    </span>
+                  </div>
+                  <p className="line-clamp-2 text-ink-500 dark:text-sand-200">“{e.text}”</p>
+                </Card>
+              ),
+            )}
+          </div>
         ))}
+        {entries.hasNextPage && (
+          <Button block variant="secondary" disabled={entries.isFetchingNextPage} onClick={() => void entries.fetchNextPage()}>
+            {entries.isFetchingNextPage ? t('common.loading') : t('journal.showMore')}
+          </Button>
+        )}
       </section>
     </div>
   );
+}
+
+function time(iso: string, lang: string) {
+  return new Date(iso).toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
+}
+
+/** Entries grouped by day, newest first: "Today", "Yesterday", or the date. */
+function groups<T extends { createdAt: string; recordedAt?: string | null }>(list: T[], lang: string, today: string, yesterday: string): [string, T[]][] {
+  const out = new Map<string, T[]>();
+  const now = new Date();
+  for (const e of list) {
+    const d = new Date(e.recordedAt ?? e.createdAt);
+    const days = Math.round((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86_400_000);
+    const label = days === 0 ? today : days === 1 ? yesterday : d.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+    out.set(label, [...(out.get(label) ?? []), e]);
+  }
+  return [...out.entries()];
 }
 
 /** "Yesterday, 9:42 PM", "Mon, 8:15 PM", or a date for older entries. */

@@ -102,6 +102,17 @@ class Api {
   }
 
   /// The progress report as a PDF (GET /reports/export.pdf), with the same refresh-and-retry.
+  /// "Download my data": the file's name (from the server) and its bytes (JSON).
+  Future<(String, List<int>)> myData() async {
+    final req = http.Request('GET', Uri.parse('${client.basePath}/me/export'));
+    if (_accessToken != null) req.headers['authorization'] = 'Bearer $_accessToken';
+    final res = await client.client.send(req);
+    final bytes = await res.stream.toBytes();
+    if (res.statusCode >= 300) throw ApiException(res.statusCode, utf8.decode(bytes, allowMalformed: true));
+    final name = RegExp(r'filename="([^"]+)"').firstMatch(res.headers['content-disposition'] ?? '')?.group(1) ?? 'mindpulse-my-data.json';
+    return (name, bytes);
+  }
+
   Future<List<int>> reportPdf(String period) async {
     final req = http.Request('GET', Uri.parse('${client.basePath}/reports/export.pdf?period=$period'));
     if (_accessToken != null) req.headers['authorization'] = 'Bearer $_accessToken';

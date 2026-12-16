@@ -107,6 +107,7 @@ enum SupportTrigger {
   weekly_progress_safety // the Weekly Progress safety follow-up (yes / I'd rather not say)
   weekly_progress_pattern // high band, or a possible depression-related pattern over several weeks
   game_frustration // Fresh Slash: still very frustrated or tense after a Release round
+  voice_low_mood // a voice note saved with the lowest mood face (voice notes are never transcribed or checked)
 }
 
 enum SupportLevel {
@@ -204,6 +205,7 @@ model User {
   prescriptions      UserPrescription[]
   prescriptionFiles  PrescriptionUpload[]
   moodCanvasArtworks MoodCanvasArtwork[]
+  storedFiles        StoredFile[]
   reviewedMedicines  MedicineLibrary[]    @relation("ReviewedBy")
   auditLogs          AuditLog[]           @relation("AuditActor")
 
@@ -439,29 +441,75 @@ model AssessmentAnswer {
 // ───────────────────────── Journaling, games, chat ─────────────────────────
 
 model JournalEntry {
-  id               String      @id @default(uuid()) @db.Uuid
-  userId           String      @map("user_id") @db.Uuid
+  id               String       @id @default(uuid()) @db.Uuid
+  userId           String       @map("user_id") @db.Uuid
   type             JournalType
   text             String? // encrypted
-  transcript       String? // encrypted
-  audioUrl         String?     @map("audio_url") // private storage key, only if consented
-  summary          String? // encrypted, gentle Gemini summary
-  sentimentScore   Float?      @map("sentiment_score")
-  absolutistCount  Int?        @map("absolutist_count")
-  firstPersonRatio Float?      @map("first_person_ratio")
-  pitchVariability Float?      @map("pitch_variability")
-  speechRate       Float?      @map("speech_rate")
-  pauseRatio       Float?      @map("pause_ratio")
-  crisisFlag       Boolean     @default(false) @map("crisis_flag")
-  source           Source      @default(mobile)
-  createdAt        DateTime    @default(now()) @map("created_at")
-  updatedAt        DateTime    @updatedAt @map("updated_at")
-  deletedAt        DateTime?   @map("deleted_at")
+  transcript       String? // encrypted. Legacy only: voice notes are no longer transcribed (kept for older entries)
+  audioUrl         String?      @map("audio_url") // legacy, never written; see audioKey
+  summary          String? // encrypted, gentle Gemini summary (legacy)
+  // Voice notes: the patient's own recording, kept until they delete it (docs/voice-journal.md).
+  title            String? // encrypted, optional
+  mood             Int? // the patient's own choice, 1–5 (the check-in faces)
+  audioKey         String?      @map("audio_key") // private storage key of the original (never a URL)
+  audioPlaybackKey String?      @map("audio_playback_key") // a repackaged copy, only when the original needed one
+  audioMime        String?      @map("audio_mime")
+  audioSizeBytes   Int?         @map("audio_size_bytes")
+  audioDurationMs  Int?         @map("audio_duration_ms")
+  audioSha256      String?      @map("audio_sha256") // of the original, as recorded
+  audioStatus      AudioStatus? @map("audio_status")
+  waveform         Json? // ~60 peaks 0–1, for drawing only
+  clientEntryId    String?      @map("client_entry_id") @db.Uuid // makes a retried upload create one entry
+  recordedAt       DateTime?    @map("recorded_at")
+  sentimentScore   Float?       @map("sentiment_score")
+  absolutistCount  Int?         @map("absolutist_count")
+  firstPersonRatio Float?       @map("first_person_ratio")
+  pitchVariability Float?       @map("pitch_variability")
+  speechRate       Float?       @map("speech_rate")
+  pauseRatio       Float?       @map("pause_ratio")
+  crisisFlag       Boolean      @default(false) @map("crisis_flag")
+  source           Source       @default(mobile)
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+  deletedAt        DateTime?    @map("deleted_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, clientEntryId])
   @@index([userId, createdAt])
   @@map("journal_entries")
+}
+
+enum AudioStatus {
+  ready
+  missing // an older voice entry whose audio wasn't kept
+  deleted
+}
+
+/// Private files kept in Postgres (STORAGE_DRIVER=postgres, the default): voice-note recordings. Encrypted with
+/// ENCRYPTION_KEY (AES-256-GCM: iv | tag | ciphertext). Goes with the account.
+model StoredFile {
+  key       String   @id
+  userId    String?  @map("user_id") @db.Uuid
+  data      Bytes
+  mimeType  String   @map("mime_type")
+  sizeBytes Int      @map("size_bytes")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("stored_files")
+}
+
+/// A stored file whose deletion failed: retried until it succeeds (jobs/storageCleanup.ts).
+model StorageDeletion {
+  key         String    @id
+  attempts    Int       @default(0)
+  lastTriedAt DateTime? @map("last_tried_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("storage_deletions")
 }
 
 model Game {

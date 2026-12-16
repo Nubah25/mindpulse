@@ -141,6 +141,7 @@ class _EmbedAppState extends State<EmbedApp> {
     firstLaunch: firstLaunch,
     softerEffects: softerEffects,
     onSession: (r) => _post({'event': 'session', 'game': id, 'result': r.toJson()}),
+    onCheckpoint: (r) => _post({'event': 'checkpoint', 'game': id, 'result': r.toJson()}),
     onExit: () {
       if (left) return;
       left = true;

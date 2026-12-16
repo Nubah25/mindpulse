@@ -61,6 +61,51 @@ class ProfileApi {
     }
   }
 
+  /// \"Download my data\". Patients only. Everything MindPulse keeps about the person as one JSON file (Content-Disposition attachment), with encrypted text decrypted for its owner. Left out, and listed in the file's `about.notIncluded`: the password hash, sign-in tokens, push addresses, staff review records, the numbers behind the day labels, and big files (pictures and prescription uploads are listed, not attached). The audit log records that an export happened, never its content.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  Future<Response> exportMyDataWithHttpInfo({ Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/me/export';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// \"Download my data\". Patients only. Everything MindPulse keeps about the person as one JSON file (Content-Disposition attachment), with encrypted text decrypted for its owner. Left out, and listed in the file's `about.notIncluded`: the password hash, sign-in tokens, push addresses, staff review records, the numbers behind the day labels, and big files (pictures and prescription uploads are listed, not attached). The audit log records that an export happened, never its content.
+  Future<Map<String, Object?>?> exportMyData({ Future<void>? abortTrigger, }) async {
+    final response = await exportMyDataWithHttpInfo(abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return Map<String, Object?>.from(await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Map<String, Object?>'),);
+
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /me/profile' operation and returns the [Response].
   Future<Response> getProfileWithHttpInfo({ Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations

@@ -10,14 +10,20 @@ All URIs are relative to *http://localhost:4000/api/v1*
 Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**createGameSession**](GamesApi.md#creategamesession) | **POST** /games/{id}/sessions | 
+[**deleteMoodCanvasArtwork**](GamesApi.md#deletemoodcanvasartwork) | **DELETE** /games/mood-canvas/artworks/{id} | 
 [**getGameConfig**](GamesApi.md#getgameconfig) | **GET** /games/{id}/config | 
 [**getGameSettings**](GamesApi.md#getgamesettings) | **GET** /games/settings | 
+[**getMoodCanvasArtwork**](GamesApi.md#getmoodcanvasartwork) | **GET** /games/mood-canvas/artworks/{id} | 
+[**getMoodCanvasDesignSvg**](GamesApi.md#getmoodcanvasdesignsvg) | **GET** /games/mood-canvas/designs/{id} | 
 [**listAllGameSessions**](GamesApi.md#listallgamesessions) | **GET** /games/sessions | 
 [**listGameProgress**](GamesApi.md#listgameprogress) | **GET** /games/progress | 
 [**listGameSessions**](GamesApi.md#listgamesessions) | **GET** /games/{id}/sessions | 
 [**listGames**](GamesApi.md#listgames) | **GET** /games | 
+[**listMoodCanvasArtworks**](GamesApi.md#listmoodcanvasartworks) | **GET** /games/mood-canvas/artworks | 
+[**listMoodCanvasDesigns**](GamesApi.md#listmoodcanvasdesigns) | **GET** /games/mood-canvas/designs | 
 [**saveGameProgress**](GamesApi.md#savegameprogress) | **PUT** /games/progress/{gameId} | 
 [**saveGameSettings**](GamesApi.md#savegamesettings) | **PUT** /games/settings | 
+[**saveMoodCanvasArtwork**](GamesApi.md#savemoodcanvasartwork) | **PUT** /games/mood-canvas/artworks/{id} | 
 [**uploadGameSessions**](GamesApi.md#uploadgamesessions) | **POST** /games/sessions | 
 
 
@@ -67,6 +73,52 @@ Name | Type | Description  | Notes
 
  - **Content-Type**: application/json
  - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **deleteMoodCanvasArtwork**
+> deleteMoodCanvasArtwork(id)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = GamesApi();
+final id = id_example; // String | The picture's id from the device (letters, digits, _ and -).
+
+try {
+    api_instance.deleteMoodCanvasArtwork(id);
+} catch (e) {
+    print('Exception when calling GamesApi->deleteMoodCanvasArtwork: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**| The picture's id from the device (letters, digits, _ and -). | 
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: Not defined
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -159,6 +211,100 @@ This endpoint does not need any parameter.
 
  - **Content-Type**: Not defined
  - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getMoodCanvasArtwork**
+> MoodCanvasArtwork getMoodCanvasArtwork(id)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = GamesApi();
+final id = id_example; // String | The picture's id from the device (letters, digits, _ and -).
+
+try {
+    final result = api_instance.getMoodCanvasArtwork(id);
+    print(result);
+} catch (e) {
+    print('Exception when calling GamesApi->getMoodCanvasArtwork: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**| The picture's id from the device (letters, digits, _ and -). | 
+
+### Return type
+
+[**MoodCanvasArtwork**](MoodCanvasArtwork.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getMoodCanvasDesignSvg**
+> String getMoodCanvasDesignSvg(id)
+
+
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = GamesApi();
+final id = id_example; // String | 
+
+try {
+    final result = api_instance.getMoodCanvasDesignSvg(id);
+    print(result);
+} catch (e) {
+    print('Exception when calling GamesApi->getMoodCanvasDesignSvg: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+**String**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: image/svg+xml, application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -346,6 +492,100 @@ This endpoint does not need any parameter.
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **listMoodCanvasArtworks**
+> List<MoodCanvasArtworkMeta> listMoodCanvasArtworks()
+
+
+
+The person's synced pictures (only kept while \"Keep my artwork in sync\" is on). No pixels here, only a thumbnail.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = GamesApi();
+
+try {
+    final result = api_instance.listMoodCanvasArtworks();
+    print(result);
+} catch (e) {
+    print('Exception when calling GamesApi->listMoodCanvasArtworks: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**List<MoodCanvasArtworkMeta>**](MoodCanvasArtworkMeta.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **listMoodCanvasDesigns**
+> List<MoodCanvasDesign> listMoodCanvasDesigns(category)
+
+
+
+MoodCanvas's switched-on coloring designs, in display order. Built-in designs ship inside the app, so their SVG is left out; uploaded ones include it.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = GamesApi();
+final category = ; // MoodCanvasCategory | 
+
+try {
+    final result = api_instance.listMoodCanvasDesigns(category);
+    print(result);
+} catch (e) {
+    print('Exception when calling GamesApi->listMoodCanvasDesigns: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **category** | [**MoodCanvasCategory**](.md)|  | [optional] 
+
+### Return type
+
+[**List<MoodCanvasDesign>**](MoodCanvasDesign.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **saveGameProgress**
 > GameProgress saveGameProgress(gameId, gameProgressInput)
 
@@ -432,6 +672,57 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**GameSettings**](GameSettings.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **saveMoodCanvasArtwork**
+> MoodCanvasSaved saveMoodCanvasArtwork(id, moodCanvasArtworkInput)
+
+
+
+Keep a private, encrypted copy of a picture. Only while the person's canvasSync option is on (409 sync_off otherwise). PNG at most 5 MB. Last write wins by updatedAt. Pictures are never analysed.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = GamesApi();
+final id = id_example; // String | The picture's id from the device (letters, digits, _ and -).
+final moodCanvasArtworkInput = MoodCanvasArtworkInput(); // MoodCanvasArtworkInput | 
+
+try {
+    final result = api_instance.saveMoodCanvasArtwork(id, moodCanvasArtworkInput);
+    print(result);
+} catch (e) {
+    print('Exception when calling GamesApi->saveMoodCanvasArtwork: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**| The picture's id from the device (letters, digits, _ and -). | 
+ **moodCanvasArtworkInput** | [**MoodCanvasArtworkInput**](MoodCanvasArtworkInput.md)|  | 
+
+### Return type
+
+[**MoodCanvasSaved**](MoodCanvasSaved.md)
 
 ### Authorization
 

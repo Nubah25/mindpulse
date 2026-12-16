@@ -14,12 +14,21 @@ class ReportSummaryJournal {
   /// Returns a new [ReportSummaryJournal] instance.
   ReportSummaryJournal({
     required this.entries,
+    this.voiceNotes,
     required this.calm,
     required this.okay,
     required this.low,
   });
 
   int entries;
+
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  int? voiceNotes;
 
   int calm;
 
@@ -30,6 +39,7 @@ class ReportSummaryJournal {
   @override
   bool operator ==(Object other) => identical(this, other) || other is ReportSummaryJournal &&
     other.entries == entries &&
+    other.voiceNotes == voiceNotes &&
     other.calm == calm &&
     other.okay == okay &&
     other.low == low;
@@ -38,16 +48,22 @@ class ReportSummaryJournal {
   int get hashCode =>
     // ignore: unnecessary_parenthesis
     (entries.hashCode) +
+    (voiceNotes == null ? 0 : voiceNotes!.hashCode) +
     (calm.hashCode) +
     (okay.hashCode) +
     (low.hashCode);
 
   @override
-  String toString() => 'ReportSummaryJournal[entries=$entries, calm=$calm, okay=$okay, low=$low]';
+  String toString() => 'ReportSummaryJournal[entries=$entries, voiceNotes=$voiceNotes, calm=$calm, okay=$okay, low=$low]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
       json[r'entries'] = this.entries;
+    if (this.voiceNotes != null) {
+      json[r'voiceNotes'] = this.voiceNotes;
+    } else {
+      json[r'voiceNotes'] = null;
+    }
       json[r'calm'] = this.calm;
       json[r'okay'] = this.okay;
       json[r'low'] = this.low;
@@ -78,6 +94,7 @@ class ReportSummaryJournal {
 
       return ReportSummaryJournal(
         entries: mapValueOfType<int>(json, r'entries')!,
+        voiceNotes: mapValueOfType<int>(json, r'voiceNotes'),
         calm: mapValueOfType<int>(json, r'calm')!,
         okay: mapValueOfType<int>(json, r'okay')!,
         low: mapValueOfType<int>(json, r'low')!,

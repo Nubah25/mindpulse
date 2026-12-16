@@ -34,6 +34,11 @@ services:
     environment:
       DATABASE_URL: postgresql://mindpulse:mindpulse@postgres:5432/mindpulse?schema=public
       REDIS_URL: redis://redis:6379
+      # Voice journal recordings: encrypted files on a named volume (Vercel keeps them in Postgres instead).
+      STORAGE_DRIVER: local
+      STORAGE_DIR: /data/storage
+    volumes:
+      - journal_audio:/data/storage
     ports: ["4000:4000"]
     healthcheck: # ready once migrations ran and the server listens
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health || exit 1"]
@@ -55,3 +60,4 @@ services:
 
 volumes:
   pgdata:
+  journal_audio:

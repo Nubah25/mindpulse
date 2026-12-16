@@ -219,6 +219,29 @@ paths:
           $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
+  /me/export:
+    get:
+      tags:
+        - profile
+      operationId: exportMyData
+      description: >-
+        "Download my data". Patients only. Everything MindPulse keeps about the person as one JSON file
+        (Content-Disposition attachment), with encrypted text decrypted for its owner. Left out, and listed
+        in the file's `about.notIncluded`: the password hash, sign-in tokens, push addresses, staff review
+        records, the numbers behind the day labels, and big files (pictures and prescription uploads are
+        listed, not attached). The audit log records that an export happened, never its content.
+      responses:
+        "200":
+          description: The person's data
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
   /me/onboarding:
     post:
       tags:
@@ -422,26 +445,60 @@ paths:
       tags:
         - journal
       operationId: createVoiceJournal
-      description: The web portal transcribes on the device and sends only the transcript (audio is not uploaded).
+      description: >-
+        Saves a voice note: the recording itself, kept byte for byte (never transcribed or analysed). Retrying with
+        the same clientEntryId returns the saved entry (200) instead of making a second one. A JSON body (the old
+        transcript upload) is refused with 410 update_app.
       requestBody:
         required: true
         content:
-          application/json:
+          multipart/form-data:
             schema:
               type: object
               required:
-                - transcript
+                - audio
+                - clientEntryId
+                - durationMs
+                - recordedAt
+                - sha256
               properties:
-                transcript:
+                audio:
                   type: string
-                durationSec:
-                  type: number
+                  format: binary
+                  description: M4A/AAC (phones, Safari), WebM/Opus or Ogg/Opus (other browsers).
+                clientEntryId:
+                  type: string
+                  format: uuid
+                durationMs:
+                  type: integer
+                recordedAt:
+                  type: string
+                  format: date-time
+                sha256:
+                  type: string
+                  description: Hex SHA-256 of the audio file, checked on arrival.
+                title:
+                  type: string
+                  maxLength: 80
+                mood:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                waveform:
+                  type: string
+                  description: JSON array of up to 200 peaks between 0 and 1.
                 source:
                   type: string
                   enum:
                     - mobile
                     - web
       responses:
+        "200":
+          description: Already saved (a retry)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalResult"
         "201":
           description: Created
           content:
@@ -450,6 +507,31 @@ paths:
                 $ref: "#/components/schemas/JournalResult"
         "400":
           $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "415":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+  /journal/settings:
+    get:
+      tags:
+        - journal
+      operationId: getJournalSettings
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - maxSeconds
+                properties:
+                  maxSeconds:
+                    type: integer
   /journal:
     get:
       tags:
@@ -461,6 +543,21 @@ paths:
           schema:
             type: integer
             default: 20
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum:
+              - all
+              - text
+              - voice
+            default: all
+        - name: cursor
+          in: query
+          description: The id of the last entry already shown; returns the entries after it.
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: OK
@@ -471,10 +568,63 @@ paths:
                 items:
                   $ref: "#/components/schemas/JournalEntry"
   /journal/{id}:
+    get:
+      tags:
+        - journal
+      operationId: getJournalEntry
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalEntry"
+        "404":
+          $ref: "#/components/responses/Error"
+    patch:
+      tags:
+        - journal
+      operationId: updateJournalEntry
+      description: A voice note's title and mood. The title is checked for crisis words.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title:
+                  oneOf:
+                    - type: string
+                      maxLength: 80
+                    - type: "null"
+                mood:
+                  oneOf:
+                    - type: integer
+                      minimum: 1
+                      maximum: 5
+                    - type: "null"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalEntry"
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
     delete:
       tags:
         - journal
       operationId: deleteJournal
+      description: Deletes the entry and every stored copy of its recording.
       parameters:
         - $ref: "#/components/parameters/Id"
       responses:
@@ -482,17 +632,82 @@ paths:
           description: Deleted
         "404":
           $ref: "#/components/responses/Error"
-  /journal/{id}/audio:
-    delete:
+  /journal/{id}/audio-url:
+    get:
       tags:
         - journal
-      operationId: deleteJournalAudio
-      x-status: planned
+      operationId: getJournalAudioUrl
+      description: A private link to the recording that works for about 10 minutes. `original` downloads the file as recorded.
       parameters:
         - $ref: "#/components/parameters/Id"
+        - name: variant
+          in: query
+          schema:
+            type: string
+            enum:
+              - playback
+              - original
+            default: playback
       responses:
-        "204":
-          description: Deleted
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - url
+                  - mimeType
+                  - expiresAt
+                properties:
+                  url:
+                    type: string
+                  mimeType:
+                    type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+        "404":
+          $ref: "#/components/responses/Error"
+  /journal-audio/{token}:
+    get:
+      tags:
+        - journal
+      operationId: streamJournalAudio
+      security: []
+      description: >-
+        Streams a recording from a signed link (from /journal/{id}/audio-url). Supports Range requests (206) so
+        players can seek. Cache-Control is private, no-store.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: download
+          in: query
+          schema:
+            type: string
+            enum:
+              - "1"
+      responses:
+        "200":
+          description: The recording
+          content:
+            audio/*:
+              schema:
+                type: string
+                format: binary
+        "206":
+          description: Part of the recording
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+        "416":
+          description: Range not satisfiable
   /games:
     get:
       tags:
@@ -3307,6 +3522,7 @@ components:
             - weekly_progress_safety
             - weekly_progress_pattern
             - game_frustration
+            - voice_low_mood
         level:
           type: string
           enum:
@@ -4419,14 +4635,56 @@ components:
             - voice
         text:
           type: string
+          description: The words of a text entry. Empty for voice notes, except older ones whose audio wasn't kept.
+        title:
+          oneOf:
+            - type: string
+            - type: "null"
         mood:
           type: string
           enum:
             - low
             - okay
             - calm
+        feeling:
+          description: The mood face picked for a voice note (1 lowest – 5).
+          oneOf:
+            - type: integer
+            - type: "null"
         hasAudio:
           type: boolean
+        audioStatus:
+          oneOf:
+            - type: string
+              enum:
+                - ready
+                - missing
+                - deleted
+            - type: "null"
+        audioMime:
+          oneOf:
+            - type: string
+            - type: "null"
+        durationMs:
+          oneOf:
+            - type: integer
+            - type: "null"
+        waveform:
+          oneOf:
+            - type: array
+              items:
+                type: number
+            - type: "null"
+        recordedAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        clientEntryId:
+          oneOf:
+            - type: string
+              format: uuid
+            - type: "null"
         crisisFlag:
           type: boolean
         createdAt:
@@ -5160,6 +5418,8 @@ components:
             - low
           properties:
             entries:
+              type: integer
+            voiceNotes:
               type: integer
             calm:
               type: integer

@@ -9,7 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/i18n.dart';
 import 'core/router.dart';
+import 'core/session.dart';
 import 'core/theme.dart';
+import 'features/journal/journal_audio.dart' show journalAudioCacheProvider;
 
 Future<void> main() async {
   runZonedGuarded(() async {
@@ -70,6 +72,10 @@ class MindPulseApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(localeProvider);
+    // Signed out (by the patient or because the session ended): forget the voice notes played on this phone.
+    ref.listen(sessionProvider, (prev, next) {
+      if (prev?.valueOrNull != null && next.valueOrNull == null) unawaited(ref.read(journalAudioCacheProvider).clear().catchError((_) {}));
+    });
     return MaterialApp.router(
       title: 'MindPulse',
       debugShowCheckedModeBanner: false,

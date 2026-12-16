@@ -103,8 +103,13 @@
     "light": "Light",
     "dark": "Dark",
     "system": "System",
+    "exportTitle": "Download my data",
+    "exportBody": "A copy of everything MindPulse keeps about you — Weekly Progress, journal, chats, games, music, medicines and more — in one file you can open or keep. Your voice notes come as links to the original recordings; each link works for 24 hours. It is private: keep it somewhere safe.",
+    "exportButton": "Download my data",
+    "exporting": "Preparing your file…",
+    "exportDone": "Your file has been downloaded.",
     "deleteAccount": "Delete my data",
-    "deleteBody": "This permanently removes your account and everything in it: Weekly Progress, journal, chats, games, medicines, prescription files and your emergency contacts. It cannot be undone.",
+    "deleteBody": "This permanently removes your account and everything in it: Weekly Progress, journal (including voice recordings), chats, games, medicines, prescription files and your emergency contacts. It cannot be undone.",
     "deletePhoneNote": "Your Safe Box lives only on your phone — deleting from the app also clears it there.",
     "deletePassword": "Your password",
     "deleteType": "Type DELETE to confirm",
@@ -116,7 +121,10 @@
     "memoryBody": "Things you told the companion about yourself, so it can support you better next time. Only you can see these.",
     "memoryEmpty": "Nothing yet. If you tell the companion what helps you — music, a walk, prayer — it will remember.",
     "forget": "Forget",
-    "forgetAll": "Forget everything"
+    "forgetAll": "Forget everything",
+    "voiceTitle": "Voice notes",
+    "voiceBody": "Your voice notes are saved as recordings so you can listen to them again. We don't turn them into text. You can delete them at any time.",
+    "voiceOpen": "Open my journal"
   },
   "admin": {
     "title": "Admin console",
@@ -208,7 +216,7 @@
     },
     "add": "Add",
     "delete": "Delete",
-    "keywordsHelp": "Matched case- and spacing-insensitively in chat, journals and game text. Changes apply within a minute.",
+    "keywordsHelp": "Matched case- and spacing-insensitively in chat, written journals, voice note titles and game text. Changes apply within a minute.",
     "country": "Country",
     "name": "Name",
     "phone": "Phone",
@@ -326,12 +334,6 @@
   "journal": {
     "title": "Journal",
     "voice": "Voice",
-    "text": "Text",
-    "tapStart": "Tap the mic to start · no typing needed",
-    "tapStop": "Tap the mic to stop · no typing needed",
-    "startRecording": "Start recording",
-    "stopRecording": "Stop recording",
-    "heard": "What we heard",
     "textPlaceholder": "Write whatever is on your mind…",
     "past": "Past entries",
     "save": "Save entry",
@@ -342,13 +344,109 @@
       "okay": "Okay",
       "calm": "Calm"
     },
-    "voiceUnsupported": "Voice journaling needs a browser that can turn speech into text (Chrome or Edge). You can use Text instead.",
     "micBlocked": "MindPulse could not use the microphone. Check the browser permission, or use Text instead.",
-    "nothingHeard": "We could not hear anything — try again or use Text.",
     "deleteEntry": "Delete entry",
     "yesterday": "Yesterday",
-    "onlyText": "Only the words are saved — the recording never leaves this device.",
-    "phoneSpeech": "Your phone's speech service turns your voice into text. MindPulse saves only the words — never the recording."
+    "write": "Write",
+    "newEntry": "New entry",
+    "olderNoAudio": "Audio wasn't kept for this older entry",
+    "faces": {
+      "1": "Very low",
+      "2": "Low",
+      "3": "Okay",
+      "4": "Good",
+      "5": "Great"
+    },
+    "rec": {
+      "why": "Tap the microphone to record. MindPulse needs the microphone to save your voice note, so you can listen to it again.",
+      "privacy": "Voice notes are private and aren't checked by anyone. If you need help now, tap Get support now.",
+      "start": "Start recording",
+      "pause": "Pause",
+      "resume": "Resume",
+      "stop": "Stop",
+      "cancel": "Cancel",
+      "recording": "Recording",
+      "paused": "Paused",
+      "elapsed": "Recorded so far:",
+      "nearLimit": "10 seconds left. The recording will stop by itself and be kept.",
+      "limitReached": "That's the {{seconds}}-second limit, so we stopped and kept your recording.",
+      "quiet": "We can't hear you well. Try moving closer to the microphone.",
+      "cancelConfirm": "Discard this recording?",
+      "keep": "Keep recording",
+      "denied": "The microphone is blocked. To record, allow the microphone for this site in your browser's settings (the icon beside the address bar), then try again. You can write instead.",
+      "deniedPhone": "MindPulse can't use the microphone. Allow it for MindPulse in your phone's Settings, then try again. You can write instead.",
+      "nomic": "No microphone was found. Connect one and try again, or write instead.",
+      "failed": "The microphone couldn't start. Please try again, or write instead.",
+      "unsupported": "This browser can't record audio. You can write instead, or record in the MindPulse app.",
+      "writeInstead": "Write instead",
+      "openSettings": "Open settings"
+    },
+    "review": {
+      "heading": "Listen before you save",
+      "player": "Your recording",
+      "title": "Title (optional)",
+      "defaultTitle": "Voice note · {{when}}",
+      "mood": "How are you feeling? (optional)",
+      "save": "Save",
+      "again": "Record again",
+      "discard": "Discard",
+      "discardConfirm": "Discard this recording? It hasn't been saved."
+    },
+    "saveState": {
+      "saving": "Saving…",
+      "saved": "Saved",
+      "local": "Saved on this device, will upload when you're online.",
+      "warm": "Your voice note is saved. You can come back to it whenever you like."
+    },
+    "pending": {
+      "waiting": "Waiting to upload",
+      "failed": "This voice note couldn't be uploaded: {{reason}}",
+      "play": "Play {{title}}",
+      "retry": "Try again",
+      "discard": "Discard",
+      "discardConfirm": "Discard this voice note? It hasn't reached your account yet, so it will be gone for good.",
+      "signOutWarning": "Voice notes waiting to upload: {{count}}. They stay on this device and upload the next time you sign in. Sign out anyway?"
+    },
+    "today": "Today",
+    "showMore": "Show more",
+    "voiceEmpty": "No voice notes yet. When typing feels like too much, you can just talk.",
+    "writtenEmpty": "No written entries yet.",
+    "filters": {
+      "label": "Show",
+      "all": "All",
+      "written": "Written",
+      "voice": "Voice"
+    },
+    "player": {
+      "play": "Play {{title}}",
+      "pause": "Pause {{title}}",
+      "loading": "Loading the recording…",
+      "seek": "Position in the recording",
+      "seekValue": "{{now}} of {{total}}",
+      "elapsed": "Played:",
+      "total": "Length:",
+      "back10": "Back 10 seconds",
+      "fwd10": "Forward 10 seconds",
+      "speed": "Playback speed",
+      "error": "This recording couldn't play right now.",
+      "retry": "Try again"
+    },
+    "entry": {
+      "back": "Back to journal",
+      "rename": "Title",
+      "saveTitle": "Save title",
+      "mood": "Mood",
+      "updated": "Saved.",
+      "download": "Download original",
+      "delete": "Delete recording",
+      "deleteConfirm": "Delete this recording? This can't be undone."
+    },
+    "comfort": {
+      "title": "Thank you for sharing how you feel",
+      "body": "You don't have to carry this alone. If it helps, here are a few things you can do now.",
+      "companion": "Talk to the Companion",
+      "close": "Close"
+    }
   },
   "safebox": {
     "title": "Your Safe Box",
@@ -528,6 +626,12 @@
     "notSaved": "Your session could not be saved, but that is okay.",
     "loading": "Opening the game…",
     "retired": "This game has been retired. Try one of our new ones!",
+    "offline": {
+      "title": "You're offline",
+      "body": "Games needs a connection to open on the web. A game that's already open keeps working, and what you play is saved and sent when you're back online. The MindPulse phone app plays games offline.",
+      "retry": "Try again",
+      "back": "Back"
+    },
     "musicAsk": {
       "title": "Pause your music while playing?",
       "body": "If it keeps playing, game sounds will be softer underneath it. We'll remember your choice.",

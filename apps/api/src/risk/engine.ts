@@ -22,8 +22,9 @@ async function loadFeatures(userId: string, tz: string, fromYmd: string, toYmd: 
   const to = addDays(dateOnly(toYmd), 2);
   const [journal, sessions, chatMsgs] = await Promise.all([
     prisma.journalEntry.findMany({
-      where: { userId, deletedAt: null, createdAt: { gte: from, lt: to } },
-      select: { createdAt: true, sentimentScore: true, absolutistCount: true, firstPersonRatio: true, pitchVariability: true, speechRate: true, pauseRatio: true },
+      // A voice note counts on the day it was recorded (it may upload later, from the phone's queue).
+      where: { userId, deletedAt: null, OR: [{ createdAt: { gte: from, lt: to } }, { recordedAt: { gte: from, lt: to } }] },
+      select: { createdAt: true, recordedAt: true, sentimentScore: true, absolutistCount: true, firstPersonRatio: true, pitchVariability: true, speechRate: true, pauseRatio: true },
     }),
     // 14 more days back, so every day in range has its own play-frequency baseline.
     prisma.gameSession.findMany({
@@ -44,12 +45,15 @@ async function loadFeatures(userId: string, tz: string, fromYmd: string, toYmd: 
     return days.get(d)!;
   };
   for (const j of journal) {
-    const b = bucket(j.createdAt);
+    const at = j.recordedAt ?? j.createdAt;
+    const b = bucket(at);
+    // Voice notes are never analysed: their text and sound values are null, so they add nothing here (not a
+    // zero, which would look like a good day). The weight goes to the signals that do exist that day.
     const js = journalStrain(j);
     if (js !== undefined) b.journal.push(js);
     const vs = voiceStrain(j);
     if (vs !== undefined) b.voice.push(vs);
-    if (isLateNight(localParts(tz, j.createdAt).hour)) b.lateNight++;
+    if (isLateNight(localParts(tz, at).hour)) b.lateNight++;
   }
   // Voluntary plays per day, counting only games that are still in the Games section (retired ones never count).
   const plays = new Map<string, number>();

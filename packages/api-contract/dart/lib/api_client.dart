@@ -191,8 +191,12 @@ class ApiClient {
           return Adherence.fromJson(value);
         case 'AdherenceDaysInner':
           return AdherenceDaysInner.fromJson(value);
+        case 'AdminCheckMoodCanvasDesignRequest':
+          return AdminCheckMoodCanvasDesignRequest.fromJson(value);
         case 'AdminCreateQuestionSetVersion201Response':
           return AdminCreateQuestionSetVersion201Response.fromJson(value);
+        case 'AdminGetMoodCanvasDesign200Response':
+          return AdminGetMoodCanvasDesign200Response.fromJson(value);
         case 'AdminQuestion':
           return AdminQuestion.fromJson(value);
         case 'AdminQuestionSet':
@@ -205,6 +209,8 @@ class ApiClient {
           return AdminRevealFlagRequest.fromJson(value);
         case 'AdminUpdateGameConfigRequest':
           return AdminUpdateGameConfigRequest.fromJson(value);
+        case 'AdminUpdateMoodCanvasDesignRequest':
+          return AdminUpdateMoodCanvasDesignRequest.fromJson(value);
         case 'Analytics':
           return Analytics.fromJson(value);
         case 'AnalyticsPeriod':
@@ -257,8 +263,6 @@ class ApiClient {
           return CreateConversationRequest.fromJson(value);
         case 'CreateTextJournalRequest':
           return CreateTextJournalRequest.fromJson(value);
-        case 'CreateVoiceJournalRequest':
-          return CreateVoiceJournalRequest.fromJson(value);
         case 'CrisisKeyword':
           return CrisisKeyword.fromJson(value);
         case 'CrisisKeywordInput':
@@ -309,6 +313,10 @@ class ApiClient {
           return GameSettingsOptions.fromJson(value);
         case 'GameUsage':
           return GameUsage.fromJson(value);
+        case 'GetJournalAudioUrl200Response':
+          return GetJournalAudioUrl200Response.fromJson(value);
+        case 'GetJournalSettings200Response':
+          return GetJournalSettings200Response.fromJson(value);
         case 'GetRealtimeInfo200Response':
           return GetRealtimeInfo200Response.fromJson(value);
         case 'Helpline':
@@ -347,6 +355,26 @@ class ApiClient {
           return ModelReportsUsageInner.fromJson(value);
         case 'ModerationFlag':
           return ModerationFlag.fromJson(value);
+        case 'MoodCanvasAdminDesign':
+          return MoodCanvasAdminDesign.fromJson(value);
+        case 'MoodCanvasArtwork':
+          return MoodCanvasArtwork.fromJson(value);
+        case 'MoodCanvasArtworkInput':
+          return MoodCanvasArtworkInput.fromJson(value);
+        case 'MoodCanvasArtworkMeta':
+          return MoodCanvasArtworkMeta.fromJson(value);
+        case 'MoodCanvasCategory':
+          return MoodCanvasCategoryTypeTransformer().decode(value);
+        case 'MoodCanvasDesign':
+          return MoodCanvasDesign.fromJson(value);
+        case 'MoodCanvasDesignInput':
+          return MoodCanvasDesignInput.fromJson(value);
+        case 'MoodCanvasDifficulty':
+          return MoodCanvasDifficultyTypeTransformer().decode(value);
+        case 'MoodCanvasSaved':
+          return MoodCanvasSaved.fromJson(value);
+        case 'MoodCanvasSvgCheck':
+          return MoodCanvasSvgCheck.fromJson(value);
         case 'MusicInsights':
           return MusicInsights.fromJson(value);
         case 'MusicInsightsInsight':
@@ -479,6 +507,8 @@ class ApiClient {
           return SupportEvent.fromJson(value);
         case 'TrackRef':
           return TrackRef.fromJson(value);
+        case 'UpdateJournalEntryRequest':
+          return UpdateJournalEntryRequest.fromJson(value);
         case 'UpdateListenSessionRequest':
           return UpdateListenSessionRequest.fromJson(value);
         case 'UpdateWeeklyReminderRequest':

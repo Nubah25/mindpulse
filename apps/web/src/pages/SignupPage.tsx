@@ -195,6 +195,7 @@ export function SignupPage() {
           </Section>
 
           <Disclaimer />
+          <p className="rounded-2xl bg-sand-100 p-3 text-sm text-ink-700 dark:bg-ink-950 dark:text-sand-200">{t('settings.voiceBody')}</p>
           <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl p-2">
             <input type="checkbox" className="mt-1 h-5 w-5 accent-sage-600" {...register('acceptedDisclaimer')} />
             <span className="font-medium">{t('onboarding.acceptDisclaimer')}</span>

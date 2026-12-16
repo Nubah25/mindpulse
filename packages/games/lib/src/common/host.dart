@@ -45,6 +45,7 @@ class GameHost {
     this.softerEffects = false,
     required this.onSession,
     required this.onExit,
+    this.onCheckpoint,
     this.onSettingsChanged,
     this.onProgress,
     this.onSupport,
@@ -77,6 +78,11 @@ class GameHost {
 
   /// Leave the game (back to the Games hub).
   final void Function() onExit;
+
+  /// The session so far, every [GameShell.checkpointEvery] and when the app or tab is hidden. The host keeps the
+  /// latest one as a draft, so a session isn't lost if the tab is closed or the app is killed; [onSession] for the
+  /// same session replaces it. Null: no checkpoints.
+  final void Function(GameResult result)? onCheckpoint;
 
   final void Function(GameSettingsData settings)? onSettingsChanged;
   final void Function(Map<String, dynamic> state)? onProgress;
