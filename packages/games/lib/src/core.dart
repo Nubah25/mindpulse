@@ -53,7 +53,20 @@ class GameContext {
   final String? mode;
 
   bool get bn => lang == 'bn';
-  String t(String en, String bn) => this.bn ? bn : en;
+  String t(String en, String bn) => this.bn ? bnDigits(bn) : en;
+
+  /// A number as people read it in the game's language (Bangla digits in Bangla).
+  String n(num v) => bn ? bnDigits('$v') : '$v';
+
+  /// The digits in [s] as people read them in the game's language ("1:05" → "১:০৫" in Bangla).
+  String digits(String s) => bn ? bnDigits(s) : s;
+
+  /// Bangla digits for the numbers in Bangla text, so "বাগান 12" reads "বাগান ১২". Colour codes (#3E6FD8) stay as
+  /// they are: they are typed in Latin characters.
+  static String bnDigits(String s) => s.replaceAllMapped(RegExp(r'#[0-9A-Fa-f]{6}\b|[0-9]'), (m) {
+        final d = m[0]!;
+        return d.length == 1 ? '০১২৩৪৫৬৭৮৯'[d.codeUnitAt(0) - 48] : d;
+      });
 
   List<String> strings(String key, List<String> fallback) {
     final v = config[key];

@@ -42,6 +42,7 @@ class GameHost {
     this.progress,
     this.firstLaunch = false,
     this.startMuted = false,
+    this.softerEffects = false,
     required this.onSession,
     required this.onExit,
     this.onSettingsChanged,
@@ -67,6 +68,9 @@ class GameHost {
   /// The phone is on silent or Do Not Disturb: this visit starts muted. The saved setting is left as it is, and
   /// the person can still turn sound on.
   final bool startMuted;
+
+  /// The person's music (the Music feature) keeps playing during the game: effects play at half volume beneath it.
+  final bool softerEffects;
 
   /// Log one finished (or left) session. Called once per session; "Play again" starts a new one.
   final void Function(GameResult result) onSession;

@@ -61,7 +61,7 @@ void main() {
     await tester.pump();
     expect(find.text('Level 1'), findsOneWidget);
     expect(find.bySemanticsLabel('10 moves left'), findsOneWidget);
-    expect(f.progress.last['resume'], {'label': 'Level 1', 'labelBn': 'লেভেল 1'});
+    expect(f.progress.last['resume'], {'label': 'Level 1', 'labelBn': 'লেভেল ১'});
 
     final g = saved(f, levels);
     await tapSwap(tester, g, g.findMove()!);
@@ -299,9 +299,9 @@ void main() {
     final levels = [easy(1)];
     await pumpCandy(tester, f.host(), mode: 'levels', levels: levels, lang: 'bn');
     expect(find.text('বাগানের লেভেল'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('বাগান 1, খেলার জন্য প্রস্তুত'));
+    await tester.tap(find.bySemanticsLabel('বাগান ১, খেলার জন্য প্রস্তুত'));
     await tester.pump();
-    expect(find.text('লেভেল 1'), findsOneWidget);
+    expect(find.text('লেভেল ১'), findsOneWidget);
   });
 
   test('the 60 built-in gardens: bundled in the game and the same file the API seeds from', () {

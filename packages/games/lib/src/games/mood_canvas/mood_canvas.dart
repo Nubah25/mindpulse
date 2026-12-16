@@ -105,9 +105,39 @@ class _MoodCanvasAppState extends State<_MoodCanvasApp> {
       // The mode picked before starting (the hub's "Stressed → coloring").
       if (c.mode == 'free') _openPainting();
       if (c.mode == 'coloring') setState(() => screen = _Screen.pick);
+      // No mode: opened from the hub's Continue card. Straight back to that picture.
+      if (c.mode == null) await _continueFromHub();
     } catch (e) {
       if (mounted) setState(() => loadError = e);
     }
+  }
+
+  /// The hub's "Continue: MoodCanvas, Butterfly Garden": the newest unfinished coloring page saved on this device.
+  /// Only the title and ids go into the synced progress, never the picture. It changes only when this device saves,
+  /// finishes or deletes a picture, so a device without that picture never clears another device's card.
+  void _onSaved(ArtworkMeta m) {
+    if (m.mode != 'coloring') return;
+    final current = widget.shell.savedProgress?['artworkId'];
+    if (m.completed) {
+      if (current == m.id) widget.shell.saveProgress(const {});
+    } else if (current != m.id || widget.shell.savedProgress?['resume']?['label'] != m.title) {
+      widget.shell.saveProgress({
+        'resume': {'label': m.title, 'labelBn': m.title},
+        'artworkId': m.id,
+        if (m.designId != null) 'designId': m.designId,
+      });
+    }
+  }
+
+  Future<void> _continueFromHub() async {
+    final id = widget.shell.savedProgress?['artworkId'];
+    if (id is! String) return;
+    final m = gallery.where((g) => g.id == id).firstOrNull;
+    if (m != null) return _open(m);
+    _say(Toast(c.t(
+      'That picture is kept on the device you coloured it on. Turn on "Keep my artwork in sync" there to carry on here.',
+      'ছবিটি যে ডিভাইসে রং করেছেন সেখানেই রাখা আছে। এখানে চালিয়ে যেতে সেখানে "আমার ছবি সিঙ্ক রাখুন" চালু করুন।',
+    )));
   }
 
   Future<void> _refreshGallery() async {
@@ -208,6 +238,7 @@ class _MoodCanvasAppState extends State<_MoodCanvasApp> {
           palette: palette,
           onClose: _editorClosed,
           onColorAnother: (r) => _editorClosed(r, pickNext: true),
+          onSaved: _onSaved,
         ),
       _Screen.painting => PaintingScreen(key: _paintingKey, ctx: c, shell: widget.shell, store: store, artwork: opening, onClose: _editorClosed),
     };
@@ -456,7 +487,8 @@ class _MoodCanvasAppState extends State<_MoodCanvasApp> {
 
   String _date(DateTime d) {
     const en = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${d.day} ${en[d.month - 1]} ${d.year}';
+    const bn = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রি', 'মে', 'জুন', 'জুলাই', 'আগ', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
+    return c.digits('${d.day} ${(c.bn ? bn : en)[d.month - 1]} ${d.year}');
   }
 
   String _kind(ArtworkMeta a) => a.mode == 'free'
@@ -524,6 +556,7 @@ class _MoodCanvasAppState extends State<_MoodCanvasApp> {
       case 'delete':
         final art = await store.load(a.id);
         await store.delete(a.id);
+        if (widget.shell.savedProgress?['artworkId'] == a.id) widget.shell.saveProgress(const {}); // no Continue card for it
         await _refreshGallery();
         _say(Toast(c.t('Picture deleted.', 'ছবিটি মুছে ফেলা হয়েছে।'), action: c.t('Undo', 'ফিরিয়ে আনুন'), onAction: () async {
           if (art != null) await store.save(art);

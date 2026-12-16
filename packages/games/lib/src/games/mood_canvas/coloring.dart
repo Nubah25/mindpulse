@@ -36,6 +36,7 @@ class ColoringScreen extends StatefulWidget {
     required this.onColorAnother,
     this.artwork,
     this.palette = 'calm',
+    this.onSaved,
   });
 
   final GameContext ctx;
@@ -45,6 +46,9 @@ class ColoringScreen extends StatefulWidget {
   final Design design;
   final Artwork? artwork;
   final String palette;
+
+  /// Each time the picture is saved.
+  final void Function(ArtworkMeta meta)? onSaved;
 
   /// Back to the MoodCanvas home (the session is logged by the parent).
   final void Function(GameResult result) onClose;
@@ -104,6 +108,7 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
     layer = PaintLayer(docSize: docSize, scale: 2, clipFor: (id) => regions[id]);
     info = CanvasSessionInfo(mode: 'coloring', designId: widget.entry.id, category: widget.entry.category, difficulty: widget.entry.difficulty, palette: paletteId);
     saver = ArtworkSaver(
+      onSaved: widget.onSaved,
       store: widget.store,
       existing: widget.artwork?.meta,
       render: (px) => renderPng(docSize: docSize, size: px, paint: (cv) => paintColoringPage(cv, d, doc, layer)),
@@ -143,7 +148,13 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
     saver.dispose();
     ripple.dispose();
     sparkle.dispose();
-    layer.dispose();
+    // Leaving without a pause first (e.g. Emergency Support takes over): save the picture, then let the layer go.
+    final last = doc.isBlank || saver.isSaved(doc) ? null : saver.save(doc);
+    if (last == null) {
+      layer.dispose();
+    } else {
+      last.whenComplete(layer.dispose);
+    }
     view.dispose();
     repaint.dispose();
     _toastTimer?.cancel();
@@ -190,7 +201,7 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
     rippleArea = f == null ? null : id;
     rippleBefore = before;
     ripplePoint = p;
-    if (f != null) ripple.forward(from: 0);
+    if (f != null && !MediaQuery.disableAnimationsOf(context)) ripple.forward(from: 0); // reduce motion: the colour just appears
     widget.shell.sound.play('fx_pop');
     widget.shell.haptics.tick();
     if (f != null) recent = pushRecent(recent, f.color);
@@ -360,8 +371,8 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              LabeledSlider(label: c.t('Size', 'আকার'), value: size, min: 1, max: 100, onChanged: (v) => both(() => size = v), preview: SizeDot(size: size * 0.5, color: color, opacity: opacity)),
-              LabeledSlider(label: c.t('Opacity', 'ঘনত্ব'), value: opacity * 100, min: 5, max: 100, format: (v) => '${v.round()}%', onChanged: (v) => both(() => opacity = v / 100)),
+              LabeledSlider(bn: c.bn, label: c.t('Size', 'আকার'), value: size, min: 1, max: 100, onChanged: (v) => both(() => size = v), preview: SizeDot(size: size * 0.5, color: color, opacity: opacity)),
+              LabeledSlider(bn: c.bn, label: c.t('Opacity', 'ঘনত্ব'), value: opacity * 100, min: 5, max: 100, format: (v) => '${v.round()}%', onChanged: (v) => both(() => opacity = v / 100)),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(c.t('Stay inside the area', 'জায়গার ভেতরে থাকুন')),
@@ -384,7 +395,7 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
   Future<void> _finish() async {
     finished = true;
     info.completed = progress >= 0.999;
-    sparkle.forward(from: 0);
+    if (!MediaQuery.disableAnimationsOf(context)) sparkle.forward(from: 0);
     widget.shell.sound.play('fx_sparkle');
     widget.shell.haptics.bump();
     setState(() {});

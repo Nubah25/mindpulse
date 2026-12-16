@@ -29,6 +29,8 @@ class GamesRepo {
 
   static const pendingKey = 'games.pending';
   static const settingsKey = 'games.settings';
+  static const settingsDirtyKey = 'games.settings.unsent';
+  static const catalogueKey = 'games.catalogue';
   static String progressKey(String gameId) => 'games.progress.$gameId';
 
   List<Map<String, dynamic>> get pending =>
@@ -71,8 +73,32 @@ class GamesRepo {
     }
   }
 
-  /// Settings from the server, or the last ones seen (offline), or the defaults.
+  /// The games and their content (words, gardens, designs, cards), kept on the phone so every game opens offline
+  /// after it has been seen once.
+  Future<List<Game>> catalogue() async {
+    try {
+      final list = (await _api.games.listGames()) ?? const <Game>[];
+      await _prefs.setString(catalogueKey, jsonEncode([for (final g in list) g.toJson()]));
+      return list;
+    } catch (_) {
+      final cached = _prefs.getString(catalogueKey);
+      if (cached == null) rethrow;
+      return [for (final j in jsonDecode(cached) as List) Game.fromJson(j)!];
+    }
+  }
+
+  /// Every game's progress kept on this phone (for the Continue card when offline).
+  List<GameProgress> localProgressAll() => [
+        for (final k in _prefs.getKeys().where((k) => k.startsWith('games.progress.')))
+          if (_localProgress(k.substring('games.progress.'.length)) case final p?)
+            GameProgress(gameId: k.substring('games.progress.'.length), state: Map<String, Object>.from(p.state), updatedAt: p.at, platform: 'mobile'),
+      ];
+
+  /// Settings from the server, or the last ones seen (offline), or the defaults. A change made offline goes up
+  /// first, so it isn't replaced by the server's older copy.
   Future<({GameSettingsData settings, int feelingPromptsLeft})> settings() async {
+    final unsent = _prefs.getBool(settingsDirtyKey) == true ? _prefs.getString(settingsKey) : null;
+    if (unsent != null) await saveSettings(GameSettingsData.fromJson(jsonDecode(unsent) as Map<String, dynamic>));
     try {
       final s = (await _api.games.getGameSettings())!;
       final json = s.toJson();
@@ -94,7 +120,10 @@ class GamesRepo {
         hapticsOn: s.hapticsOn,
         options: GameSettingsOptions(tapToSlice: s.options['tapToSlice'] as bool?, canvasSync: s.options['canvasSync'] as bool?),
       ));
-    } catch (_) {}
+      await _prefs.remove(settingsDirtyKey);
+    } catch (_) {
+      await _prefs.setBool(settingsDirtyKey, true); // sent next time the settings are read
+    }
   }
 
   /// This game's progress: the newer of the server's and the phone's copy (last write wins).

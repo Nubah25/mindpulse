@@ -1,5 +1,6 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core.dart';
 import 'haptics.dart';
@@ -13,7 +14,7 @@ typedef SoftStat = (String label, String value);
 /// What a game uses from its shell: pause state, sound, haptics, progress, and how to finish.
 class ShellController extends ChangeNotifier {
   ShellController._(this._shell, GameSettingsData settings)
-      : sound = GameSound(settings),
+      : sound = GameSound(settings, gain: _shell.widget.ctx.host.softerEffects ? 0.5 : 1),
         haptics = GameHaptics(enabled: settings.hapticsOn);
 
   final _GameShellState _shell;
@@ -115,12 +116,14 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
     WidgetsBinding.instance.addObserver(this);
     if (sheet == _Sheet.howTo) controller.paused.value = true;
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     WidgetsBinding.instance.removeObserver(this);
     controller.sound.dispose();
     controller.paused.dispose();
@@ -233,16 +236,28 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
     _setSettings(settings.copyWith(soundOn: on));
   }
 
+  /// In the browser, Escape reaches the game once it has focus, so it does what back does on a phone. A dialog or
+  /// menu open on top closes itself first.
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape) return false;
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return false;
+    _back();
+    return true;
+  }
+
+  /// Back (and Escape on a keyboard): the pause sheet first; a second back leaves.
+  void _back() {
+    if (sheet == _Sheet.none) return _pause();
+    if (sheet == _Sheet.howTo) return _resume();
+    _leave();
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
-      // Back: the pause sheet first; a second back leaves.
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        if (sheet == _Sheet.none) return _pause();
-        if (sheet == _Sheet.howTo) return _resume();
-        _leave();
+        if (!didPop) _back();
       },
       child: Material(
         color: widget.background ?? Calm.sand,
@@ -411,7 +426,7 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(color: Calm.sageLight, borderRadius: BorderRadius.circular(16)),
-              child: Text('$value $label', style: const TextStyle(fontSize: 15, color: Calm.sageDeep, fontWeight: FontWeight.w600)),
+              child: Text('${c.digits(value)} $label', style: const TextStyle(fontSize: 15, color: Calm.sageDeep, fontWeight: FontWeight.w600)),
             ),
         ]),
       ],

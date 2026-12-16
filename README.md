@@ -35,7 +35,7 @@ on focus).
 | `apps/ai` | Python FastAPI service (NLP/voice features, ML risk model) |
 | `apps/web` | React + Vite portal (patient `/app`, admin `/admin`) |
 | `apps/mobile` | Flutter patient app |
-| `packages/games` | The 10 Flame games (mobile + Flutter-web embed) |
+| `packages/games` | The five calming games (mobile + Flutter-web embed) — see [docs/games.md](docs/games.md) |
 | `packages/api-contract` | OpenAPI spec (source for generated TS and Dart clients) |
 | `infra` | Docker Compose, `.env.example` |
 
@@ -55,6 +55,7 @@ on focus).
 | 9 | Accessibility audit (web + mobile) | **done** (axe WCAG 2.2 AA on every web page in light and dark; Flutter tap-target, label and contrast guidelines on every main screen; both in CI) |
 | 10 | Release & distribution | **done** (Android APK built by CI and published on GitHub Releases; version 1.0.0 + commit shown in the apps and at `/health`; web first download cut by a third) |
 | 11 | Music for your mood | **done** (mood mixes, favourites, playlists, YouTube links, mini-player on web and mobile, chat music card; free and legal sources only — see [docs/music.md](docs/music.md)) |
+| 12 | Games revamp | **done** (five games: Echoes of Joy, MindWord, Candy Bloom, Fresh Slash, MoodCanvas; one sound setting, original art and sounds, phone and web in step, offline on the phone — see [docs/games.md](docs/games.md)) |
 
 ## Setup
 
@@ -260,7 +261,7 @@ npx playwright install chromium   # once
 npm run test:e2e    # browser tests; needs the API running on :4000 with the seed loaded
 
 cd apps/mobile && flutter test     # widget tests
-cd packages/games && flutter test  # plays each game to the end and checks its metrics
+cd packages/games && flutter test  # plays each game to the end, checks metrics, sound levels, assets, a11y and Bangla
 
 # Cross-platform: Weekly Progress reminder settings made with the mobile API client are returned by the web
 # endpoints, and "Yes" to the safety question from the phone reaches the web as an emergency. Needs the API

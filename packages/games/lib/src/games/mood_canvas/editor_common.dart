@@ -48,7 +48,10 @@ String newArtworkId() => 'art_${DateTime.now().millisecondsSinceEpoch.toRadixStr
 /// Keeps one picture saved: [save] writes it now; [startAuto] saves every
 /// 10 seconds while something changed.
 class ArtworkSaver {
-  ArtworkSaver({required this.store, required this.makeMeta, required this.render, required this.state, ArtworkMeta? existing}) : meta = existing;
+  ArtworkSaver({required this.store, required this.makeMeta, required this.render, required this.state, ArtworkMeta? existing, this.onSaved}) : meta = existing;
+
+  /// Told after each save that worked (the parent keeps the hub's "Continue" card up to date).
+  final void Function(ArtworkMeta meta)? onSaved;
 
   final ArtworkStore store;
 
@@ -88,6 +91,7 @@ class ArtworkSaver {
         await store.save(Artwork(meta: m, png: png, state: state()));
         meta = m;
         _savedVersion = version;
+        onSaved?.call(m);
       } catch (_) {
         // Storage full or unavailable: keep going; the next save tries again.
       } finally {

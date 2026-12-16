@@ -438,7 +438,9 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
     shell.sound.play('fx_combo');
     shell.haptics.bump();
     setState(() => goldenText = null);
-    for (var i = 0; i < (8 * quality).round(); i++) {
+    // Reduce motion: the chime and the haptic, without a shower of things flying across the screen.
+    final burst = MediaQuery.disableAnimationsOf(context) ? 0.0 : quality;
+    for (var i = 0; i < (8 * burst).round(); i++) {
       final p = halves.take((p) => p.alive);
       if (p == null) break;
       final a = -math.pi / 2 + (_rng.nextDouble() - 0.5) * 2.2;
@@ -455,7 +457,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
         ..rot = 0
         ..spin = (_rng.nextDouble() - 0.5) * 6;
     }
-    for (var i = 0; i < (60 * quality).round(); i++) {
+    for (var i = 0; i < (60 * burst).round(); i++) {
       final f = confetti.take((f) => f.alive);
       if (f == null) break;
       final a = _rng.nextDouble() * math.pi * 2;
@@ -594,6 +596,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
         orchard.height = size.height / scale;
       }
       return Stack(children: [
+        const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _SkyPainter()))),
         Positioned.fill(
           child: Listener(
             onPointerDown: _down,
@@ -603,7 +606,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
             behavior: HitTestBehavior.opaque,
             child: Semantics(
               label: _fieldLabel(),
-              child: CustomPaint(painter: _OrchardPainter(this, MediaQuery.devicePixelRatioOf(context)), size: size),
+              child: RepaintBoundary(child: CustomPaint(painter: _OrchardPainter(this, MediaQuery.devicePixelRatioOf(context)), size: size)),
             ),
           ),
         ),
@@ -627,9 +630,9 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
           final left = orchard.timeLeft?.ceil() ?? 0;
           final time = '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}';
           return Row(children: [
-            _chip(Icons.timer_outlined, time, c.t('$left seconds left', '$left সেকেন্ড বাকি')),
+            _chip(Icons.timer_outlined, c.digits(time), c.t('$left seconds left', '$left সেকেন্ড বাকি')),
             const Spacer(),
-            _chip(Icons.local_florist_outlined, '${orchard.score}', c.t('${orchard.score} points', '${orchard.score} পয়েন্ট')),
+            _chip(Icons.local_florist_outlined, c.n(orchard.score), c.t('${orchard.score} points', '${orchard.score} পয়েন্ট')),
           ]);
         },
       );
@@ -695,10 +698,11 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         for (var i = 1; i <= 5; i++)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            // 5 × (52 + 4) = 280: fits the card on a 360-wide phone.
+            padding: const EdgeInsets.symmetric(horizontal: 2),
             child: Semantics(
               button: true,
-              label: i == 1 ? c.t('1, not at all', '১, একদম না') : i == 5 ? c.t('5, a lot', '৫, অনেক') : (c.bn ? '১২৩৪৫'[i - 1] : '$i'),
+              label: i == 1 ? c.t('1, not at all', '১, একদম না') : i == 5 ? c.t('5, a lot', '৫, অনেক') : c.n(i),
               // The tap lives on this node too: excludeSemantics hides the InkWell's own tap from screen readers.
               onTap: () => before ? _answerBefore(i) : _answerAfter(i),
               excludeSemantics: true,
@@ -710,7 +714,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
                   onTap: () => before ? _answerBefore(i) : _answerAfter(i),
                   child: SizedBox.square(
                     dimension: 52,
-                    child: Center(child: Text(c.bn ? '১২৩৪৫'[i - 1] : '$i', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: FS.ink))),
+                    child: Center(child: Text(c.n(i), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: FS.ink))),
                   ),
                 ),
               ),
@@ -763,11 +767,17 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
               ),
               const SizedBox(height: 24),
               ExcludeSemantics(
-                child: Container(
-                  width: 90 + 110 * ease,
-                  height: 90 + 110 * ease,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [FS.sun, FS.peach])),
-                ),
+                // Reduce motion: the circle stays one size and glows brighter and softer instead.
+                child: MediaQuery.disableAnimationsOf(context)
+                    ? Opacity(
+                        opacity: 0.35 + 0.65 * ease,
+                        child: Container(width: 160, height: 160, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [FS.sun, FS.peach]))),
+                      )
+                    : Container(
+                        width: 90 + 110 * ease,
+                        height: 90 + 110 * ease,
+                        decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [FS.sun, FS.peach])),
+                      ),
               ),
               const SizedBox(height: 24),
               Text(c.t('Breath $n of $breathCycles', 'শ্বাস $n / $breathCycles'), style: const TextStyle(fontSize: 16, color: FS.soft)),
@@ -779,10 +789,9 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
       );
 }
 
-class _OrchardPainter extends CustomPainter {
-  _OrchardPainter(this.s, this.dpr) : super(repaint: s._frame);
-  final _FreshSlashState s;
-  final double dpr;
+/// The sky, the sun and the hill: drawn once on their own layer (the orchard above changes every frame).
+class _SkyPainter extends CustomPainter {
+  const _SkyPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -791,7 +800,19 @@ class _OrchardPainter extends CustomPainter {
     // A soft sun and a low hill, so the orchard has somewhere to be.
     canvas.drawCircle(Offset(size.width * 0.82, size.height * 0.14), math.min(size.width, size.height) * 0.09, Paint()..color = FS.sun.withValues(alpha: 0.45));
     canvas.drawOval(Rect.fromCenter(center: Offset(size.width / 2, size.height * 1.08), width: size.width * 1.6, height: size.height * 0.3), Paint()..color = const Color(0x2290C89A));
+  }
 
+  @override
+  bool shouldRepaint(_SkyPainter old) => false;
+}
+
+class _OrchardPainter extends CustomPainter {
+  _OrchardPainter(this.s, this.dpr) : super(repaint: s._frame);
+  final _FreshSlashState s;
+  final double dpr;
+
+  @override
+  void paint(Canvas canvas, Size size) {
     final scale = s.scale;
     final o = s.orchard;
     final sprites = s.sprites(dpr);

@@ -8,15 +8,14 @@ import '../../core/i18n.dart';
 import '../../core/session.dart';
 import 'games_api.dart';
 
-final gameCatalogueProvider =
-    FutureProvider.autoDispose<List<Game>>((ref) async => (await ref.read(apiProvider).games.listGames()) ?? []);
+final gameCatalogueProvider = FutureProvider.autoDispose<List<Game>>((ref) => ref.read(gamesRepoProvider).catalogue());
 
 /// Saved progress for every game (for the Continue card).
 final _hubProgressProvider = FutureProvider.autoDispose<List<GameProgress>>((ref) async {
   try {
     return await ref.read(apiProvider).games.listGameProgress() ?? const [];
   } catch (_) {
-    return const [];
+    return ref.read(gamesRepoProvider).localProgressAll(); // offline: what this phone has
   }
 });
 
