@@ -91,6 +91,7 @@ class ToolButton extends StatelessWidget {
     final fg = onTap == null ? Calm.sageDeep.withValues(alpha: 0.35) : (selected ? Colors.white : Calm.sageDeep);
     return Tooltip(
       message: label,
+      excludeFromSemantics: true, // the button already says its name
       child: Semantics(
         button: true,
         selected: selected,

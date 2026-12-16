@@ -455,7 +455,8 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
         _paletteRow(),
       ]),
       if (finished) Positioned.fill(child: _finishedScreen()),
-      if (toast != null) Positioned(left: 12, right: 12, top: finished ? null : 60, bottom: finished ? 24 : null, child: Center(child: ToastBar(toast!))),
+      if (toast != null) Positioned(left: 12, right: 12, top: finished ? 8 : 60, // on the finished screen: above the heading, clear of the buttons
+          child: Center(child: ToastBar(toast!))),
     ]);
   }
 
