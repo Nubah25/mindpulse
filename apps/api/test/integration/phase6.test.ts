@@ -78,6 +78,7 @@ describe('analytics: aggregate only, groups under 10 hidden', () => {
     expect(small.body.minGroupSize).toBe(10);
     expect(small.body.activeUsers).toBeNull();
     expect(small.body.chatbot).toBeNull();
+    expect(small.body.games.find((g: { gameId: string }) => g.gameId === 'fresh_slash')?.avgFrustrationDelta ?? null).toBeNull();
 
     expect(small.body.weeklyCompletion).toBeNull();
     expect(small.body.weeklyBands).toBeNull();
@@ -91,6 +92,9 @@ describe('analytics: aggregate only, groups under 10 hidden', () => {
         data: { userId: p.user.id, setId: wpSet.id, kind: 'weekly_progress', source: 'web', totalScore: i < 6 ? 3 : 7, band: i < 6 ? 'low' : 'moderate', scoringKey: 'wp-v1', submittedAt: addDays(new Date(), -1) },
       });
       await prisma.gameSession.create({ data: { userId: p.user.id, gameId: 'echoes_of_joy', startedAt: new Date(), completed: i % 2 === 0, localHour: 20, metrics: {}, source: 'web' } });
+      // A Fresh Slash Release round: tension 4 before, 2 or 3 after.
+      const after = i % 2 === 0 ? 2 : 3;
+      await prisma.gameSession.create({ data: { userId: p.user.id, gameId: 'fresh_slash', mode: 'release', startedAt: new Date(), completed: true, localHour: 20, metrics: { mode: 'release', frustrationBefore: 4, frustrationAfter: after, frustrationDelta: after - 4 }, source: 'web' } });
     }
     const big = await api().get('/api/v1/admin/analytics?days=30').set(as(admin));
     expect(big.body.activeUsers).toBeGreaterThanOrEqual(11);
@@ -100,6 +104,9 @@ describe('analytics: aggregate only, groups under 10 hidden', () => {
     expect(big.body.weeks.at(-1)).toHaveProperty('weeklyProgress');
     const echoes = big.body.games.find((g: { gameId: string }) => g.gameId === 'echoes_of_joy');
     expect(echoes).toMatchObject({ players: 11, sessions: 11 });
+    // Fresh Slash: the average change in tension after a Release round (6 × −2 and 5 × −1 → −1.55).
+    expect(big.body.games.find((g: { gameId: string }) => g.gameId === 'fresh_slash')).toMatchObject({ players: 11, avgFrustrationDelta: -1.55 });
+    expect(echoes).not.toHaveProperty('avgFrustrationDelta');
     // Games nobody (or < 10 people) played stay hidden.
     expect(big.body.games.find((g: { gameId: string }) => g.gameId === 'mindword') ?? { players: null, sessions: null }).toMatchObject({ players: null, sessions: null });
     // Nothing identifying leaks into the payload.

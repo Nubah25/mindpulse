@@ -105,3 +105,25 @@ wav('fx_sparkle', oneShot(0.5, (t) => [0, 0.05, 0.1, 0.15].reduce((a, d, i) => a
 wav('fx_shimmer', oneShot(0.6, (t) => (bell(1318.5, t, 6) + bell(1975.5, t - 0.04, 7) * 0.5) * (1 + 0.3 * Math.sin(2 * Math.PI * 9 * t))));
 // A garden finished: a gentle rising arpeggio that settles (C5 E5 G5 C6).
 wav('fx_garden', oneShot(0.8, (t) => bell(523.25, t, 5) + bell(659.25, t - 0.1, 5) + bell(783.99, t - 0.2, 5) + bell(1046.5, t - 0.3, 4)));
+
+// Fresh Slash
+// A fast swipe: a light airy whoosh, band-limited noise that sweeps up then fades. Quiet: it plays often.
+{
+  const lp = onePole(2600);
+  const hp = onePole(500);
+  wav('fx_whoosh', oneShot(0.18, (t) => {
+    const x = lp(white());
+    return (x - hp(x)) * Math.sin(Math.PI * (t / 0.18)) ** 2;
+  }, 6));
+}
+// A slice: a short juicy "plip", a soft noise splash over a quick falling tone. Three variations so it never
+// sounds like a machine.
+[[620, 2200], [560, 2000], [690, 2400]].forEach(([f, cut], i) => {
+  const lp = onePole(cut);
+  wav(`fx_slice${i + 1}`, oneShot(0.14, (t) =>
+    (lp(white()) * 0.55 * Math.exp(-t * 38)) + Math.sin(2 * Math.PI * (f - 1200 * t) * t) * 0.6 * Math.exp(-t * 26), 2));
+});
+// A juicy combo: a bright sparkle, quick rising high notes (pentatonic).
+wav('fx_combo', oneShot(0.5, (t) => [0, 0.045, 0.09].reduce((a, d, i) => a + bell([1318.5, 1567.98, 2093][i], t - d, 11) * 0.7, 0)));
+// End of a round: a calm, low two-note chime (G4 → C5) that settles.
+wav('fx_round', oneShot(0.8, (t) => bell(392, t, 4) + bell(523.25, t - 0.2, 4)));

@@ -106,6 +106,7 @@ enum SupportTrigger {
   late_night_distress
   weekly_progress_safety // the Weekly Progress safety follow-up (yes / I'd rather not say)
   weekly_progress_pattern // high band, or a possible depression-related pattern over several weeks
+  game_frustration // Fresh Slash: still very frustrated or tense after a Release round
 }
 
 enum SupportLevel {

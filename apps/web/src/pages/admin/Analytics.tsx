@@ -84,6 +84,18 @@ export function Analytics() {
                 ))}
               </tbody>
             </table>
+            {(() => {
+              const fs = a.games.find((g) => g.gameId === 'fresh_slash');
+              if (!fs || fs.avgFrustrationDelta === undefined) return null;
+              const d = fs.avgFrustrationDelta;
+              return (
+                <p className="text-sm" data-testid="fresh-slash-delta">
+                  Fresh Slash, Release: average change in “how frustrated or tense” after a round:{' '}
+                  <strong>{d == null ? '—' : `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d).toFixed(1)}`}</strong>
+                  <span className="text-ink-500"> (1–5 scale; below zero is calmer)</span>
+                </p>
+              );
+            })()}
             <p className="text-xs text-ink-500">“—” = fewer than 10 players in this period.</p>
           </Card>
         </>

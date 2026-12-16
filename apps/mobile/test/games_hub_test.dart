@@ -49,6 +49,8 @@ void main() {
     GoRoute(path: '/games', builder: (_, s) => Scaffold(body: GamesScreen(key: ValueKey(s.uri.query), retired: s.uri.queryParameters['retired'] == '1'))),
     // As in lib/core/router.dart: the intro sheet's mode comes as ?mode=.
     GoRoute(path: '/games/:id', builder: (_, s) => PlayGameScreen(gameId: s.pathParameters['id']!, mode: s.uri.queryParameters['mode'])),
+    // Where a game's "Still feeling a lot?" card can go.
+    GoRoute(path: '/chat', builder: (_, __) => const Scaffold(body: Text('The chat'))),
   ];
 
   /// The catalogue with a second game, to check the mood suggestions pick among what's available.
@@ -214,6 +216,53 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.bySemanticsLabel(RegExp(r', row 8, column 8$')), findsOneWidget); // the Zen Garden board
     expect(find.textContaining('moves'), findsNothing);
+  });
+
+  testWidgets('Fresh Slash: Angry suggests it; Release comes first; the support card\'s Chat leaves the game for the chat', (tester) async {
+    GameSound.enabled = false;
+    final api = twoGames();
+    final two = api.routes['GET /games']!;
+    api.routes['GET /games'] = (r) => [
+          ...(two(r) as List),
+          {
+            'id': 'fresh_slash', 'title': 'Fresh Slash', 'titleBn': 'ফ্রেশ স্ল্যাশ', 'config': <String, dynamic>{}, 'updatedAt': '2026-12-16T00:00:00.000Z', 'sortOrder': 4,
+            'colorTokens': {'from': '#FF9F80', 'to': '#FFD26C', 'ink': '#4A2A12'}, 'thumbnailKey': 'fresh_slash', 'modes': ['release', 'zen', 'frenzy'], 'goodFor': 'release',
+          },
+        ];
+    await h.pumpScreen(tester, api, const SizedBox(), size: const Size(420, 1400), routes: routes);
+    GoRouter.of(tester.element(find.byType(SizedBox).first)).go('/games');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Angry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Let some of it out'), findsOneWidget); // Fresh Slash's reason, suggested
+    await tester.tap(find.text('Fresh Slash').first);
+    await tester.pumpAndSettle();
+    expect(find.text(h.i18n.lookup('en', 'games.intro.fresh_slash.how')), findsOneWidget);
+    // Release is the first, filled button (the default); the other modes follow.
+    expect(find.widgetWithText(FilledButton, 'Release'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Zen Orchard'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Frenzy'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Release'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Let's play"));
+    await tester.pump();
+    expect(find.text('How frustrated or tense do you feel?'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('2'));
+    await tester.pump();
+    for (var i = 0; i < 910; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.bySemanticsLabel('5, a lot'));
+    await tester.pump();
+    await tester.tap(find.text('Chat'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+    expect(find.text('The chat'), findsOneWidget);
+    final body = jsonDecode(api.requests.lastWhere((r) => r.url.path.endsWith('/games/sessions')).body) as Map<String, dynamic>;
+    final s = (body['sessions'] as List).single as Map<String, dynamic>;
+    expect(s, containsPair('gameId', 'fresh_slash'));
+    expect(s['metrics'], containsPair('frustrationDelta', 3));
   });
 
   testWidgets('an old link to a retired game lands on the hub with a gentle note, never an error', (tester) async {

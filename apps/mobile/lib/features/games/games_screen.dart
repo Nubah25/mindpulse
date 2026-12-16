@@ -73,6 +73,14 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
     }
   }
 
+  /// A game's "Still feeling a lot?" card: leave the game for the chat, the Safe Box or Get support now.
+  void _support(String where) {
+    final to = const {'chat': '/chat', 'safe_box': '/safebox', 'support': '/support'}[where];
+    if (to == null || _left || !mounted) return;
+    _left = true;
+    GoRouter.of(context).go(to);
+  }
+
   GameHost _host(({GameSettingsData settings, int feelingPromptsLeft, Map<String, dynamic>? progress, bool silent}) start) {
     final repo = ref.read(gamesRepoProvider);
     return GameHost(
@@ -83,6 +91,7 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
       startMuted: start.silent,
       onSession: (r) => _session(r),
       onExit: _exit,
+      onSupport: _support,
       onSettingsChanged: (s) async {
         await repo.saveSettings(s);
         ref.invalidate(gamesSoundProvider); // the hub's switch shows the same setting when the person comes back

@@ -43,16 +43,17 @@ describe('catalogue and content', () => {
   it('lists only the active Games-section games, in hub order, with colours, modes and "good for"', async () => {
     const p = await patient();
     const res = await api().get('/api/v1/games').set(p.auth);
-    expect(res.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'candy_bloom']); // the other two ship switched off
+    expect(res.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'candy_bloom', 'fresh_slash']); // MoodCanvas ships switched off
     expect(res.body[0]).toMatchObject({ sortOrder: 1, goodFor: 'memory', modes: ['classic'], colorTokens: { from: '#F9BE9E', to: '#EC8EA8' } });
 
     expect(res.body[1]).toMatchObject({ sortOrder: 2, goodFor: 'focus', modes: ['clue', 'daily', 'relax'], colorTokens: { from: '#AEDABF', to: '#5DAA98' } });
     expect(res.body[2]).toMatchObject({ sortOrder: 3, goodFor: 'concentration', modes: ['levels', 'zen'], colorTokens: { from: '#F7A9C4', to: '#B7A2EA' } });
+    expect(res.body[3]).toMatchObject({ sortOrder: 4, goodFor: 'release', modes: ['release', 'zen', 'frenzy'], colorTokens: { from: '#FF9F80', to: '#FFD26C' } });
 
     // Turning a new game on puts it in its place.
     await prisma.game.update({ where: { id: 'mood_canvas' }, data: { isActive: true } });
     const three = await api().get('/api/v1/games').set(p.auth);
-    expect(three.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'candy_bloom', 'mood_canvas']);
+    expect(three.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'candy_bloom', 'fresh_slash', 'mood_canvas']);
     await prisma.game.update({ where: { id: 'mood_canvas' }, data: { isActive: false } });
   });
 
@@ -341,5 +342,79 @@ describe('Candy Bloom', () => {
     }
     const empty = await put([]);
     expect(empty.status).toBe(400);
+  });
+});
+
+describe('Fresh Slash', () => {
+  const slash = (metrics: Record<string, unknown>, at = new Date()) => ({
+    clientId: randomUUID(), gameId: 'fresh_slash', mode: metrics.mode, source: 'web',
+    startedAt: new Date(at.getTime() - 150_000).toISOString(), endedAt: at.toISOString(), completed: true, localHour: 18, metrics,
+  });
+  const round = { fruitsSliced: 64, fruitsMissed: 20, combos: 3, maxCombo: 4, swipes: 120, meanSwipeSpeedPxS: 1850, swipeSpeedStd: 420, sessionLengthS: 140 };
+  const release = (before?: number, after?: number) => ({
+    mode: 'release', ...round,
+    ...(before !== undefined ? { frustrationBefore: before } : {}),
+    ...(after !== undefined ? { frustrationAfter: after } : {}),
+    ...(before !== undefined && after !== undefined ? { frustrationDelta: after - before } : {}),
+  });
+  const comforts = (userId: string) => prisma.supportEvent.findMany({ where: { userId, trigger: 'game_frustration' } });
+
+  it('stores Release, Zen Orchard and Frenzy sessions; refuses unknown or inconsistent metrics', async () => {
+    const p = await patient();
+    const ok = await api().post('/api/v1/games/sessions').set(p.auth).send({
+      sessions: [slash(release(4, 2)), slash(release()), slash({ mode: 'zen', ...round }), slash({ mode: 'frenzy', ...round })],
+    });
+    expect(ok.status).toBe(201);
+    expect(ok.body.results.map((r: { status: string }) => r.status)).toEqual(['created', 'created', 'created', 'created']);
+    expect(ok.body.results[0].supportEvent).toBeNull();
+
+    for (const bad of [
+      { ...release(3, 2), bombs: 1 }, // nothing beyond the listed metrics
+      { ...release(3, 2), frustrationDelta: 1 }, // delta is after − before
+      { ...release(3), frustrationDelta: 0 }, // and only when both are answered
+      { ...release(6, 2), frustrationDelta: -4 },
+      { mode: 'zen', ...round, frustrationBefore: 3 }, // only Release asks
+      { mode: 'classic', ...round },
+      { ...release(), fruitsSliced: -1 },
+    ]) {
+      const res = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [slash(bad)] });
+      expect(res.body.results[0], JSON.stringify(bad)).toMatchObject({ status: 'rejected', error: 'validation_error' });
+    }
+  });
+
+  it('"Still feeling a lot?": a 5 after that is higher than before logs a comfort support event', async () => {
+    const p = await patient();
+    const res = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [slash(release(2, 5))] });
+    expect(res.body.results[0]).toMatchObject({ status: 'created', supportEvent: { level: 'comfort', trigger: 'game_frustration' } });
+    const [ev] = await comforts(p.user.id);
+    expect(ev.context).toMatchObject({ source: 'game', gameId: 'fresh_slash', sessionId: res.body.results[0].session.id, frustrationBefore: 2, frustrationAfter: 5 });
+
+    // 5 → 5 isn't higher, but it is two 5s in one day.
+    const q = await patient();
+    const same = await api().post('/api/v1/games/sessions').set(q.auth).send({ sessions: [slash(release(5, 5))] });
+    expect(same.body.results[0].supportEvent).toMatchObject({ trigger: 'game_frustration' });
+
+    // Lower after, or a 4: nothing.
+    const r = await patient();
+    const calmer = await api().post('/api/v1/games/sessions').set(r.auth).send({ sessions: [slash(release(3, 2)), slash(release(1, 4))] });
+    expect(calmer.body.results.map((x: { supportEvent: unknown }) => x.supportEvent)).toEqual([null, null]);
+    expect(await comforts(r.user.id)).toHaveLength(0);
+  });
+
+  it('a second 5 within a day logs it too; one from more than a day ago does not count', async () => {
+    const p = await patient();
+    const first = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [slash(release(5, 3))] });
+    expect(first.body.results[0].supportEvent).toBeNull();
+    const second = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [slash(release(5, 4))] });
+    expect(second.body.results[0].supportEvent).toMatchObject({ level: 'comfort', trigger: 'game_frustration' });
+
+    const q = await patient();
+    await api().post('/api/v1/games/sessions').set(q.auth).send({ sessions: [slash(release(5, 3))] });
+    await prisma.gameSession.updateMany({ where: { userId: q.user.id }, data: { createdAt: new Date(Date.now() - 25 * 3600 * 1000) } });
+    const later = await api().post('/api/v1/games/sessions').set(q.auth).send({ sessions: [slash(release(5, 3))] });
+    expect(later.body.results[0].supportEvent).toBeNull();
+    // Zen and Frenzy never ask, so never count.
+    const zen = await api().post('/api/v1/games/sessions').set(q.auth).send({ sessions: [slash({ mode: 'frenzy', ...round })] });
+    expect(zen.body.results[0].supportEvent).toBeNull();
   });
 });

@@ -61,6 +61,7 @@ class GameShell extends StatefulWidget {
     required this.builder,
     this.mode,
     this.background,
+    this.toggles = const {},
   });
 
   final GameContext ctx;
@@ -71,6 +72,10 @@ class GameShell extends StatefulWidget {
   final String? mode;
 
   final Color? background;
+
+  /// The game's own on/off settings for the pause sheet (option key → label), saved in the settings' `options`
+  /// (e.g. Fresh Slash's "Tap to slice").
+  final Map<String, String> toggles;
   final Widget Function(BuildContext context, ShellController shell) builder;
 
   /// Leaving within this time logs the session and closes straight away; after it, the end sheet comes first.
@@ -341,6 +346,17 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
         ),
       ),
       _volume(c.t('Volume', 'ভলিউম'), settings.volume, (v) => settings.copyWith(volume: v)),
+      for (final MapEntry(:key, :value) in widget.toggles.entries)
+        Material(
+          type: MaterialType.transparency,
+          child: SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            title: Text(value, style: const TextStyle(fontSize: 16, color: Calm.ink)),
+            value: settings.options[key] == true,
+            activeThumbColor: Calm.sage,
+            onChanged: (v) => _setSettings(settings.copyWith(options: {...settings.options, key: v})),
+          ),
+        ),
       const SizedBox(height: 8),
       Row(children: [
         Expanded(child: CalmButton(secondary: true, label: c.t('Restart', 'আবার শুরু'), icon: Icons.replay_rounded, onPressed: _restart)),
@@ -426,6 +442,8 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
             button: true,
             selected: _feeling == i + 1,
             label: faces[i].$2,
+            // The tap lives on this node too: excludeSemantics hides the InkWell's own tap from screen readers.
+            onTap: () => setState(() => _feeling = _feeling == i + 1 ? null : i + 1),
             excludeSemantics: true,
             child: InkWell(
               customBorder: const CircleBorder(),

@@ -1,15 +1,18 @@
-// Candy Bloom's shared vectors, compiled to JavaScript: the web embed must make exactly the same boards, drops and
-// scores as the phone (JavaScript numbers differ from Dart's on the phone, so this is checked, not assumed).
+// Candy Bloom's and Fresh Slash's shared vectors, compiled to JavaScript: the web embed must make exactly the same boards, drops,
+// fruit flights and scores as the phone (JavaScript numbers differ from Dart's on the phone, so this is checked, not assumed).
 //   cd packages/games
 //   dart compile js -O1 tool/web_vectors.dart -o build/web_vectors.js && node build/web_vectors.js
-// Exits 1 on any difference. test/candy_bloom_web_vectors_test.dart runs it with the games tests (and so in CI).
+// Exits 1 on any difference. test/web_vectors_test.dart runs it with the games tests (and so in CI).
 // ignore_for_file: avoid_print
 import 'dart:convert';
 
 import 'package:mindpulse_games/src/common/rng.dart';
 import 'package:mindpulse_games/src/games/candy_bloom/engine.dart';
+import 'package:mindpulse_games/src/games/fresh_slash/engine.dart';
 
 import '../test/fixtures/candy_bloom_vectors.g.dart';
+import '../test/fixtures/fresh_slash_script.dart';
+import '../test/fixtures/fresh_slash_vectors.g.dart';
 
 void main() {
   var failures = 0;
@@ -35,6 +38,17 @@ void main() {
     check('seed ${v['seed']} score', g.score, v['score']);
     n++;
   }
-  print(failures == 0 ? 'web vectors: $n boards match' : 'web vectors: $failures mismatches');
+  var rounds = 0;
+  for (final v in (jsonDecode(freshSlashVectors) as List).cast<Map<String, dynamic>>()) {
+    final mode = slashModeNamed(v['mode'] as String)!;
+    final seed = v['seed'] as int;
+    final o = Orchard(mode, seed: seed);
+    final got = freshSlashVector(o, mode, seed, sweep(o, seconds: 20));
+    for (final k in v.keys) {
+      check('fresh slash ${v['mode']} $seed $k', got[k], v[k]);
+    }
+    rounds++;
+  }
+  print(failures == 0 ? 'web vectors: $n boards and $rounds orchards match' : 'web vectors: $failures mismatches');
   if (failures > 0) throw StateError('web vectors differ');
 }

@@ -1642,6 +1642,8 @@ export interface components {
             players: components["schemas"]["NullableCount"];
             sessions: components["schemas"]["NullableCount"];
             completionRate: number | null;
+            /** @description Fresh Slash only. Average change in "how frustrated or tense" after a Release round (after − before, 1–5 scale; below zero is calmer). Null when fewer than 10 people answered both. */
+            avgFrustrationDelta?: number | null;
         };
         ChatbotVolume: {
             messages: number;
@@ -1810,7 +1812,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            trigger: "high_daily_risk" | "weekly_worse" | "weekly_q5" | "phq9_item9" | "severe_baseline" | "crisis_words" | "late_night_distress";
+            trigger: "high_daily_risk" | "weekly_worse" | "weekly_q5" | "phq9_item9" | "severe_baseline" | "crisis_words" | "late_night_distress" | "weekly_progress_safety" | "weekly_progress_pattern" | "game_frustration";
             /** @enum {string} */
             level: "comfort" | "extra_support" | "emergency";
             /** Format: date-time */

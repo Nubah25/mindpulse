@@ -162,6 +162,9 @@ enum SupportEventTriggerEnum {
   severeBaseline._(r'severe_baseline'),
   crisisWords._(r'crisis_words'),
   lateNightDistress._(r'late_night_distress'),
+  weeklyProgressSafety._(r'weekly_progress_safety'),
+  weeklyProgressPattern._(r'weekly_progress_pattern'),
+  gameFrustration._(r'game_frustration'),
   ;
 
   /// Instantiate a new enum with the provided value.
@@ -227,6 +230,9 @@ class SupportEventTriggerEnumTypeTransformer {
         case r'severe_baseline': return SupportEventTriggerEnum.severeBaseline;
         case r'crisis_words': return SupportEventTriggerEnum.crisisWords;
         case r'late_night_distress': return SupportEventTriggerEnum.lateNightDistress;
+        case r'weekly_progress_safety': return SupportEventTriggerEnum.weeklyProgressSafety;
+        case r'weekly_progress_pattern': return SupportEventTriggerEnum.weeklyProgressPattern;
+        case r'game_frustration': return SupportEventTriggerEnum.gameFrustration;
         default:
           if (!allowNull) {
             throw ArgumentError('Unknown enum value to decode: $data');

@@ -34,6 +34,7 @@ recordings or samples. The team wrote the generator, and the output is released 
 | `fx_flip`, `fx_match`, `fx_pop`, `fx_finish` (`.wav`) | short, soft effects that answer what the person does |
 | `fx_tap`, `fx_soft`, `fx_solve`, `fx_sparkle` (`.wav`) | MindWord: key tap, a very quiet wrong-letter tap (10 dB below the others), word-solved chime, hint sparkle |
 | `fx_swish`, `fx_bloom1`–`fx_bloom5`, `fx_shimmer`, `fx_garden` (`.wav`) | Candy Bloom: swap swish, rising cascade chimes, special-piece shimmer, garden-complete chime |
+| `fx_whoosh`, `fx_slice1`–`fx_slice3`, `fx_combo`, `fx_round` (`.wav`) | Fresh Slash: fast-swipe whoosh, juicy slices, combo sparkle, end-of-round chime |
 
 The games have no background music or ambient loops.
 
@@ -60,6 +61,13 @@ package (MIT licence), so no recordings ship with the game.
 The flowers (heart, star, leaf, circle, diamond and swirl, the seed pod and the Rainbow Seed) are simple shapes drawn
 in code (`lib/src/games/candy_bloom/pieces.dart`) by the team. No artwork, sounds or level designs come from any
 other match-three game.
+
+## Fruit: Fresh Slash
+
+The 13 fruits (watermelon, orange, mango, kiwi, strawberry, pineapple, lychee, banana, apple, coconut, dragon fruit,
+grapes and jackfruit), their cut halves, the golden fruit, the juice drops and the confetti are simple shapes drawn in
+code (`lib/src/games/fresh_slash/fruits.dart`) by the team. Juice colours are kept soft (watermelon and strawberry
+splash pink and coral, never dark or blood-red). No artwork, sounds or designs come from any other fruit-slicing game.
 
 ## Fonts
 
