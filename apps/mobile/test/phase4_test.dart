@@ -100,8 +100,6 @@ void main() {
       await pumpScreen(tester, fake, const JournalScreen());
       expect(find.text('Your entries will appear here.'), findsOneWidget);
 
-      await tester.tap(find.text('Text'));
-      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Had a good walk after class.');
       await tester.pump();
       await tester.tap(find.text('Save entry'));

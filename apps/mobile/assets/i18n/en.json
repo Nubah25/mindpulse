@@ -331,12 +331,6 @@
   "journal": {
     "title": "Journal",
     "voice": "Voice",
-    "text": "Text",
-    "tapStart": "Tap the mic to start · no typing needed",
-    "tapStop": "Tap the mic to stop · no typing needed",
-    "startRecording": "Start recording",
-    "stopRecording": "Stop recording",
-    "heard": "What we heard",
     "textPlaceholder": "Write whatever is on your mind…",
     "past": "Past entries",
     "save": "Save entry",
@@ -347,13 +341,69 @@
       "okay": "Okay",
       "calm": "Calm"
     },
-    "voiceUnsupported": "Voice journaling needs a browser that can turn speech into text (Chrome or Edge). You can use Text instead.",
     "micBlocked": "MindPulse could not use the microphone. Check the browser permission, or use Text instead.",
-    "nothingHeard": "We could not hear anything — try again or use Text.",
     "deleteEntry": "Delete entry",
     "yesterday": "Yesterday",
-    "onlyText": "Only the words are saved — the recording never leaves this device.",
-    "phoneSpeech": "Your phone's speech service turns your voice into text. MindPulse saves only the words — never the recording."
+    "write": "Write",
+    "newEntry": "New entry",
+    "olderNoAudio": "Audio wasn't kept for this older entry",
+    "faces": {
+      "1": "Very low",
+      "2": "Low",
+      "3": "Okay",
+      "4": "Good",
+      "5": "Great"
+    },
+    "rec": {
+      "why": "Tap the microphone to record. MindPulse needs the microphone to save your voice note, so you can listen to it again.",
+      "privacy": "Voice notes are private and aren't checked by anyone. If you need help now, tap Get support now.",
+      "start": "Start recording",
+      "pause": "Pause",
+      "resume": "Resume",
+      "stop": "Stop",
+      "cancel": "Cancel",
+      "recording": "Recording",
+      "paused": "Paused",
+      "elapsed": "Recorded so far:",
+      "nearLimit": "10 seconds left. The recording will stop by itself and be kept.",
+      "limitReached": "That's the {{seconds}}-second limit, so we stopped and kept your recording.",
+      "quiet": "We can't hear you well. Try moving closer to the microphone.",
+      "cancelConfirm": "Discard this recording?",
+      "keep": "Keep recording",
+      "denied": "The microphone is blocked. To record, allow the microphone for this site in your browser's settings (the icon beside the address bar), then try again. You can write instead.",
+      "deniedPhone": "MindPulse can't use the microphone. Allow it for MindPulse in your phone's Settings, then try again. You can write instead.",
+      "nomic": "No microphone was found. Connect one and try again, or write instead.",
+      "failed": "The microphone couldn't start. Please try again, or write instead.",
+      "unsupported": "This browser can't record audio. You can write instead, or record in the MindPulse app.",
+      "writeInstead": "Write instead",
+      "openSettings": "Open settings"
+    },
+    "review": {
+      "heading": "Listen before you save",
+      "player": "Your recording",
+      "title": "Title (optional)",
+      "defaultTitle": "Voice note · {{when}}",
+      "mood": "How are you feeling? (optional)",
+      "save": "Save",
+      "again": "Record again",
+      "discard": "Discard",
+      "discardConfirm": "Discard this recording? It hasn't been saved."
+    },
+    "saveState": {
+      "saving": "Saving…",
+      "saved": "Saved",
+      "local": "Saved on this device, will upload when you're online.",
+      "warm": "Your voice note is saved. You can come back to it whenever you like."
+    },
+    "pending": {
+      "waiting": "Waiting to upload",
+      "failed": "This voice note couldn't be uploaded: {{reason}}",
+      "play": "Play {{title}}",
+      "retry": "Try again",
+      "discard": "Discard",
+      "discardConfirm": "Discard this voice note? It hasn't reached your account yet, so it will be gone for good.",
+      "signOutWarning": "Voice notes waiting to upload: {{count}}. They stay on this device and upload the next time you sign in. Sign out anyway?"
+    }
   },
   "safebox": {
     "title": "Your Safe Box",

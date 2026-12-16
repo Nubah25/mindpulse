@@ -26,7 +26,6 @@ dependencies:
   mindpulse_games:
     path: ../../packages/games
   file_picker: ^11.0.3
-  speech_to_text: ^7.5.0
   image_picker: ^1.2.4
   record: ^7.2.0
   path_provider: ^2.1.6

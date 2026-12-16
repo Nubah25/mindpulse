@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/config.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
+import '../journal/voice_pending.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../medicine/dose_notifications.dart';
@@ -60,7 +61,7 @@ class SettingsScreen extends ConsumerWidget {
       const SizedBox(height: 24),
       OutlinedButton(
         style: OutlinedButton.styleFrom(foregroundColor: MpColors.roseText(context)),
-        onPressed: () => ref.read(sessionProvider.notifier).signOut(),
+        onPressed: () => confirmSignOut(context, ref),
         child: Text(t('common.signOut')),
       ),
       const SizedBox(height: 24),
