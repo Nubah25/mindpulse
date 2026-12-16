@@ -442,6 +442,8 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
             button: true,
             selected: _feeling == i + 1,
             label: faces[i].$2,
+            // The tap lives on this node too: excludeSemantics hides the InkWell's own tap from screen readers.
+            onTap: () => setState(() => _feeling = _feeling == i + 1 ? null : i + 1),
             excludeSemantics: true,
             child: InkWell(
               customBorder: const CircleBorder(),

@@ -689,6 +689,8 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
             child: Semantics(
               button: true,
               label: i == 1 ? c.t('1, not at all', '১, একদম না') : i == 5 ? c.t('5, a lot', '৫, অনেক') : (c.bn ? '১২৩৪৫'[i - 1] : '$i'),
+              // The tap lives on this node too: excludeSemantics hides the InkWell's own tap from screen readers.
+              onTap: () => before ? _answerBefore(i) : _answerAfter(i),
               excludeSemantics: true,
               child: Material(
                 color: Color.lerp(const Color(0xFFFFF1E2), const Color(0xFFFFC7A8), (i - 1) / 4),

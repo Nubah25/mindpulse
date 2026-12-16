@@ -232,6 +232,16 @@ void main() {
     expect(played.where((s) => s.startsWith('fx_slice')), isNotEmpty);
   });
 
+  testWidgets('the 1–5 answers can be pressed by a screen reader, not only by touch', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final h = SlashHost();
+    await pumpSlash(tester, h.host());
+    tester.semantics.tap(find.semantics.byLabel('3'));
+    await tester.pump();
+    expect(find.bySemanticsLabel('90 seconds left'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('Bangla', (tester) async {
     final h = SlashHost();
     await pumpSlash(tester, h.host(), lang: 'bn');
