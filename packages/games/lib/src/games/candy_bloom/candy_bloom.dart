@@ -281,7 +281,7 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
       'stars': starsById,
       if (inGarden)
         'current': {'level': level!.id, 'narrow': narrow, 'garden': g.toJson(), 'extraOffered': extraOffered, 'hints': hintsShown},
-      'resume': {'label': 'Level $n', 'labelBn': 'লেভেল $n'},
+      'resume': {'label': 'Level $n', 'labelBn': GameContext.bnDigits('লেভেল $n')},
     });
   }
 

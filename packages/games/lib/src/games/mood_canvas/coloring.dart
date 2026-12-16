@@ -36,6 +36,7 @@ class ColoringScreen extends StatefulWidget {
     required this.onColorAnother,
     this.artwork,
     this.palette = 'calm',
+    this.onSaved,
   });
 
   final GameContext ctx;
@@ -45,6 +46,9 @@ class ColoringScreen extends StatefulWidget {
   final Design design;
   final Artwork? artwork;
   final String palette;
+
+  /// Each time the picture is saved.
+  final void Function(ArtworkMeta meta)? onSaved;
 
   /// Back to the MoodCanvas home (the session is logged by the parent).
   final void Function(GameResult result) onClose;
@@ -104,6 +108,7 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
     layer = PaintLayer(docSize: docSize, scale: 2, clipFor: (id) => regions[id]);
     info = CanvasSessionInfo(mode: 'coloring', designId: widget.entry.id, category: widget.entry.category, difficulty: widget.entry.difficulty, palette: paletteId);
     saver = ArtworkSaver(
+      onSaved: widget.onSaved,
       store: widget.store,
       existing: widget.artwork?.meta,
       render: (px) => renderPng(docSize: docSize, size: px, paint: (cv) => paintColoringPage(cv, d, doc, layer)),

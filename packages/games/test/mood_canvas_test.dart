@@ -12,11 +12,14 @@ class Host {
   final store = MemoryArtworkStore();
   final exported = <String>[];
   final safe = <String>[];
+  final progress = <Map<String, dynamic>>[];
   int exits = 0;
 
-  GameHost host({bool extras = true}) => GameHost(
+  GameHost host({bool extras = true, Map<String, dynamic>? saved}) => GameHost(
         onSession: sessions.add,
         onExit: () => exits++,
+        progress: saved,
+        onProgress: progress.add,
         artworks: store,
         onExportImage: extras
             ? (png, name) async {
@@ -190,6 +193,38 @@ void main() {
     await tester.tap(find.bySemanticsLabel(RegExp(r'^Continue .*% coloured$')));
     await settle(tester);
     expect(coloring(tester).doc.fills, hasLength(1));
+    await done(tester);
+  });
+
+  testWidgets("the hub's Continue card: the unfinished page's title, and it opens that page (only ids, never the picture, are synced)", (tester) async {
+    final h = Host();
+    await pump(tester, h.host(), mode: 'coloring');
+    await tester.tap(find.bySemanticsLabel(RegExp(r', (Simple|Medium|Detailed)$')).first);
+    await settle(tester);
+    final title = coloring(tester).widget.entry.title;
+    await tester.tapAt(tester.getCenter(find.bySemanticsLabel(RegExp(r'^Coloring page'))));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.runAsync(() async {
+      await tester.tap(find.bySemanticsLabel('Back to MoodCanvas'));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
+    await settle(tester);
+    final saved = h.progress.last;
+    expect(saved['resume'], {'label': title, 'labelBn': title});
+    expect(saved.keys, unorderedEquals(['resume', 'artworkId', 'designId']));
+    await done(tester);
+
+    // From the Continue card (no mode): straight back into that page, as it was left.
+    await pump(tester, h.host(saved: saved));
+    expect(find.byType(ColoringScreen), findsOneWidget);
+    expect(coloring(tester).doc.fills, hasLength(1));
+    await done(tester);
+
+    // On a device that doesn't have the picture: a kind note, and the other device's card is left alone.
+    final other = Host();
+    await pump(tester, other.host(saved: saved));
+    expect(find.textContaining('kept on the device you coloured it on'), findsOneWidget);
+    expect(other.progress, isEmpty);
     await done(tester);
   });
 
