@@ -389,3 +389,148 @@ test('admin: the Candy Bloom level editor paints tiles, checks a garden with the
   await page.getByRole('button', { name: 'Save content' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
 });
+
+/** The middle of the game's drawing area (below the top bars, above the tool rows). */
+async function pagePoint(page: Page, dx = 0, dy = 0) {
+  const box = (await page.locator('iframe').boundingBox())!;
+  return { x: box.x + box.width / 2 + dx, y: box.y + box.height * 0.42 + dy };
+}
+
+test('MoodCanvas: Stressed suggests it, Mood Coloring first; tap to fill, Magic colour, finish, save, export and Safe Box', async ({ page }) => {
+  test.setTimeout(240_000);
+  await freshPatient(page, 'games');
+  await page.goto('/app/games');
+  await page.getByRole('button', { name: 'Stressed' }).click();
+  const suggested = page.getByRole('button', { name: /Suggested for you.*MoodCanvas/ });
+  await expect(suggested).toBeVisible();
+  await expect(suggested.locator('img')).toHaveAttribute('src', '/game-logos/moodcanvas.svg');
+  await suggested.click();
+  const intro = page.getByRole('dialog');
+  await expect(intro.getByRole('button')).toContainText(['Mood Coloring', 'Free Painting']);
+  await intro.getByRole('button', { name: /Mood Coloring/ }).click();
+  await expect(page).toHaveURL(/play=mood_canvas&mode=coloring/);
+  const f = await enableSemantics(page);
+  await press(f, "Let's play");
+  await expect(f.getByRole('heading', { name: 'Mood Coloring' })).toBeVisible();
+  await snap(page, 'g-canvas-pick');
+
+  await press(f, 'Sun mandala, Simple');
+  const canvas = f.getByRole('img', { name: /^Coloring page: .*\. 0 of \d+ areas coloured\.$/ });
+  await expect(canvas).toBeVisible({ timeout: 30_000 });
+  const total = Number((await canvas.getAttribute('aria-label'))!.match(/of (\d+) areas/)![1]);
+  const p = await pagePoint(page);
+  await page.mouse.click(p.x, p.y);
+  await expect(f.getByRole('img', { name: new RegExp(`1 of ${total} areas coloured`) })).toBeVisible();
+  await press(f, 'Undo');
+  await expect(f.getByRole('img', { name: new RegExp(`0 of ${total} areas coloured`) })).toBeVisible();
+  await press(f, 'Redo');
+  await press(f, 'Magic colour: fill the empty areas');
+  await expect(f.getByRole('img', { name: new RegExp(`${total} of ${total} areas coloured`) })).toBeVisible();
+  await snap(page, 'g-canvas-magic');
+
+  await press(f, 'Finish');
+  await expect(f.getByRole('heading', { name: 'Beautiful work' })).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1800); // the sparkle
+  await snap(page, 'g-canvas-done');
+  await expect(f.getByRole('button', { name: 'Set as wallpaper' })).toHaveCount(0); // Android only
+
+  const download = page.waitForEvent('download');
+  await press(f, 'Export PNG');
+  expect((await download).suggestedFilename()).toMatch(/^moodcanvas-.*\.png$/);
+  await press(f, 'Add to Safe Box');
+  await expect(f.getByText('Added to your Safe Box.').first()).toBeVisible({ timeout: 15_000 });
+  await snap(page, 'g-canvas-safebox');
+
+  let body = '';
+  await page.route('**/api/v1/games/sessions', async (route) => {
+    body = route.request().postData() ?? '';
+    await route.continue();
+  });
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
+  await press(f, 'Color another');
+  expect((await (await saved).json()).results[0].status).toBe('created');
+  const m = (JSON.parse(body) as { sessions: { metrics: Record<string, unknown> }[] }).sessions[0].metrics;
+  expect(m).toMatchObject({ mode: 'coloring', category: 'mandala', completed: true, exported: true, undoCount: 1, fills: total });
+  await expect(f.getByRole('heading', { name: 'Mood Coloring' })).toBeVisible();
+
+  // The picture is in the Safe Box (kept in this browser) …
+  await page.goto('/app/safebox');
+  await expect(page.getByText('Sun mandala').first()).toBeVisible();
+});
+
+test('MoodCanvas Free Painting: a brush stroke, the bucket, undo; leaving keeps it in My Gallery on this device', async ({ page }) => {
+  test.setTimeout(180_000);
+  await freshPatient(page, 'games');
+  await page.goto('/app/games?play=mood_canvas&mode=free');
+  const f = await enableSemantics(page);
+  await press(f, "Let's play");
+  await expect(f.getByText('Free painting')).toBeVisible();
+  const a = await pagePoint(page, -80, -40);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(a.x + i * 14, a.y + Math.sin(i / 2) * 30);
+  await page.mouse.up();
+  await expect(f.getByRole('img', { name: 'Painting page. 1 strokes.' })).toBeVisible();
+  await press(f, 'Brush: Ink pen');
+  await expect(f.getByText('Brushes')).toBeVisible();
+  await snap(page, 'g-canvas-brushes');
+  await f.getByRole('button', { name: 'Watercolor', exact: true }).dispatchEvent('click');
+  const b = await pagePoint(page, -60, 50);
+  await page.mouse.move(b.x, b.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(b.x + i * 12, b.y + i * 4);
+  await page.mouse.up();
+  await press(f, 'Paint bucket');
+  const c = await pagePoint(page, 120, 100);
+  await page.mouse.click(c.x, c.y);
+  await page.waitForTimeout(800);
+  await snap(page, 'g-canvas-paint');
+  await press(f, 'Undo');
+
+  let body = '';
+  await page.route('**/api/v1/games/sessions', async (route) => {
+    body = route.request().postData() ?? '';
+    await route.continue();
+  });
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
+  await press(f, 'Back to MoodCanvas');
+  expect((await (await saved).json()).results[0].status).toBe('created');
+  const m = (JSON.parse(body) as { sessions: { metrics: Record<string, unknown> }[] }).sessions[0].metrics;
+  expect(m).toMatchObject({ mode: 'free', strokes: 2, fills: 0, undoCount: 1, saved: true });
+  expect(m).not.toHaveProperty('designId');
+  await expect(f.getByText('What would you like to do?')).toBeVisible();
+  await expect(f.getByText('1 pictures')).toBeVisible();
+  await press(f, 'My Gallery. 1 pictures');
+  await expect(f.getByRole('button', { name: /^Painting, Painting, / })).toBeVisible();
+  await snap(page, 'g-canvas-gallery');
+});
+
+test('admin: MoodCanvas designs — the built-in ones, an upload checked and previewed, then switched off', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('admin@mindpulse.dev');
+  await page.getByLabel('Password').fill('MindPulse!2026');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL(/\/admin$/);
+  await page.goto('/admin/games');
+  await page.getByRole('button', { name: 'MoodCanvas' }).click();
+  await expect(page.getByText(/of \d+ designs are switched on/)).toBeVisible();
+  const title = `Quiet hills ${Date.now()}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="${title}" data-category="landscapes" data-difficulty="simple"><g id="regions"><path id="sky" d="M0 0H200V120H0Z"/><path id="hill" d="M0 120Q100 60 200 120V200H0Z"/></g><g id="lines"><path d="M20 40 L40 40"/></g></svg>`;
+  await page.getByLabel('SVG file').setInputFiles({ name: 'hills.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
+  await expect(page.getByRole('status').filter({ hasText: 'Ready: 2 areas to colour.' })).toBeVisible();
+  await expect(page.getByLabel('Title')).toHaveValue(title);
+  await expect(page.getByLabel('Category')).toHaveValue('landscapes');
+  await page.getByRole('img', { name: `Preview of ${title}` }).locator('path').first().click();
+  await expect(page.getByText('Tap an area to fill it (1 of 2 filled).')).toBeVisible();
+  await page.getByLabel('Source').fill('Drawn for the e2e test');
+  await snap(page, 'g-canvas-admin');
+  await page.getByRole('button', { name: 'Save design' }).click();
+  const toggle = page.getByRole('checkbox', { name: `${title} is on — switch off` });
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(page.getByRole('checkbox', { name: `${title} is off — switch on` })).toBeVisible();
+
+  // A broken design names its problem.
+  await page.getByLabel('SVG file').setInputFiles({ name: 'open.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg.replace('V200H0Z', 'V200H0')) });
+  await expect(page.getByRole('alert')).toContainText('Area "hill" is not closed');
+});
