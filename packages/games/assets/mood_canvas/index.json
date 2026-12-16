@@ -1,0 +1,743 @@
+{
+ "version": 1,
+ "designs": [
+  {
+   "id": "flowers-daisy",
+   "title": "Happy daisy",
+   "category": "flowers",
+   "difficulty": "simple",
+   "regions": 15,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "flowers-tulips",
+   "title": "Three tulips",
+   "category": "flowers",
+   "difficulty": "simple",
+   "regions": 8,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "flowers-sunflower",
+   "title": "Sunflower",
+   "category": "flowers",
+   "difficulty": "medium",
+   "regions": 37,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "flowers-bloom",
+   "title": "Layered bloom",
+   "category": "flowers",
+   "difficulty": "medium",
+   "regions": 34,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "flowers-vase",
+   "title": "Flowers in a vase",
+   "category": "flowers",
+   "difficulty": "medium",
+   "regions": 43,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "nature-mushrooms",
+   "title": "Mushroom family",
+   "category": "flowers",
+   "difficulty": "simple",
+   "regions": 17,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "nature-branch",
+   "title": "Leafy branch",
+   "category": "flowers",
+   "difficulty": "detailed",
+   "regions": 39,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "nature-tree",
+   "title": "Shady tree",
+   "category": "flowers",
+   "difficulty": "medium",
+   "regions": 13,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "land-hills",
+   "title": "Rolling hills",
+   "category": "landscapes",
+   "difficulty": "simple",
+   "regions": 6,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "land-mountain-lake",
+   "title": "Mountain lake",
+   "category": "landscapes",
+   "difficulty": "medium",
+   "regions": 13,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "land-sunset-sea",
+   "title": "Sunset over the sea",
+   "category": "landscapes",
+   "difficulty": "simple",
+   "regions": 9,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "land-forest",
+   "title": "Quiet forest",
+   "category": "landscapes",
+   "difficulty": "medium",
+   "regions": 22,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "land-rice-fields",
+   "title": "Green rice fields",
+   "category": "landscapes",
+   "difficulty": "detailed",
+   "regions": 23,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "land-countryside",
+   "title": "Little house in the country",
+   "category": "landscapes",
+   "difficulty": "medium",
+   "regions": 27,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "land-night-village",
+   "title": "Night village",
+   "category": "landscapes",
+   "difficulty": "medium",
+   "regions": 21,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "land-desert",
+   "title": "Desert dunes",
+   "category": "landscapes",
+   "difficulty": "simple",
+   "regions": 7,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "animal-cat",
+   "title": "Sleepy cat",
+   "category": "animals",
+   "difficulty": "simple",
+   "regions": 12,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "animal-bunny",
+   "title": "Bunny",
+   "category": "animals",
+   "difficulty": "simple",
+   "regions": 13,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "animal-bear",
+   "title": "Teddy bear",
+   "category": "animals",
+   "difficulty": "medium",
+   "regions": 20,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "animal-owl",
+   "title": "Wise owl",
+   "category": "animals",
+   "difficulty": "medium",
+   "regions": 15,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "animal-fish",
+   "title": "Happy fish",
+   "category": "animals",
+   "difficulty": "simple",
+   "regions": 10,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "animal-chick",
+   "title": "Little chick",
+   "category": "animals",
+   "difficulty": "simple",
+   "regions": 12,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "animal-penguin",
+   "title": "Penguin",
+   "category": "animals",
+   "difficulty": "medium",
+   "regions": 14,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "animal-turtle",
+   "title": "Slow turtle",
+   "category": "animals",
+   "difficulty": "detailed",
+   "regions": 17,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "space-planet",
+   "title": "Ringed planet",
+   "category": "space",
+   "difficulty": "simple",
+   "regions": 8,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "space-moon",
+   "title": "Moon and stars",
+   "category": "space",
+   "difficulty": "simple",
+   "regions": 11,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "space-rocket",
+   "title": "Little rocket",
+   "category": "space",
+   "difficulty": "medium",
+   "regions": 13,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "space-system",
+   "title": "Our solar system",
+   "category": "space",
+   "difficulty": "detailed",
+   "regions": 16,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "space-ufo",
+   "title": "Friendly visitor",
+   "category": "space",
+   "difficulty": "simple",
+   "regions": 10,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "space-galaxy",
+   "title": "Swirling galaxy",
+   "category": "space",
+   "difficulty": "medium",
+   "regions": 26,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "space-comet",
+   "title": "Shooting star",
+   "category": "space",
+   "difficulty": "simple",
+   "regions": 8,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "space-constellation",
+   "title": "Starry night",
+   "category": "space",
+   "difficulty": "medium",
+   "regions": 12,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "butterfly-classic",
+   "title": "Classic butterfly",
+   "category": "butterflies",
+   "difficulty": "simple",
+   "regions": 9,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "butterfly-round",
+   "title": "Round-wing butterfly",
+   "category": "butterflies",
+   "difficulty": "simple",
+   "regions": 9,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "butterfly-swallow",
+   "title": "Swallowtail",
+   "category": "butterflies",
+   "difficulty": "medium",
+   "regions": 15,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "butterfly-dotty",
+   "title": "Dotty butterfly",
+   "category": "butterflies",
+   "difficulty": "medium",
+   "regions": 17,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "butterfly-garden",
+   "title": "Butterfly in the garden",
+   "category": "butterflies",
+   "difficulty": "medium",
+   "regions": 28,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "butterfly-lace",
+   "title": "Lace wings",
+   "category": "butterflies",
+   "difficulty": "detailed",
+   "regions": 23,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "butterfly-pair",
+   "title": "Two butterflies",
+   "category": "butterflies",
+   "difficulty": "medium",
+   "regions": 21,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "butterfly-moth",
+   "title": "Gentle moth",
+   "category": "butterflies",
+   "difficulty": "detailed",
+   "regions": 21,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "cozy-tea",
+   "title": "Cup of tea",
+   "category": "cozy",
+   "difficulty": "simple",
+   "regions": 6,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "cozy-window",
+   "title": "Rainy window",
+   "category": "cozy",
+   "difficulty": "medium",
+   "regions": 13,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "cozy-candle",
+   "title": "Candle and book",
+   "category": "cozy",
+   "difficulty": "simple",
+   "regions": 8,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "cozy-armchair",
+   "title": "Reading corner",
+   "category": "cozy",
+   "difficulty": "medium",
+   "regions": 12,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "cozy-bookshelf",
+   "title": "Bookshelf",
+   "category": "cozy",
+   "difficulty": "detailed",
+   "regions": 44,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "cozy-cookies",
+   "title": "Cocoa and cookies",
+   "category": "cozy",
+   "difficulty": "medium",
+   "regions": 18,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "cozy-blanket",
+   "title": "Warm quilt",
+   "category": "cozy",
+   "difficulty": "detailed",
+   "regions": 73,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "cozy-house",
+   "title": "Home sweet home",
+   "category": "cozy",
+   "difficulty": "simple",
+   "regions": 9,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "ocean-waves",
+   "title": "Gentle waves",
+   "category": "ocean",
+   "difficulty": "simple",
+   "regions": 7,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "ocean-shells",
+   "title": "Seashells",
+   "category": "ocean",
+   "difficulty": "medium",
+   "regions": 23,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "ocean-boat",
+   "title": "Little sailboat",
+   "category": "ocean",
+   "difficulty": "simple",
+   "regions": 7,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "ocean-umbrella",
+   "title": "Beach day",
+   "category": "ocean",
+   "difficulty": "medium",
+   "regions": 11,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "ocean-fish-school",
+   "title": "Fish friends",
+   "category": "ocean",
+   "difficulty": "medium",
+   "regions": 22,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "ocean-lighthouse",
+   "title": "Lighthouse",
+   "category": "ocean",
+   "difficulty": "medium",
+   "regions": 10,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "ocean-reef",
+   "title": "Coral reef",
+   "category": "ocean",
+   "difficulty": "detailed",
+   "regions": 20,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "ocean-whale",
+   "title": "Happy whale",
+   "category": "ocean",
+   "difficulty": "simple",
+   "regions": 5,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "happy-hearts",
+   "title": "Lots of hearts",
+   "category": "happy",
+   "difficulty": "simple",
+   "regions": 7,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "happy-rainbow",
+   "title": "Rainbow",
+   "category": "happy",
+   "difficulty": "simple",
+   "regions": 10,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "happy-balloons",
+   "title": "Balloons",
+   "category": "happy",
+   "difficulty": "simple",
+   "regions": 10,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "happy-cupcake",
+   "title": "Cupcake",
+   "category": "happy",
+   "difficulty": "medium",
+   "regions": 11,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "happy-sun",
+   "title": "Smiling sun",
+   "category": "happy",
+   "difficulty": "simple",
+   "regions": 18,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "happy-icecream",
+   "title": "Ice cream",
+   "category": "happy",
+   "difficulty": "medium",
+   "regions": 7,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "happy-gift",
+   "title": "A gift for you",
+   "category": "happy",
+   "difficulty": "medium",
+   "regions": 11,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "happy-kite",
+   "title": "Kite in the wind",
+   "category": "happy",
+   "difficulty": "simple",
+   "regions": 6,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "mandala-sun",
+   "title": "Sun mandala",
+   "category": "mandala",
+   "difficulty": "simple",
+   "regions": 19,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "mandala-lotus",
+   "title": "Lotus mandala",
+   "category": "mandala",
+   "difficulty": "medium",
+   "regions": 35,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "mandala-star",
+   "title": "Star mandala",
+   "category": "mandala",
+   "difficulty": "medium",
+   "regions": 33,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "mandala-bloom",
+   "title": "Blooming mandala",
+   "category": "mandala",
+   "difficulty": "detailed",
+   "regions": 91,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "mandala-waves",
+   "title": "Wave mandala",
+   "category": "mandala",
+   "difficulty": "detailed",
+   "regions": 147,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "mandala-gem",
+   "title": "Gem mandala",
+   "category": "mandala",
+   "difficulty": "medium",
+   "regions": 27,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "mandala-lace",
+   "title": "Lace mandala",
+   "category": "mandala",
+   "difficulty": "detailed",
+   "regions": 127,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "mandala-calm",
+   "title": "Calm circles",
+   "category": "mandala",
+   "difficulty": "simple",
+   "regions": 24,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "mandala-kolam",
+   "title": "Kolam pattern",
+   "category": "mandala",
+   "difficulty": "detailed",
+   "regions": 147,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "mandala-heart",
+   "title": "Heart mandala",
+   "category": "mandala",
+   "difficulty": "medium",
+   "regions": 27,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "words-breathe",
+   "title": "Breathe",
+   "category": "inspirational",
+   "difficulty": "simple",
+   "regions": 19,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "words-enough",
+   "title": "You are enough",
+   "category": "inspirational",
+   "difficulty": "medium",
+   "regions": 28,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "words-one-step",
+   "title": "One step at a time",
+   "category": "inspirational",
+   "difficulty": "medium",
+   "regions": 30,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "words-be-kind",
+   "title": "Be kind to yourself",
+   "category": "inspirational",
+   "difficulty": "medium",
+   "regions": 28,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "words-this-too",
+   "title": "This too shall pass",
+   "category": "inspirational",
+   "difficulty": "simple",
+   "regions": 19,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "words-you-matter",
+   "title": "You matter",
+   "category": "inspirational",
+   "difficulty": "simple",
+   "regions": 19,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "words-rest",
+   "title": "Rest is okay",
+   "category": "inspirational",
+   "difficulty": "detailed",
+   "regions": 46,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "words-little",
+   "title": "Little by little",
+   "category": "inspirational",
+   "difficulty": "detailed",
+   "regions": 44,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  }
+ ]
+}
