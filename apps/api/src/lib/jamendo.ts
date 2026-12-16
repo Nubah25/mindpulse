@@ -5,13 +5,16 @@
  */
 import type { MusicMood } from '@prisma/client';
 import type { CatalogueTrack } from './music';
+import { allowed, countRequest } from '../music/budget';
+import { musicConfig } from '../music/config';
 
 const BASE = 'https://api.jamendo.com/v3.0/tracks/';
 const TIMEOUT_MS = 3_000;
-const TTL_MS = 60 * 60 * 1000;
+/** Kept only as long as the browse cache (Jamendo's terms: cache only what the app needs). */
+const ttlMs = () => musicConfig.browseCacheSeconds() * 1000;
 const cache = new Map<string, { at: number; tracks: CatalogueTrack[] }>();
 
-export const jamendoEnabled = () => !!process.env.JAMENDO_CLIENT_ID;
+export const jamendoEnabled = () => musicConfig.jamendoEnabled();
 
 interface JamendoTrack {
   id: string;
@@ -76,7 +79,10 @@ async function query(params: Record<string, string>, mood: MusicMood | null, ene
   if (!id) throw new Error('JAMENDO_CLIENT_ID is not set');
   const key = JSON.stringify([params, mood, energy]);
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.tracks;
+  if (hit && Date.now() - hit.at < ttlMs()) return hit.tracks;
+  // Mood mixes count against Jamendo's monthly budget like browsing (past 95%, only saved songs play).
+  if (!(await allowed('jamendo', 'browse'))) throw new Error('Jamendo monthly budget reached');
+  countRequest('jamendo');
   const qs = new URLSearchParams({ client_id: id, format: 'json', audioformat: 'mp32', include: 'musicinfo', imagesize: '200', ...params });
   const res = await fetch(`${BASE}?${qs}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) throw new Error(`Jamendo ${res.status}`);
@@ -95,10 +101,6 @@ export function moodTracks(mood: MusicMood, tags: string[], energy: number, inst
     mood,
     energy,
   );
-}
-
-export function searchTracks(q: string, page: number, limit: number) {
-  return query({ search: q, limit: String(limit), offset: String((page - 1) * limit), order: 'relevance' }, null, 2);
 }
 
 export const _clearJamendoCache = () => cache.clear();
