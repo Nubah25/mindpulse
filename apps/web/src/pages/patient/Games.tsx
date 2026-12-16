@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { api, call, type Schemas } from '../../api/client';
-import { ErrorText, Spinner } from '../../components/ui';
-import { flushSessions, recordSession } from '../../games/queue';
+import { api, ApiError, call, type Schemas } from '../../api/client';
+import { Button, ErrorText, Spinner } from '../../components/ui';
+import { flushSessions, queueDraft, recordSession, saveDraft } from '../../games/queue';
+import { flushUnsent, saveProgress, saveSettings, unsent } from '../../games/unsent';
 import { MOOD_SUGGESTIONS, continueFrom, lookOf, logoUrl, suggestedGame, tint, isFirstLaunch, markSeen } from '../../games/look';
 import { GameLogo } from '../../games/GameLogo';
 import { useAuth } from '../../auth/AuthContext';
@@ -44,16 +45,28 @@ export function Games() {
     setNotice(t('games.retired'));
   }, [retired, setParams, t]);
 
-  // Sessions played offline go up when Games opens, and when the browser comes back online.
+  // Sessions, progress and the sound setting from while offline go up when Games opens, and when the browser comes
+  // back online.
   useEffect(() => {
-    void flushSessions();
-    const online = () => void flushSessions();
-    window.addEventListener('online', online);
-    return () => window.removeEventListener('online', online);
-  }, []);
+    const send = () => {
+      void flushSessions();
+      void flushUnsent().then(() => qc.invalidateQueries({ queryKey: ['games'] }));
+    };
+    send();
+    window.addEventListener('online', send);
+    return () => window.removeEventListener('online', send);
+  }, [qc]);
 
   if (games.isPending) return <Spinner />;
-  if (games.error) return <ErrorText error={games.error} />;
+  if (games.error) {
+    const offline = !navigator.onLine || !(games.error instanceof ApiError);
+    if (!offline) return <ErrorText error={games.error} />;
+    return (
+      <OfflineNotice>
+        <Button onClick={() => void games.refetch()}>{t('games.offline.retry')}</Button>
+      </OfflineNotice>
+    );
+  }
 
   const title = (g: Game) => (bn && g.titleBn) || g.title;
   const play = (id: string, mode?: string) => { setNotice(null); setIntro(null); setParams(mode ? { play: id, mode } : { play: id }); };
@@ -63,11 +76,12 @@ export function Games() {
     if (msg) setNotice(msg);
   };
 
-  const soundOn = settings.data?.soundOn ?? true;
+  const soundOn = unsent().settings?.soundOn ?? settings.data?.soundOn ?? true;
   const toggleSound = () => {
     const s = settings.data;
     const body = { soundOn: !soundOn, volume: s?.volume ?? 0.6, hapticsOn: s?.hapticsOn ?? true, options: s?.options ?? {} };
-    void call(api.PUT('/games/settings', { body })).then((r) => qc.setQueryData(['games', 'settings'], r)).catch(() => {});
+    if (s) qc.setQueryData(['games', 'settings'], { ...s, ...body }); // shows at once, even offline
+    void saveSettings(body).then((r) => r && qc.setQueryData(['games', 'settings'], r));
   };
 
   const ids = games.data.map((g) => g.id);
@@ -227,10 +241,23 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
   const { me } = useAuth();
   const frame = useRef<HTMLIFrameElement>(null);
   const started = useRef(new Date());
+  // The client id of the session being played: its drafts and the finished session share it (see games/drafts.ts).
+  const sessionId = useRef(crypto.randomUUID());
   const savedAny = useRef(false);
   const progressTimer = useRef<number>();
   const pendingSave = useRef<() => void>();
   const [loaded, setLoaded] = useState(false);
+  const [offline, setOffline] = useState(() => !navigator.onLine);
+  useEffect(() => {
+    const on = () => setOffline(false);
+    const off = () => setOffline(true);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
   const settings = useQuery({ queryKey: ['games', 'settings'], queryFn: () => call(api.GET('/games/settings')) });
   const progress = useQuery({ queryKey: ['games', 'progress'], queryFn: () => call(api.GET('/games/progress')) });
   const ready = settings.isFetched && progress.isFetched;
@@ -330,8 +357,10 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
         setEmbedReady(true);
       } else if (msg.event === 'session' && msg.result) {
         const startedAt = started.current;
+        const clientId = sessionId.current;
         started.current = new Date(); // "Play again" starts a new session
-        const res = await recordSession({ gameId: game.id, startedAt, result: msg.result });
+        sessionId.current = crypto.randomUUID();
+        const res = await recordSession({ gameId: game.id, startedAt, result: msg.result }, clientId);
         if (msg.result.completed && res) savedAny.current = true;
         void qc.invalidateQueries({ queryKey: ['risk'] });
         void qc.invalidateQueries({ queryKey: ['games', 'settings'] }); // the daily feeling-prompt count
@@ -339,13 +368,17 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
         if (res?.results.some((r) => r.supportEvent)) void qc.invalidateQueries({ queryKey: ['support'] });
         // Crisis words in a reflection open Emergency Support straight away.
         if (ev) nav(`/app/support?event=${ev.id}`, { replace: true });
+      } else if (msg.event === 'checkpoint' && msg.result) {
+        saveDraft({ gameId: game.id, startedAt: started.current, result: msg.result }, sessionId.current);
       } else if (msg.event === 'exit') {
         onClose(savedAny.current ? t('games.saved') : undefined);
       } else if (msg.event === 'support' && msg.where && SUPPORT_ROUTES[msg.where]) {
         nav(SUPPORT_ROUTES[msg.where]);
       } else if (msg.event === 'settings' && msg.settings) {
         const { soundOn, volume, hapticsOn, options } = msg.settings as Schemas['GameSettingsInput'];
-        void call(api.PUT('/games/settings', { body: { soundOn, volume, hapticsOn, options } })).then((s) => qc.setQueryData(['games', 'settings'], s)).catch(() => {});
+        const before = qc.getQueryData(['games', 'settings']) as Schemas['GameSettings'] | undefined;
+        if (before) qc.setQueryData(['games', 'settings'], { ...before, soundOn, volume, hapticsOn, options: { ...before.options, ...options } });
+        void saveSettings({ soundOn, volume, hapticsOn, options }).then((r) => r && qc.setQueryData(['games', 'settings'], r));
       } else if (msg.event === 'rpc' && typeof msg.requestId === 'number' && msg.method) {
         // MoodCanvas: My Gallery, export and Safe Box (the game asks; this page does it and answers).
         const reply = (ok: boolean, data?: unknown) =>
@@ -359,7 +392,7 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
         const state = msg.state;
         const save = () => {
           pendingSave.current = undefined;
-          void call(api.PUT('/games/progress/{gameId}', { params: { path: { gameId: game.id } }, body: { state, updatedAt: new Date().toISOString(), platform: 'web' } })).catch(() => {});
+          void saveProgress(game.id, state); // offline, it waits in the browser
         };
         pendingSave.current = save;
         window.clearTimeout(progressTimer.current);
@@ -370,14 +403,21 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
     return () => window.removeEventListener('message', onMessage);
   }, [game, nav, onClose, qc, t, me?.id]);
 
-  // Leaving the page (e.g. Get support now) before the debounced save: send it now rather than lose it.
-  useEffect(
-    () => () => {
+  // Leaving the page (e.g. Get support now) before the debounced save: send it now rather than lose it. The same
+  // for a session still being played: its latest draft is queued and sent.
+  useEffect(() => {
+    const leaving = () => {
+      queueDraft(sessionId.current);
+      void flushSessions();
+    };
+    window.addEventListener('pagehide', leaving); // the tab is closing or navigating away
+    return () => {
+      window.removeEventListener('pagehide', leaving);
       window.clearTimeout(progressTimer.current);
       pendingSave.current?.();
-    },
-    [],
-  );
+      leaving();
+    };
+  }, []);
 
   // While a game is open, the browser tab shows that game's logo.
   useEffect(() => {
@@ -414,6 +454,13 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
           <GameLogo id={game.id} size={96} className="motion-safe:animate-pulse" />
         </div>
       )}
+      {offline && !loaded && (
+        <div className="absolute inset-0 z-20 grid place-items-center bg-sand-50 p-4 dark:bg-ink-950">
+          <OfflineNotice>
+            <Button onClick={() => onClose()}>{t('games.offline.back')}</Button>
+          </OfflineNotice>
+        </div>
+      )}
       {music === 'ask' && (
         <div className="absolute inset-0 z-10 grid place-items-center bg-ink-950/30 p-4">
           <div role="alertdialog" aria-modal="true" aria-labelledby="music-ask-title" aria-describedby="music-ask-body" className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl dark:bg-ink-900">
@@ -433,6 +480,18 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
         allow="autoplay"
         className="block h-full w-full border-0"
       />
+    </div>
+  );
+}
+
+/** No connection: what works and what doesn't, calmly (a game already open keeps working). */
+function OfflineNotice({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <div role="status" className="mx-auto max-w-md space-y-3 rounded-3xl bg-white p-6 text-center ring-1 ring-sand-200 dark:bg-ink-900 dark:ring-ink-700">
+      <h2 className="text-lg font-semibold text-ink-900 dark:text-sand-50">{t('games.offline.title')}</h2>
+      <p className="text-ink-700 dark:text-sand-200">{t('games.offline.body')}</p>
+      {children}
     </div>
   );
 }
