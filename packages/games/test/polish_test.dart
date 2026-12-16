@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindpulse_games/mindpulse_games.dart';
+import 'package:mindpulse_games/src/games/mood_canvas/coloring.dart';
 
 import 'games_test.dart' show FakeHost, configs;
 
@@ -11,12 +12,15 @@ import 'games_test.dart' show FakeHost, configs;
 /// Larger system text, for the run that checks nothing overflows with it.
 double textScale = 1;
 
+/// The phone's "Reduce motion" / "Remove animations" setting.
+bool reduceMotion = false;
+
 Future<void> pumpSmall(WidgetTester tester, String id, {String lang = 'en', String? mode}) async {
   tester.view.physicalSize = const Size(720, 1280);
   tester.view.devicePixelRatio = 2;
   await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(MaterialApp(
-    builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child!),
+    builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: reduceMotion), child: child!),
     home: Scaffold(body: buildGame(id, config: configs[id] ?? const {}, lang: lang, host: FakeHost().host(), mode: mode)!),
   ));
   await settle(tester);
@@ -159,4 +163,19 @@ void main() {
       await settle(tester);
     });
   }
+
+  testWidgets('reduce motion: a tapped area takes its colour at once, with no ripple', (tester) async {
+    reduceMotion = true;
+    addTearDown(() => reduceMotion = false);
+    await pumpSmall(tester, 'mood_canvas', mode: 'coloring');
+    await tapLabel(tester, RegExp(r', Simple$'));
+    final page = find.bySemanticsLabel(RegExp(r'^Coloring page'));
+    await tester.tapAt(tester.getCenter(page.first));
+    await tester.pump();
+    final state = tester.state<ColoringScreenState>(find.byType(ColoringScreen));
+    expect(state.doc.fills, isNotEmpty);
+    expect(state.ripple.isAnimating, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
 }

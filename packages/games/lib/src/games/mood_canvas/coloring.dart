@@ -190,7 +190,7 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
     rippleArea = f == null ? null : id;
     rippleBefore = before;
     ripplePoint = p;
-    if (f != null) ripple.forward(from: 0);
+    if (f != null && !MediaQuery.disableAnimationsOf(context)) ripple.forward(from: 0); // reduce motion: the colour just appears
     widget.shell.sound.play('fx_pop');
     widget.shell.haptics.tick();
     if (f != null) recent = pushRecent(recent, f.color);
@@ -384,7 +384,7 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
   Future<void> _finish() async {
     finished = true;
     info.completed = progress >= 0.999;
-    sparkle.forward(from: 0);
+    if (!MediaQuery.disableAnimationsOf(context)) sparkle.forward(from: 0);
     widget.shell.sound.play('fx_sparkle');
     widget.shell.haptics.bump();
     setState(() {});

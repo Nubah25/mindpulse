@@ -930,7 +930,10 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
     if (!current) return semantic;
     return AnimatedBuilder(
       animation: shake,
-      builder: (_, child) => Transform.translate(offset: Offset(math.sin(shake.value * math.pi * 6) * 10 * (1 - shake.value), 0), child: child),
+      // Reduce motion: a short fade instead of the shake.
+      builder: (context, child) => MediaQuery.disableAnimationsOf(context)
+          ? Opacity(opacity: 1 - 0.5 * math.sin(shake.value * math.pi), child: child)
+          : Transform.translate(offset: Offset(math.sin(shake.value * math.pi * 6) * 10 * (1 - shake.value), 0), child: child),
       child: semantic,
     );
   }

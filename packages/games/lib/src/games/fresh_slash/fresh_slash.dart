@@ -438,7 +438,9 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
     shell.sound.play('fx_combo');
     shell.haptics.bump();
     setState(() => goldenText = null);
-    for (var i = 0; i < (8 * quality).round(); i++) {
+    // Reduce motion: the chime and the haptic, without a shower of things flying across the screen.
+    final burst = MediaQuery.disableAnimationsOf(context) ? 0.0 : quality;
+    for (var i = 0; i < (8 * burst).round(); i++) {
       final p = halves.take((p) => p.alive);
       if (p == null) break;
       final a = -math.pi / 2 + (_rng.nextDouble() - 0.5) * 2.2;
@@ -455,7 +457,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
         ..rot = 0
         ..spin = (_rng.nextDouble() - 0.5) * 6;
     }
-    for (var i = 0; i < (60 * quality).round(); i++) {
+    for (var i = 0; i < (60 * burst).round(); i++) {
       final f = confetti.take((f) => f.alive);
       if (f == null) break;
       final a = _rng.nextDouble() * math.pi * 2;
@@ -764,11 +766,17 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
               ),
               const SizedBox(height: 24),
               ExcludeSemantics(
-                child: Container(
-                  width: 90 + 110 * ease,
-                  height: 90 + 110 * ease,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [FS.sun, FS.peach])),
-                ),
+                // Reduce motion: the circle stays one size and glows brighter and softer instead.
+                child: MediaQuery.disableAnimationsOf(context)
+                    ? Opacity(
+                        opacity: 0.35 + 0.65 * ease,
+                        child: Container(width: 160, height: 160, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [FS.sun, FS.peach]))),
+                      )
+                    : Container(
+                        width: 90 + 110 * ease,
+                        height: 90 + 110 * ease,
+                        decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [FS.sun, FS.peach])),
+                      ),
               ),
               const SizedBox(height: 24),
               Text(c.t('Breath $n of $breathCycles', 'শ্বাস $n / $breathCycles'), style: const TextStyle(fontSize: 16, color: FS.soft)),
