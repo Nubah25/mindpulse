@@ -1,4 +1,8 @@
 // The games' sound service: effects only, once per action, and never noisy (no audio device needed).
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,5 +90,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(saved.last.soundOn, isTrue);
     expect(find.byTooltip('Sound on — turn off'), findsOneWidget);
+  });
+
+  group('the mix (levels measured from the files)', () {
+    // Peak, and loudness over the loudest window (100 ms; 40 ms for the very short taps), in dB below full scale.
+    (double peak, double loud) level(String name, {double window = 0.1}) {
+      final b = File('assets/sounds/$name.wav').readAsBytesSync();
+      final d = ByteData.sublistView(b);
+      expect(d.getUint16(22, Endian.little), 1, reason: '$name: mono');
+      expect(d.getUint16(34, Endian.little), 16, reason: '$name: 16-bit');
+      final rate = d.getUint32(24, Endian.little);
+      var at = 12;
+      while (String.fromCharCodes(b.sublist(at, at + 4)) != 'data') {
+        at += 8 + d.getUint32(at + 4, Endian.little);
+      }
+      final n = d.getUint32(at + 4, Endian.little) ~/ 2;
+      final s = [for (var i = 0; i < n; i++) d.getInt16(at + 8 + i * 2, Endian.little) / 32768];
+      final peak = s.fold(0.0, (m, x) => math.max(m, x.abs()));
+      final w = math.min(n, (rate * window).round());
+      var best = 0.0;
+      for (var i = 0; i + w <= n; i += math.max(1, w ~/ 4)) {
+        var sum = 0.0;
+        for (var j = i; j < i + w; j++) {
+          sum += s[j] * s[j];
+        }
+        best = math.max(best, math.sqrt(sum / w));
+      }
+      double db(double v) => 20 * math.log(v) / math.ln10;
+      return (db(peak), db(best));
+    }
+
+    const chimes = ['fx_match', 'fx_finish', 'fx_solve', 'fx_sparkle', 'fx_shimmer', 'fx_garden', 'fx_combo', 'fx_round', 'fx_bloom1', 'fx_bloom2', 'fx_bloom3', 'fx_bloom4', 'fx_bloom5'];
+    const often = ['fx_pop', 'fx_flip', 'fx_swish', 'fx_whoosh', 'fx_slice1', 'fx_slice2', 'fx_slice3'];
+
+    test('every effect is mono 16-bit and has headroom (peaks at -6 dB or lower, never clips)', () {
+      for (final name in GameSound.effects) {
+        expect(level(name).$1, lessThanOrEqualTo(-6), reason: name);
+      }
+    });
+
+    test('rewards (chimes) sit together; sounds that repeat a lot are softer than them', () {
+      final c = [for (final n in chimes) level(n).$2];
+      expect(c.reduce(math.max) - c.reduce(math.min), lessThanOrEqualTo(4), reason: 'chimes within 4 dB of each other');
+      final quietestChime = c.reduce(math.min);
+      for (final n in often) {
+        expect(level(n).$2, lessThanOrEqualTo(quietestChime - 2), reason: '$n is heard many times a minute');
+      }
+      expect({...chimes, ...often, 'fx_tap', 'fx_soft'}, GameSound.effects, reason: 'every effect has a place in the mix');
+    });
+
+    test("MindWord's wrong-letter tap peaks about 10 dB below the normal key tap", () {
+      expect(level('fx_tap').$1 - level('fx_soft').$1, inInclusiveRange(9, 11));
+    });
   });
 }
