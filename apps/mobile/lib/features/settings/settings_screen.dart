@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mindpulse_api/api.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/config.dart';
 import '../../core/i18n.dart';
@@ -65,6 +68,8 @@ class SettingsScreen extends ConsumerWidget {
       const _CompanionMemory(),
       const _MusicHistory(),
       const SizedBox(height: 16),
+      const _DownloadData(),
+      const SizedBox(height: 16),
       const _DeleteAccount(),
       const SizedBox(height: 16),
       Text('MindPulse $appVersion · ${appCommit.length > 7 ? appCommit.substring(0, 7) : appCommit}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
@@ -120,6 +125,64 @@ class _CompanionMemory extends ConsumerWidget {
 
 /// "Delete my data" (spec §9.5): password + typed confirmation. Removes everything on the server,
 /// then the Safe Box and dose reminders on this phone.
+/// Hands a file to the phone's share sheet (save to Files, Drive, email…). Tests replace it.
+final shareFileProvider = Provider<Future<void> Function(List<int> bytes, String name, String mimeType)>(
+  (ref) => (bytes, name, mimeType) => SharePlus.instance.share(
+        ShareParams(files: [XFile.fromData(Uint8List.fromList(bytes), mimeType: mimeType, name: name)], fileNameOverrides: [name]),
+      ),
+);
+
+/// "Download my data": everything kept about the person, as one JSON file, through the share sheet.
+class _DownloadData extends ConsumerStatefulWidget {
+  const _DownloadData();
+
+  @override
+  ConsumerState<_DownloadData> createState() => _DownloadDataState();
+}
+
+class _DownloadDataState extends ConsumerState<_DownloadData> {
+  bool _busy = false, _done = false;
+  String? _error;
+
+  Future<void> _download() async {
+    final t = ref.read(tProvider);
+    final share = ref.read(shareFileProvider);
+    setState(() {
+      _busy = true;
+      _done = false;
+      _error = null;
+    });
+    try {
+      final (name, bytes) = await ref.read(apiProvider).myData();
+      await share(bytes, name, 'application/json');
+      if (mounted) setState(() => _done = true);
+    } catch (e) {
+      if (mounted) setState(() => _error = friendlyError(e, t('common.error')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(t('settings.exportTitle'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 6),
+          Text(t('settings.exportBody')),
+          const SizedBox(height: 12),
+          OutlinedButton(onPressed: _busy ? null : _download, child: Text(_busy ? t('settings.exporting') : t('settings.exportButton'))),
+          if (_done) ...[const SizedBox(height: 8), Semantics(liveRegion: true, child: Text(t('settings.exportDone')))],
+          if (_error != null) ...[const SizedBox(height: 8), ErrorBanner(_error!)],
+        ]),
+      ),
+    );
+  }
+}
+
 class _DeleteAccount extends ConsumerStatefulWidget {
   const _DeleteAccount();
 

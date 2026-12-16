@@ -191,8 +191,12 @@ class ApiClient {
           return Adherence.fromJson(value);
         case 'AdherenceDaysInner':
           return AdherenceDaysInner.fromJson(value);
+        case 'AdminCheckMoodCanvasDesignRequest':
+          return AdminCheckMoodCanvasDesignRequest.fromJson(value);
         case 'AdminCreateQuestionSetVersion201Response':
           return AdminCreateQuestionSetVersion201Response.fromJson(value);
+        case 'AdminGetMoodCanvasDesign200Response':
+          return AdminGetMoodCanvasDesign200Response.fromJson(value);
         case 'AdminQuestion':
           return AdminQuestion.fromJson(value);
         case 'AdminQuestionSet':
@@ -205,6 +209,8 @@ class ApiClient {
           return AdminRevealFlagRequest.fromJson(value);
         case 'AdminUpdateGameConfigRequest':
           return AdminUpdateGameConfigRequest.fromJson(value);
+        case 'AdminUpdateMoodCanvasDesignRequest':
+          return AdminUpdateMoodCanvasDesignRequest.fromJson(value);
         case 'Analytics':
           return Analytics.fromJson(value);
         case 'AnalyticsPeriod':
@@ -347,6 +353,26 @@ class ApiClient {
           return ModelReportsUsageInner.fromJson(value);
         case 'ModerationFlag':
           return ModerationFlag.fromJson(value);
+        case 'MoodCanvasAdminDesign':
+          return MoodCanvasAdminDesign.fromJson(value);
+        case 'MoodCanvasArtwork':
+          return MoodCanvasArtwork.fromJson(value);
+        case 'MoodCanvasArtworkInput':
+          return MoodCanvasArtworkInput.fromJson(value);
+        case 'MoodCanvasArtworkMeta':
+          return MoodCanvasArtworkMeta.fromJson(value);
+        case 'MoodCanvasCategory':
+          return MoodCanvasCategoryTypeTransformer().decode(value);
+        case 'MoodCanvasDesign':
+          return MoodCanvasDesign.fromJson(value);
+        case 'MoodCanvasDesignInput':
+          return MoodCanvasDesignInput.fromJson(value);
+        case 'MoodCanvasDifficulty':
+          return MoodCanvasDifficultyTypeTransformer().decode(value);
+        case 'MoodCanvasSaved':
+          return MoodCanvasSaved.fromJson(value);
+        case 'MoodCanvasSvgCheck':
+          return MoodCanvasSvgCheck.fromJson(value);
         case 'MusicInsights':
           return MusicInsights.fromJson(value);
         case 'MusicInsightsInsight':

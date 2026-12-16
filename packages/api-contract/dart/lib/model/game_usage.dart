@@ -18,6 +18,7 @@ class GameUsage {
     required this.players,
     required this.sessions,
     required this.completionRate,
+    this.avgFrustrationDelta,
   });
 
   String gameId;
@@ -32,13 +33,17 @@ class GameUsage {
 
   num? completionRate;
 
+  /// Fresh Slash only. Average change in \"how frustrated or tense\" after a Release round (after − before, 1–5 scale; below zero is calmer). Null when fewer than 10 people answered both.
+  num? avgFrustrationDelta;
+
   @override
   bool operator ==(Object other) => identical(this, other) || other is GameUsage &&
     other.gameId == gameId &&
     other.title == title &&
     other.players == players &&
     other.sessions == sessions &&
-    other.completionRate == completionRate;
+    other.completionRate == completionRate &&
+    other.avgFrustrationDelta == avgFrustrationDelta;
 
   @override
   int get hashCode =>
@@ -47,10 +52,11 @@ class GameUsage {
     (title.hashCode) +
     (players == null ? 0 : players!.hashCode) +
     (sessions == null ? 0 : sessions!.hashCode) +
-    (completionRate == null ? 0 : completionRate!.hashCode);
+    (completionRate == null ? 0 : completionRate!.hashCode) +
+    (avgFrustrationDelta == null ? 0 : avgFrustrationDelta!.hashCode);
 
   @override
-  String toString() => 'GameUsage[gameId=$gameId, title=$title, players=$players, sessions=$sessions, completionRate=$completionRate]';
+  String toString() => 'GameUsage[gameId=$gameId, title=$title, players=$players, sessions=$sessions, completionRate=$completionRate, avgFrustrationDelta=$avgFrustrationDelta]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -70,6 +76,11 @@ class GameUsage {
       json[r'completionRate'] = this.completionRate;
     } else {
       json[r'completionRate'] = null;
+    }
+    if (this.avgFrustrationDelta != null) {
+      json[r'avgFrustrationDelta'] = this.avgFrustrationDelta;
+    } else {
+      json[r'avgFrustrationDelta'] = null;
     }
     return json;
   }
@@ -103,6 +114,9 @@ class GameUsage {
         completionRate: json[r'completionRate'] == null
             ? null
             : num.parse('${json[r'completionRate']}'),
+        avgFrustrationDelta: json[r'avgFrustrationDelta'] == null
+            ? null
+            : num.parse('${json[r'avgFrustrationDelta']}'),
       );
     }
     return null;

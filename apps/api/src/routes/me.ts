@@ -8,6 +8,7 @@ import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth } from '../middleware/auth';
 import { stripNulls } from '../lib/body';
 import { sleepHoursBetween } from '../lib/time';
+import { exportMyData } from '../lib/myData';
 
 export const meRouter = Router();
 meRouter.use('/me', requireAuth);
@@ -66,6 +67,23 @@ meRouter.put(
       update: { ...data, usualSleepHours },
     });
     res.json(await loadProfile(userId));
+  }),
+);
+
+/**
+ * "Download my data": everything kept about the person, as a JSON file (see lib/myData.ts for what is left out).
+ * Patients only, like "Delete my data". The audit log records that an export happened, never what was in it.
+ */
+meRouter.get(
+  '/me/export',
+  asyncHandler(async (req, res) => {
+    if (req.user!.role !== 'patient') throw new HttpError(403, 'Staff data is managed by an administrator', 'forbidden');
+    const data = await exportMyData(req.user!.id);
+    await audit(req, 'export_data', 'user', req.user!.id);
+    const day = data.about.exportedAt.slice(0, 10);
+    res.set('Cache-Control', 'no-store');
+    res.set('Content-Disposition', `attachment; filename="mindpulse-my-data-${day}.json"`);
+    res.type('application/json').send(JSON.stringify(data, null, 2));
   }),
 );
 

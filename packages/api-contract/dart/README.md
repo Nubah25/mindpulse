@@ -75,15 +75,20 @@ Class | Method | HTTP request | Description
 ------------ | ------------- | ------------- | -------------
 *AdminApi* | [**adminAnalytics**](doc//AdminApi.md#adminanalytics) | **GET** /admin/analytics | 
 *AdminApi* | [**adminAuditLogs**](doc//AdminApi.md#adminauditlogs) | **GET** /admin/audit-logs | 
+*AdminApi* | [**adminCheckMoodCanvasDesign**](doc//AdminApi.md#admincheckmoodcanvasdesign) | **POST** /admin/mood-canvas/designs/check | 
 *AdminApi* | [**adminCreateCrisisKeyword**](doc//AdminApi.md#admincreatecrisiskeyword) | **POST** /admin/crisis-keywords | 
 *AdminApi* | [**adminCreateHelpline**](doc//AdminApi.md#admincreatehelpline) | **POST** /admin/helplines | 
+*AdminApi* | [**adminCreateMoodCanvasDesign**](doc//AdminApi.md#admincreatemoodcanvasdesign) | **POST** /admin/mood-canvas/designs | 
 *AdminApi* | [**adminCreateQuestionSetVersion**](doc//AdminApi.md#admincreatequestionsetversion) | **POST** /admin/question-sets/{id}/versions | 
 *AdminApi* | [**adminDeleteCrisisKeyword**](doc//AdminApi.md#admindeletecrisiskeyword) | **DELETE** /admin/crisis-keywords/{id} | 
 *AdminApi* | [**adminDeleteHelpline**](doc//AdminApi.md#admindeletehelpline) | **DELETE** /admin/helplines/{id} | 
+*AdminApi* | [**adminDeleteMoodCanvasDesign**](doc//AdminApi.md#admindeletemoodcanvasdesign) | **DELETE** /admin/mood-canvas/designs/{id} | 
 *AdminApi* | [**adminEvaluateModel**](doc//AdminApi.md#adminevaluatemodel) | **POST** /admin/model-reports/evaluate | 
+*AdminApi* | [**adminGetMoodCanvasDesign**](doc//AdminApi.md#admingetmoodcanvasdesign) | **GET** /admin/mood-canvas/designs/{id} | 
 *AdminApi* | [**adminListCrisisKeywords**](doc//AdminApi.md#adminlistcrisiskeywords) | **GET** /admin/crisis-keywords | 
 *AdminApi* | [**adminListGames**](doc//AdminApi.md#adminlistgames) | **GET** /admin/games | 
 *AdminApi* | [**adminListHelplines**](doc//AdminApi.md#adminlisthelplines) | **GET** /admin/helplines | 
+*AdminApi* | [**adminListMoodCanvasDesigns**](doc//AdminApi.md#adminlistmoodcanvasdesigns) | **GET** /admin/mood-canvas/designs | 
 *AdminApi* | [**adminListQuestionSets**](doc//AdminApi.md#adminlistquestionsets) | **GET** /admin/question-sets | 
 *AdminApi* | [**adminModelReports**](doc//AdminApi.md#adminmodelreports) | **GET** /admin/model-reports | 
 *AdminApi* | [**adminModeration**](doc//AdminApi.md#adminmoderation) | **GET** /admin/moderation | 
@@ -92,6 +97,7 @@ Class | Method | HTTP request | Description
 *AdminApi* | [**adminUpdateCrisisKeyword**](doc//AdminApi.md#adminupdatecrisiskeyword) | **PUT** /admin/crisis-keywords/{id} | 
 *AdminApi* | [**adminUpdateGameConfig**](doc//AdminApi.md#adminupdategameconfig) | **PUT** /admin/games/{id}/config | 
 *AdminApi* | [**adminUpdateHelpline**](doc//AdminApi.md#adminupdatehelpline) | **PUT** /admin/helplines/{id} | 
+*AdminApi* | [**adminUpdateMoodCanvasDesign**](doc//AdminApi.md#adminupdatemoodcanvasdesign) | **PATCH** /admin/mood-canvas/designs/{id} | 
 *AdminApi* | [**approveMedicine**](doc//AdminApi.md#approvemedicine) | **POST** /admin/medicine-library/{id}/approve | 
 *AdminApi* | [**createMedicine**](doc//AdminApi.md#createmedicine) | **POST** /admin/medicine-library | 
 *AdminApi* | [**getPrescriptionFile**](doc//AdminApi.md#getprescriptionfile) | **GET** /admin/prescription-reviews/{id}/file | 
@@ -124,14 +130,20 @@ Class | Method | HTTP request | Description
 *CheckinsApi* | [**listCheckins**](doc//CheckinsApi.md#listcheckins) | **GET** /checkins | 
 *CheckinsApi* | [**submitCheckin**](doc//CheckinsApi.md#submitcheckin) | **POST** /checkins | 
 *GamesApi* | [**createGameSession**](doc//GamesApi.md#creategamesession) | **POST** /games/{id}/sessions | 
+*GamesApi* | [**deleteMoodCanvasArtwork**](doc//GamesApi.md#deletemoodcanvasartwork) | **DELETE** /games/mood-canvas/artworks/{id} | 
 *GamesApi* | [**getGameConfig**](doc//GamesApi.md#getgameconfig) | **GET** /games/{id}/config | 
 *GamesApi* | [**getGameSettings**](doc//GamesApi.md#getgamesettings) | **GET** /games/settings | 
+*GamesApi* | [**getMoodCanvasArtwork**](doc//GamesApi.md#getmoodcanvasartwork) | **GET** /games/mood-canvas/artworks/{id} | 
+*GamesApi* | [**getMoodCanvasDesignSvg**](doc//GamesApi.md#getmoodcanvasdesignsvg) | **GET** /games/mood-canvas/designs/{id} | 
 *GamesApi* | [**listAllGameSessions**](doc//GamesApi.md#listallgamesessions) | **GET** /games/sessions | 
 *GamesApi* | [**listGameProgress**](doc//GamesApi.md#listgameprogress) | **GET** /games/progress | 
 *GamesApi* | [**listGameSessions**](doc//GamesApi.md#listgamesessions) | **GET** /games/{id}/sessions | 
 *GamesApi* | [**listGames**](doc//GamesApi.md#listgames) | **GET** /games | 
+*GamesApi* | [**listMoodCanvasArtworks**](doc//GamesApi.md#listmoodcanvasartworks) | **GET** /games/mood-canvas/artworks | 
+*GamesApi* | [**listMoodCanvasDesigns**](doc//GamesApi.md#listmoodcanvasdesigns) | **GET** /games/mood-canvas/designs | 
 *GamesApi* | [**saveGameProgress**](doc//GamesApi.md#savegameprogress) | **PUT** /games/progress/{gameId} | 
 *GamesApi* | [**saveGameSettings**](doc//GamesApi.md#savegamesettings) | **PUT** /games/settings | 
+*GamesApi* | [**saveMoodCanvasArtwork**](doc//GamesApi.md#savemoodcanvasartwork) | **PUT** /games/mood-canvas/artworks/{id} | 
 *GamesApi* | [**uploadGameSessions**](doc//GamesApi.md#uploadgamesessions) | **POST** /games/sessions | 
 *JournalApi* | [**createTextJournal**](doc//JournalApi.md#createtextjournal) | **POST** /journal/text | 
 *JournalApi* | [**createVoiceJournal**](doc//JournalApi.md#createvoicejournal) | **POST** /journal/voice | 
@@ -171,6 +183,7 @@ Class | Method | HTTP request | Description
 *MusicApi* | [**updateListenSession**](doc//MusicApi.md#updatelistensession) | **PATCH** /music/sessions/{id} | 
 *MusicApi* | [**updatePlaylist**](doc//MusicApi.md#updateplaylist) | **PATCH** /music/playlists/{id} | 
 *ProfileApi* | [**deleteMyAccount**](doc//ProfileApi.md#deletemyaccount) | **DELETE** /me/account | 
+*ProfileApi* | [**exportMyData**](doc//ProfileApi.md#exportmydata) | **GET** /me/export | 
 *ProfileApi* | [**getProfile**](doc//ProfileApi.md#getprofile) | **GET** /me/profile | 
 *ProfileApi* | [**submitOnboarding**](doc//ProfileApi.md#submitonboarding) | **POST** /me/onboarding | 
 *ProfileApi* | [**updateProfile**](doc//ProfileApi.md#updateprofile) | **PUT** /me/profile | 
@@ -200,13 +213,16 @@ Class | Method | HTTP request | Description
  - [AddYoutubeFavoriteRequest](doc//AddYoutubeFavoriteRequest.md)
  - [Adherence](doc//Adherence.md)
  - [AdherenceDaysInner](doc//AdherenceDaysInner.md)
+ - [AdminCheckMoodCanvasDesignRequest](doc//AdminCheckMoodCanvasDesignRequest.md)
  - [AdminCreateQuestionSetVersion201Response](doc//AdminCreateQuestionSetVersion201Response.md)
+ - [AdminGetMoodCanvasDesign200Response](doc//AdminGetMoodCanvasDesign200Response.md)
  - [AdminQuestion](doc//AdminQuestion.md)
  - [AdminQuestionSet](doc//AdminQuestionSet.md)
  - [AdminResolveFlagRequest](doc//AdminResolveFlagRequest.md)
  - [AdminRevealFlag200Response](doc//AdminRevealFlag200Response.md)
  - [AdminRevealFlagRequest](doc//AdminRevealFlagRequest.md)
  - [AdminUpdateGameConfigRequest](doc//AdminUpdateGameConfigRequest.md)
+ - [AdminUpdateMoodCanvasDesignRequest](doc//AdminUpdateMoodCanvasDesignRequest.md)
  - [Analytics](doc//Analytics.md)
  - [AnalyticsPeriod](doc//AnalyticsPeriod.md)
  - [AnalyticsWeek](doc//AnalyticsWeek.md)
@@ -278,6 +294,16 @@ Class | Method | HTTP request | Description
  - [ModelReports](doc//ModelReports.md)
  - [ModelReportsUsageInner](doc//ModelReportsUsageInner.md)
  - [ModerationFlag](doc//ModerationFlag.md)
+ - [MoodCanvasAdminDesign](doc//MoodCanvasAdminDesign.md)
+ - [MoodCanvasArtwork](doc//MoodCanvasArtwork.md)
+ - [MoodCanvasArtworkInput](doc//MoodCanvasArtworkInput.md)
+ - [MoodCanvasArtworkMeta](doc//MoodCanvasArtworkMeta.md)
+ - [MoodCanvasCategory](doc//MoodCanvasCategory.md)
+ - [MoodCanvasDesign](doc//MoodCanvasDesign.md)
+ - [MoodCanvasDesignInput](doc//MoodCanvasDesignInput.md)
+ - [MoodCanvasDifficulty](doc//MoodCanvasDifficulty.md)
+ - [MoodCanvasSaved](doc//MoodCanvasSaved.md)
+ - [MoodCanvasSvgCheck](doc//MoodCanvasSvgCheck.md)
  - [MusicInsights](doc//MusicInsights.md)
  - [MusicInsightsInsight](doc//MusicInsightsInsight.md)
  - [MusicMix](doc//MusicMix.md)

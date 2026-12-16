@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { api, call, tokens } from '../../api/client';
+import { api, authFetch, call, tokens } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { AppVersion, Button, Card, Choice, Disclaimer, ErrorText, Field, Input } from '../../components/ui';
 import { applyTheme, getTheme, type Theme } from '../../components/theme';
@@ -43,10 +43,43 @@ export function Settings() {
       <WeeklyReminderSettings />
       <CompanionMemory />
       <MusicHistory />
+      <DownloadData />
       <DeleteAccount />
       <Disclaimer />
       <AppVersion />
     </div>
+  );
+}
+
+/** "Download my data": everything kept about the person, as one JSON file. */
+function DownloadData() {
+  const { t } = useTranslation();
+  const [done, setDone] = useState(false);
+  const download = useMutation({
+    mutationFn: async () => {
+      const res = await authFetch('/me/export');
+      if (!res.ok) throw new Error(t('common.error'));
+      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'mindpulse-my-data.json';
+      const url = URL.createObjectURL(await res.blob());
+      const a = Object.assign(document.createElement('a'), { href: url, download: name });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    onMutate: () => setDone(false),
+    onSuccess: () => setDone(true),
+  });
+  return (
+    <Card className="space-y-3">
+      <h2 className="font-semibold">{t('settings.exportTitle')}</h2>
+      <p className="text-sm text-ink-700 dark:text-sand-200">{t('settings.exportBody')}</p>
+      <Button variant="secondary" disabled={download.isPending} onClick={() => download.mutate()}>
+        {download.isPending ? t('settings.exporting') : t('settings.exportButton')}
+      </Button>
+      {done && <p role="status" className="text-sm text-sage-700 dark:text-sage-200">{t('settings.exportDone')}</p>}
+      <ErrorText error={download.error} />
+    </Card>
   );
 }
 

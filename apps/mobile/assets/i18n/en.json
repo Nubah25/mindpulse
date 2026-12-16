@@ -103,6 +103,11 @@
     "light": "Light",
     "dark": "Dark",
     "system": "System",
+    "exportTitle": "Download my data",
+    "exportBody": "A copy of everything MindPulse keeps about you — Weekly Progress, journal, chats, games, music, medicines and more — in one file you can open or keep. It is private: keep it somewhere safe.",
+    "exportButton": "Download my data",
+    "exporting": "Preparing your file…",
+    "exportDone": "Your file has been downloaded.",
     "deleteAccount": "Delete my data",
     "deleteBody": "This permanently removes your account and everything in it: Weekly Progress, journal, chats, games, medicines, prescription files and your emergency contacts. It cannot be undone.",
     "deletePhoneNote": "Your Safe Box lives only on your phone — deleting from the app also clears it there.",
@@ -528,6 +533,12 @@
     "notSaved": "Your session could not be saved, but that is okay.",
     "loading": "Opening the game…",
     "retired": "This game has been retired. Try one of our new ones!",
+    "offline": {
+      "title": "You're offline",
+      "body": "Games needs a connection to open on the web. A game that's already open keeps working, and what you play is saved and sent when you're back online. The MindPulse phone app plays games offline.",
+      "retry": "Try again",
+      "back": "Back"
+    },
     "musicAsk": {
       "title": "Pause your music while playing?",
       "body": "If it keeps playing, game sounds will be softer underneath it. We'll remember your choice.",

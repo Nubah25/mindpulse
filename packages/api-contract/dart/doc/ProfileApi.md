@@ -10,6 +10,7 @@ All URIs are relative to *http://localhost:4000/api/v1*
 Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**deleteMyAccount**](ProfileApi.md#deletemyaccount) | **DELETE** /me/account | 
+[**exportMyData**](ProfileApi.md#exportmydata) | **GET** /me/export | 
 [**getProfile**](ProfileApi.md#getprofile) | **GET** /me/profile | 
 [**submitOnboarding**](ProfileApi.md#submitonboarding) | **POST** /me/onboarding | 
 [**updateProfile**](ProfileApi.md#updateprofile) | **PUT** /me/profile | 
@@ -59,6 +60,51 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **exportMyData**
+> Map<String, Object?> exportMyData()
+
+
+
+\"Download my data\". Patients only. Everything MindPulse keeps about the person as one JSON file (Content-Disposition attachment), with encrypted text decrypted for its owner. Left out, and listed in the file's `about.notIncluded`: the password hash, sign-in tokens, push addresses, staff review records, the numbers behind the day labels, and big files (pictures and prescription uploads are listed, not attached). The audit log records that an export happened, never its content.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = ProfileApi();
+
+try {
+    final result = api_instance.exportMyData();
+    print(result);
+} catch (e) {
+    print('Exception when calling ProfileApi->exportMyData: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+**Map<String, Object?>**
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
  - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
