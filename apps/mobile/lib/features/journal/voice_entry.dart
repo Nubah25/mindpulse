@@ -306,6 +306,8 @@ class _VoiceEntryScreenState extends ConsumerState<VoiceEntryScreen> {
                 segments: [for (final r in playbackRates) ButtonSegment(value: r, label: Text('${r == 1 ? '1' : r}×'))],
                 selected: {mine ? p.rate : 1.0},
                 showSelectedIcon: false,
+                // Readable while waiting for this note to play (the default disabled grey is too faint to read).
+                style: SegmentedButton.styleFrom(disabledForegroundColor: Theme.of(context).colorScheme.onSurfaceVariant),
                 onSelectionChanged: mine ? (s) => ref.read(journalPlayerProvider.notifier).setRate(s.first) : null,
               ),
             ),

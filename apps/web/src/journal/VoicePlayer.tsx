@@ -215,7 +215,7 @@ export function VoiceEntry({ entry, onClose, when }: { entry: Entry; onClose(): 
               const on = (mine ? p.rate : 1) === r;
               return (
                 <button key={r} type="button" role="radio" aria-checked={on} disabled={!mine} onClick={() => p.setRate(r)}
-                  className={cx('min-h-12 min-w-14 rounded-full px-3 text-sm font-semibold focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 disabled:opacity-40', on ? 'bg-sage-600 text-white' : 'bg-sand-100 dark:bg-ink-900')}>
+                  className={cx('min-h-12 min-w-14 rounded-full px-3 text-sm font-semibold focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 disabled:opacity-70', on ? 'bg-sage-600 text-white' : 'bg-sand-100 dark:bg-ink-900')}>
                   {r}×
                 </button>
               );

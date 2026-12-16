@@ -5,7 +5,7 @@ typed client generated from `packages/api-contract/openapi.yaml`
 (`packages/api-contract/dart`, regenerate with `npm run gen:dart`).
 
 The `android/`, `ios/` and `web/` folders are committed, with the permissions the app needs already set
-(microphone + speech recognition for the voice journal and Safe Box voice notes, photos/camera for the
+(microphone for the voice journal and Safe Box voice notes, photos/camera for the
 Safe Box, and plain-HTTP API access in **debug builds only**).
 
 ```bash
@@ -23,8 +23,10 @@ for debug builds only (`android/app/src/debug/AndroidManifest.xml`); release bui
 
 **Safe Box on the phone:** items are sealed with AES-256-GCM in the app's private folder; the key is
 generated on the device and kept in the Android Keystore / iOS Keychain. Only each item's title and kind
-are sent to the server. **Voice journal:** the phone's speech service turns speech into text; MindPulse
-sends and keeps only the words, never the recording.
+are sent to the server. **Voice journal:** the note is recorded as AAC in an M4A file and
+uploaded as it is, so the patient can listen again on the phone or the web. It is never turned into text. Notes
+recorded offline wait in the app's storage and upload later. Played notes are cached in `journal_cache` (up to
+100 MB), which is cleared on sign-out. See [docs/voice-journal.md](../../docs/voice-journal.md).
 
 Strings come from the same `en.json` / `bn.json` as the web portal — edit them in
 `apps/web/src/i18n/` and run `npm run sync:i18n`.

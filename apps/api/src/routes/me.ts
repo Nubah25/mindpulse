@@ -92,7 +92,7 @@ meRouter.get(
  * "Delete my data" (spec §9.5). Needs the password again. Removes the person's account and every
  * row about them — profile, contacts, check-ins, assessments, journal, chat, games, risk, support
  * events, medicines, prescription files, devices, sessions — in one transaction. Nothing is kept in
- * files (voice is transcribed on the device; prescription files live encrypted in the database).
+ * files: voice recordings and prescription files are stored encrypted and are deleted with the account.
  * The audit log keeps only that *an* account was deleted, under a one-way pseudonym.
  */
 meRouter.delete(

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { freshPatient } from './helpers';
 
 // Chromium's fake microphone plays a steady tone, so real audio is recorded and uploaded.
@@ -186,3 +187,51 @@ test('the lowest mood brings a gentle support card (no redirect); Settings expla
   await expect(page.getByText("We don't turn them into text. You can delete them at any time.")).toBeVisible();
   await expect(page.getByText(/each link works for 24 hours/)).toBeVisible();
 });
+
+/** axe (WCAG 2.2 A + AA, incl. 24×24 px targets) on one state of the voice journal. */
+async function axe(page: Page, where: string) {
+  await page.waitForTimeout(300); // let transitions settle so contrast is measured on final colours
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  return r.violations.map((v) => `${where}: ${v.id} ×${v.nodes.length} — ${v.help} | ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' ; ')}`);
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`every voice journal state has no WCAG 2.2 AA violations (${theme})`, async ({ page }) => {
+    await freshPatient(page, `vja11y-${theme}`);
+    await page.evaluate((t) => localStorage.setItem('mp.theme', t), theme);
+    await page.goto('/app/journal');
+    const all: string[] = [];
+    await page.getByRole('tablist', { name: 'Show' }).getByRole('tab', { name: 'Voice' }).click();
+    await expect(page.getByText('No voice notes yet. When typing feels like too much, you can just talk.')).toBeVisible();
+    all.push(...(await axe(page, 'empty')));
+
+    await page.getByRole('tablist', { name: 'New entry' }).getByRole('tab', { name: 'Voice' }).click();
+    all.push(...(await axe(page, 'ready to record')));
+    await page.getByRole('button', { name: 'Start recording' }).click();
+    await expect(page.getByText('Recording', { exact: true })).toBeVisible();
+    all.push(...(await axe(page, 'recording')));
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await expect(page.getByText('Paused', { exact: true })).toBeVisible();
+    all.push(...(await axe(page, 'paused')));
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(page.getByRole('heading', { name: 'Listen before you save' })).toBeVisible();
+    all.push(...(await axe(page, 'review')));
+
+    await page.getByLabel('Title (optional)').fill('Quiet evening');
+    await page.getByRole('radio', { name: 'Very low' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Thank you for sharing how you feel' })).toBeVisible();
+    all.push(...(await axe(page, 'saved + comfort card')));
+
+    await page.getByRole('button', { name: 'Play Quiet evening' }).click();
+    await expect(page.getByRole('button', { name: 'Pause Quiet evening' })).toBeVisible();
+    all.push(...(await axe(page, 'list, playing')));
+    await page.getByRole('button', { name: 'Pause Quiet evening' }).click();
+
+    await page.getByRole('button', { name: 'Quiet evening', exact: true }).click();
+    await expect(page.getByRole('slider')).toBeVisible();
+    all.push(...(await axe(page, 'opened note')));
+    for (const f of all) console.log(`[a11y] ${theme} ${f}`);
+    expect(all).toEqual([]);
+  });
+}

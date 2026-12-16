@@ -110,13 +110,13 @@ void main() {
     h.i18n = I18n.fromTables(tables);
   });
 
-  Future<(MemoryVoiceStore, FakeRecorder, FakePlayer)> open(WidgetTester tester, h.FakeApi fake, {bool allowed = true}) async {
+  Future<(MemoryVoiceStore, FakeRecorder, FakePlayer)> open(WidgetTester tester, h.FakeApi fake, {bool allowed = true, ThemeMode? themeMode}) async {
     final store = MemoryVoiceStore();
     final rec = FakeRecorder(store, allowed: allowed);
     final player = FakePlayer();
     fake.routes['GET /journal/settings'] = (_) => {'maxSeconds': 60};
     fake.routes['GET /journal'] ??= (_) => [];
-    await h.pumpScreen(tester, fake, const JournalScreen(), overrides: [
+    await h.pumpScreen(tester, fake, const JournalScreen(), themeMode: themeMode, overrides: [
       sessionProvider.overrideWith(_SignedIn.new),
       voiceNoteStoreProvider.overrideWithValue(store),
       voiceDepsProvider.overrideWithValue(VoiceDeps(recorder: () => rec, player: () => player, pauseMusic: (_) {})),
@@ -259,6 +259,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('SUPPORT ev1'), findsOneWidget);
   });
+
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('recording and review meet the accessibility guidelines (${mode.name})', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final fake = h.FakeApi();
+      final (_, rec, _) = await open(tester, fake, themeMode: mode);
+      Future<void> check() async {
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+      }
+
+      await check(); // ready to record
+      await tester.tap(find.byIcon(Icons.mic_rounded));
+      await tester.pump();
+      await tester.pump();
+      rec.level(0.6);
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Recording'), findsOneWidget);
+      await check(); // recording: state shown as text and an icon
+      await tester.tap(find.text('Stop'));
+      await tester.pumpAndSettle();
+      expect(find.text('Listen before you save'), findsOneWidget);
+      await check(); // review
+      semantics.dispose();
+    });
+  }
 
   group('queue rules', () {
     test('notes belong to the account that recorded them', () async {

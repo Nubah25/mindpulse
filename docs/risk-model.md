@@ -19,11 +19,14 @@ trend line can be drawn and so the model can be audited.
 
    | Component | Weight | Daily value |
    | --- | --- | --- |
-   | Journal | 30% | −sentiment + 0.25 × absolutist words + 2 × (first-person ratio − 0.08) |
+   | Journal | 30% | written entries only: −sentiment + 0.25 × absolutist words + 2 × (first-person ratio − 0.08) |
    | Games | 25% | Echoes of Joy sessions not finished, plus how far voluntary play dropped below the person's own 14-day habit (only once they played on 4+ of those days; retired games never count; only on days with some app activity) |
-   | Voice | 15% | pause ratio, flat pitch and slow speech, centred on typical values |
+   | Voice | 15% | older entries only (pause ratio, flat pitch and slow speech, centred on typical values). Voice notes are now kept as recordings and never analysed, so for them this is empty (`null`), never 0 |
    | Chat | 15% | share of that day's messages the safety classifier marked *concern* or *crisis* (the verdict only — never the text) |
-   | Late night | 15% | journal entries, games and chat messages between 1 and 4 AM (max 3); 0 on any day with activity |
+   | Late night | 15% | journal entries (a voice note by the time it was recorded), games and chat messages between 1 and 4 AM (max 3); 0 on any day with activity |
+
+   A voice note counts on the day it was **recorded**, even if the phone uploads it later. A day with only voice
+   notes has no journal or voice value; it still counts as a day with activity. See [voice-journal.md](voice-journal.md).
 
 2. **Personal z-score.** Today's value is compared with the person's own previous 14 days
    (mean and SD). The SD has a floor of half the reference scale, so a very regular

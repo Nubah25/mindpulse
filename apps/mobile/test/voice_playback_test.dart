@@ -98,7 +98,7 @@ void main() {
     h.i18n = I18n.fromTables(tables);
   });
 
-  Future<(FakeBackend, MemoryCache, List<String>)> open(WidgetTester tester, h.FakeApi fake, {List<Map<String, dynamic>>? entries}) async {
+  Future<(FakeBackend, MemoryCache, List<String>)> open(WidgetTester tester, h.FakeApi fake, {List<Map<String, dynamic>>? entries, ThemeMode? themeMode}) async {
     final backend = FakeBackend();
     final cache = MemoryCache();
     final shared = <String>[];
@@ -107,7 +107,7 @@ void main() {
     fake.routes['GET /journal'] = (_) => list;
     fake.routes['GET /journal/$a/audio-url'] = (r) => {'url': 'https://x/api/v1/journal-audio/tok${++links}', 'mimeType': 'audio/mp4', 'expiresAt': '2026-12-16T12:00:00Z'};
     fake.routes['GET /journal/$b/audio-url'] = (r) => {'url': 'https://x/api/v1/journal-audio/b${++links}', 'mimeType': 'audio/mp4', 'expiresAt': '2026-12-16T12:00:00Z'};
-    await h.pumpScreen(tester, fake, const JournalScreen(), overrides: [
+    await h.pumpScreen(tester, fake, const JournalScreen(), themeMode: themeMode, overrides: [
       journalAudioBackendProvider.overrideWithValue(() => backend),
       journalAudioCacheProvider.overrideWithValue(cache),
       voiceDepsProvider.overrideWithValue(VoiceDeps(recorder: () => throw UnimplementedError(), player: () => throw UnimplementedError(), pauseMusic: (_) {})),
@@ -245,4 +245,25 @@ void main() {
     expect(find.text('“words from before”'), findsOneWidget);
     expect(find.byTooltip('Play Old one'), findsNothing);
   });
+
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('the voice list and the opened note meet the accessibility guidelines (${mode.name})', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final fake = h.FakeApi();
+      await open(tester, fake, themeMode: mode);
+      Future<void> check() async {
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+      }
+
+      await check();
+      await tester.tap(find.text('Morning walk'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsOneWidget);
+      await check();
+      semantics.dispose();
+    });
+  }
 }

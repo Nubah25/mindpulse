@@ -3522,6 +3522,7 @@ components:
             - weekly_progress_safety
             - weekly_progress_pattern
             - game_frustration
+            - voice_low_mood
         level:
           type: string
           enum:

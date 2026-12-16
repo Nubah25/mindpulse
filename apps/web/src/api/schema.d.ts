@@ -1983,7 +1983,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            trigger: "high_daily_risk" | "weekly_worse" | "weekly_q5" | "phq9_item9" | "severe_baseline" | "crisis_words" | "late_night_distress" | "weekly_progress_safety" | "weekly_progress_pattern" | "game_frustration";
+            trigger: "high_daily_risk" | "weekly_worse" | "weekly_q5" | "phq9_item9" | "severe_baseline" | "crisis_words" | "late_night_distress" | "weekly_progress_safety" | "weekly_progress_pattern" | "game_frustration" | "voice_low_mood";
             /** @enum {string} */
             level: "comfort" | "extra_support" | "emergency";
             /** Format: date-time */
