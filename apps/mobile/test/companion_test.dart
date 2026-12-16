@@ -41,10 +41,16 @@ void main() {
       expect(s.bottom + 10 - (h.top - 4), lessThanOrEqualTo(64));
     });
 
-    testWidgets('no game options anywhere on the Companion; the floating support button is hidden here only', (tester) async {
+    testWidgets('no game options anywhere on the Companion; the floating support button is hidden here', (tester) async {
       await pumpCompanion(tester, companionApi());
       expect(find.textContaining(RegExp(r'\bgames?\b|play a', caseSensitive: false)), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing); // nothing floats over the chat
+    });
+
+    testWidgets('the Games screen has no floating "Get support" button either', (tester) async {
+      await pumpCompanion(tester, companionApi(), location: '/games');
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.text('Get support now'), findsNothing);
     });
 
     testWidgets('other tabs keep the floating "Get support" button', (tester) async {
