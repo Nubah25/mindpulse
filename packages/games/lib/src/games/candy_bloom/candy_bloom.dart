@@ -667,24 +667,30 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
           },
           child: ClipRect(
             child: Stack(clipBehavior: Clip.hardEdge, children: [
-              // Tiles (and dew).
-              for (var i = 0; i < w * h; i++)
-                if (!g.isBlocked(i))
-                  Positioned(
-                    left: g.x(i) * cell,
-                    top: g.y(i) * cell,
-                    width: cell,
-                    height: cell,
-                    child: Container(
-                      margin: const EdgeInsets.all(1.5),
-                      decoration: BoxDecoration(
-                        color: shownDew.contains(i) ? CB.dew : CB.tile,
-                        borderRadius: BorderRadius.circular(cell * 0.18),
-                        border: Border.all(color: selected == i ? CB.lavender : CB.tileLine, width: selected == i ? 3 : 1),
-                      ),
-                      child: shownDew.contains(i) ? Align(alignment: Alignment.topRight, child: Padding(padding: const EdgeInsets.all(2), child: DewDrop(size: cell * 0.22))) : null,
-                    ),
-                  ),
+              // Tiles (and dew), on their own layer: they stay still while flowers move over them.
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: Stack(children: [
+                    for (var i = 0; i < w * h; i++)
+                      if (!g.isBlocked(i))
+                        Positioned(
+                          left: g.x(i) * cell,
+                          top: g.y(i) * cell,
+                          width: cell,
+                          height: cell,
+                          child: Container(
+                            margin: const EdgeInsets.all(1.5),
+                            decoration: BoxDecoration(
+                              color: shownDew.contains(i) ? CB.dew : CB.tile,
+                              borderRadius: BorderRadius.circular(cell * 0.18),
+                              border: Border.all(color: selected == i ? CB.lavender : CB.tileLine, width: selected == i ? 3 : 1),
+                            ),
+                            child: shownDew.contains(i) ? Align(alignment: Alignment.topRight, child: Padding(padding: const EdgeInsets.all(2), child: DewDrop(size: cell * 0.22))) : null,
+                          ),
+                        ),
+                  ]),
+                ),
+              ),
               // Pieces going away.
               for (final l in leaving)
                 Positioned(

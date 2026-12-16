@@ -53,7 +53,8 @@ class PieceView extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: PiecePainter(type, special));
+  // Its own layer: a flower is drawn once, then only moved (not redrawn) as it swaps and falls.
+  Widget build(BuildContext context) => RepaintBoundary(child: CustomPaint(size: Size.square(size), painter: PiecePainter(type, special)));
 }
 
 class PiecePainter extends CustomPainter {

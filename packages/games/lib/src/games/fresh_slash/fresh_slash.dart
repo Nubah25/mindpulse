@@ -596,6 +596,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
         orchard.height = size.height / scale;
       }
       return Stack(children: [
+        const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _SkyPainter()))),
         Positioned.fill(
           child: Listener(
             onPointerDown: _down,
@@ -605,7 +606,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
             behavior: HitTestBehavior.opaque,
             child: Semantics(
               label: _fieldLabel(),
-              child: CustomPaint(painter: _OrchardPainter(this, MediaQuery.devicePixelRatioOf(context)), size: size),
+              child: RepaintBoundary(child: CustomPaint(painter: _OrchardPainter(this, MediaQuery.devicePixelRatioOf(context)), size: size)),
             ),
           ),
         ),
@@ -788,10 +789,9 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
       );
 }
 
-class _OrchardPainter extends CustomPainter {
-  _OrchardPainter(this.s, this.dpr) : super(repaint: s._frame);
-  final _FreshSlashState s;
-  final double dpr;
+/// The sky, the sun and the hill: drawn once on their own layer (the orchard above changes every frame).
+class _SkyPainter extends CustomPainter {
+  const _SkyPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -800,7 +800,19 @@ class _OrchardPainter extends CustomPainter {
     // A soft sun and a low hill, so the orchard has somewhere to be.
     canvas.drawCircle(Offset(size.width * 0.82, size.height * 0.14), math.min(size.width, size.height) * 0.09, Paint()..color = FS.sun.withValues(alpha: 0.45));
     canvas.drawOval(Rect.fromCenter(center: Offset(size.width / 2, size.height * 1.08), width: size.width * 1.6, height: size.height * 0.3), Paint()..color = const Color(0x2290C89A));
+  }
 
+  @override
+  bool shouldRepaint(_SkyPainter old) => false;
+}
+
+class _OrchardPainter extends CustomPainter {
+  _OrchardPainter(this.s, this.dpr) : super(repaint: s._frame);
+  final _FreshSlashState s;
+  final double dpr;
+
+  @override
+  void paint(Canvas canvas, Size size) {
     final scale = s.scale;
     final o = s.orchard;
     final sprites = s.sprites(dpr);
