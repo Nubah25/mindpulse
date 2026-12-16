@@ -23,15 +23,45 @@ Related docs: [games-sound.md](games-sound.md) (the sounds and how loud they are
 `apps/web/e2e/games.spec.ts` ("across devices") checks this end to end. Two separate browsers stand in for two
 devices, and the phone's calls go straight to the API the app uses.
 
-## Offline (phone)
+## Offline and closed tabs
+
+On the phone:
 
 - The game list and each game's progress are cached on the phone, so Games still opens with no connection after the
   first visit.
 - Sessions wait in a local queue and upload once the phone is back online.
 - A settings change made offline is marked as unsent and pushed before the next fetch, so the server's older copy
   never undoes it.
-- On the web, a session that can't be sent waits in the browser and uploads the next time Games opens. Games needs a
-  connection to load on the web.
+- **A game cut short still logs the session.** The phone keeps the same drafts as the web (below). If the game screen
+  goes away without the finished session, its draft is queued. If the app is killed, the next run queues any draft
+  an earlier run left.
+
+On the web:
+
+- **Games needs a connection to open.** With no connection, the hub and the player show a short note ("You're
+  offline") with Try again or Back, instead of an error or an endless loading screen. The web portal has no service
+  worker: caching the app and the ~10 MB game engine, plus a copy of the profile so sign-in works offline, was judged
+  not worth the privacy cost and the risk of serving an old version after a deploy. The phone app is the offline way
+  to play.
+- **A game that's already open keeps working** when the connection drops. Sessions wait in the browser
+  (`games/queue.ts`); progress and the sound setting wait too (`games/unsent.ts`). All of it goes up when Games opens
+  again or the browser comes back online. Progress keeps the time it was made, so a late upload never overwrites
+  newer progress from the phone.
+- **A tab closed mid-game still logs the session.** While a game runs, the game shell sends the session so far every
+  15 s and whenever the tab is hidden (`GameHost.onCheckpoint`). The page keeps it as a draft under the client id the
+  finished session will use (`games/drafts.ts`). A clean finish replaces the draft. When the tab closes, its draft is
+  queued and sent. If the tab crashed instead, another page queues the draft once it has gone 3 minutes without an
+  update. The server stores each client id once, so a session is never counted twice.
+
+## Download my data
+
+*Settings → Download my data* (web and phone) gives the person one JSON file with everything MindPulse keeps about
+them, with encrypted text decrypted for them. That includes their game sessions (with reflections), progress, settings
+and a list of their synced MoodCanvas pictures. The file says what is left out and why: the password hash, sign-in
+tokens, push addresses, staff review records, the numbers behind the day labels (the app shows only the label), and
+the pictures and prescription files themselves (each picture can be exported as a PNG from MoodCanvas). See
+`apps/api/src/lib/myData.ts`; a test fails if a new table that holds a person's rows is neither exported nor
+deliberately left out.
 
 ## Sound and the person's own music
 
@@ -87,7 +117,4 @@ At normal speed, all games run at 56–58 fps.
 - **Not tested on a real low-end phone or in airplane mode.** No Android device or emulator was available. The
   offline behaviour is covered by widget tests only.
 - **Bangla wording needs a native speaker's review.**
-- **"Download my data" doesn't exist yet, so game data can't be exported.** Deleting the account removes game data.
-- **The web needs a connection to open a game.** It has no offline cache beyond the queue for unsent sessions.
-- **On the web, a session isn't logged if the page closes abruptly** (the tab is killed instead of the person leaving
-  the game).
+- **The web needs a connection to open a game** (by choice; see above).

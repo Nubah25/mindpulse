@@ -332,6 +332,7 @@ run the full `npm run test:e2e` locally before a release.
   endpoint in the OpenAPI spec: without a token each answers 401, and every `/admin` route refuses a patient
   (403); forged and `alg: none` tokens are rejected. `npm audit` (production): the remaining advisories are in
   zod 3 (needs the zod 4 rewrite; mitigated by the 1 MB body limit) and in Prisma's CLI-only build tools.
+- **Download my data.** `GET /me/export` gives the person one JSON file with everything kept about them (text decrypted for them); *Settings → Download my data* on web and phone. What is left out, and why, is listed inside the file — see [docs/games.md](docs/games.md#download-my-data).
 - **Delete my data.** `DELETE /me/account` (password required) removes the account and every row about
   the person in one transaction — moderation flags included, which have no foreign key. The audit log keeps
   only a one-way pseudonym. The phone also wipes its Safe Box (files and key) and its reminders.
