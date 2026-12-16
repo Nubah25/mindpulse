@@ -31,6 +31,7 @@ import { emergencyPayload } from './support';
 import { CANDY_MODES } from '../lib/candyBloom';
 import { FRESH_MODES, fivesIn, needsComfort } from '../lib/freshSlash';
 import { MINDWORD_CATEGORIES, MINDWORD_DIFFICULTIES } from '../lib/mindword';
+import { moodCanvasMetrics, withDesigns } from '../lib/moodCanvas';
 
 export const gamesRouter = Router();
 gamesRouter.use('/games', requireAuth);
@@ -52,9 +53,14 @@ gamesRouter.get(
   '/games',
   asyncHandler(async (_req, res) => {
     const games = await prisma.game.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] });
-    res.json(games.map(catalogueDto));
+    res.json(await Promise.all(games.map(async (g) => catalogueDto({ ...g, config: (await gameConfig(g)) as Prisma.JsonValue }))));
   }),
 );
+
+/** A game's content as the clients get it: MoodCanvas's also lists its switched-on coloring designs. */
+async function gameConfig(g: Game): Promise<unknown> {
+  return g.id === 'mood_canvas' ? withDesigns(g.config) : g.config;
+}
 
 /** The game if it exists; 410 if it has been retired, 404 if it never existed. */
 async function playableGame(id: string) {
@@ -68,10 +74,11 @@ gamesRouter.get(
   '/games/:id/config',
   asyncHandler(async (req, res) => {
     const game = await playableGame(req.params.id);
-    const etag = `"${createHash('sha1').update(JSON.stringify(game.config)).update(game.updatedAt.toISOString()).digest('base64url')}"`;
+    const config = await gameConfig(game);
+    const etag = `"${createHash('sha1').update(JSON.stringify(config)).update(game.updatedAt.toISOString()).digest('base64url')}"`;
     res.set({ ETag: etag, 'Cache-Control': 'private, no-cache' });
     if (req.headers['if-none-match'] === etag) return res.status(304).end();
-    res.json({ id: game.id, version: etag.slice(1, -1), updatedAt: game.updatedAt, config: game.config });
+    res.json({ id: game.id, version: etag.slice(1, -1), updatedAt: game.updatedAt, config });
   }),
 );
 
@@ -157,6 +164,8 @@ export const METRIC_SCHEMAS: Record<string, z.ZodTypeAny> = {
       (m) => m.frustrationDelta === (m.frustrationBefore !== undefined && m.frustrationAfter !== undefined ? m.frustrationAfter - m.frustrationBefore : undefined),
       { message: 'frustrationDelta is after − before (and only when both are answered)', path: ['frustrationDelta'] },
     ),
+  // One session per visit to Free Painting or to one coloring page. Never the picture itself.
+  mood_canvas: moodCanvasMetrics,
 };
 
 const sessionBase = z.object({
@@ -420,9 +429,12 @@ gamesRouter.put(
     const userId = req.user!.id;
     const body = settingsSchema.parse(req.body);
     const current = await prisma.gameSettings.findUnique({ where: { userId } });
-    const options = { ...((current?.options ?? {}) as Record<string, unknown>), ...(body.options ?? {}) } as Prisma.InputJsonValue;
+    const before = (current?.options ?? {}) as Record<string, unknown>;
+    const options = { ...before, ...(body.options ?? {}) } as Prisma.InputJsonValue;
     const data = { ...body, options };
     await prisma.gameSettings.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+    // MoodCanvas sync turned off: the pictures kept here go (each device still has its own).
+    if (body.options?.canvasSync === false) await prisma.moodCanvasArtwork.deleteMany({ where: { userId } });
     res.json(await settingsDto(userId));
   }),
 );

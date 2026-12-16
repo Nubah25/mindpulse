@@ -387,6 +387,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/mood-canvas/designs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description MoodCanvas's switched-on coloring designs, in display order. Built-in designs ship inside the app, so their SVG is left out; uploaded ones include it. */
+        get: operations["listMoodCanvasDesigns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/mood-canvas/designs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMoodCanvasDesignSvg"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/mood-canvas/artworks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The person's synced pictures (only kept while "Keep my artwork in sync" is on). No pixels here, only a thumbnail. */
+        get: operations["listMoodCanvasArtworks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/mood-canvas/artworks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMoodCanvasArtwork"];
+        /** @description Keep a private, encrypted copy of a picture. Only while the person's canvasSync option is on (409 sync_off otherwise). PNG at most 5 MB. Last write wins by updatedAt. Pictures are never analysed. */
+        put: operations["saveMoodCanvasArtwork"];
+        post?: never;
+        delete: operations["deleteMoodCanvasArtwork"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/{id}/sessions": {
         parameters: {
             query?: never;
@@ -1073,6 +1140,57 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/admin/mood-canvas/designs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminListMoodCanvasDesigns"];
+        put?: never;
+        /** @description Upload a design. The SVG must pass the check (closed paths with unique ids; nothing that runs code); the title and any words in it must not contain crisis keywords. */
+        post: operations["adminCreateMoodCanvasDesign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/mood-canvas/designs/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Check an SVG without saving it. */
+        post: operations["adminCheckMoodCanvasDesign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/mood-canvas/designs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminGetMoodCanvasDesign"];
+        put?: never;
+        post?: never;
+        /** @description Uploaded designs only; built-in ones can be switched off instead (400). */
+        delete: operations["adminDeleteMoodCanvasDesign"];
+        options?: never;
+        head?: never;
+        patch: operations["adminUpdateMoodCanvasDesign"];
         trace?: never;
     };
     "/medicine/today": {
@@ -2050,6 +2168,102 @@ export interface components {
             /** @enum {string} */
             platform?: "mobile" | "web";
         };
+        /** @enum {string} */
+        MoodCanvasCategory: "flowers" | "landscapes" | "animals" | "space" | "butterflies" | "cozy" | "ocean" | "happy" | "mandala" | "inspirational";
+        /** @enum {string} */
+        MoodCanvasDifficulty: "simple" | "medium" | "detailed";
+        MoodCanvasDesign: {
+            id: string;
+            title: string;
+            category: components["schemas"]["MoodCanvasCategory"];
+            difficulty: components["schemas"]["MoodCanvasDifficulty"];
+            /** @description How many fillable areas the design has. */
+            regions: number;
+            source: string;
+            licence: string;
+            /** @description Only for uploaded designs (built-in ones ship inside the app). */
+            svg?: string;
+        };
+        MoodCanvasAdminDesign: {
+            id: string;
+            title: string;
+            category: components["schemas"]["MoodCanvasCategory"];
+            difficulty: components["schemas"]["MoodCanvasDifficulty"];
+            regions: number;
+            builtIn: boolean;
+            source: string;
+            licence: string;
+            isActive: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MoodCanvasDesignInput: {
+            title: string;
+            category: components["schemas"]["MoodCanvasCategory"];
+            difficulty: components["schemas"]["MoodCanvasDifficulty"];
+            source: string;
+            licence: string;
+            svg: string;
+        };
+        MoodCanvasSvgCheck: {
+            ok: boolean;
+            regions: number;
+            regionIds: string[];
+            title?: string;
+            category?: string;
+            difficulty?: string;
+            problems: string[];
+        };
+        MoodCanvasArtworkMeta: {
+            id: string;
+            /** @enum {string} */
+            mode: "free" | "coloring";
+            title: string;
+            designId?: string | null;
+            category?: string | null;
+            difficulty?: string | null;
+            completed: boolean;
+            progress: number;
+            /** @description A small PNG, base64. */
+            thumb?: string | null;
+            sizeBytes: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MoodCanvasArtwork: components["schemas"]["MoodCanvasArtworkMeta"] & {
+            /** @description The picture, PNG as base64. */
+            png: string;
+            /** @description The steps to keep editing it. */
+            state: {
+                [key: string]: unknown;
+            };
+        };
+        MoodCanvasArtworkInput: {
+            /** @enum {string} */
+            mode: "free" | "coloring";
+            title: string;
+            designId?: string;
+            category?: components["schemas"]["MoodCanvasCategory"];
+            difficulty?: components["schemas"]["MoodCanvasDifficulty"];
+            completed?: boolean;
+            progress?: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description PNG as base64, at most 5 MB. */
+            png: string;
+            thumb?: string;
+            state: {
+                [key: string]: unknown;
+            };
+        };
+        MoodCanvasSaved: {
+            id: string;
+            applied: boolean;
+        };
         GameSettings: {
             /** @description One sound setting for every game (the games have no music). */
             soundOn: boolean;
@@ -2733,6 +2947,8 @@ export interface components {
     };
     parameters: {
         Id: string;
+        /** @description The picture's id from the device (letters, digits, _ and -). */
+        ArtworkId: string;
     };
     requestBodies: never;
     headers: never;
@@ -3427,6 +3643,155 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+        };
+    };
+    listMoodCanvasDesigns: {
+        parameters: {
+            query?: {
+                category?: components["schemas"]["MoodCanvasCategory"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoodCanvasDesign"][];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    getMoodCanvasDesignSvg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The design's SVG (closed paths with ids inside g#regions, plus g#lines). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    listMoodCanvasArtworks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoodCanvasArtworkMeta"][];
+                };
+            };
+        };
+    };
+    getMoodCanvasArtwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The picture's id from the device (letters, digits, _ and -). */
+                id: components["parameters"]["ArtworkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoodCanvasArtwork"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    saveMoodCanvasArtwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The picture's id from the device (letters, digits, _ and -). */
+                id: components["parameters"]["ArtworkId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoodCanvasArtworkInput"];
+            };
+        };
+        responses: {
+            /** @description Updated (or, with applied false, an older copy that was ignored) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoodCanvasSaved"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoodCanvasSaved"];
+                };
+            };
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMoodCanvasArtwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The picture's id from the device (letters, digits, _ and -). */
+                id: components["parameters"]["ArtworkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     listGameSessions: {
@@ -4662,6 +5027,159 @@ export interface operations {
                     "application/json": components["schemas"]["Game"][];
                 };
             };
+        };
+    };
+    adminListMoodCanvasDesigns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every design, built-in and uploaded, on or off (without SVGs) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoodCanvasAdminDesign"][];
+                };
+            };
+        };
+    };
+    adminCreateMoodCanvasDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoodCanvasDesignInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoodCanvasAdminDesign"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    adminCheckMoodCanvasDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    svg: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoodCanvasSvgCheck"];
+                };
+            };
+        };
+    };
+    adminGetMoodCanvasDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The design with its SVG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoodCanvasAdminDesign"] & {
+                        svg: string;
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    adminDeleteMoodCanvasDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    adminUpdateMoodCanvasDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title?: string;
+                    category?: components["schemas"]["MoodCanvasCategory"];
+                    difficulty?: components["schemas"]["MoodCanvasDifficulty"];
+                    source?: string;
+                    licence?: string;
+                    isActive?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoodCanvasAdminDesign"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getTodayDoses: {

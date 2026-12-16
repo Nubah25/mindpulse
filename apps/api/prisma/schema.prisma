@@ -180,31 +180,32 @@ model User {
   updatedAt    DateTime   @updatedAt @map("updated_at")
   deletedAt    DateTime?  @map("deleted_at")
 
-  profile           PatientProfile?
-  currentMedicines  CurrentMedicine[]
-  emergencyContacts EmergencyContact[]
-  devices           Device[]
-  refreshTokens     RefreshToken[]
-  checkins          Checkin[]
-  assessments       Assessment[]
-  journalEntries    JournalEntry[]
-  gameSessions      GameSession[]
-  gameProgress      GameProgress[]
-  gameSettings      GameSettings?
-  chatConversations ChatConversation[]
-  dailyRisk         DailyRiskIndex[]
-  supportEvents     SupportEvent[]
-  safeboxItems      SafeboxItemMeta[]
-  medSuggestions    MedicineSuggestion[]
-  companionMemories CompanionMemory[]
-  favoriteTracks    FavoriteTrack[]
-  playlists         Playlist[]
-  trackOpinions     TrackOpinion[]
-  listenSessions    ListenSession[]
-  prescriptions     UserPrescription[]
-  prescriptionFiles PrescriptionUpload[]
-  reviewedMedicines MedicineLibrary[]    @relation("ReviewedBy")
-  auditLogs         AuditLog[]           @relation("AuditActor")
+  profile            PatientProfile?
+  currentMedicines   CurrentMedicine[]
+  emergencyContacts  EmergencyContact[]
+  devices            Device[]
+  refreshTokens      RefreshToken[]
+  checkins           Checkin[]
+  assessments        Assessment[]
+  journalEntries     JournalEntry[]
+  gameSessions       GameSession[]
+  gameProgress       GameProgress[]
+  gameSettings       GameSettings?
+  chatConversations  ChatConversation[]
+  dailyRisk          DailyRiskIndex[]
+  supportEvents      SupportEvent[]
+  safeboxItems       SafeboxItemMeta[]
+  medSuggestions     MedicineSuggestion[]
+  companionMemories  CompanionMemory[]
+  favoriteTracks     FavoriteTrack[]
+  playlists          Playlist[]
+  trackOpinions      TrackOpinion[]
+  listenSessions     ListenSession[]
+  prescriptions      UserPrescription[]
+  prescriptionFiles  PrescriptionUpload[]
+  moodCanvasArtworks MoodCanvasArtwork[]
+  reviewedMedicines  MedicineLibrary[]    @relation("ReviewedBy")
+  auditLogs          AuditLog[]           @relation("AuditActor")
 
   @@map("users")
 }
@@ -537,16 +538,75 @@ model GameProgress {
   @@map("game_progress")
 }
 
+/// MoodCanvas coloring pages. The built-in ones (made by the team, CC0) are copied in from
+/// prisma/mood-canvas-designs.json; admins can upload more and switch any of them off.
+model MoodCanvasDesign {
+  /// e.g. "flowers-sunflower"; uploads get "custom-…".
+  id         String   @id
+  title      String
+  /// flowers, landscapes, animals, space, butterflies, cozy, ocean, happy, mandala, inspirational
+  category   String
+  /// simple, medium, detailed
+  difficulty String
+  /// How many fillable areas the SVG has.
+  regions    Int
+  /// The SVG itself: closed <path>s with ids (the areas) and a line-art layer. Checked on upload.
+  svg        String
+  builtIn    Boolean  @default(false) @map("built_in")
+  /// Where the design came from and under which licence (recorded for every design).
+  source     String
+  licence    String
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([category, isActive])
+  @@map("mood_canvas_designs")
+}
+
+/// A MoodCanvas picture kept on the server only because its owner turned on "Keep my artwork in sync". Private to
+/// that person: never analysed, never shown to staff. Turning sync off deletes these copies (the device keeps its own).
+model MoodCanvasArtwork {
+  userId          String   @map("user_id") @db.Uuid
+  /// The client's id for the picture (the same on every device).
+  id              String
+  /// free | coloring
+  mode            String
+  /// encrypted
+  title           String
+  designId        String?  @map("design_id")
+  category        String?
+  difficulty      String?
+  completed       Boolean  @default(false)
+  progress        Float    @default(0)
+  /// The picture (PNG, at most 5 MB), base64, encrypted.
+  png             String
+  /// A small PNG for the gallery grid, base64, encrypted.
+  thumb           String?
+  /// The steps to keep editing it (JSON), encrypted.
+  state           String
+  sizeBytes       Int      @map("size_bytes")
+  /// The client's times (last write wins by clientUpdatedAt).
+  clientCreatedAt DateTime @map("client_created_at")
+  clientUpdatedAt DateTime @map("client_updated_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@map("mood_canvas_artworks")
+}
+
 /// Sound, haptics and per-game options for the Games section (one row per person).
 model GameSettings {
-  userId        String   @id @map("user_id") @db.Uuid
-  soundOn       Boolean  @default(true) @map("sound_on")
+  userId    String   @id @map("user_id") @db.Uuid
+  soundOn   Boolean  @default(true) @map("sound_on")
   /// One volume for every game's sound effects (there is no game music).
-  volume        Float    @default(0.6)
-  hapticsOn     Boolean  @default(true) @map("haptics_on")
+  volume    Float    @default(0.6)
+  hapticsOn Boolean  @default(true) @map("haptics_on")
   /// e.g. {"tapToSlice": false, "canvasSync": false}
-  options       Json     @default("{}")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  options   Json     @default("{}")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

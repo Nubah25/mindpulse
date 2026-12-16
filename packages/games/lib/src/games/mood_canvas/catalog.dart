@@ -72,12 +72,12 @@ class DesignCatalog {
   final AssetBundle _bundle;
   final Map<String, Design> _cache = {};
 
-  /// From the config's `designs` list when there is one; otherwise every
-  /// bundled design.
+  /// From the config's `designs` list when there is one (the server's list of
+  /// switched-on designs); otherwise (offline, no config yet) every bundled design.
   static Future<DesignCatalog> load(Map<String, dynamic> config, {AssetBundle? bundle}) async {
     final b = bundle ?? rootBundle;
     final fromConfig = config['designs'];
-    if (fromConfig is List && fromConfig.isNotEmpty) {
+    if (fromConfig is List) {
       return DesignCatalog([for (final e in fromConfig) if (e is Map) DesignEntry.fromJson(Map<String, dynamic>.from(e))], bundle: b);
     }
     final index = jsonDecode(await b.loadString('$_assetRoot/index.json', cache: false)) as Map;

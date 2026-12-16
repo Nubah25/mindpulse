@@ -5,6 +5,7 @@
 import { Router } from 'express';
 import { SECTION_GAMES, assertCalmText, isSectionGame } from '../lib/games';
 import { checkCandyBloomConfig } from '../lib/candyBloom';
+import { MAX_DESIGN_SVG, MOOD_CANVAS_CATEGORIES, MOOD_CANVAS_DIFFICULTIES, checkDesignSvg, ensureBuiltInDesigns } from '../lib/moodCanvas';
 import { checkMindwordConfig } from '../lib/mindword';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
@@ -171,5 +172,111 @@ adminRouter.put(
     const updated = await prisma.game.update({ where: { id: game.id }, data: { config: config as Prisma.InputJsonValue } });
     await audit(req, 'update', 'game_config', game.id, { before: current, after: config });
     res.json(updated);
+  }),
+);
+
+// ───────────── MoodCanvas coloring designs ─────────────
+
+const designFields = {
+  title: z.string().trim().min(1).max(80),
+  category: z.enum(MOOD_CANVAS_CATEGORIES),
+  difficulty: z.enum(MOOD_CANVAS_DIFFICULTIES),
+  source: z.string().trim().min(1).max(200),
+  licence: z.string().trim().min(1).max(80),
+};
+
+/** The words inside a design (<text>), e.g. an inspirational phrase. */
+const svgTexts = (svg: string) => [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/gi)].map((m) => m[1].replace(/<[^>]+>/g, '').trim()).filter(Boolean);
+
+/** A design must open in the game, and its title and words must be calm (no crisis keywords). */
+async function checkDesign(svg: string, title?: string) {
+  const check = checkDesignSvg(svg);
+  if (!check.ok) throw new HttpError(400, check.problems.join(' '), 'invalid_design');
+  await assertCalmText([title ?? '', ...svgTexts(svg)].filter(Boolean));
+  return check;
+}
+
+adminRouter.get(
+  '/admin/mood-canvas/designs',
+  asyncHandler(async (_req, res) => {
+    await ensureBuiltInDesigns();
+    res.json(
+      await prisma.moodCanvasDesign.findMany({
+        orderBy: [{ category: 'asc' }, { difficulty: 'asc' }, { title: 'asc' }],
+        select: { id: true, title: true, category: true, difficulty: true, regions: true, builtIn: true, source: true, licence: true, isActive: true, updatedAt: true },
+      }),
+    );
+  }),
+);
+
+adminRouter.get(
+  '/admin/mood-canvas/designs/:id',
+  asyncHandler(async (req, res) => {
+    await ensureBuiltInDesigns();
+    const d = await prisma.moodCanvasDesign.findUnique({ where: { id: req.params.id } });
+    if (!d) throw new HttpError(404, 'Design not found', 'not_found');
+    res.json(d);
+  }),
+);
+
+/** Check an SVG without saving it (the upload form shows the problems, or the areas it found). */
+adminRouter.post(
+  '/admin/mood-canvas/designs/check',
+  asyncHandler(async (req, res) => {
+    const { svg } = z.object({ svg: z.string().min(1).max(MAX_DESIGN_SVG * 2) }).parse(req.body);
+    const check = checkDesignSvg(svg);
+    let calm: string | null = null;
+    if (check.ok) {
+      try {
+        await assertCalmText(svgTexts(svg));
+      } catch (e) {
+        if (!(e instanceof HttpError)) throw e;
+        calm = e.message;
+      }
+    }
+    res.json({ ...check, ok: check.ok && !calm, problems: calm ? [...check.problems, calm] : check.problems });
+  }),
+);
+
+adminRouter.post(
+  '/admin/mood-canvas/designs',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ ...designFields, svg: z.string().min(1).max(MAX_DESIGN_SVG) }).strict().parse(req.body);
+    const check = await checkDesign(body.svg, body.title);
+    const slug = body.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'design';
+    const id = `custom-${slug}-${Math.random().toString(36).slice(2, 7)}`;
+    const row = await prisma.moodCanvasDesign.create({ data: { id, ...body, regions: check.regions, builtIn: false, isActive: true } });
+    await audit(req, 'create', 'mood_canvas_design', id, { title: body.title, category: body.category, difficulty: body.difficulty, regions: check.regions, source: body.source, licence: body.licence });
+    const { svg: _svg, ...dto } = row;
+    res.status(201).json(dto);
+  }),
+);
+
+adminRouter.patch(
+  '/admin/mood-canvas/designs/:id',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({ title: designFields.title.optional(), category: designFields.category.optional(), difficulty: designFields.difficulty.optional(), source: designFields.source.optional(), licence: designFields.licence.optional(), isActive: z.boolean().optional() })
+      .strict()
+      .parse(req.body);
+    await ensureBuiltInDesigns();
+    const before = await prisma.moodCanvasDesign.findUnique({ where: { id: req.params.id }, select: { title: true, category: true, difficulty: true, source: true, licence: true, isActive: true } });
+    if (!before) throw new HttpError(404, 'Design not found', 'not_found');
+    if (body.title) await assertCalmText(body.title);
+    const row = await prisma.moodCanvasDesign.update({ where: { id: req.params.id }, data: body, select: { id: true, title: true, category: true, difficulty: true, regions: true, builtIn: true, source: true, licence: true, isActive: true, updatedAt: true } });
+    await audit(req, 'update', 'mood_canvas_design', row.id, { before, after: body });
+    res.json(row);
+  }),
+);
+
+adminRouter.delete(
+  '/admin/mood-canvas/designs/:id',
+  asyncHandler(async (req, res) => {
+    const d = await prisma.moodCanvasDesign.findUnique({ where: { id: req.params.id }, select: { builtIn: true, title: true } });
+    if (!d) throw new HttpError(404, 'Design not found', 'not_found');
+    if (d.builtIn) throw new HttpError(400, 'Built-in designs can be switched off, not deleted', 'built_in');
+    await prisma.moodCanvasDesign.delete({ where: { id: req.params.id } });
+    await audit(req, 'delete', 'mood_canvas_design', req.params.id, { title: d.title });
+    res.status(204).end();
   }),
 );
