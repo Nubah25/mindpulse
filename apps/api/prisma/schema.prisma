@@ -152,6 +152,14 @@ enum MusicSource {
   bundled // composed for MindPulse, CC0, shipped with the apps
   jamendo // Creative Commons catalogue, streamed from Jamendo
   youtube // a link the person saved; plays only in YouTube's own player
+  audius // Audius (Open Music License), streamed from Audius
+}
+
+/// Whether the provider still has a saved song. Set to unavailable only when the provider answers that it is
+/// gone (never on a timeout or outage), and back to ok if it returns.
+enum MusicAvailability {
+  ok
+  unavailable
 }
 
 enum MusicMood {
@@ -943,26 +951,35 @@ model ModelReport {
 
 // ───────────────────────── Music ─────────────────────────
 
-/// A playable track from any source (shared catalogue cache; no user data).
+/// A song someone saved, added to a playlist or played (a reference, not a catalogue copy; no user data).
+/// For provider songs only the reference and a short label are kept: audio, artwork and details load live.
+/// Bundled (our own CC0) and YouTube rows keep their details, which are ours or come from YouTube's oEmbed.
 model MusicTrack {
-  id           String      @id @default(uuid()) @db.Uuid
-  source       MusicSource
-  externalId   String      @map("external_id")
-  title        String
-  artist       String
-  durationSec  Int?        @map("duration_sec")
-  artworkUrl   String?     @map("artwork_url")
-  /// Direct audio URL; null for YouTube (embed player only).
-  streamUrl    String?     @map("stream_url")
-  licence      String?
+  id            String            @id @default(uuid()) @db.Uuid
+  source        MusicSource
+  externalId    String            @map("external_id")
+  /// Label so a song can be recognised if it disappears (MUSIC_STORE_TRACK_LABELS); null when labels are off.
+  title         String?
+  artist        String?
+  durationSec   Int?              @map("duration_sec")
+  /// Bundled / YouTube only; never stored for provider songs.
+  artworkUrl    String?           @map("artwork_url")
+  /// Bundled only (/music/*.mp3); never stored for provider songs.
+  streamUrl     String?           @map("stream_url")
+  licence       String?
   /// Attribution / source page.
-  pageUrl      String?     @map("page_url")
-  moodTags     MusicMood[] @map("mood_tags")
+  pageUrl       String?           @map("page_url")
+  moodTags      MusicMood[]       @map("mood_tags")
   /// 0 (sleepy) … 4 (driving), used to order a mix along its energy path.
-  energy       Int         @default(2)
-  instrumental Boolean     @default(false)
-  createdAt    DateTime    @default(now()) @map("created_at")
-  updatedAt    DateTime    @updatedAt @map("updated_at")
+  energy        Int               @default(2)
+  instrumental  Boolean           @default(false)
+  availability  MusicAvailability @default(ok)
+  lastCheckedAt DateTime?         @map("last_checked_at")
+  /// Admin blocklist: never shown in categories, search or mixes. Blocked rows are never pruned.
+  isBlocked     Boolean           @default(false) @map("is_blocked")
+  blockedAt     DateTime?         @map("blocked_at")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
 
   favorites FavoriteTrack[]
   items     PlaylistItem[]
@@ -970,6 +987,38 @@ model MusicTrack {
 
   @@unique([source, externalId])
   @@map("music_tracks")
+}
+
+/// Short shared cache of provider pages (search / category / trending). Lifetime from MUSIC_*_CACHE_SECONDS;
+/// expired rows are removed nightly. Holds song lists only, never audio or links that carry a secret.
+model MusicCache {
+  key       String   @id
+  value     Json
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("music_cache")
+}
+
+/// Requests made to each provider per calendar month (UTC), for the request budgets.
+model MusicProviderUsage {
+  provider  String
+  month     String
+  count     Int      @default(0)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@id([provider, month])
+  @@map("music_provider_usage")
+}
+
+/// Admin overrides of a music category (genres, moods, search words, tags, rules). Defaults live in
+/// src/music/categories.ts; a row here replaces that category's config.
+model MusicCategory {
+  id        String   @id
+  config    Json
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("music_categories")
 }
 
 model FavoriteTrack {
