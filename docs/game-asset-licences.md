@@ -2,7 +2,10 @@
 
 Every picture, sound and font the Games section uses, where it came from, and the licence it is under. No asset is
 taken from an existing game. Before you add an asset, add a row here. CI blocks names of retired games
-(`apps/web/test/retired-games.test.mjs`), but it does not check licences, so this list is the record.
+(`apps/web/test/retired-games.test.mjs`). `packages/games/test/assets_test.dart` checks that every asset folder the
+games package ships is covered by this file, that every colouring page in `index.json` names its source and licence,
+and that no sound, logo or content file is shipped without being used. It can't judge whether a licence is right,
+so this list is still the record.
 
 ## Logos: `assets/games/logos/`
 
