@@ -9,6 +9,7 @@ import { VoiceRecorder } from '../../journal/VoiceRecorder';
 import { PendingNotes } from '../../journal/PendingNotes';
 import { JournalAudioProvider } from '../../journal/JournalAudio';
 import { VoiceCard, VoiceEntry } from '../../journal/VoicePlayer';
+import { ComfortCard } from '../../journal/ComfortCard';
 
 type Mode = 'write' | 'voice';
 type Filter = 'all' | 'text' | 'voice';
@@ -42,6 +43,8 @@ function JournalPage() {
   const [mode, setMode] = useState<Mode>('write');
   const [text, setText] = useState('');
   const [saved, setSaved] = useState(false);
+  /** A comfort/extra-support event from the last save: a gentle support card, not a redirect. */
+  const [comfort, setComfort] = useState<string | null>(null);
 
   const [filter, setFilter] = useState<Filter>('all');
   const [params, setParams] = useSearchParams();
@@ -64,7 +67,10 @@ function JournalPage() {
     void qc.invalidateQueries({ queryKey: ['journal'] });
     void qc.invalidateQueries({ queryKey: ['risk'] });
     if (supportEvent?.level === 'emergency') return nav(`/app/support?event=${supportEvent.id}`);
-    if (supportEvent) void qc.invalidateQueries({ queryKey: ['support'] });
+    if (supportEvent) {
+      void qc.invalidateQueries({ queryKey: ['support'] });
+      setComfort(supportEvent.id);
+    }
   };
 
   const save = useMutation({
@@ -98,7 +104,7 @@ function JournalPage() {
       <Segmented
         label={t('journal.newEntry')}
         value={mode}
-        onChange={(m) => { setMode(m); setSaved(false); }}
+        onChange={(m) => { setMode(m); setSaved(false); setComfort(null); }}
         options={[{ value: 'write', label: t('journal.write') }, { value: 'voice', label: t('journal.voice') }]}
       />
 
@@ -121,6 +127,8 @@ function JournalPage() {
           </Button>
         </>
       )}
+
+      {comfort && <ComfortCard eventId={comfort} onClose={() => setComfort(null)} />}
 
       <section aria-labelledby="past" className="space-y-3">
         <h2 id="past" className="font-semibold text-ink-500 dark:text-sand-200">{t('journal.past')}</h2>

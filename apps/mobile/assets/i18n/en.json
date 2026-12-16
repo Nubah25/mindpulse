@@ -104,12 +104,12 @@
     "dark": "Dark",
     "system": "System",
     "exportTitle": "Download my data",
-    "exportBody": "A copy of everything MindPulse keeps about you — Weekly Progress, journal, chats, games, music, medicines and more — in one file you can open or keep. It is private: keep it somewhere safe.",
+    "exportBody": "A copy of everything MindPulse keeps about you — Weekly Progress, journal, chats, games, music, medicines and more — in one file you can open or keep. Your voice notes come as links to the original recordings; each link works for 24 hours. It is private: keep it somewhere safe.",
     "exportButton": "Download my data",
     "exporting": "Preparing your file…",
     "exportDone": "Your file has been downloaded.",
     "deleteAccount": "Delete my data",
-    "deleteBody": "This permanently removes your account and everything in it: Weekly Progress, journal, chats, games, medicines, prescription files and your emergency contacts. It cannot be undone.",
+    "deleteBody": "This permanently removes your account and everything in it: Weekly Progress, journal (including voice recordings), chats, games, medicines, prescription files and your emergency contacts. It cannot be undone.",
     "deletePhoneNote": "Your Safe Box lives only on your phone — deleting from the app also clears it there.",
     "deletePassword": "Your password",
     "deleteType": "Type DELETE to confirm",
@@ -121,7 +121,10 @@
     "memoryBody": "Things you told the companion about yourself, so it can support you better next time. Only you can see these.",
     "memoryEmpty": "Nothing yet. If you tell the companion what helps you — music, a walk, prayer — it will remember.",
     "forget": "Forget",
-    "forgetAll": "Forget everything"
+    "forgetAll": "Forget everything",
+    "voiceTitle": "Voice notes",
+    "voiceBody": "Your voice notes are saved as recordings so you can listen to them again. We don't turn them into text. You can delete them at any time.",
+    "voiceOpen": "Open my journal"
   },
   "admin": {
     "title": "Admin console",
@@ -213,7 +216,7 @@
     },
     "add": "Add",
     "delete": "Delete",
-    "keywordsHelp": "Matched case- and spacing-insensitively in chat, journals and game text. Changes apply within a minute.",
+    "keywordsHelp": "Matched case- and spacing-insensitively in chat, written journals, voice note titles and game text. Changes apply within a minute.",
     "country": "Country",
     "name": "Name",
     "phone": "Phone",
@@ -437,6 +440,12 @@
       "download": "Download original",
       "delete": "Delete recording",
       "deleteConfirm": "Delete this recording? This can't be undone."
+    },
+    "comfort": {
+      "title": "Thank you for sharing how you feel",
+      "body": "You don't have to carry this alone. If it helps, here are a few things you can do now.",
+      "companion": "Talk to the Companion",
+      "close": "Close"
     }
   },
   "safebox": {

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -69,6 +70,8 @@ class SettingsScreen extends ConsumerWidget {
       const _CompanionMemory(),
       const _MusicHistory(),
       const SizedBox(height: 16),
+      const _VoiceNotes(),
+      const SizedBox(height: 16),
       const _DownloadData(),
       const SizedBox(height: 16),
       const _DeleteAccount(),
@@ -134,6 +137,27 @@ final shareFileProvider = Provider<Future<void> Function(List<int> bytes, String
 );
 
 /// "Download my data": everything kept about the person, as one JSON file, through the share sheet.
+/// How voice notes are kept: recordings, never turned into text, deletable any time.
+class _VoiceNotes extends ConsumerWidget {
+  const _VoiceNotes();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(t('settings.voiceTitle'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 6),
+          Text(t('settings.voiceBody')),
+          Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => context.go('/journal'), child: Text(t('settings.voiceOpen')))),
+        ]),
+      ),
+    );
+  }
+}
+
 class _DownloadData extends ConsumerStatefulWidget {
   const _DownloadData();
 

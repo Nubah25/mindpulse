@@ -158,3 +158,31 @@ test('the opened note: rename, mood, download the original, delete with one conf
   await expect(page.getByRole('heading', { name: 'Journal', level: 1 })).toBeVisible();
   await expect(page.getByText('Evening walk')).toHaveCount(0);
 });
+
+test('the lowest mood brings a gentle support card (no redirect); Settings explains how voice notes are kept', async ({ page }) => {
+  await freshPatient(page, 'vjc');
+  await page.goto('/app/journal');
+  await record(page, 1500);
+  await page.getByRole('radio', { name: 'Very low' }).click();
+  const upload = page.waitForResponse((r) => r.url().endsWith('/api/v1/journal/voice') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const body = await (await upload).json();
+  expect(body.supportEvent?.level).toBe('comfort');
+
+  const card = page.getByRole('region', { name: 'Thank you for sharing how you feel' });
+  await expect(card).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/journal$/);
+  await expect(card.getByRole('link', { name: 'Open My Safe Box' })).toHaveAttribute('href', '/app/safebox');
+  await expect(card.getByRole('link', { name: 'Talk to the Companion' })).toHaveAttribute('href', '/app/chat');
+  await expect(card.getByRole('link', { name: 'Get support now' })).toHaveAttribute('href', `/app/support?event=${body.supportEvent.id}`);
+  await card.getByRole('button', { name: 'Talk to a Helpline' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await card.getByRole('button', { name: 'Close' }).click();
+  await expect(card).toHaveCount(0);
+
+  await page.goto('/app/settings');
+  await expect(page.getByRole('heading', { name: 'Voice notes' })).toBeVisible();
+  await expect(page.getByText("We don't turn them into text. You can delete them at any time.")).toBeVisible();
+  await expect(page.getByText(/each link works for 24 hours/)).toBeVisible();
+});

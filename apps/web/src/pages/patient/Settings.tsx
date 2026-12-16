@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, authFetch, call, tokens } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { AppVersion, Button, Card, Choice, Disclaimer, ErrorText, Field, Input } from '../../components/ui';
@@ -43,11 +43,24 @@ export function Settings() {
       <WeeklyReminderSettings />
       <CompanionMemory />
       <MusicHistory />
+      <VoiceNotes />
       <DownloadData />
       <DeleteAccount />
       <Disclaimer />
       <AppVersion />
     </div>
+  );
+}
+
+/** How voice notes are kept: recordings, never turned into text, deletable any time. */
+function VoiceNotes() {
+  const { t } = useTranslation();
+  return (
+    <Card className="space-y-3">
+      <h2 className="font-semibold">{t('settings.voiceTitle')}</h2>
+      <p className="text-sm text-ink-700 dark:text-sand-200">{t('settings.voiceBody')}</p>
+      <Link to="/app/journal" className="inline-flex min-h-12 items-center font-medium text-sage-700 underline dark:text-sage-200">{t('settings.voiceOpen')}</Link>
+    </Card>
   );
 }
 

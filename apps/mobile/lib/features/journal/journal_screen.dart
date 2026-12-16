@@ -7,6 +7,7 @@ import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import 'comfort_card.dart';
 import 'journal_audio.dart';
 import 'voice_entry.dart';
 import 'voice_pending.dart';
@@ -47,6 +48,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
       setState(() {
         _saved = true;
         _text.clear();
+        if (ev != null) _comfortEvent = ev.id;
       });
     } catch (e) {
       setState(() => _error = friendlyError(e, t('common.error')));
@@ -103,6 +105,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
           onSelectionChanged: (s) => setState(() {
             _mode = s.first;
             _saved = false;
+            _comfortEvent = null;
           }),
         ),
       ),
@@ -116,15 +119,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
         if (_saved) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(t('journal.saved'), style: const TextStyle(color: MpColors.sage, fontWeight: FontWeight.w600))),
         OutlinedButton(onPressed: _text.text.trim().isNotEmpty && !_busy ? _saveText : null, child: Text(_busy ? t('common.saving') : t('journal.save'))),
       ],
-      if (_comfortEvent != null)
-        Card(
-          margin: const EdgeInsets.only(top: 12),
-          child: ListTile(
-            leading: const Icon(Icons.favorite_border),
-            title: Text(t('emergency.banner')),
-            trailing: TextButton(onPressed: () => context.push('/support?event=$_comfortEvent'), child: Text(t('emergency.open'))),
-          ),
-        ),
+      if (_comfortEvent != null) ComfortCard(eventId: _comfortEvent!, onClose: () => setState(() => _comfortEvent = null)),
       const SizedBox(height: 24),
       Text(t('journal.past'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 8),

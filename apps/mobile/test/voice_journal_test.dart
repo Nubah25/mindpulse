@@ -236,6 +236,30 @@ void main() {
     expect(store.files, hasLength(1));
   });
 
+  testWidgets('a comfort event brings a gentle support card (no redirect) that opens full support', (tester) async {
+    final fake = h.FakeApi();
+    fake.routes['GET /journal'] = (_) => [];
+    fake.routes['POST /journal/text'] = (r) => {
+          'entry': {'id': 'j1', 'type': 'text', 'text': 'hard day', 'mood': 'low', 'hasAudio': false, 'crisisFlag': false, 'createdAt': DateTime.now().toUtc().toIso8601String()},
+          'riskLevel': 'concern',
+          'supportEvent': {'id': 'ev1', 'trigger': 'high_daily_risk', 'level': 'comfort'},
+          'support': null,
+        };
+    await h.pumpScreen(tester, fake, const JournalScreen(), overrides: [sessionProvider.overrideWith(_SignedIn.new)]);
+    await tester.enterText(find.byType(TextField), 'hard day');
+    await tester.pump();
+    await tester.tap(find.text('Save entry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thank you for sharing how you feel'), findsOneWidget);
+    expect(find.text('Talk to a Helpline'), findsOneWidget);
+    expect(find.text('Open My Safe Box'), findsOneWidget);
+    expect(find.text('Talk to the Companion'), findsOneWidget);
+    await tester.ensureVisible(find.text('Get support now'));
+    await tester.tap(find.text('Get support now'));
+    await tester.pumpAndSettle();
+    expect(find.text('SUPPORT ev1'), findsOneWidget);
+  });
+
   group('queue rules', () {
     test('notes belong to the account that recorded them', () async {
       final s = MemoryVoiceStore();

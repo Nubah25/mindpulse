@@ -11,6 +11,8 @@ import { signAudioToken } from '../../src/lib/audioUrl';
 import { retryStorageDeletions, storage } from '../../src/lib/storage';
 import { invalidateKeywordCache } from '../../src/lib/crisisPipeline';
 import { CRISIS_KEYWORDS, HELPLINES } from '../../prisma/seed-data';
+import { computeDailyRisk } from '../../src/risk/engine';
+import { addDays, dateOnly, localParts, ymd } from '../../src/lib/time';
 import { api, createStaff, registerPatient, resetDb } from '../helpers';
 
 const as = (t: { accessToken: string }) => ({ Authorization: `Bearer ${t.accessToken}` });
@@ -309,5 +311,30 @@ describe('safety without a transcript', () => {
     expect(await prisma.moderationFlag.count({ where: { userId: p.user.id } })).toBe(0);
     // Only the title was checked, never anything from the recording.
     expect(llmCalls.every((c) => c.startsWith('classifyRisk:'))).toBe(true);
+  });
+  it('risk index: a voice note adds no journal or voice value (null, never a zero); a written entry still counts', async () => {
+    const p = await registerPatient();
+    const today = localParts('Asia/Dhaka').date;
+    await upload(p, M4A, { mood: 5 });
+    const voiceOnly = await computeDailyRisk(p.user.id, today, { createEvents: false });
+    const row = await prisma.dailyRiskIndex.findUniqueOrThrow({ where: { userId_date: { userId: p.user.id, date: dateOnly(today) } } });
+    expect(voiceOnly).not.toBeNull();
+    expect(Object.keys(row.components as object)).not.toContain('journal');
+    expect(Object.keys(row.components as object)).not.toContain('voice');
+
+    await api().post('/api/v1/journal/text').set(as(p)).send({ text: 'Always alone, nothing ever works.' });
+    await computeDailyRisk(p.user.id, today, { createEvents: false });
+    const mixed = await prisma.dailyRiskIndex.findUniqueOrThrow({ where: { userId_date: { userId: p.user.id, date: dateOnly(today) } } });
+    expect(Object.keys(mixed.components as object)).toContain('journal'); // only the written entry gave it
+    expect(Object.keys(mixed.components as object)).not.toContain('voice');
+  });
+
+  it('a note uploaded late from the phone counts on the day it was recorded', async () => {
+    const p = await registerPatient();
+    const today = localParts('Asia/Dhaka').date;
+    const yesterday = ymd(addDays(dateOnly(today), -1));
+    await upload(p, M4A, { recordedAt: new Date(Date.now() - 26 * 3600_000).toISOString() });
+    expect(await computeDailyRisk(p.user.id, yesterday, { createEvents: false })).not.toBeNull();
+    expect(await computeDailyRisk(p.user.id, today, { createEvents: false })).toBeNull();
   });
 });
