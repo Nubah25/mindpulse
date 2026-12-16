@@ -102,8 +102,16 @@ npm run build:games -w apps/web       # needs Flutter on PATH; ~2 min
 
 The sounds are synthesised by `node packages/games/tool/gen_sounds.mjs` (no third-party recordings).
 
-Music: works out of the box with 8 tracks composed for MindPulse (CC0). Set `JAMENDO_CLIENT_ID` in
-`apps/api/.env` for the full free Creative Commons catalogue — see [docs/music.md](docs/music.md).
+Music: works out of the box. The live catalogue is Audius (no key needed), then Jamendo when `JAMENDO_CLIENT_ID`
+is set in `apps/api/.env`, then 8 tracks composed for MindPulse (CC0). See [docs/music.md](docs/music.md). No audio
+is ever stored; saved songs keep a reference and a label.
+
+**Open music risks** (details in [docs/music-licences.md](docs/music-licences.md)):
+- Audius's terms allow only per-session caching. It's unclear whether a saved song's title and artist label, or
+  the 5–15 minute shared page cache, fits that. Both can be switched off (`MUSIC_STORE_TRACK_LABELS=false`,
+  `MUSIC_*_CACHE_SECONDS=0`).
+- Audius's rate limits couldn't be confirmed.
+- Jamendo is free for non-commercial use only.
 
 Voice journal: recordings are stored encrypted in Postgres by default (`STORAGE_DRIVER=postgres`, also on
 Vercel). Docker uses `STORAGE_DRIVER=local` with the `journal_audio` volume, so recordings survive

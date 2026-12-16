@@ -10,12 +10,35 @@ Only free, legal sources are used. Audio never passes through the MindPulse API.
 
 | Source | What it's for | How it plays |
 |---|---|---|
+| **Audius** (Open Music License) | The main catalogue: search, categories, trending. Needs no key | Streamed from Audius to the device; a fresh link is fetched when a song starts |
 | **Bundled tracks** (8, composed for MindPulse, CC0) | Always available, even offline on the phone, and when no Jamendo key is set | From the app's own files (`/music/*.mp3` on the web, assets on the phone) |
-| **Jamendo** (Creative Commons) | The main catalogue, used when `JAMENDO_CLIENT_ID` is set | Streamed from Jamendo to the device; artist, licence and source link shown on every track |
+| **Jamendo** (Creative Commons) | Second source (search when settled, categories) and the mood mixes, when `JAMENDO_CLIENT_ID` is set | Streamed from Jamendo to the device; artist, licence and source link shown on every track |
 | **YouTube links** | Favourite songs that aren't on Jamendo | YouTube's own visible player on the web; opens in the YouTube app on the phone. Never part of a mix or queue |
 
 If Jamendo doesn't answer within **3 s** or returns an error, the mix uses the bundled tracks instead.
 The page then says "Playing MindPulse's own calm tracks right now".
+
+## The live catalogue (`apps/api/src/music/`)
+
+| File | Job |
+|---|---|
+| `providers/audius.ts`, `providers/jamendo.ts`, `providers/local.ts` | One adapter per source, all returning the same song shape (`types.ts`) |
+| `catalog.ts` | Categories, trending and search across the sources; cursors; dedupe; 2 songs per artist per page; blocklist; saved-song lookups; playback links; the nightly prune |
+| `categories.ts` | The six categories as settings (Audius genres, moods and words; Jamendo tags; excluded moods), editable by admins; English, Bangla and Banglish words → categories |
+| `http.ts` | 5 s timeout, one retry, Retry-After on 429, a 60 s pause after 5 failures in a row |
+| `cache.ts` | Short shared page cache in Postgres (`music_cache`); identical requests share one call; no audio links stored |
+| `budget.ts` | Monthly request counts per provider (`music_provider_usage`); Jamendo's 80 % / 95 % rules |
+
+- A list is made of several provider queries ("streams") read side by side. The opaque cursor remembers each
+  stream's place and the songs already sent, so pages never repeat a song (same title and artist, length
+  within 2 s, counts as the same song).
+- Categories keep the same order through a day (seeded by the date) and change the next day.
+- If one source fails the answer is `partial: true`. If all fail, categories and search use the bundled tracks,
+  and an empty search answers `PROVIDER_DOWN`.
+- A song that a source confirms is gone is marked unavailable. A song whose source can't be reached is not.
+  A song that comes back is restored.
+- Errors: `TRACK_UNAVAILABLE` (410), `PROVIDER_DOWN` (503), `RATE_LIMITED` (429; 30 searches and 120 playback
+  links a minute per person).
 
 ## Moods and mixes
 
@@ -97,14 +120,18 @@ kept for migrations) usually shortens it. Check this in the Vercel and Neon dash
 - 50 playlists per person.
 - 500 songs per playlist.
 - 1,000 favourites.
+- 30 searches and 120 playback links a minute (`MUSIC_SEARCHES_PER_MINUTE`, `MUSIC_PLAYBACKS_PER_MINUTE`).
 
 Going over a limit returns `409 limit_reached` with a friendly message.
 
 ## Setup
 
-1. Get a free client ID at https://devportal.jamendo.com.
-2. Set `JAMENDO_CLIENT_ID` in `apps/api/.env`, and on Vercel (Production and Preview).
-3. Without it, everything still works with the bundled tracks.
+1. Nothing is needed for Audius. An optional `AUDIUS_API_KEY` raises its rate limit (public by design). Don't set
+   the API secret or a bearer token: they're only for writing to Audius.
+2. For Jamendo, get a free client ID at https://devportal.jamendo.com and set `JAMENDO_CLIENT_ID` in
+   `apps/api/.env`, and on Vercel (Production and Preview).
+3. Every other setting (cache lifetimes, labels, budgets, limits) is listed in `apps/api/.env.example`.
+4. With no network at all, Music still works with the bundled tracks.
 
 To rebuild the bundled tracks, see the header of `apps/web/scripts/compose-music.mjs`.
 
@@ -113,7 +140,8 @@ To rebuild the bundled tracks, see the header of `apps/web/scripts/compose-music
 All endpoints are under `/api/v1/music`, for patients only, and documented in
 `packages/api-contract/openapi.yaml` under the `music` tag:
 - moods and mix
-- search
+- search (the new paged answer when `cursor` is sent)
+- categories, trending, one song, playback links
 - youtube
 - favourites
 - playlists, including items and order
@@ -128,6 +156,10 @@ All endpoints are under `/api/v1/music`, for patients only, and documented in
   - `test/unit/music.test.ts`: mood mapping, mix rules, chat trigger, link and licence checks.
   - `test/integration/music.test.ts`: every endpoint, the Jamendo fallback and timeout, the support gate,
     ownership, limits, atomic reorder, deletion.
+  - `test/integration/music-catalogue.test.ts`: the Audius adapter on real (trimmed) records, paging without
+    repeats, partial results and outages, Bangla search, the crisis check, per-person limits, artist limits and
+    excluded moods, the blocklist, the shared cache (and turning it off), the Jamendo budget, playback links
+    without secrets, outage vs removal, what is stored, the prune. Providers are faked: tests never call them.
   - Plus the chat music card in `companion.test.ts`.
 - **Web:**
   - `test/queue.test.mjs` for the player queue.
