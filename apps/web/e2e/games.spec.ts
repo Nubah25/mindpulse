@@ -115,11 +115,16 @@ test('an old link to a retired game lands on the hub with a gentle note, never a
  */
 const press = (f: ReturnType<Page['frameLocator']>, name: string) => f.getByRole('button', { name, exact: true }).dispatchEvent('click');
 
-/** Leave a game through its shell: Pause → Exit (a short visit closes straight away). */
+/**
+ * Leave a game through its shell: Pause → Exit. A short visit closes straight away; after 30 s (a slow machine can
+ * take that long) the end sheet comes first, and "Back to games" leaves.
+ */
 async function leave(f: ReturnType<Page['frameLocator']>) {
   await press(f, 'Pause');
   await expect(f.getByRole('button', { name: 'Exit', exact: true })).toBeVisible();
   await press(f, 'Exit');
+  const back = f.getByRole('button', { name: 'Back to games', exact: true });
+  if (await back.waitFor({ timeout: 3000 }).then(() => true, () => false)) await press(f, 'Back to games');
 }
 
 test('the game runs in its shell; leaving early logs an unfinished session (batched, with a client id) and returns to the hub', async ({ page }) => {
@@ -553,9 +558,9 @@ test('music playing: a game asks once to pause it, pauses it for the game and pl
   await ask.getByRole('button', { name: 'Pause my music' }).click();
   await expect(ask).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Play', exact: true }).first()).toBeAttached(); // paused for the game
-  await expect(page.getByText('Opening the game…')).toHaveCount(0, { timeout: 60_000 });
-
-  await page.keyboard.press('Escape'); // leave the game
+  const f = await enableSemantics(page);
+  await press(f, "Let's play");
+  await leave(f);
   await expect(page.getByRole('button', { name: 'Pause', exact: true }).first()).toBeVisible(); // playing again
 
   // Next time: no question, the same answer.
@@ -565,3 +570,70 @@ test('music playing: a game asks once to pause it, pauses it for the game and pl
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Play', exact: true }).first()).toBeAttached();
 });
+
+/**
+ * Definition of done: what's done on one device shows up on another. Two separate browser contexts are two
+ * devices (each with its own storage); the phone app's calls are made straight to the same API it uses.
+ */
+test('across devices: words saved and mute set on the phone, and a picture coloured elsewhere, carry on here', async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  const email = await freshPatient(page, 'games');
+
+  // "The phone": signs in and saves two words to My Words, turns the sound off and artwork sync on.
+  const login = await page.request.post('/api/v1/auth/login', { data: { email, password: 'Passw0rd!x' } });
+  expect(login.ok()).toBe(true);
+  const headers = { Authorization: `Bearer ${(await login.json()).accessToken}` };
+  const phone = (method: 'put', path: string, data: unknown) => page.request[method](`/api/v1${path}`, { headers, data });
+  expect((await phone('put', '/games/settings', { soundOn: false, options: { canvasSync: true } })).ok()).toBe(true);
+  const words = await phone('put', '/games/progress/mindword', { state: { v: 1, saved: ['curious', 'learn'] }, updatedAt: new Date().toISOString(), platform: 'mobile' });
+  expect((await words.json()).applied).toBe(true);
+
+  // Device one (sync on): colours the butterfly (Magic colour) and leaves without finishing it.
+  await page.goto('/app/games?play=mood_canvas&mode=coloring');
+  let f = await enableSemantics(page);
+  await press(f, "Let's play");
+  await f.getByRole('checkbox', { name: 'Butterflies', exact: true }).dispatchEvent('click');
+  await press(f, 'Butterfly in the garden, Medium');
+  let canvas = f.getByRole('img', { name: /^Coloring page: .*\. 0 of 28 areas coloured\.$/ });
+  await expect(canvas).toBeVisible({ timeout: 30_000 });
+  await press(f, 'Magic colour: fill the empty areas');
+  await expect(f.getByRole('img', { name: /28 of 28 areas coloured/ })).toBeVisible();
+  const uploaded = page.waitForResponse((r) => /\/games\/mood-canvas\/artworks\/[^/]+$/.test(r.url()) && r.request().method() === 'PUT');
+  const progress = page.waitForResponse((r) => r.url().endsWith('/games/progress/mood_canvas') && r.request().method() === 'PUT');
+  await press(f, 'Back to MoodCanvas');
+  expect((await uploaded).ok()).toBe(true);
+  expect((await progress).ok()).toBe(true);
+
+  // Device two: a fresh browser, nothing stored in it.
+  const other = await browser.newContext();
+  const two = await other.newPage();
+  await login2(two, email);
+  await two.goto('/app/games');
+  // Mute set on the phone is remembered here.
+  await expect(two.getByRole('button', { name: 'Sound off — turn on' })).toBeVisible();
+  // The Continue card opens the butterfly, brought over from the other device.
+  await two.getByRole('button', { name: 'Continue: MoodCanvas, Butterfly in the garden' }).click();
+  f = await enableSemantics(two);
+  canvas = f.getByRole('img', { name: /^Coloring page: Butterfly in the garden\. 28 of 28 areas coloured\.$/ });
+  await expect(canvas).toBeVisible({ timeout: 30_000 });
+  await snap(two, 'g-cross-device-butterfly');
+  await press(f, 'Back to MoodCanvas');
+
+  // The words saved on the phone are in My Words.
+  await two.goto('/app/games?play=mindword&mode=clue');
+  f = await enableSemantics(two);
+  await press(f, "Let's play");
+  await press(f, 'My Words (2)');
+  await expect(f.getByText('curious', { exact: false }).first()).toBeVisible();
+  await expect(f.getByText('learn', { exact: false }).first()).toBeVisible();
+  await snap(two, 'g-cross-device-words');
+  await other.close();
+});
+
+async function login2(page: Page, email: string) {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('Passw0rd!x');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL(/\/app$/);
+}
