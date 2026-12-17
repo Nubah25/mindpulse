@@ -45,6 +45,9 @@ h.FakeApi catalogueApi({Set<String> failing = const {}}) {
     final refs = (jsonDecode(r.body) as Map)['refs'] as List;
     return {'tracks': [for (final x in refs) {...m.track('${x}'.split(':').last, source: 'audius'), 'streamUrl': 'https://audio.example/${'$x'.split(':').last}.mp3'}]};
   };
+  for (final id in ['s1', 's2']) {
+    f.routes['POST /music/tracks/audius%3A$id/playback'] = (_) => {'url': 'https://audio.example/$id.mp3', 'expiresAt': null};
+  }
   f.routes['POST /music/library'] = (r) => {'ref': (jsonDecode(r.body) as Map)['ref'], 'trackId': 'x', 'inLibrary': true};
   return f;
 }
@@ -128,9 +131,15 @@ void main() {
     expect(calls(api, '/music/search').last.url.queryParameters, containsPair('category', 'sleep'));
 
     await tester.tap(find.byTooltip('Play Rain Piano'));
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump();
+    }
     expect(jsonDecode(calls(api, '/music/tracks/resolve').last.body), {'refs': ['audius:s1', 'audius:s2']});
+    // The audio link is asked for when the song starts (never kept in the list).
+    expect(calls(api, '/playback').single.url.path, endsWith('/music/tracks/audius%3As1/playback'));
     expect(audio.played.first, 'https://audio.example/s1.mp3');
+    audio.at(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Add Rain Piano to My Library'));
     await tester.pumpAndSettle();

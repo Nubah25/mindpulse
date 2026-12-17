@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import '../../core/realtime.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../music/player.dart' show musicPlayerProvider;
 
 /// Loading with an eventId logs that the screen was shown (server-side).
 final emergencyProvider = FutureProvider.autoDispose.family<EmergencySupport, String?>(
@@ -36,6 +39,15 @@ class EmergencyScreen extends ConsumerStatefulWidget {
 
 class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
   bool _acking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Support comes first: music pauses (it can be resumed from the mini-player afterwards).
+    if (ref.exists(musicPlayerProvider) && ref.read(musicPlayerProvider).playing) {
+      unawaited(ref.read(musicPlayerProvider.notifier).pause());
+    }
+  }
 
   Future<void> _ack(List<SupportEvent> pending) async {
     setState(() => _acking = true);

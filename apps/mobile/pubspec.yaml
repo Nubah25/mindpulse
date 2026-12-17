@@ -35,6 +35,7 @@ dependencies:
   share_plus: ^12.0.2
   flutter_local_notifications: ^23.0.4
   timezone: ^0.11.2
+  audio_service: ^0.18.19
 
 dev_dependencies:
   flutter_test:

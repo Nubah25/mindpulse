@@ -45,7 +45,15 @@ Future<void> playItems(WidgetRef ref, BuildContext context, List<Item> items, It
     if (tracks.isEmpty) {
       messenger?.showSnackBar(SnackBar(content: Text(t('music.home.unavailable'))));
     } else {
-      ref.read(musicPlayerProvider.notifier).play(tracks);
+      // The songs after the first 50 follow, 50 at a time, as the queue nears its end.
+      var next = from + refs.length;
+      final repo = ref.read(musicRepoProvider);
+      Future<List<Track>> more() async {
+        final batch = [for (final x in items.skip(next).take(50)) x.ref];
+        next += batch.length;
+        return batch.isEmpty ? const [] : repo.resolve(batch);
+      }
+      ref.read(musicPlayerProvider.notifier).play(tracks, more: more);
     }
   } catch (e) {
     messenger?.showSnackBar(SnackBar(content: Text(e is ApiException && e.code == 429 ? t('music.home.busy') : t('music.home.unavailable'))));

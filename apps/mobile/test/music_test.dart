@@ -26,7 +26,7 @@ class FakeAudio implements AudioBackend {
   @override
   Future<void> playAsset(String path) async => played.add('asset:$path');
   @override
-  Future<void> playUrl(String url) async => played.add(url);
+  Future<void> playUrl(String url, {Duration? at}) async => played.add(at == null ? url : '$url@${at.inSeconds}');
   @override
   Future<void> pause() async => paused = true;
   @override
@@ -45,6 +45,15 @@ class FakeAudio implements AudioBackend {
   Stream<void> get completed => _done.stream;
   @override
   Stream<String> get errors => _err.stream;
+  final _playing = StreamController<bool>.broadcast();
+  final _noisy = StreamController<void>.broadcast();
+  @override
+  Stream<bool> get playingChanges => _playing.stream;
+  @override
+  Stream<void> get becomingNoisy => _noisy.stream;
+  void at(Duration d) => _pos.add(d);
+  void phonePaused() => _playing.add(false);
+  void unplugged() => _noisy.add(null);
   void finish() => _done.add(null);
   void fail() => _err.add('boom');
 }
@@ -164,7 +173,7 @@ void main() {
     audio.fail();
     await tester.pump();
     expect(audio.played.last, 'asset:music/t3.mp3');
-    expect(find.text("Couldn't play that one — skipping."), findsOneWidget);
+    expect(find.text('This song is currently unavailable.'), findsOneWidget);
   });
 
   testWidgets('the queue ending asks "how do you feel now?" and saves the answer', (tester) async {

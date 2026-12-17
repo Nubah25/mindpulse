@@ -29,7 +29,10 @@ class Track {
   bool get isBundled => source == 'bundled';
   /// Bundled tracks ship inside the app (assets/music/…), so they play offline.
   String? get assetPath => isBundled ? 'music/$externalId.mp3' : null;
-  bool get playable => !isYoutube && (isBundled || (streamUrl ?? '').isNotEmpty);
+  /// Every song but a YouTube link plays here: our own from the app, the rest through a short-lived link from the API.
+  bool get playable => !isYoutube;
+  /// The catalogue reference ("audius:D7KyD", "jamendo:123", "local:calm-01").
+  String get ref => '${isBundled ? 'local' : source}:$externalId';
 
   factory Track.fromJson(Map<String, dynamic> j) => Track(
         id: j['id'] as String,
@@ -188,6 +191,12 @@ class MusicRepo {
 
   /// Catalogue songs (by ref) as rows the player plays from, in order; gone ones are left out.
   Future<List<Track>> resolve(List<String> refs) async => _tracks(((await _call('POST', '/music/tracks/resolve', body: {'refs': refs})) as Map)['tracks']);
+  /// A playable link for one song (never stored; it may expire — [expiresAt]).
+  Future<({String url, DateTime? expiresAt})> playbackLink(String ref) async {
+    final j = await _call('POST', '/music/tracks/${Uri.encodeComponent(ref)}/playback') as Map<String, dynamic>;
+    final exp = j['expiresAt'] as String?;
+    return (url: j['url'] as String, expiresAt: exp == null ? null : DateTime.tryParse(exp));
+  }
   Future<void> setInLibrary(String ref, bool on) =>
       on ? _call('POST', '/music/library', body: {'ref': ref}) : _call('DELETE', '/music/library/${Uri.encodeComponent(ref)}');
 
