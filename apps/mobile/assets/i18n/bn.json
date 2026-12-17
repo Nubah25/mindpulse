@@ -830,7 +830,8 @@
     "sources": {
       "bundled": "MindPulse (বিনামূল্যে, পাবলিক ডোমেইন)",
       "jamendo": "Jamendo (ক্রিয়েটিভ কমন্স)",
-      "youtube": "YouTube"
+      "youtube": "YouTube",
+      "audius": "Audius (শিল্পীর শেয়ার করা)"
     },
     "player": {
       "title": "এখন বাজছে",
@@ -852,7 +853,9 @@
       "breathe": "সুরের সাথে শ্বাস নিন",
       "breatheHint": "শ্বাস নিন… এবং ছাড়ুন",
       "stop": "বন্ধ করুন",
-      "cantPlay": "এটি বাজানো গেল না — পরেরটিতে যাচ্ছি।"
+      "cantPlay": "এটি বাজানো গেল না — পরেরটিতে যাচ্ছি।",
+      "upNext": "এরপর",
+      "queueEnd": "সারিতে আর কোনো গান নেই।"
     },
     "feelNow": {
       "title": "এখন কেমন লাগছে?",

@@ -830,7 +830,8 @@
     "sources": {
       "bundled": "MindPulse (free, public domain)",
       "jamendo": "Jamendo (Creative Commons)",
-      "youtube": "YouTube"
+      "youtube": "YouTube",
+      "audius": "Audius (shared by the artist)"
     },
     "player": {
       "title": "Now playing",
@@ -852,7 +853,9 @@
       "breathe": "Breathe with it",
       "breatheHint": "Breathe in… and out",
       "stop": "Stop",
-      "cantPlay": "Couldn't play that one — skipping."
+      "cantPlay": "Couldn't play that one — skipping.",
+      "upNext": "Up next",
+      "queueEnd": "Nothing else in the queue."
     },
     "feelNow": {
       "title": "How do you feel now?",

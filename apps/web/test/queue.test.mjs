@@ -2,7 +2,7 @@
 // Run: npm run test:unit -w apps/web
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createQueue, current, cycleRepeat, next, playable, prev, skipFailed, toggleShuffle } from '../src/music/queue.ts';
+import { appendTracks, createQueue, current, cycleRepeat, jumpTo, next, playable, prev, skipFailed, toggleShuffle, upNext } from '../src/music/queue.ts';
 
 const t = (id, source = 'bundled') => ({ id, source, streamUrl: source === 'youtube' ? null : `/music/${id}.mp3` });
 const list = [t('a'), t('yt', 'youtube'), t('b'), t('c')];
@@ -52,4 +52,25 @@ test('a track that fails to load is skipped; if all fail, playback stops', () =>
   assert.equal(current(skipFailed(q, new Set(['b']))).id, 'c');
   assert.equal(skipFailed({ ...q, repeat: 'all' }, new Set(['a', 'b', 'c'])), null);
   assert.equal(skipFailed({ ...q, pos: 2 }, new Set()), null); // last track, repeat off
+});
+
+test('provider songs queue without a stored link (it is fetched when they start); bundled ones need their file', () => {
+  assert.equal(playable({ id: 'a1', source: 'audius', streamUrl: null }), true);
+  assert.equal(playable({ id: 'b0', source: 'bundled', streamUrl: null }), false);
+});
+
+test('more songs join the end without repeats; the current song and order stay', () => {
+  let q = createQueue([t('a'), t('b')], 'b');
+  q = appendTracks(q, [t('b'), t('c'), t('yt', 'youtube'), t('d'), t('c')]);
+  assert.deepEqual(q.tracks.map((x) => x.id), ['a', 'b', 'c', 'd']);
+  assert.equal(current(q).id, 'b');
+  assert.equal(current(next(q)).id, 'c');
+  assert.equal(appendTracks(q, [t('a')]), q);
+});
+
+test('Up next lists what comes after, and a tap jumps there', () => {
+  const q = createQueue([t('a'), t('b'), t('c'), t('d')], 'b');
+  assert.deepEqual(upNext(q).map((x) => x.track.id), ['c', 'd']);
+  assert.equal(current(jumpTo(q, upNext(q)[1].pos)).id, 'd');
+  assert.equal(current(jumpTo(q, 99)).id, 'd');
 });

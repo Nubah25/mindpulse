@@ -60,8 +60,15 @@ export function usePlayItems() {
     setError(null);
     try {
       const { tracks } = await call(api.POST('/music/tracks/resolve', { body: { refs } }));
+      // The rest of the list joins the queue as it nears its end, 50 at a time.
+      let next = from + refs.length;
+      const more = async () => {
+        const chunk = items.slice(next, next + 50).map((x) => x.ref);
+        next += chunk.length;
+        return chunk.length ? (await call(api.POST('/music/tracks/resolve', { body: { refs: chunk } }))).tracks : [];
+      };
       if (!tracks.length) setError(t('music.home.unavailable'));
-      else p.play(tracks, {});
+      else p.play(tracks, { more });
     } catch (e) {
       setError(e instanceof ApiError && e.status === 429 ? t('music.home.busy') : t('music.home.unavailable'));
     } finally {

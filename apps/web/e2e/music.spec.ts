@@ -130,3 +130,45 @@ test('search, play, save to My Library and a playlist, and it is all still there
   await page.getByRole('button', { name: /^Evening/ }).click();
   await expect(page.getByRole('list', { name: 'Evening' }).getByText('Still Water')).toBeVisible();
 });
+
+/** The player: Up next, ♡ from the mini-player, the song kept (paused) after a reload, forgotten on sign-out. */
+test('player: up next, heart, the last song waits paused after a reload, and signing out forgets it', async ({ page }) => {
+  test.setTimeout(120_000);
+  await freshPatient(page, 'music-player');
+  await page.goto('/app/music');
+  await page.getByRole('radio', { name: /Anxious/ }).click();
+  await page.getByRole('button', { name: /Play all/ }).click();
+  const mini = page.getByRole('button', { name: /^Open the player/ });
+  await expect(mini).toBeVisible();
+  const first = (await mini.innerText()).split('\n').find((x) => x && !x.startsWith('Open the player'))!.trim();
+
+  // Full player: Up next lists the coming songs; tapping one plays it.
+  await mini.click();
+  const full = page.getByRole('dialog', { name: 'Now playing' });
+  await full.getByRole('button', { name: /Up next/ }).click();
+  const coming = full.getByRole('region', { name: 'Up next' }).getByRole('button');
+  await expect(coming.first()).toBeVisible();
+  const target = (await coming.nth(1).locator('span.font-medium').innerText()).trim();
+  await coming.nth(1).click();
+  await expect(full.getByRole('heading', { level: 2, name: target })).toBeVisible();
+  await expect(full.getByText(/^Source: /)).toBeVisible();
+  await full.getByRole('button', { name: /Close/ }).first().click();
+  expect(target).not.toBe(first);
+
+  // ♡ in the mini-player saves the playing song to Favourites.
+  await page.getByRole('button', { name: `Add ${target} to favourites` }).last().click();
+  await expect(page.getByRole('button', { name: `Remove ${target} from favourites` }).last()).toBeVisible();
+
+  // A reload: the same song waits, paused (nothing starts without a tap).
+  await page.waitForTimeout(5500); // the position is remembered every few seconds
+  await page.reload();
+  await expect(mini).toBeVisible();
+  await expect(mini).toContainText(target);
+  await expect(page.getByRole('button', { name: 'Play', exact: true }).last()).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('mindpulse.music.last.')))).toBe(true);
+
+  // Signing out forgets it.
+  await page.getByRole('button', { name: 'Sign out' }).first().click();
+  await expect(page).toHaveURL(/\/login/);
+  expect(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('mindpulse.music.last.')))).toBe(false);
+});
