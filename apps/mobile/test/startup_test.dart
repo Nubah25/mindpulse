@@ -11,8 +11,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mindpulse_api/api.dart' show Me;
 import 'package:mindpulse/core/router.dart';
+import 'package:mindpulse/core/secure_storage.dart';
 import 'package:mindpulse/core/session.dart';
 import 'package:mindpulse/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _ThrowingStore implements TokenStore {
   @override
@@ -169,6 +171,26 @@ void main() {
       });
     });
     tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+
+    testWidgets('a slow phone (the key store takes 12 seconds after a restart) is not signed out', (tester) async {
+      var awake = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        final args = call.arguments as Map;
+        if (call.method != 'read') return null;
+        if (!awake) {
+          await Future<void>.delayed(const Duration(seconds: 12)); // only the first use is slow
+          awake = true;
+        }
+        return switch (args['key']) { 'mp.refreshToken' => 'saved-refresh-token', 'mp.me' => jsonEncode(_me()), _ => null };
+      });
+      SharedPreferences.setMockInitialValues({});
+      late ProviderContainer c;
+      final s = await launch(tester, SecureTokenStore(legacyKeys: LegacySafeboxKeys()), client: MockClient((_) async => throw http.ClientException('offline')), cache: const ProfileCache(), then: (x) => c = x);
+      expect(redirectFor(s, '/splash'), '/today');
+      expect(calls, isNot(contains('delete')));
+      c.dispose();
+    });
 
     test('an unreadable token counts as signed out; only the token is cleared, never the Safe Box keys', () async {
       expect(await SecureTokenStore().read(), isNull);

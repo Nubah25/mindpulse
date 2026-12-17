@@ -21,6 +21,10 @@ abstract class TokenStore {
   Future<void> clear();
 }
 
+/// How long the phone's secure storage may take. Just after a restart or an update a slow phone needs more than
+/// five seconds for it; giving up sooner showed the sign-in screen to someone who was signed in.
+const secureStoragePatience = Duration(seconds: 20);
+
 class SecureTokenStore implements TokenStore {
   SecureTokenStore({FlutterSecureStorage storage = secureStorage, LegacySafeboxKeys? legacyKeys})
       : _storage = storage,
@@ -37,7 +41,7 @@ class SecureTokenStore implements TokenStore {
   @override
   Future<String?> read() async {
     try {
-      return await _read().timeout(const Duration(seconds: 5));
+      return await _read().timeout(secureStoragePatience);
     } on TimeoutException {
       debugPrint('MindPulse: secure storage did not answer in time');
       return null;
@@ -261,7 +265,7 @@ class ProfileCache {
 
   Future<Me?> read() async {
     try {
-      final s = await _storage.read(key: _key).timeout(const Duration(seconds: 5));
+      final s = await _storage.read(key: _key).timeout(secureStoragePatience);
       return s == null ? null : Me.fromJson(jsonDecode(s));
     } catch (e) {
       debugPrint('MindPulse: no saved profile (${e.runtimeType})');
@@ -293,7 +297,7 @@ class SessionNotifier extends AsyncNotifier<Me?> {
     // sign-in screen. The saved session is kept, so the next launch signs in by itself again.
     Me? saved;
     try {
-      if (!await _api.hasSession().timeout(const Duration(seconds: 8))) return null;
+      if (!await _api.hasSession().timeout(secureStoragePatience + const Duration(seconds: 3))) return null;
       saved = await _cache.read();
       final limit = Duration(seconds: saved == null ? 20 : 8);
       if (await _api.refresh().timeout(limit)) {
