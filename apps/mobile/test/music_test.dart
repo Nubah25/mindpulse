@@ -8,6 +8,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mindpulse/core/i18n.dart';
 import 'package:mindpulse/features/music/music_api.dart';
 import 'package:mindpulse/features/music/music_screen.dart';
@@ -65,7 +66,7 @@ Map<String, dynamic> track(String id, {String source = 'bundled', int energy = 1
     };
 
 /// Music routes on top of the shared fake API.
-h.FakeApi musicApi({String? supportEventId}) {
+h.FakeApi musicApi({String? supportEventId, bool emptyLibrary = false, List<Map<String, dynamic>>? recent}) {
   final f = h.FakeApi();
   f.routes['GET /music/moods'] = (_) => {
         'moods': [for (final m in musicMoods) {'key': m, 'emoji': moodEmoji[m], 'instrumental': m == 'anxious' || m == 'tired'}],
@@ -80,8 +81,8 @@ h.FakeApi musicApi({String? supportEventId}) {
   f.routes['POST /music/favorites'] = (_) => {'trackId': 't2', 'favourite': true};
   f.routes['POST /music/sessions'] = (_) => {'id': 's1', 'mood': 'low'};
   f.routes['PATCH /music/sessions/s1'] = (_) => {'id': 's1'};
-  f.routes['GET /music/playlists'] = (_) => {
-        'playlists': [{'id': 'p1', 'name': 'Evening', 'mood': null, 'coverEmoji': '🌆', 'trackCount': 3}],
+  f.routes['GET /music/playlists'] = (r) => {
+        'playlists': [{'id': 'p1', 'name': 'Evening', 'mood': null, 'coverEmoji': '🌆', 'trackCount': 3, 'hasSong': r.url.queryParameters['ref'] == 'local:t1'}],
         'starters': [{'key': 'calm-down', 'name': 'Calm down', 'nameBn': 'শান্ত হোন', 'coverEmoji': '🌊', 'mood': 'anxious', 'tracks': [track('t1')]}],
       };
   f.routes['GET /music/playlists/p1'] = (_) => {'id': 'p1', 'name': 'Evening', 'mood': null, 'coverEmoji': '🌆', 'trackCount': 3, 'tracks': [track('a', title: 'Alpha'), track('b', title: 'Bravo'), track('c', title: 'Charlie')]};
@@ -89,13 +90,32 @@ h.FakeApi musicApi({String? supportEventId}) {
   f.routes['DELETE /music/playlists/p1/items/b'] = (_) => null;
   f.routes['POST /music/playlists/p1/items'] = (_) => {'trackId': 'b', 'added': true};
   f.routes['GET /music/insights'] = (_) => {'insight': null, 'sessions': 0};
+  // Phase 4: My Library, Recently Played, one-row moves, delete with Undo.
+  final lib = emptyLibrary ? <Map<String, dynamic>>[] : [track('t1', favourite: true), track('yt', source: 'youtube', favourite: true, title: 'A YouTube song'), {...track('gone', title: 'Old song'), 'available': false}];
+  f.routes['GET /music/library'] = (r) {
+    final q = (r.url.queryParameters['q'] ?? '').toLowerCase();
+    final items = [for (final x in lib) if ((x['title'] as String).toLowerCase().contains(q)) x];
+    final limit = int.parse(r.url.queryParameters['limit'] ?? '50');
+    return {'items': items.take(limit).toList(), 'nextCursor': null, 'partial': false, 'total': items.length};
+  };
+  f.routes['PUT /music/library/local%3At1'] = (_) => {'favourite': true};
+  f.routes['DELETE /music/library/local%3At1'] = (_) => null;
+  f.routes['DELETE /music/library/local%3Agone'] = (_) => null;
+  f.routes['GET /music/recent'] = (_) => {'items': recent ?? [], 'nextCursor': null, 'partial': false};
+  f.routes['POST /music/recent'] = (_) => {'ref': 'local:t0'};
+  f.routes['DELETE /music/recent'] = (_) => null;
+  for (final id in ['a', 'b', 'c']) {
+    f.routes['PATCH /music/playlists/p1/items/$id/position'] = (_) => null;
+  }
+  f.routes['DELETE /music/playlists/p1'] = (_) => null;
+  f.routes['POST /music/playlists/p1/restore'] = (_) => {'id': 'p1'};
   return f;
 }
 
-Future<FakeAudio> pumpMusic(WidgetTester tester, h.FakeApi api, Widget screen, {Size size = const Size(420, 900), ThemeMode? themeMode}) async {
+Future<FakeAudio> pumpMusic(WidgetTester tester, h.FakeApi api, Widget screen, {Size size = const Size(420, 900), ThemeMode? themeMode, List<RouteBase> routes = const []}) async {
   final audio = FakeAudio();
   await h.pumpScreen(tester, api, Column(children: [Expanded(child: screen), const MiniPlayer()]),
-      size: size, themeMode: themeMode, overrides: [audioBackendProvider.overrideWithValue(audio)]);
+      size: size, themeMode: themeMode, routes: routes, overrides: [audioBackendProvider.overrideWithValue(audio)]);
   return audio;
 }
 
@@ -225,14 +245,99 @@ void main() {
     expect(find.text('SUPPORT ev1'), findsOneWidget);
   });
 
-  testWidgets('favourites tab: YouTube songs are labelled and kept out of the queue', (tester) async {
+  testWidgets('My Library songs: YouTube songs are labelled and kept out of the queue; gone songs are greyed', (tester) async {
     final api = musicApi();
     final audio = await pumpMusic(tester, api, const MusicScreen(initialTab: 1));
     expect(find.text('A YouTube song'), findsOneWidget);
     expect(find.textContaining('Plays on YouTube'), findsOneWidget);
+    expect(find.text('Old song'), findsOneWidget);
+    expect(find.textContaining('Unavailable'), findsOneWidget);
     await tester.tap(find.text('Play all'));
     await tester.pumpAndSettle();
     expect(audio.played, ['asset:music/t1.mp3']);
+  });
+
+  testWidgets('My Library: removing a song gives a 10-second Undo that saves it again', (tester) async {
+    final api = musicApi();
+    await pumpMusic(tester, api, const MusicScreen(initialTab: 1));
+    await tester.tap(find.byTooltip('Remove Song t1 from favourites'));
+    await tester.pumpAndSettle();
+    expect(api.requests.any((r) => r.method == 'DELETE' && r.url.path.endsWith('/music/library/local%3At1')), isTrue);
+    expect(find.text('Song t1'), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(api.requests.any((r) => r.method == 'PUT' && r.url.path.endsWith('/music/library/local%3At1')), isTrue);
+    expect(find.text('Song t1'), findsOneWidget);
+    // Unavailable songs are only removed when asked.
+    await tester.tap(find.bySemanticsLabel(RegExp('Remove.*Old song')));
+    await tester.pumpAndSettle();
+    expect(api.requests.any((r) => r.method == 'DELETE' && r.url.path.endsWith('/music/library/local%3Agone')), isTrue);
+  });
+
+  testWidgets('My Library: the filter and A–Z sort go to the server', (tester) async {
+    final api = musicApi();
+    await pumpMusic(tester, api, const MusicScreen(initialTab: 1));
+    await tester.enterText(find.widgetWithText(TextField, 'Filter your songs'), 'youtube');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(api.requests.last.url.queryParameters['q'], 'youtube');
+    expect(find.text('Song t1'), findsNothing);
+    expect(find.text('A YouTube song'), findsOneWidget);
+    await tester.tap(find.text('A–Z'));
+    await tester.pumpAndSettle();
+    expect(api.requests.lastWhere((r) => r.url.path.endsWith('/music/library')).url.queryParameters['sort'], 'az');
+  });
+
+  testWidgets('My Library: empty, with a Find music button back to Home', (tester) async {
+    await pumpMusic(tester, musicApi(emptyLibrary: true), const MusicScreen(initialTab: 1));
+    expect(find.text('Songs you save will appear here.'), findsOneWidget);
+    await tester.tap(find.text('Find music'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your last pick'), findsOneWidget);
+  });
+
+  testWidgets('Recently Played: shown on Home with Continue listening, and cleared after a confirm', (tester) async {
+    final api = musicApi(recent: [{...track('r1', title: 'Rain walk'), 'playedAt': '2026-12-17T10:00:00Z'}]);
+    await pumpMusic(tester, api, const MusicScreen());
+    expect(find.text('Continue listening'), findsOneWidget);
+    expect(find.text('Rain walk'), findsWidgets);
+    await pumpMusic(tester, api, const MusicScreen(initialTab: 3));
+    await tester.tap(find.text('Clear history').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Clear history')));
+    await tester.pumpAndSettle();
+    expect(api.requests.any((r) => r.method == 'DELETE' && r.url.path.endsWith('/music/recent')), isTrue);
+  });
+
+  testWidgets('a song counts as played after 30 seconds (half of a short song), once', (tester) async {
+    final api = musicApi();
+    final audio = await pumpMusic(tester, api, const MusicScreen());
+    final container = ProviderScope.containerOf(tester.element(find.byType(MiniPlayer)));
+    container.read(musicPlayerProvider.notifier).play(tracks(1)); // 80 s long → needs 30 s
+    await tester.pump();
+    for (var s = 0; s <= 29; s++) {
+      audio._pos.add(Duration(seconds: s));
+      await tester.pump();
+    }
+    expect(api.requests.where((r) => r.method == 'POST' && r.url.path.endsWith('/music/recent')), isEmpty);
+    for (var s = 30; s <= 40; s++) {
+      audio._pos.add(Duration(seconds: s));
+      await tester.pump();
+    }
+    expect(api.requests.where((r) => r.method == 'POST' && r.url.path.endsWith('/music/recent')).length, 1);
+    expect(api.lastBody('POST', '/music/recent'), {'ref': 'local:t0'});
+  });
+
+  testWidgets('add to playlist: New playlist first, suggestions, and ✓ on playlists that have the song', (tester) async {
+    final api = musicApi();
+    await pumpMusic(tester, api, Material(child: TrackMenu(track: Track.fromJson(track('t1')))));
+    await tester.pumpAndSettle();
+    expect(find.text('My Favorites'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Evening, already has this song')), findsOneWidget);
+    await tester.tap(find.textContaining('Evening'));
+    await tester.pumpAndSettle();
+    expect(find.text('Already in Evening.'), findsOneWidget);
+    expect(api.requests.where((r) => r.method == 'POST' && r.url.path.endsWith('/items')), isEmpty);
   });
 
   testWidgets('playlist: reorder with ↑, remove with Undo — each saved on the server', (tester) async {
@@ -243,7 +348,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Move Bravo up'));
     await tester.pumpAndSettle();
-    expect(api.lastBody('PUT', '/music/playlists/p1/order'), {'trackIds': ['b', 'a', 'c']});
+    // One move changes one row.
+    expect(api.lastBody('PATCH', '/music/playlists/p1/items/b/position'), {'index': 0});
+    expect(api.requests.where((r) => r.method == 'PUT'), isEmpty);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
@@ -254,12 +361,27 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(api.lastBody('POST', '/music/playlists/p1/items'), {'trackId': 'b'});
-    expect(api.lastBody('PUT', '/music/playlists/p1/order'), {'trackIds': ['b', 'a', 'c']});
+    expect(api.lastBody('PATCH', '/music/playlists/p1/items/b/position'), {'index': 0});
+  });
+
+  testWidgets('playlist: delete asks first and offers Undo', (tester) async {
+    final api = musicApi();
+    await pumpMusic(tester, api, const PlaylistScreen(id: 'p1'), routes: [GoRoute(path: '/music', builder: (_, __) => const Scaffold(body: Text('MUSIC')))]);
+    await tester.tap(find.text('Delete playlist'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Its songs stay in My Library'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Delete')));
+    await tester.pumpAndSettle();
+    expect(api.requests.any((r) => r.method == 'DELETE' && r.url.path.endsWith('/music/playlists/p1')), isTrue);
+    expect(find.text('MUSIC'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(api.requests.any((r) => r.method == 'POST' && r.url.path.endsWith('/music/playlists/p1/restore')), isTrue);
   });
 
   for (final size in const [Size(320, 568), Size(360, 740)]) {
     for (final scale in const [1.0, 1.3, 2.0]) {
-      for (final tab in const [0, 1, 2]) {
+      for (final tab in const [0, 1, 2, 3]) {
         testWidgets('music tab $tab fits ${size.width.toInt()} px at ${(scale * 100).round()}% text', (tester) async {
           final audio = await pumpMusic(tester, musicApi(), MediaQuery.withClampedTextScaling(minScaleFactor: scale, maxScaleFactor: scale, child: MusicScreen(initialTab: tab)), size: size);
           expect(tester.takeException(), isNull);
@@ -279,8 +401,9 @@ void main() {
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     for (final entry in <String, Widget>{
       'For you': const MusicScreen(),
-      'Favourites': const MusicScreen(initialTab: 1),
+      'Songs': const MusicScreen(initialTab: 1),
       'Playlists': const MusicScreen(initialTab: 2),
+      'Recently Played': const MusicScreen(initialTab: 3),
       'Playlist': const PlaylistScreen(id: 'p1'),
     }.entries) {
       testWidgets('music ${entry.key} meets the accessibility guidelines (${mode.name})', (tester) async {

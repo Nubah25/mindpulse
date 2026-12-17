@@ -9,7 +9,7 @@ import 'package:mindpulse_api/api.dart';
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **items** | [**List<ListRecentlyPlayed200ResponseItemsInner>**](ListRecentlyPlayed200ResponseItemsInner.md) |  | [default to const []]
-**nextCursor** | [**ModelNull**](ModelNull.md) |  | 
+**nextCursor** | **String** |  | 
 **partial** | **bool** |  | 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

@@ -2930,8 +2930,10 @@ paths:
                             playedAt:
                               type: string
                               format: date-time
-                  nextCursor:
-                    type: "null"
+                  nextCursor: # always null: one page of up to 50
+                    oneOf:
+                      - type: string
+                      - type: "null"
                   partial:
                     type: boolean
     post:

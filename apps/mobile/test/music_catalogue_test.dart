@@ -48,7 +48,7 @@ h.FakeApi catalogueApi({Set<String> failing = const {}}) {
   for (final id in ['s1', 's2']) {
     f.routes['POST /music/tracks/audius%3A$id/playback'] = (_) => {'url': 'https://audio.example/$id.mp3', 'expiresAt': null};
   }
-  f.routes['POST /music/library'] = (r) => {'ref': (jsonDecode(r.body) as Map)['ref'], 'trackId': 'x', 'inLibrary': true};
+  f.routes['PUT /music/library/audius%3As1'] = (_) => {'ref': 'audius:s1', 'trackId': 'x', 'inLibrary': true};
   return f;
 }
 
@@ -88,7 +88,7 @@ void main() {
     expect(find.text('Song audius:trend0'), findsOneWidget);
     // A row asks for about 10 songs.
     expect(calls(api, '/music/categories/calm/tracks').first.url.queryParameters['limit'], '10');
-    expect(find.text('My Library'), findsOneWidget);
+    expect(find.widgetWithText(Tab, 'My Library'), findsOneWidget);
   });
 
   testWidgets('See all: the category keeps loading as you scroll, with no song twice', (tester) async {
@@ -143,7 +143,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Add Rain Piano to My Library'));
     await tester.pumpAndSettle();
-    expect(api.lastBody('POST', '/music/library'), {'ref': 'audius:s1'});
+    expect(api.requests.any((r) => r.method == 'PUT' && r.url.path.endsWith('/music/library/audius%3As1')), isTrue);
     expect(find.byTooltip('Rain Piano is in My Library. Remove it'), findsOneWidget);
   });
 

@@ -20,7 +20,7 @@ class ListRecentlyPlayed200Response {
 
   List<ListRecentlyPlayed200ResponseItemsInner> items;
 
-  ModelNull nextCursor;
+  String? nextCursor;
 
   bool partial;
 
@@ -34,7 +34,7 @@ class ListRecentlyPlayed200Response {
   int get hashCode =>
     // ignore: unnecessary_parenthesis
     (items.hashCode) +
-    (nextCursor.hashCode) +
+    (nextCursor == null ? 0 : nextCursor!.hashCode) +
     (partial.hashCode);
 
   @override
@@ -43,7 +43,11 @@ class ListRecentlyPlayed200Response {
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
       json[r'items'] = this.items;
+    if (this.nextCursor != null) {
       json[r'nextCursor'] = this.nextCursor;
+    } else {
+      json[r'nextCursor'] = null;
+    }
       json[r'partial'] = this.partial;
     return json;
   }
@@ -62,7 +66,6 @@ class ListRecentlyPlayed200Response {
         assert(json.containsKey(r'items'), 'Required key "ListRecentlyPlayed200Response[items]" is missing from JSON.');
         assert(json[r'items'] != null, 'Required key "ListRecentlyPlayed200Response[items]" has a null value in JSON.');
         assert(json.containsKey(r'nextCursor'), 'Required key "ListRecentlyPlayed200Response[nextCursor]" is missing from JSON.');
-        assert(json[r'nextCursor'] != null, 'Required key "ListRecentlyPlayed200Response[nextCursor]" has a null value in JSON.');
         assert(json.containsKey(r'partial'), 'Required key "ListRecentlyPlayed200Response[partial]" is missing from JSON.');
         assert(json[r'partial'] != null, 'Required key "ListRecentlyPlayed200Response[partial]" has a null value in JSON.');
         return true;
@@ -70,7 +73,7 @@ class ListRecentlyPlayed200Response {
 
       return ListRecentlyPlayed200Response(
         items: ListRecentlyPlayed200ResponseItemsInner.listFromJson(json[r'items']),
-        nextCursor: ModelNull.fromJson(json[r'nextCursor'])!,
+        nextCursor: mapValueOfType<String>(json, r'nextCursor'),
         partial: mapValueOfType<bool>(json, r'partial')!,
       );
     }

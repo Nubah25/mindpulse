@@ -6519,7 +6519,7 @@ export interface operations {
                             /** Format: date-time */
                             playedAt: string;
                         })[];
-                        nextCursor: null;
+                        nextCursor: string | null;
                         partial: boolean;
                     };
                 };

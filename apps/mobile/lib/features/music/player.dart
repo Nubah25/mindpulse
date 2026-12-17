@@ -225,6 +225,10 @@ class MusicPlayer extends Notifier<PlayerState> implements MusicControls {
   bool _refreshed = false;
   Future<List<Track>> Function()? _more;
   bool _loadingMore = false;
+  /// Listening time for Recently Played: 30 s, or half of a song shorter than a minute, records it once.
+  String? _heardId;
+  double _heard = 0;
+  bool _heardSent = false;
 
   @override
   PlayerState build() {
@@ -305,15 +309,26 @@ class MusicPlayer extends Notifier<PlayerState> implements MusicControls {
     } else {
       state = state.copy(position: p);
     }
+    final d = (p - last).inMilliseconds / 1000;
+    if (state.playing && d > 0 && d <= 2) _countHeard(d);
     final s = _session;
     if (s == null || !state.playing) return;
-    final d = (p - last).inMilliseconds / 1000;
     if (d > 0 && d <= 2) s.seconds += d;
     if (!s.asked && s.seconds >= askAfterSeconds) {
       s.asked = true;
       _save(s, ended: false);
       _ask(s);
     }
+  }
+
+  void _countHeard(double d) {
+    final t = state.track;
+    if (t == null || t.id != _heardId || _heardSent || t.isYoutube) return;
+    _heard += d;
+    final len = state.duration.inMilliseconds / 1000;
+    if (_heard < (len > 0 && len < 60 ? len / 2 : 30)) return;
+    _heardSent = true;
+    _repo.recordRecent(t.ref).then((_) => ref.invalidate(musicRecentProvider), onError: (Object _) => _heardSent = false);
   }
 
   /// A call or another app paused us (or gave the sound back). Ignored while a song is getting ready.
@@ -385,6 +400,9 @@ class MusicPlayer extends Notifier<PlayerState> implements MusicControls {
     // Songs inside the app start at once; others wait for their link.
     state = state.copy(queue: q, playing: true, buffering: t.assetPath == null, stalled: false, position: Duration.zero, duration: Duration(seconds: t.durationSec ?? 0), clearError: true);
     _session?.played.add(t.id);
+    _heardId = t.id;
+    _heard = 0;
+    _heardSent = false;
     _topUp(q);
     if (t.assetPath != null) {
       _loadSeq++;
