@@ -104,7 +104,8 @@ The sounds are synthesised by `node packages/games/tool/gen_sounds.mjs` (no thir
 
 Music: works out of the box. The live catalogue is Audius (no key needed), then Jamendo when `JAMENDO_CLIENT_ID`
 is set in `apps/api/.env`, then 8 tracks composed for MindPulse (CC0). See [docs/music.md](docs/music.md). No audio
-is ever stored; saved songs keep a reference and a label.
+is ever stored; saved songs keep a reference and a label. *My Library* (songs, playlists, Recently Played) is
+shared by the web and the phone.
 
 **Open music risks** (details in [docs/music-licences.md](docs/music-licences.md)):
 - Audius's terms allow only per-session caching. It's unclear whether a saved song's title and artist label, or
@@ -244,7 +245,8 @@ About ten minutes, on the live site or a local stack. Use the demo accounts belo
 8. **Music:** *Music* (web menu, or *Home → Music for your mood* on the phone) → pick *Anxious* → *Play all*.
    The mini-player keeps playing while you move around; open it for the sleep timer and *Breathe with it*.
    ♥ a song, *Playlists → Copy* a starter, reorder it. In the chat, say *"exam stress is too much, can you play some music?"*
-   to get a music card.
+   to get a music card. Then search *rain piano*, play a song, ♥ it, put it in a new playlist called *Sleep* on the
+   phone, and open *My Library* on the web: the song and the playlist are there.
 9. **Delete my data:** *Settings → Delete my data* (password + type DELETE) removes the account and every
    row about it; on the phone it also clears the Safe Box.
 
@@ -277,8 +279,8 @@ npm run test:e2e    # browser tests; needs the API running on :4000 with the see
 cd apps/mobile && flutter test     # widget tests
 cd packages/games && flutter test  # plays each game to the end, checks metrics, sound levels, assets, a11y and Bangla
 
-# Cross-platform: Weekly Progress reminder settings made with the mobile API client are returned by the web
-# endpoints, and "Yes" to the safety question from the phone reaches the web as an emergency. Needs the API
+# Cross-platform: Weekly Progress reminder settings and the music library saved with the mobile API client are
+# returned by the web endpoints, and "Yes" to the safety question from the phone reaches the web as an emergency. Needs the API
 # running with a fresh seed (Nadia must be due):
 cd apps/mobile && flutter test test/cross_platform_test.dart --dart-define=CROSS_PLATFORM_API=http://localhost:4000/api/v1
 
