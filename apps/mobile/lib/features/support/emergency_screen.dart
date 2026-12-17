@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/dial.dart';
 import '../../core/i18n.dart';
 import '../../core/realtime.dart';
 import '../../core/session.dart';
@@ -26,8 +26,6 @@ final pendingSupportProvider = FutureProvider.autoDispose<List<SupportEvent>>(
     return (await ref.read(apiProvider).support.getEmergencySupport())?.pendingEvents ?? const [];
   },
 );
-
-Future<void> _call(String phone) => launchUrl(Uri(scheme: 'tel', path: phone.replaceAll(RegExp(r'[^+\d]'), '')));
 
 /// Full-screen Emergency Support (spec §7.8). Can be closed, but Today shows it again until acknowledged.
 class EmergencyScreen extends ConsumerStatefulWidget {
@@ -51,6 +49,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
   }
 
   Future<void> _ack(List<SupportEvent> pending) async {
+    final t = ref.read(tProvider);
     setState(() => _acking = true);
     try {
       for (final ev in pending) {
@@ -58,6 +57,10 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
       }
       ref.invalidate(pendingSupportProvider);
       if (mounted) context.go('/today');
+    } catch (e) {
+      // Not recorded: this screen stays, and Home keeps offering support until it is.
+      debugPrint('MindPulse: the support event was not acknowledged (${e is ApiException ? e.code : e.runtimeType})');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, t))));
     } finally {
       if (mounted) setState(() => _acking = false);
     }
@@ -89,7 +92,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
               if (trusted != null)
                 FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
-                  onPressed: () => _call(trusted.phone),
+                  onPressed: () => dial(context, trusted.phone),
                   icon: const Icon(Icons.call),
                   label: Text(t('emergency.callTrusted', {'name': trusted.name}), style: const TextStyle(fontSize: 19)),
                 ),
@@ -97,7 +100,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
                 const SizedBox(height: 12),
                 FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: MpColors.rose, minimumSize: const Size.fromHeight(56)),
-                  onPressed: () => _call(d.emergencyNumber!),
+                  onPressed: () => dial(context, d.emergencyNumber!),
                   child: Text(t('emergency.callEmergency', {'number': d.emergencyNumber})),
                 ),
               ],
@@ -110,7 +113,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
                   title: Text(h.name),
                   subtitle: Text(h.verified ? h.hours : '${h.hours} · ${t('emergency.unverified')}'),
                   trailing: Text(h.phone, style: const TextStyle(fontFamily: 'monospace')),
-                  onTap: () => _call(h.phone),
+                  onTap: () => dial(context, h.phone),
                 ),
               if (d.openSafeBox) ...[
                 const SizedBox(height: 8),
@@ -143,7 +146,7 @@ class _OfflineFallback extends StatelessWidget {
         const SizedBox(height: 24),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: MpColors.rose, minimumSize: const Size.fromHeight(56)),
-          onPressed: () => _call('999'),
+          onPressed: () => dial(context, '999'),
           child: Text(t('emergency.callEmergency', {'number': '999'})),
         ),
         const SizedBox(height: 12),

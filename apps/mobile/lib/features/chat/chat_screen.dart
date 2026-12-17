@@ -4,9 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../safebox/safebox_item.dart' show SafeboxSuggestionCard;
+import '../../core/dial.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -70,7 +70,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     super.dispose();
   }
 
+  bool _loadFailed = false;
+
+  Future<void> _retryLoad() {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    return _loadLatest();
+  }
+
   Future<void> _loadLatest() async {
+    _loadFailed = false;
     try {
       final list = await _api.chat.listConversations() ?? const [];
       if (list.isNotEmpty) {
@@ -79,6 +90,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         _messages.addAll(conv?.messages ?? const []);
       }
     } catch (e) {
+      if (!mounted) return;
+      _loadFailed = true;
       _error = friendlyError(e, ref.read(tProvider));
     }
     if (mounted) setState(() => _loading = false);
@@ -285,7 +298,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                   ]),
                 ),
         ),
-        if (_error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: ErrorBanner(_error!)),
+        if (_error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: ErrorBanner(_error!, onRetry: _loadFailed && _messages.isEmpty ? _retryLoad : null)),
         _Composer(controller: _input, hint: t('chat.placeholder'), sendLabel: t('chat.send'), sending: _sending, onSend: _send),
       ]),
     );
@@ -530,7 +543,6 @@ class _NoticeCard extends StatelessWidget {
   final Translate t;
   final VoidCallback? onRetry;
 
-  Future<void> _call(String phone) => launchUrl(Uri(scheme: 'tel', path: phone.replaceAll(RegExp(r'[^+\d]'), '')));
 
   @override
   Widget build(BuildContext context) {
@@ -559,7 +571,7 @@ class _NoticeCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 if (s.emergencyContacts.isNotEmpty)
                   FilledButton.icon(
-                    onPressed: () => _call(s.emergencyContacts.first.phone),
+                    onPressed: () => dial(context, s.emergencyContacts.first.phone),
                     icon: const Icon(Icons.call),
                     label: Text(t('emergency.callTrusted', {'name': s.emergencyContacts.first.name})),
                   ),
@@ -567,7 +579,7 @@ class _NoticeCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: MpColors.rose),
-                    onPressed: () => _call(s.emergencyNumber!),
+                    onPressed: () => dial(context, s.emergencyNumber!),
                     child: Text(t('emergency.callEmergency', {'number': s.emergencyNumber})),
                   ),
                 ],
