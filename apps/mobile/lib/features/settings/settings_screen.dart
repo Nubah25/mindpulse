@@ -20,9 +20,16 @@ import '../safebox/safebox_store.dart';
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-  Future<void> _update(WidgetRef ref, Map<String, Object> fields) async {
-    final me = await ref.read(apiProvider).updateProfileFields(fields);
-    ref.read(sessionProvider.notifier).setMe(me);
+  /// The phone changes at once; if the account can't be told (it decides the language of messages), say so.
+  Future<void> _update(BuildContext context, WidgetRef ref, Map<String, Object> fields) async {
+    final t = ref.read(tProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final session = ref.read(sessionProvider.notifier);
+    try {
+      session.setMe(await ref.read(apiProvider).updateProfileFields(fields));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t))));
+    }
   }
 
   @override
@@ -41,7 +48,7 @@ class SettingsScreen extends ConsumerWidget {
         selected: {lang},
         onSelectionChanged: (s) {
           ref.read(localeProvider.notifier).set(s.first);
-          _update(ref, {'language': s.first});
+          _update(context, ref, {'language': s.first});
         },
       ),
       const SizedBox(height: 20),
@@ -87,10 +94,23 @@ final companionMemoryProvider = FutureProvider.autoDispose<List<CompanionMemory>
 class _CompanionMemory extends ConsumerWidget {
   const _CompanionMemory();
 
+  Future<void> _forget(BuildContext context, WidgetRef ref, Future<void> Function() remove) async {
+    final t = ref.read(tProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    try {
+      await remove();
+      container.invalidate(companionMemoryProvider);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t))));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final items = ref.watch(companionMemoryProvider).valueOrNull ?? const [];
+    final memory = ref.watch(companionMemoryProvider);
+    final items = memory.valueOrNull ?? const [];
     final api = ref.read(apiProvider).chat;
     return Card(
       child: Padding(
@@ -100,25 +120,22 @@ class _CompanionMemory extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(t('settings.memoryBody'), style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 8),
-          if (items.isEmpty) Text(t('settings.memoryEmpty')),
+          if (memory.hasError && !memory.hasValue)
+            ErrorBanner(friendlyError(memory.error!, t), onRetry: () => ref.invalidate(companionMemoryProvider))
+          else if (items.isEmpty && memory.hasValue)
+            Text(t('settings.memoryEmpty')),
           for (final m in items)
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(m.fact),
               trailing: TextButton(
-                onPressed: () async {
-                  await api.forgetCompanionMemory(m.id);
-                  ref.invalidate(companionMemoryProvider);
-                },
+                onPressed: () => _forget(context, ref, () => api.forgetCompanionMemory(m.id)),
                 child: Text(t('settings.forget')),
               ),
             ),
           if (items.isNotEmpty)
             OutlinedButton(
-              onPressed: () async {
-                await api.clearCompanionMemory();
-                ref.invalidate(companionMemoryProvider);
-              },
+              onPressed: () => _forget(context, ref, api.clearCompanionMemory),
               child: Text(t('settings.forgetAll')),
             ),
         ]),
