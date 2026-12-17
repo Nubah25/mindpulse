@@ -14,6 +14,8 @@ class MusicTrack {
   /// Returns a new [MusicTrack] instance.
   MusicTrack({
     required this.id,
+    this.ref,
+    this.available,
     required this.source_,
     required this.externalId,
     required this.title,
@@ -31,6 +33,24 @@ class MusicTrack {
   });
 
   String id;
+
+  /// The song's catalogue reference (\"audius:D7KyD\", \"local:soft-morning\")
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  String? ref;
+
+  /// False when the provider said the song is gone (shown greyed with Remove)
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  bool? available;
 
   /// bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; audius = Audius (Open Music License); youtube = YouTube's own player only
   MusicTrackSource_Enum source_;
@@ -68,6 +88,8 @@ class MusicTrack {
   @override
   bool operator ==(Object other) => identical(this, other) || other is MusicTrack &&
     other.id == id &&
+    other.ref == ref &&
+    other.available == available &&
     other.source_ == source_ &&
     other.externalId == externalId &&
     other.title == title &&
@@ -87,6 +109,8 @@ class MusicTrack {
   int get hashCode =>
     // ignore: unnecessary_parenthesis
     (id.hashCode) +
+    (ref == null ? 0 : ref!.hashCode) +
+    (available == null ? 0 : available!.hashCode) +
     (source_.hashCode) +
     (externalId.hashCode) +
     (title.hashCode) +
@@ -103,11 +127,21 @@ class MusicTrack {
     (opinion == null ? 0 : opinion!.hashCode);
 
   @override
-  String toString() => 'MusicTrack[id=$id, source_=$source_, externalId=$externalId, title=$title, artist=$artist, durationSec=$durationSec, artworkUrl=$artworkUrl, streamUrl=$streamUrl, licence=$licence, pageUrl=$pageUrl, moodTags=$moodTags, energy=$energy, instrumental=$instrumental, favourite=$favourite, opinion=$opinion]';
+  String toString() => 'MusicTrack[id=$id, ref=$ref, available=$available, source_=$source_, externalId=$externalId, title=$title, artist=$artist, durationSec=$durationSec, artworkUrl=$artworkUrl, streamUrl=$streamUrl, licence=$licence, pageUrl=$pageUrl, moodTags=$moodTags, energy=$energy, instrumental=$instrumental, favourite=$favourite, opinion=$opinion]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
       json[r'id'] = this.id;
+    if (this.ref != null) {
+      json[r'ref'] = this.ref;
+    } else {
+      json[r'ref'] = null;
+    }
+    if (this.available != null) {
+      json[r'available'] = this.available;
+    } else {
+      json[r'available'] = null;
+    }
       json[r'source'] = this.source_;
       json[r'externalId'] = this.externalId;
       json[r'title'] = this.title;
@@ -184,6 +218,8 @@ class MusicTrack {
 
       return MusicTrack(
         id: mapValueOfType<String>(json, r'id')!,
+        ref: mapValueOfType<String>(json, r'ref'),
+        available: mapValueOfType<bool>(json, r'available'),
         source_: MusicTrackSource_Enum.fromJson(json[r'source'])!,
         externalId: mapValueOfType<String>(json, r'externalId')!,
         title: mapValueOfType<String>(json, r'title')!,

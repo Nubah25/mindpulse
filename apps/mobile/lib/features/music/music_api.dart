@@ -15,6 +15,7 @@ class Track {
     required this.id, required this.source, required this.externalId, required this.title, required this.artist,
     this.durationSec, this.artworkUrl, this.streamUrl, this.licence, this.pageUrl,
     this.moodTags = const [], this.energy = 2, this.instrumental = false, this.favourite = false, this.opinion,
+    this.available = true, this.playedAt,
   });
   final String id, source, externalId, title, artist;
   final int? durationSec;
@@ -24,13 +25,17 @@ class Track {
   final bool instrumental;
   final bool favourite;
   final String? opinion;
+  /// False when the provider said the song is gone: shown greyed with Remove, never removed by itself.
+  final bool available;
+  /// Recently Played only: when it was last played.
+  final DateTime? playedAt;
 
   bool get isYoutube => source == 'youtube';
   bool get isBundled => source == 'bundled';
   /// Bundled tracks ship inside the app (assets/music/…), so they play offline.
   String? get assetPath => isBundled ? 'music/$externalId.mp3' : null;
   /// Every song but a YouTube link plays here: our own from the app, the rest through a short-lived link from the API.
-  bool get playable => !isYoutube;
+  bool get playable => !isYoutube && available;
   /// The catalogue reference ("audius:D7KyD", "jamendo:123", "local:calm-01").
   String get ref => '${isBundled ? 'local' : source}:$externalId';
 
@@ -50,6 +55,14 @@ class Track {
         instrumental: j['instrumental'] == true,
         favourite: j['favourite'] == true,
         opinion: j['opinion'] as String?,
+        available: j['available'] != false,
+        playedAt: DateTime.tryParse(j['playedAt'] as String? ?? ''),
+      );
+
+  Track copyWith({bool? favourite}) => Track(
+        id: id, source: source, externalId: externalId, title: title, artist: artist, durationSec: durationSec, artworkUrl: artworkUrl,
+        streamUrl: streamUrl, licence: licence, pageUrl: pageUrl, moodTags: moodTags, energy: energy, instrumental: instrumental,
+        favourite: favourite ?? this.favourite, opinion: opinion, available: available, playedAt: playedAt,
       );
 }
 
@@ -108,13 +121,27 @@ class Mix {
 }
 
 class PlaylistInfo {
-  PlaylistInfo({required this.id, required this.name, this.mood, this.coverEmoji, required this.trackCount});
+  PlaylistInfo({required this.id, required this.name, this.mood, this.coverEmoji, required this.trackCount, this.hasSong = false});
   final String id, name;
   final String? mood, coverEmoji;
   final int trackCount;
+  /// Only when asked for one song: it is already in this playlist (the ✓ in Add to playlist).
+  final bool hasSong;
   factory PlaylistInfo.fromJson(Map<String, dynamic> j) => PlaylistInfo(
-        id: j['id'] as String, name: j['name'] as String, mood: j['mood'] as String?, coverEmoji: j['coverEmoji'] as String?, trackCount: (j['trackCount'] as num?)?.toInt() ?? 0);
+        id: j['id'] as String, name: j['name'] as String, mood: j['mood'] as String?, coverEmoji: j['coverEmoji'] as String?,
+        trackCount: (j['trackCount'] as num?)?.toInt() ?? 0, hasSong: j['hasSong'] == true);
 }
+
+/// One page of My Library.
+class LibraryPage {
+  LibraryPage(this.items, this.nextCursor, this.total);
+  final List<Track> items;
+  final String? nextCursor;
+  final int total;
+}
+
+/// Names offered when making a playlist (nothing is made until the person picks or types one).
+const playlistSuggestions = ['favorites', 'relaxing', 'sleep', 'happy', 'focus'];
 
 class Starter {
   Starter({required this.key, required this.name, required this.nameBn, required this.emoji, required this.mood, required this.tracks});
@@ -197,8 +224,22 @@ class MusicRepo {
     final exp = j['expiresAt'] as String?;
     return (url: j['url'] as String, expiresAt: exp == null ? null : DateTime.tryParse(exp));
   }
-  Future<void> setInLibrary(String ref, bool on) =>
-      on ? _call('POST', '/music/library', body: {'ref': ref}) : _call('DELETE', '/music/library/${Uri.encodeComponent(ref)}');
+  /// ♡ / remove by ref (PUT is safe to repeat).
+  Future<void> setInLibrary(String ref, bool on) => _call(on ? 'PUT' : 'DELETE', '/music/library/${Uri.encodeComponent(ref)}');
+
+  /// My Library: newest first or A–Z ("az"), with an optional filter.
+  Future<LibraryPage> library({String sort = 'newest', String? q, String? cursor, int limit = 50}) async {
+    final j = await _call('GET', '/music/library', query: {
+      'sort': sort, 'limit': '$limit',
+      if (q != null && q.isNotEmpty) 'q': q,
+      if (cursor != null) 'cursor': cursor,
+    }) as Map<String, dynamic>;
+    return LibraryPage(_tracks(j['items']), j['nextCursor'] as String?, (j['total'] as num?)?.toInt() ?? 0);
+  }
+
+  Future<List<Track>> recent() async => _tracks(((await _call('GET', '/music/recent')) as Map)['items']);
+  Future<void> recordRecent(String ref) => _call('POST', '/music/recent', body: {'ref': ref});
+  Future<void> clearRecent() => _call('DELETE', '/music/recent');
 
   Future<List<Track>> search(String q) async => _tracks(((await _call('GET', '/music/search', query: {'q': q})) as Map)['tracks']);
   Future<List<Track>> favourites() async => _tracks(await _call('GET', '/music/favorites'));
@@ -206,8 +247,9 @@ class MusicRepo {
   Future<Track> addYoutube(String url) async => Track.fromJson(await _call('POST', '/music/youtube', body: {'url': url}) as Map<String, dynamic>);
   Future<void> opinion(Track t, String? opinion, {String? mood}) => _call('POST', '/music/tracks/${t.id}/opinion', body: {'opinion': opinion, if (mood != null) 'mood': mood});
 
-  Future<Playlists> playlists() async {
-    final j = await _call('GET', '/music/playlists') as Map<String, dynamic>;
+  /// [ref]: a song — each playlist then says whether it already has it.
+  Future<Playlists> playlists({String? ref}) async {
+    final j = await _call('GET', '/music/playlists', query: {if (ref != null) 'ref': ref}) as Map<String, dynamic>;
     return Playlists(
       [for (final p in (j['playlists'] as List)) PlaylistInfo.fromJson(p as Map<String, dynamic>)],
       [
@@ -235,6 +277,10 @@ class MusicRepo {
   Future<void> deletePlaylist(String id) => _call('DELETE', '/music/playlists/$id');
   Future<bool> addToPlaylist(String id, String trackId) async => ((await _call('POST', '/music/playlists/$id/items', body: {'trackId': trackId})) as Map?)?['added'] == true;
   Future<void> removeFromPlaylist(String id, String trackId) => _call('DELETE', '/music/playlists/$id/items/$trackId');
+  /// Move one song to [index] (only its own row changes on the server).
+  Future<void> moveItem(String id, String trackId, int index) => _call('PATCH', '/music/playlists/$id/items/$trackId/position', body: {'index': index});
+  /// Undo a delete (possible for a day).
+  Future<void> restorePlaylist(String id) => _call('POST', '/music/playlists/$id/restore');
   Future<void> reorder(String id, List<String> trackIds) => _call('PUT', '/music/playlists/$id/order', body: {'trackIds': trackIds});
 
   Future<String?> startSession(String mood, bool fallback) async => ((await _call('POST', '/music/sessions', body: {'mood': mood, 'fallback': fallback})) as Map?)?['id'] as String?;
@@ -260,6 +306,11 @@ final musicFavouritesProvider = FutureProvider.autoDispose<List<Track>>((ref) =>
 final musicPlaylistsProvider = FutureProvider.autoDispose<Playlists>((ref) => ref.read(musicRepoProvider).playlists());
 final musicPlaylistProvider = FutureProvider.autoDispose.family<PlaylistDetail, String>((ref, id) => ref.read(musicRepoProvider).playlist(id));
 final musicInsightProvider = FutureProvider.autoDispose<Insight?>((ref) => ref.read(musicRepoProvider).insight());
+final musicRecentProvider = FutureProvider.autoDispose<List<Track>>((ref) => ref.read(musicRepoProvider).recent());
+/// My Library's song count (the home shortcut).
+final musicLibraryCountProvider = FutureProvider.autoDispose<int>((ref) async => (await ref.read(musicRepoProvider).library(limit: 1)).total);
+/// The person's playlists, each marked if it already has this song.
+final musicPlaylistsForProvider = FutureProvider.autoDispose.family<Playlists, String>((ref, songRef) => ref.read(musicRepoProvider).playlists(ref: songRef));
 /// A home row's first ~10 songs (kept for a while: rows don't reload on every visit).
 final musicRowProvider = FutureProvider.autoDispose.family<ItemPage, String>((ref, id) {
   final link = ref.keepAlive();
@@ -270,8 +321,21 @@ final musicRowProvider = FutureProvider.autoDispose.family<ItemPage, String>((re
 
 /// After any change, refresh every music list (favourite hearts, playlists, mixes).
 void refreshMusic(WidgetRef ref) {
+  syncMusic(ref);
+  ref.invalidate(musicMixProvider);
+}
+
+/// Coming back to the app (or a change from another device): reload the personal lists — not the mix,
+/// which would reshuffle under the person.
+void syncMusic(WidgetRef ref) {
   ref.invalidate(musicFavouritesProvider);
   ref.invalidate(musicPlaylistsProvider);
   ref.invalidate(musicPlaylistProvider);
-  ref.invalidate(musicMixProvider);
+  ref.invalidate(musicPlaylistsForProvider);
+  ref.invalidate(musicRecentProvider);
+  ref.invalidate(musicLibraryCountProvider);
+  ref.read(musicLibraryVersionProvider.notifier).state++;
 }
+
+/// Bumped to make My Library's song list load again from the top.
+final musicLibraryVersionProvider = StateProvider<int>((_) => 0);

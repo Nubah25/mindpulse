@@ -1,23 +1,27 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type LiHTMLAttributes, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, call, ApiError, type Schemas } from '../../api/client';
 import { Button, Card, ErrorText, Input, PageTitle, Segmented, Spinner, cx } from '../../components/ui';
-import { AddToPlaylist } from '../../music/AddToPlaylist';
+import { AddToPlaylist, PLAYLIST_SUGGESTIONS } from '../../music/AddToPlaylist';
 import { Artwork, MOODS, MOOD_EMOJI, fmt, usePlayer, type Mood, type Track } from '../../music/player';
 import {
-  CategoryChips, CategoryPage, Notice, ROWS, Row, SearchResults, clearRecent, readRecent, useDebounced,
+  CategoryChips, CategoryPage, Notice, ROWS, Row, RowSkeleton, SearchResults, clearRecent, readRecent, useDebounced, useEndless,
   type Category, type Filter, type Item, type RowId,
 } from '../../music/catalogue';
 
-type Tab = 'for-you' | 'favourites' | 'playlists';
+type Tab = 'for-you' | 'library';
+type Lib = 'songs' | 'playlists' | 'recent';
+const LIBS: Lib[] = ['songs', 'playlists', 'recent'];
 type PlaylistSummary = Schemas['PlaylistSummary'];
 
 const keys = {
   moods: ['music', 'moods'] as const,
   mix: (mood: Mood, instrumental: boolean) => ['music', 'mix', mood, instrumental] as const,
   favourites: ['music', 'favourites'] as const,
+  library: ['music', 'library'] as const,
+  recent: ['music', 'recent'] as const,
   playlists: ['music', 'playlists'] as const,
   playlist: (id: string) => ['music', 'playlist', id] as const,
 };
@@ -25,15 +29,21 @@ const keys = {
 const ROW_IDS = new Set<string>(ROWS);
 
 /**
- * Music: the search bar (always there), then Home (mood picker, Recommended, categories, rows, My Library)
- * · Favourites · Playlists. "See all" opens an endless category page (?category=).
+ * Music: the search bar (always there), then Home (mood picker, Continue listening, Recommended, categories,
+ * rows, Recently Played, My Library) · My Library (Songs · Playlists · Recently Played). "See all" opens an
+ * endless category page (?category=). Old links (?tab=favourites / playlists) open the matching library tab.
  */
 export function Music() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const tab = (params.get('tab') as Tab) ?? 'for-you';
+  const rawTab = params.get('tab');
+  const tab: Tab = rawTab === 'library' || rawTab === 'favourites' || rawTab === 'playlists' ? 'library' : 'for-you';
+  const rawLib = params.get('lib') as Lib | null;
+  const lib: Lib = rawTab === 'playlists' || params.get('playlist') ? 'playlists' : rawLib && LIBS.includes(rawLib) ? rawLib : 'songs';
   const category = ROW_IDS.has(params.get('category') ?? '') ? (params.get('category') as RowId) : null;
-  const setTab = (v: Tab) => setParams((p) => { p.set('tab', v); p.delete('playlist'); p.delete('category'); return p; }, { replace: true });
+  const setTab = (v: Tab) => setParams((p) => { p.set('tab', v); p.delete('lib'); p.delete('playlist'); p.delete('category'); return p; }, { replace: true });
+  const setLib = (v: Lib) => setParams((p) => { p.set('tab', 'library'); p.set('lib', v); p.delete('playlist'); p.delete('category'); return p; }, { replace: true });
+  const findMusic = () => { setTab('for-you'); window.setTimeout(() => document.getElementById('music-search')?.focus(), 0); };
   const openCategory = (id: RowId | null) => setParams((p) => { if (id) { p.set('category', id); p.set('tab', 'for-you'); } else p.delete('category'); return p; });
 
   // Search: starts after 2 characters, 350 ms after typing stops; "settled" after Enter or a 1 s pause.
@@ -105,14 +115,24 @@ export function Music() {
             onChange={setTab}
             options={[
               { value: 'for-you', label: t('music.tabs.home') },
-              { value: 'favourites', label: t('music.tabs.favourites') },
-              { value: 'playlists', label: t('music.tabs.playlists') },
+              { value: 'library', label: t('music.tabs.library') },
             ]}
           />
           <div role="tabpanel">
-            {tab === 'for-you' && <Home onCategory={openCategory} onTab={setTab} />}
-            {tab === 'favourites' && <Favourites />}
-            {tab === 'playlists' && <Playlists />}
+            {tab === 'for-you' && <Home onCategory={openCategory} onLib={setLib} />}
+            {tab === 'library' && (
+              <div className="space-y-5">
+                <Segmented<Lib>
+                  label={t('music.tabs.library')}
+                  value={lib}
+                  onChange={setLib}
+                  options={LIBS.map((v) => ({ value: v, label: t(`music.library.${v}`) }))}
+                />
+                {lib === 'songs' && <Songs onFindMusic={findMusic} />}
+                {lib === 'playlists' && <Playlists />}
+                {lib === 'recent' && <Recent />}
+              </div>
+            )}
           </div>
         </>
       )}
@@ -132,10 +152,11 @@ export function Music() {
   );
 }
 
-/** Home: mood picker and Recommended, category chips, the rows, and a My Library shortcut. */
-function Home({ onCategory, onTab }: { onCategory(id: RowId): void; onTab(t: Tab): void }) {
+/** Home: mood picker, Continue listening, Recommended, category chips, the rows, Recently Played, My Library. */
+function Home({ onCategory, onLib }: { onCategory(id: RowId): void; onLib(l: Lib): void }) {
   const { t } = useTranslation();
-  const favs = useQuery({ queryKey: keys.favourites, queryFn: () => call(api.GET('/music/favorites')) });
+  const saved = useQuery({ queryKey: [...keys.library, 'count'], queryFn: () => call(api.GET('/music/library', { params: { query: { limit: 1 } } })) });
+  const recent = useRecent();
   const lists = useQuery({ queryKey: keys.playlists, queryFn: () => call(api.GET('/music/playlists')) });
   const [bundledRows, setBundledRows] = useState<ReadonlySet<RowId>>(new Set());
   const onBundled = useCallback((id: RowId, b: boolean) => setBundledRows((s) => {
@@ -146,21 +167,22 @@ function Home({ onCategory, onTab }: { onCategory(id: RowId): void; onTab(t: Tab
   }), []);
   return (
     <div className="space-y-8">
-      <ForYou />
+      <ForYou between={recent.data?.items.length ? <ContinueListening items={recent.data.items} /> : null} />
       <section aria-labelledby="browse" className="space-y-3">
         <h2 id="browse" className="text-lg font-semibold">{t('music.home.browse')}</h2>
         <CategoryChips onPick={onCategory} />
       </section>
       {bundledRows.size > 0 && <Notice>{t('music.home.allDown')}</Notice>}
       {ROWS.map((id, i) => <Row key={id} id={id} index={i} onSeeAll={onCategory} onBundled={onBundled} />)}
+      {!!recent.data?.items.length && <RecentRow items={recent.data.items.slice(0, 10)} all={recent.data.items} onSeeAll={() => onLib('recent')} />}
       <section aria-labelledby="my-library" className="space-y-3">
         <h2 id="my-library" className="text-lg font-semibold">{t('music.home.library')}</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <button onClick={() => onTab('favourites')} className="flex min-h-16 items-center gap-3 rounded-3xl bg-white p-4 text-left ring-1 ring-sand-200 transition-colors duration-200 hover:ring-sage-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:bg-ink-900 dark:ring-ink-700">
+          <button onClick={() => onLib('songs')} className="flex min-h-16 items-center gap-3 rounded-3xl bg-white p-4 text-left ring-1 ring-sand-200 transition-colors duration-200 hover:ring-sage-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:bg-ink-900 dark:ring-ink-700">
             <span aria-hidden className="grid h-12 w-12 place-items-center rounded-2xl bg-rose-50 text-2xl text-rose-600 dark:bg-rose-700/20">♥</span>
-            <span><span className="block font-semibold">{t('music.tabs.favourites')}</span><span className="block text-sm text-ink-500 dark:text-sand-200">{t('music.songs', { count: favs.data?.length ?? 0 })}</span></span>
+            <span><span className="block font-semibold">{t('music.library.songs')}</span><span className="block text-sm text-ink-500 dark:text-sand-200">{t('music.songs', { count: saved.data?.total ?? 0 })}</span></span>
           </button>
-          <button onClick={() => onTab('playlists')} className="flex min-h-16 items-center gap-3 rounded-3xl bg-white p-4 text-left ring-1 ring-sand-200 transition-colors duration-200 hover:ring-sage-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:bg-ink-900 dark:ring-ink-700">
+          <button onClick={() => onLib('playlists')} className="flex min-h-16 items-center gap-3 rounded-3xl bg-white p-4 text-left ring-1 ring-sand-200 transition-colors duration-200 hover:ring-sage-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:bg-ink-900 dark:ring-ink-700">
             <span aria-hidden className="grid h-12 w-12 place-items-center rounded-2xl bg-sage-50 text-2xl dark:bg-sage-900">🎵</span>
             <span><span className="block font-semibold">{t('music.tabs.playlists')}</span><span className="block text-sm text-ink-500 dark:text-sand-200">{t('music.home.playlistCount', { count: lists.data?.playlists.length ?? 0 })}</span></span>
           </button>
@@ -189,6 +211,8 @@ function useTrackActions() {
     onError: (_e, tr) => setHeart(tr.id, !!tr.favourite),
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: ['music', 'favourites'] }),
+      qc.invalidateQueries({ queryKey: ['music', 'library'] }),
+      qc.invalidateQueries({ queryKey: ['music', 'recent'] }),
       qc.invalidateQueries({ queryKey: ['music', 'row'] }),
       qc.invalidateQueries({ queryKey: ['music', 'list'] }),
       qc.invalidateQueries({ queryKey: ['music', 'search'] }),
@@ -213,7 +237,7 @@ function Toast({ children, action }: { children: ReactNode; action?: ReactNode }
 
 const rowBtn = 'grid h-12 w-12 shrink-0 place-items-center rounded-full text-lg transition hover:bg-sage-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:hover:bg-ink-950';
 
-function TrackRow({ track, onPlay, mood, extra, liProps }: { track: Track; onPlay(): void; mood?: Mood; extra?: ReactNode; liProps?: LiHTMLAttributes<HTMLLIElement> }) {
+function TrackRow({ track, onPlay, mood, extra, liProps, onHeart }: { track: Track; onPlay(): void; mood?: Mood; extra?: ReactNode; liProps?: LiHTMLAttributes<HTMLLIElement>; onHeart?(): void }) {
   const { t } = useTranslation();
   const p = usePlayer();
   const { favourite, opinion } = useTrackActions();
@@ -236,7 +260,7 @@ function TrackRow({ track, onPlay, mood, extra, liProps }: { track: Track; onPla
           </span>
         </button>
         {extra}
-        <button onClick={() => favourite.mutate(track)} aria-pressed={track.favourite}
+        <button onClick={() => (onHeart ? onHeart() : favourite.mutate(track))} aria-pressed={track.favourite}
           aria-label={track.favourite ? t('music.track.unfavourite', { title: track.title }) : t('music.track.favourite', { title: track.title })}
           className={cx(rowBtn, track.favourite ? 'text-rose-600' : 'text-ink-500')}>{track.favourite ? '♥' : '♡'}</button>
         <button onClick={() => setMenu(menu === 'add' ? null : 'add')} aria-expanded={menu === 'add'} aria-label={t('music.track.addTo', { title: track.title })} className={cx(rowBtn, 'hidden sm:grid')}>＋</button>
@@ -271,7 +295,7 @@ function play(p: ReturnType<typeof usePlayer>, list: Track[], tr: Track, mood?: 
 
 // ───────────── For you ─────────────
 
-function ForYou() {
+function ForYou({ between }: { between?: ReactNode }) {
   const { t } = useTranslation();
   const p = usePlayer();
   const qc = useQueryClient();
@@ -318,6 +342,8 @@ function ForYou() {
         </div>
       </fieldset>
 
+      {between}
+
       {mix.data?.support ? (
         <Card className="space-y-3 !bg-rose-50 ring-rose-100 dark:!bg-rose-700/20">
           <h2 className="text-lg font-semibold text-rose-800 dark:text-rose-100">{t('music.supportFirst.title')}</h2>
@@ -355,13 +381,140 @@ function ForYou() {
   );
 }
 
-// ───────────── Favourites ─────────────
+// ───────────── My Library: Songs ─────────────
 
-function Favourites() {
+const UNDO_MS = 10_000;
+const refOf = (tr: Track) => tr.ref ?? `${tr.source === 'bundled' ? 'local' : tr.source}:${tr.externalId}`;
+
+/** A short message with Undo that goes away by itself after 10 seconds. */
+function useUndo<T>() {
+  const [item, setItem] = useState<T | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const show = (x: T) => {
+    window.clearTimeout(timer.current);
+    setItem(x);
+    timer.current = window.setTimeout(() => setItem(null), UNDO_MS);
+  };
+  return { item, show, clear: () => { window.clearTimeout(timer.current); setItem(null); } };
+}
+
+function Songs({ onFindMusic }: { onFindMusic(): void }) {
   const { t } = useTranslation();
   const p = usePlayer();
   const qc = useQueryClient();
-  const favs = useQuery({ queryKey: keys.favourites, queryFn: () => call(api.GET('/music/favorites')) });
+  const [sort, setSort] = useState<'newest' | 'az'>('newest');
+  const [filter, setFilter] = useState('');
+  const q = useDebounced(filter.trim(), 300);
+  const lib = useInfiniteQuery({
+    queryKey: [...keys.library, sort, q],
+    queryFn: ({ pageParam }) => call(api.GET('/music/library', { params: { query: { sort, limit: 50, ...(q && { q }), ...(pageParam && { cursor: pageParam }) } } })),
+    initialPageParam: '',
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const undo = useUndo<Track>();
+  const [failed, setFailed] = useState(false);
+  const sentinel = useEndless<HTMLDivElement>(() => void lib.fetchNextPage(), !!lib.hasNextPage && !lib.isFetchingNextPage);
+  const refresh = () => Promise.all([
+    qc.invalidateQueries({ queryKey: keys.library }),
+    qc.invalidateQueries({ queryKey: keys.favourites }),
+    qc.invalidateQueries({ queryKey: ['music', 'row'] }),
+    qc.invalidateQueries({ queryKey: ['music', 'list'] }),
+    qc.invalidateQueries({ queryKey: ['music', 'search'] }),
+  ]);
+  // The row goes at once; the server follows. A failure puts it back with a short message.
+  const remove = (tr: Track) => {
+    setFailed(false);
+    setHidden((h) => new Set(h).add(tr.id));
+    undo.show(tr);
+    void call(api.DELETE('/music/library/{ref}', { params: { path: { ref: refOf(tr) } } })).then(refresh, () => {
+      setHidden((h) => { const n = new Set(h); n.delete(tr.id); return n; });
+      undo.clear();
+      setFailed(true);
+    });
+  };
+  const restore = (tr: Track) => {
+    undo.clear();
+    void call(api.PUT('/music/library/{ref}', { params: { path: { ref: refOf(tr) } } })).then(
+      () => refresh().then(() => setHidden((h) => { const n = new Set(h); n.delete(tr.id); return n; })),
+      () => setFailed(true),
+    );
+  };
+
+  const list = (lib.data?.pages.flatMap((pg) => pg.items) ?? []).filter((tr) => !hidden.has(tr.id));
+  const total = lib.data?.pages[0]?.total ?? 0;
+  const playable = list.filter((x) => x.source !== 'youtube' && x.available !== false);
+
+  return (
+    <div className="space-y-5">
+      {undo.item && (
+        <Toast action={<Button variant="secondary" className="!min-h-11" onClick={() => restore(undo.item!)}>{t('music.library.undo')}</Button>}>
+          {t('music.library.removed', { title: undo.item.title })}
+        </Toast>
+      )}
+      {failed && <Notice>{t('music.library.saveFailed')}</Notice>}
+      {lib.isPending ? <RowSkeleton n={4} /> : lib.error ? <ErrorText error={lib.error} /> : total === 0 && !q ? (
+        <Card className="space-y-3 text-center">
+          <p aria-hidden className="text-4xl">🎧</p>
+          <p className="text-ink-700 dark:text-sand-200">{t('music.library.empty')}</p>
+          <Button onClick={onFindMusic}>{t('music.library.findMusic')}</Button>
+        </Card>
+      ) : (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-48 flex-1">
+              <label htmlFor="lib-filter" className="sr-only">{t('music.library.filter')}</label>
+              <Input id="lib-filter" type="search" value={filter} maxLength={100} onChange={(e) => setFilter(e.target.value)} placeholder={t('music.library.filter')} />
+            </div>
+            <label className="flex min-h-12 items-center gap-2 text-sm">
+              <span>{t('music.library.sort')}</span>
+              <select value={sort} onChange={(e) => setSort(e.target.value as 'newest' | 'az')}
+                className="min-h-12 rounded-2xl bg-white px-3 ring-1 ring-sand-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:bg-ink-900 dark:ring-ink-700">
+                <option value="newest">{t('music.library.newest')}</option>
+                <option value="az">{t('music.library.az')}</option>
+              </select>
+            </label>
+          </div>
+          <div className="flex gap-2">
+            <Button onClick={() => p.play(playable, {})} disabled={!playable.length}>▶ {t('music.playAll')}</Button>
+            <Button variant="secondary" onClick={() => p.play(playable, { shuffle: true })} disabled={!playable.length}>🔀 {t('music.shuffle')}</Button>
+          </div>
+          {list.length === 0 ? <p className="text-ink-500 dark:text-sand-200">{t('music.library.noMatch', { q })}</p> : (
+            <ul className="space-y-2" aria-label={t('music.library.songs')}>
+              {list.map((tr) => (tr.available === false
+                ? <UnavailableRow key={tr.id} track={tr} onRemove={() => remove(tr)} />
+                : <TrackRow key={tr.id} track={{ ...tr, favourite: true }} onPlay={() => play(p, playable, tr)} onHeart={() => remove(tr)} />))}
+            </ul>
+          )}
+          <div ref={sentinel} />
+          {lib.isFetchingNextPage && <Spinner />}
+        </section>
+      )}
+      <AddYoutube />
+    </div>
+  );
+}
+
+/** A saved song the provider removed: its saved name, "Unavailable" and Remove (never removed by itself). */
+function UnavailableRow({ track, onRemove }: { track: Track; onRemove(): void }) {
+  const { t } = useTranslation();
+  return (
+    <li className="flex items-center gap-3 rounded-2xl bg-sand-50 p-2 ring-1 ring-sand-200 dark:bg-ink-950 dark:ring-ink-700">
+      <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-sand-100 text-ink-500 dark:bg-ink-900">♪</span>
+      <span className="min-w-0 flex-1 text-ink-500 dark:text-sand-200">
+        <span className="block truncate font-medium">{track.title || t('music.library.unavailable')}</span>
+        <span className="block truncate text-sm">{track.artist ? `${track.artist} · ` : ''}{t('music.library.unavailable')}</span>
+      </span>
+      <Button variant="ghost" className="!min-h-11" onClick={onRemove} aria-label={t('music.library.removeSong', { title: track.title })}>{t('music.library.remove')}</Button>
+    </li>
+  );
+}
+
+/** Save a YouTube link (it plays in YouTube's own player). */
+function AddYoutube() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
   const [link, setLink] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const addYt = useMutation({
@@ -369,41 +522,113 @@ function Favourites() {
     onSuccess: () => { setLink(''); setMsg(t('music.youtube.added')); void qc.invalidateQueries({ queryKey: ['music'] }); },
   });
   const ytError = addYt.error instanceof ApiError && addYt.error.code === 'invalid_link' ? new Error(t('music.youtube.invalid')) : addYt.error;
-  const list = favs.data ?? [];
-
   return (
-    <div className="space-y-5">
-      <Card className="space-y-4">
-        <h2 className="text-lg font-semibold">{t('music.addSong')}</h2>
-        <p className="text-sm text-ink-500 dark:text-sand-200">{t('music.home.addSongHint')}</p>
-        <form className="space-y-1.5" onSubmit={(e: FormEvent) => { e.preventDefault(); setMsg(null); addYt.mutate(); }}>
-          <label htmlFor="yt-link" className="block text-sm font-medium">{t('music.youtube.label')}</label>
-          <div className="flex gap-2">
-            <Input id="yt-link" type="url" inputMode="url" value={link} maxLength={500} onChange={(e) => setLink(e.target.value)} placeholder={t('music.youtube.placeholder')} />
-            <Button type="submit" variant="secondary" disabled={!link.trim() || addYt.isPending}>{t('music.youtube.add')}</Button>
-          </div>
-        </form>
-        {msg && <Toast>{msg}</Toast>}
-        <ErrorText error={ytError} />
-      </Card>
+    <Card className="space-y-4">
+      <h2 className="text-lg font-semibold">{t('music.addSong')}</h2>
+      <p className="text-sm text-ink-500 dark:text-sand-200">{t('music.home.addSongHint')}</p>
+      <form className="space-y-1.5" onSubmit={(e: FormEvent) => { e.preventDefault(); setMsg(null); addYt.mutate(); }}>
+        <label htmlFor="yt-link" className="block text-sm font-medium">{t('music.youtube.label')}</label>
+        <div className="flex gap-2">
+          <Input id="yt-link" type="url" inputMode="url" value={link} maxLength={500} onChange={(e) => setLink(e.target.value)} placeholder={t('music.youtube.placeholder')} />
+          <Button type="submit" variant="secondary" disabled={!link.trim() || addYt.isPending}>{t('music.youtube.add')}</Button>
+        </div>
+      </form>
+      {msg && <Toast>{msg}</Toast>}
+      <ErrorText error={ytError} />
+    </Card>
+  );
+}
 
-      {favs.isPending ? <Spinner /> : favs.error ? <ErrorText error={favs.error} /> : list.length === 0 ? (
-        <Card className="text-center">
-          <p aria-hidden className="text-4xl">🎧</p>
-          <p className="mt-2 text-ink-700 dark:text-sand-200">{t('music.favEmpty')}</p>
-        </Card>
-      ) : (
-        <section className="space-y-3">
-          <div className="flex gap-2">
-            <Button onClick={() => p.play(list, {})} disabled={!list.some((x) => x.source !== 'youtube')}>▶ {t('music.playAll')}</Button>
-            <Button variant="secondary" onClick={() => p.play(list, { shuffle: true })} disabled={!list.some((x) => x.source !== 'youtube')}>🔀 {t('music.shuffle')}</Button>
-          </div>
-          <ul className="space-y-2" aria-label={t('music.tabs.favourites')}>
-            {list.map((tr) => <TrackRow key={tr.id} track={tr} onPlay={() => play(p, list, tr)} />)}
-          </ul>
-        </section>
-      )}
-    </div>
+// ───────────── Recently Played ─────────────
+
+function useRecent() {
+  return useQuery({ queryKey: keys.recent, queryFn: () => call(api.GET('/music/recent')) });
+}
+
+type RecentTrack = Track & { playedAt?: string };
+
+function Recent() {
+  const { t } = useTranslation();
+  const p = usePlayer();
+  const qc = useQueryClient();
+  const recent = useRecent();
+  const clear = useMutation({
+    mutationFn: () => call(api.DELETE('/music/recent')),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.recent }),
+  });
+  if (recent.isPending) return <RowSkeleton n={4} />;
+  if (recent.error) return <ErrorText error={recent.error} />;
+  const list = recent.data.items;
+  const playable = list.filter((x) => x.source !== 'youtube' && x.available !== false);
+  if (!list.length) return <p className="text-ink-500 dark:text-sand-200">{t('music.library.recentEmpty')}</p>;
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => p.play(playable, {})} disabled={!playable.length}>▶ {t('music.playAll')}</Button>
+        <Button variant="ghost" className="ml-auto" onClick={() => window.confirm(t('music.library.confirmClear')) && clear.mutate()} disabled={clear.isPending}>{t('music.library.clearHistory')}</Button>
+      </div>
+      <ErrorText error={clear.error} />
+      <ul className="space-y-2" aria-label={t('music.library.recent')}>
+        {list.map((tr) => (tr.available === false
+          ? <UnavailableRow key={tr.id} track={tr} onRemove={() => undefined} />
+          : <TrackRow key={tr.id} track={tr} onPlay={() => play(p, playable, tr)} />))}
+      </ul>
+    </section>
+  );
+}
+
+/** The last song played, to pick up again (with the rest of Recently Played after it). */
+function ContinueListening({ items }: { items: RecentTrack[] }) {
+  const { t } = useTranslation();
+  const p = usePlayer();
+  const list = items.filter((x) => x.source !== 'youtube' && x.available !== false);
+  const last = list[0];
+  if (!last || p.track?.id === last.id) return null;
+  return (
+    <section aria-labelledby="continue" className="space-y-2">
+      <h2 id="continue" className="text-lg font-semibold">{t('music.library.continue')}</h2>
+      <button onClick={() => p.play(list, { startId: last.id })}
+        className="flex w-full items-center gap-3 rounded-3xl bg-white p-3 text-left ring-1 ring-sand-200 transition-colors duration-200 hover:ring-sage-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:bg-ink-900 dark:ring-ink-700">
+        <Artwork track={last} />
+        <span className="sr-only">{t('music.player.play')} </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{last.title}</span>
+          <span className="block truncate text-sm text-ink-500 dark:text-sand-200">{last.artist}</span>
+        </span>
+        <span aria-hidden className="grid h-11 w-11 place-items-center rounded-full bg-sage-600 text-white">▶</span>
+      </button>
+    </section>
+  );
+}
+
+/** Home's Recently Played row (10, with See all). */
+function RecentRow({ items, all, onSeeAll }: { items: RecentTrack[]; all: RecentTrack[]; onSeeAll(): void }) {
+  const { t } = useTranslation();
+  const p = usePlayer();
+  const playable = all.filter((x) => x.source !== 'youtube' && x.available !== false);
+  const name = t('music.library.recent');
+  return (
+    <section aria-labelledby="recent-row" className="space-y-3">
+      <div className="flex items-end justify-between gap-3">
+        <h2 id="recent-row" className="text-lg font-semibold">{name}</h2>
+        <button onClick={onSeeAll} aria-label={t('music.home.seeAllOf', { name })} className="min-h-11 rounded-xl px-2 text-sm font-medium text-sage-700 hover:bg-sage-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:text-sage-200 dark:hover:bg-ink-900">
+          {t('music.home.seeAll')}
+        </button>
+      </div>
+      <ul className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2" aria-label={name}>
+        {items.filter((x) => x.available !== false).map((tr) => (
+          <li key={tr.id} className="w-36 shrink-0 snap-start sm:w-40">
+            <button onClick={() => play(p, playable, tr)}
+              className="block w-full rounded-2xl text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200">
+              <Artwork track={tr} size="aspect-square h-auto w-full" big />
+              <span className="sr-only">{tr.source === 'youtube' ? t('music.openYoutube') : t('music.player.play')} </span>
+              <span className="mt-2 block truncate text-sm font-medium">{tr.title}</span>
+              <span className="block truncate text-xs text-ink-500 dark:text-sand-200">{tr.artist}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -423,8 +648,14 @@ function Playlists() {
     onSuccess: (_r, body) => { setName(''); setMsg(body.fromStarter ? t('music.copied') : null); void qc.invalidateQueries({ queryKey: keys.playlists }); },
   });
   const open = (id: string | null) => setParams((sp) => { if (id) sp.set('playlist', id); else sp.delete('playlist'); return sp; });
+  const deleted = useUndo<{ id: string; name: string }>();
+  const restore = useMutation({
+    mutationFn: (id: string) => call(api.POST('/music/playlists/{id}/restore', { params: { path: { id } } })),
+    onSuccess: () => deleted.clear(),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.playlists }),
+  });
 
-  if (openId) return <PlaylistDetail id={openId} onBack={() => open(null)} />;
+  if (openId) return <PlaylistDetail id={openId} onBack={() => open(null)} onDeleted={(pl) => { deleted.show(pl); open(null); }} />;
   if (lists.isPending) return <Spinner />;
   if (lists.error) return <ErrorText error={lists.error} />;
   const bn = i18n.language === 'bn';
@@ -438,8 +669,20 @@ function Playlists() {
           <Input id="new-playlist" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={t('music.newPlaylist')} />
           <Button type="submit" disabled={!name.trim() || create.isPending}>{t('music.playlist.create')}</Button>
         </form>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('music.playlist.suggestions')}>
+          {PLAYLIST_SUGGESTIONS.map((k) => t(`music.playlist.suggest.${k}`))
+            .filter((n) => !lists.data.playlists.some((pl) => pl.name.toLowerCase() === n.toLowerCase()))
+            .map((n) => (
+              <button key={n} type="button" onClick={() => setName(n)} className="min-h-11 rounded-full bg-white px-3 text-sm ring-1 ring-sand-200 hover:bg-sage-50 dark:bg-ink-900 dark:ring-ink-700">{n}</button>
+            ))}
+        </div>
+        {deleted.item && (
+          <Toast action={<Button variant="secondary" className="!min-h-11" onClick={() => restore.mutate(deleted.item!.id)}>{t('music.playlist.undo')}</Button>}>
+            {t('music.playlist.deleted', { name: deleted.item.name })}
+          </Toast>
+        )}
         {msg && <Toast>{msg}</Toast>}
-        <ErrorText error={create.error} />
+        <ErrorText error={create.error ?? restore.error} />
         {lists.data.playlists.length === 0 ? <p className="text-ink-500 dark:text-sand-200">{t('music.playlistsEmpty')}</p> : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {lists.data.playlists.map((pl: PlaylistSummary) => (
@@ -480,7 +723,7 @@ function Playlists() {
   );
 }
 
-function PlaylistDetail({ id, onBack }: { id: string; onBack(): void }) {
+function PlaylistDetail({ id, onBack, onDeleted }: { id: string; onBack(): void; onDeleted(pl: { id: string; name: string }): void }) {
   const { t } = useTranslation();
   const p = usePlayer();
   const qc = useQueryClient();
@@ -489,19 +732,21 @@ function PlaylistDetail({ id, onBack }: { id: string; onBack(): void }) {
   const [reorder, setReorder] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState('');
-  const [removed, setRemoved] = useState<{ track: Track; ids: string[] } | null>(null);
+  const [removed, setRemoved] = useState<{ track: Track; index: number } | null>(null);
   const dragFrom = useRef<number | null>(null);
   useEffect(() => { if (pl.data) setOrder(pl.data.tracks); }, [pl.data]);
   const refresh = () => qc.invalidateQueries({ queryKey: ['music'] });
 
-  const saveOrder = useMutation({
-    mutationFn: (ids: string[]) => call(api.PUT('/music/playlists/{id}/order', { params: { path: { id } }, body: { trackIds: ids } })),
+  // One move changes one song's place on the server.
+  const saveMove = useMutation({
+    mutationFn: ({ tr, index }: { tr: Track; index: number }) =>
+      call(api.PATCH('/music/playlists/{id}/items/{trackId}/position', { params: { path: { id, trackId: tr.id } }, body: { index } })),
     onSettled: refresh,
   });
   const remove = useMutation({
     mutationFn: (tr: Track) => call(api.DELETE('/music/playlists/{id}/items/{trackId}', { params: { path: { id, trackId: tr.id } } })),
     onMutate: (tr) => {
-      setRemoved({ track: tr, ids: (order ?? []).map((x) => x.id) });
+      setRemoved({ track: tr, index: (order ?? []).findIndex((x) => x.id === tr.id) });
       setOrder((o) => o?.filter((x) => x.id !== tr.id) ?? null);
     },
     onSettled: refresh,
@@ -510,7 +755,7 @@ function PlaylistDetail({ id, onBack }: { id: string; onBack(): void }) {
     mutationFn: async () => {
       if (!removed) return;
       await call(api.POST('/music/playlists/{id}/items', { params: { path: { id } }, body: { trackId: removed.track.id } }));
-      await call(api.PUT('/music/playlists/{id}/order', { params: { path: { id } }, body: { trackIds: removed.ids } }));
+      await call(api.PATCH('/music/playlists/{id}/items/{trackId}/position', { params: { path: { id, trackId: removed.track.id } }, body: { index: Math.max(0, removed.index) } }));
     },
     onSuccess: () => setRemoved(null),
     onSettled: refresh,
@@ -521,7 +766,7 @@ function PlaylistDetail({ id, onBack }: { id: string; onBack(): void }) {
   });
   const del = useMutation({
     mutationFn: () => call(api.DELETE('/music/playlists/{id}', { params: { path: { id } } })),
-    onSuccess: () => { void refresh(); onBack(); },
+    onSuccess: () => { void refresh(); onDeleted({ id, name: pl.data?.name ?? '' }); },
   });
 
   if (pl.isPending || !order) return <Spinner />;
@@ -533,9 +778,10 @@ function PlaylistDetail({ id, onBack }: { id: string; onBack(): void }) {
     const [x] = next.splice(from, 1);
     next.splice(to, 0, x);
     setOrder(next);
-    saveOrder.mutate(next.map((tr) => tr.id));
+    saveMove.mutate({ tr: x, index: to });
   };
-  const hasPlayable = order.some((x) => x.source !== 'youtube');
+  const playable = order.filter((x) => x.source !== 'youtube' && x.available !== false);
+  const hasPlayable = playable.length > 0;
 
   return (
     <div className="space-y-4">
@@ -558,8 +804,8 @@ function PlaylistDetail({ id, onBack }: { id: string; onBack(): void }) {
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => p.play(order, { mood: pl.data.mood ?? null })} disabled={!hasPlayable}>▶ {t('music.playAll')}</Button>
-          <Button variant="secondary" onClick={() => p.play(order, { shuffle: true, mood: pl.data.mood ?? null })} disabled={!hasPlayable}>🔀 {t('music.shuffle')}</Button>
+          <Button onClick={() => p.play(playable, { mood: pl.data.mood ?? null })} disabled={!hasPlayable}>▶ {t('music.playAll')}</Button>
+          <Button variant="secondary" onClick={() => p.play(playable, { shuffle: true, mood: pl.data.mood ?? null })} disabled={!hasPlayable}>🔀 {t('music.shuffle')}</Button>
           <Button variant="ghost" onClick={() => setReorder((r) => !r)} aria-pressed={reorder} disabled={order.length < 2}>{reorder ? t('music.playlist.done') : `↕ ${t('music.playlist.reorder')}`}</Button>
           <Button variant="ghost" onClick={() => { setName(pl.data.name); setRenaming(true); }}>✎ {t('music.playlist.rename')}</Button>
           <Button variant="ghost" className="!text-rose-700" onClick={() => window.confirm(t('music.playlist.confirmDelete', { name: pl.data.name })) && del.mutate()}>{t('music.playlist.delete')}</Button>
@@ -569,7 +815,7 @@ function PlaylistDetail({ id, onBack }: { id: string; onBack(): void }) {
             {t('music.playlist.removed', { title: removed.track.title })}
           </Toast>
         )}
-        <ErrorText error={saveOrder.error ?? remove.error ?? rename.error ?? del.error ?? undo.error} />
+        <ErrorText error={saveMove.error ?? remove.error ?? rename.error ?? del.error ?? undo.error} />
         {order.length === 0 ? <p className="text-ink-500 dark:text-sand-200">{t('music.playlist.empty')}</p> : (
           <ul className="space-y-2" aria-label={pl.data.name}>
             {order.map((tr, i) => (
@@ -579,7 +825,7 @@ function PlaylistDetail({ id, onBack }: { id: string; onBack(): void }) {
                     onDragStart: () => { dragFrom.current = i; },
                     onDragOver: (e) => { if (reorder) e.preventDefault(); },
                     onDrop: () => { if (dragFrom.current != null) move(dragFrom.current, i); dragFrom.current = null; },
-                  }} mood={pl.data.mood ?? undefined} onPlay={() => play(p, order, tr, pl.data.mood ?? null)}
+                  }} mood={pl.data.mood ?? undefined} onPlay={() => (tr.available === false ? undefined : play(p, playable, tr, pl.data.mood ?? null))}
                   extra={reorder ? (
                     <span className="flex">
                       <button onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={t('music.playlist.up', { title: tr.title })} className={rowBtn}>↑</button>

@@ -3,6 +3,7 @@
 README.md
 analysis_options.yaml
 doc/AddPlaylistItem201Response.md
+doc/AddPlaylistItemRequest.md
 doc/AddToMusicLibrary201Response.md
 doc/AddYoutubeFavoriteRequest.md
 doc/Adherence.md
@@ -87,6 +88,9 @@ doc/InlineObjectError.md
 doc/JournalApi.md
 doc/JournalEntry.md
 doc/JournalResult.md
+doc/ListMusicLibrary200Response.md
+doc/ListRecentlyPlayed200Response.md
+doc/ListRecentlyPlayed200ResponseItemsInner.md
 doc/LoginRequest.md
 doc/Me.md
 doc/MeCurrentMedicinesInner.md
@@ -110,6 +114,7 @@ doc/MoodCanvasDesignInput.md
 doc/MoodCanvasDifficulty.md
 doc/MoodCanvasSaved.md
 doc/MoodCanvasSvgCheck.md
+doc/MovePlaylistItemRequest.md
 doc/MusicApi.md
 doc/MusicBlockedTrack.md
 doc/MusicCatalogueTrack.md
@@ -155,6 +160,7 @@ doc/QuestionSetVersionRequest.md
 doc/QuestionSetVersionRequestQuestionsInner.md
 doc/QuestionSetVersionRequestQuestionsInnerOptionsInner.md
 doc/RealtimeApi.md
+doc/RecordRecentlyPlayed201Response.md
 doc/Refresh200Response.md
 doc/RefreshRequest.md
 doc/RegisterDeviceRequest.md
@@ -239,6 +245,7 @@ lib/auth/http_basic_auth.dart
 lib/auth/http_bearer_auth.dart
 lib/auth/oauth.dart
 lib/model/add_playlist_item201_response.dart
+lib/model/add_playlist_item_request.dart
 lib/model/add_to_music_library201_response.dart
 lib/model/add_youtube_favorite_request.dart
 lib/model/adherence.dart
@@ -316,6 +323,9 @@ lib/model/inline_object.dart
 lib/model/inline_object_error.dart
 lib/model/journal_entry.dart
 lib/model/journal_result.dart
+lib/model/list_music_library200_response.dart
+lib/model/list_recently_played200_response.dart
+lib/model/list_recently_played200_response_items_inner.dart
 lib/model/login_request.dart
 lib/model/me.dart
 lib/model/me_current_medicines_inner.dart
@@ -338,6 +348,7 @@ lib/model/mood_canvas_design_input.dart
 lib/model/mood_canvas_difficulty.dart
 lib/model/mood_canvas_saved.dart
 lib/model/mood_canvas_svg_check.dart
+lib/model/move_playlist_item_request.dart
 lib/model/music_blocked_track.dart
 lib/model/music_catalogue_track.dart
 lib/model/music_category_config.dart
@@ -380,6 +391,7 @@ lib/model/question_set.dart
 lib/model/question_set_version_request.dart
 lib/model/question_set_version_request_questions_inner.dart
 lib/model/question_set_version_request_questions_inner_options_inner.dart
+lib/model/record_recently_played201_response.dart
 lib/model/refresh200_response.dart
 lib/model/refresh_request.dart
 lib/model/register_device_request.dart
@@ -435,3 +447,9 @@ lib/model/weekly_reminder.dart
 lib/model/wp_question.dart
 lib/model/wp_scores.dart
 pubspec.yaml
+test/add_playlist_item_request_test.dart
+test/list_music_library200_response_test.dart
+test/list_recently_played200_response_items_inner_test.dart
+test/list_recently_played200_response_test.dart
+test/move_playlist_item_request_test.dart
+test/record_recently_played201_response_test.dart

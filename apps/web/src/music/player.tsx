@@ -126,6 +126,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const session = useRef<{ id: string | null; mood: Mood; played: Set<string>; seconds: number; asked: boolean; pending?: Promise<string | null> } | null>(null);
   const lastTick = useRef<number | null>(null);
   const lastSave = useRef(0);
+  /** Listening time for Recently Played: 30 s, or half of a song shorter than a minute, records it once. */
+  const heard = useRef({ id: '', seconds: 0, sent: false });
   const track = queue ? current(queue) : null;
   const queueRef = useRef(queue);
   queueRef.current = queue;
@@ -211,6 +213,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setDuration(tr.durationSec ?? 0);
     setBuffering(autoplay);
     refreshed.current = false;
+    if (heard.current.id !== tr.id || startAt === 0) heard.current = { id: tr.id, seconds: 0, sent: false };
     if (startAt === 0) session.current?.played.add(tr.id);
     topUp(q);
     void linkFor(tr).then(
@@ -267,6 +270,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const onTime = () => {
       setTime(a.currentTime);
       const now = performance.now();
+      const q0 = queueRef.current;
+      if (q0 && lastTick.current != null && !a.paused && !heard.current.sent) {
+        const tr = current(q0);
+        if (heard.current.id === tr.id) {
+          heard.current.seconds += Math.min(2, (now - lastTick.current) / 1000);
+          const need = Number.isFinite(a.duration) && a.duration > 0 && a.duration < 60 ? a.duration / 2 : 30;
+          if (heard.current.seconds >= need && tr.source !== 'youtube') {
+            heard.current.sent = true;
+            void call(api.POST('/music/recent', { body: { ref: refOf(tr) } }))
+              .then(() => qc.invalidateQueries({ queryKey: ['music', 'recent'] }))
+              .catch(() => { heard.current.sent = false; });
+          }
+        }
+      }
       if (session.current && lastTick.current != null && !a.paused) {
         session.current.seconds += Math.min(2, (now - lastTick.current) / 1000);
         if (!session.current.asked && session.current.seconds >= ASK_AFTER_S) {
@@ -344,7 +361,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       a.removeEventListener('ended', onEnded);
       a.removeEventListener('error', onError);
     };
-  }, [load, endSession, saveSession, linkFor, remember]);
+  }, [load, endSession, saveSession, linkFor, remember, qc]);
 
   // Remember the current song as soon as it changes.
   useEffect(() => {

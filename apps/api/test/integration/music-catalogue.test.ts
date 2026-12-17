@@ -5,7 +5,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../fixtures/music/audius-tracks.json';
 import { prisma } from '../../src/lib/prisma';
-import { upsertTracks } from '../../src/routes/music';
+import { purgeDeletedPlaylists, upsertTracks } from '../../src/routes/music';
+import { exportMyData } from '../../src/lib/myData';
 import { playable, toTrack } from '../../src/music/providers/audius';
 import { flushUsage, monthKey } from '../../src/music/budget';
 import { pruneMusicTracks } from '../../src/music/catalog';
@@ -534,5 +535,171 @@ describe('what is stored', () => {
     expect(r.body.support).toBe(true);
     const ok = await api().post('/api/v1/music/playlists').set(as(p)).send({ name: 'Sleep' });
     expect(ok.body.support).toBe(false);
+  });
+});
+
+describe('phase 4: My Library, playlists, Recently Played', () => {
+  const ref = (i: number) => `audius:${POOL[i].id}`;
+  type T = { ref: string; title: string; available: boolean };
+
+  it('My Library: PUT is safe to repeat; newest / A–Z / filter / pages; Undo is saving again', async () => {
+    fakeProviders();
+    const p = await registerPatient();
+    for (const i of [3, 1, 2]) {
+      expect((await api().put(`/api/v1/music/library/${encodeURIComponent(ref(i))}`).set(as(p))).status).toBe(200);
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    expect((await api().put(`/api/v1/music/library/${ref(2)}`).set(as(p))).body).toMatchObject({ ref: ref(2), inLibrary: true });
+    expect(await prisma.favoriteTrack.count({ where: { userId: p.user.id } })).toBe(3);
+
+    const newest = await api().get('/api/v1/music/library').set(as(p));
+    expect(newest.status).toBe(200);
+    expect(newest.body).toMatchObject({ nextCursor: null, partial: false, total: 3 });
+    expect(newest.body.items.map((t: T) => t.ref)).toEqual([ref(2), ref(1), ref(3)]);
+    expect(newest.body.items.every((t: T) => t.available)).toBe(true);
+    const az = await api().get('/api/v1/music/library?sort=az').set(as(p));
+    expect(az.body.items.map((t: T) => t.title)).toEqual([POOL[3], POOL[1], POOL[2]].map((t) => t.title).sort((a, b) => a.localeCompare(b)));
+    const filtered = await api().get(`/api/v1/music/library?q=${encodeURIComponent(POOL[1].title.toUpperCase())}`).set(as(p));
+    expect(filtered.body.items.map((t: T) => t.ref)).toEqual([ref(1)]);
+    const page1 = await api().get('/api/v1/music/library?limit=2').set(as(p));
+    expect(page1.body.nextCursor).toBe('2');
+    const page2 = await api().get('/api/v1/music/library?limit=2&cursor=2').set(as(p));
+    expect([...page1.body.items, ...page2.body.items].map((t: T) => t.ref)).toEqual([ref(2), ref(1), ref(3)]);
+    expect(page2.body.nextCursor).toBeNull();
+
+    // Remove, then Undo (save again).
+    expect((await api().delete(`/api/v1/music/library/${ref(1)}`).set(as(p))).status).toBe(204);
+    expect((await api().get('/api/v1/music/library').set(as(p))).body.total).toBe(2);
+    await api().put(`/api/v1/music/library/${ref(1)}`).set(as(p));
+    expect((await api().get('/api/v1/music/library').set(as(p))).body.total).toBe(3);
+
+    // Someone else's library is their own.
+    const other = await registerPatient();
+    expect((await api().get('/api/v1/music/library').set(as(other))).body.total).toBe(0);
+  });
+
+  it('a saved song the provider removed stays, marked unavailable, until it is removed', async () => {
+    process.env.MUSIC_BROWSE_CACHE_SECONDS = '0';
+    fakeProviders();
+    const p = await registerPatient();
+    await api().put(`/api/v1/music/library/${ref(5)}`).set(as(p));
+    resetMusicMemory();
+    fakeProviders({ missing: new Set([POOL[5].id]) });
+    const r = await api().get('/api/v1/music/library').set(as(p));
+    expect(r.body.items).toHaveLength(1);
+    expect(r.body.items[0]).toMatchObject({ ref: ref(5), title: POOL[5].title, available: false, streamUrl: null });
+    expect((await api().delete(`/api/v1/music/library/${ref(5)}`).set(as(p))).status).toBe(204);
+    expect((await api().get('/api/v1/music/library').set(as(p))).body.items).toHaveLength(0);
+  });
+
+  it('Recently Played: one row per song, a replay moves it to the top, the 51st removes the oldest, Clear', async () => {
+    fakeProviders();
+    const p = await registerPatient();
+    const other = await registerPatient();
+    const play = async (r: string) => {
+      const res = await api().post('/api/v1/music/recent').set(as(p)).send({ ref: r });
+      expect(res.status).toBe(201);
+      await new Promise((ok) => setTimeout(ok, 3));
+    };
+    await play(ref(0));
+    await play(ref(1));
+    await play(ref(0));
+    let r = await api().get('/api/v1/music/recent').set(as(p));
+    expect(r.body.items.map((t: T) => t.ref)).toEqual([ref(0), ref(1)]);
+    expect(r.body.items[0].playedAt).toBeTruthy();
+
+    // 50 more songs (already known rows, so no provider calls): the oldest two fall off.
+    const rows = await upsertTracks(Array.from({ length: 50 }, (_, i) => ({ source: 'audius' as const, externalId: `rp${i}`, title: `Recent ${i}`, artist: 'A', durationSec: null, artworkUrl: null, streamUrl: null, licence: null, pageUrl: null, moodTags: [], energy: 2, instrumental: false })));
+    for (const row of rows) await play(`audius:${row.externalId}`);
+    expect(await prisma.musicRecent.count({ where: { userId: p.user.id } })).toBe(50);
+    r = await api().get('/api/v1/music/recent').set(as(p));
+    expect(r.body.items).toHaveLength(50);
+    expect(r.body.items[0].ref).toBe('audius:rp49');
+    expect(r.body.items.some((t: T) => t.ref === ref(0) || t.ref === ref(1))).toBe(false);
+    expect((await api().get('/api/v1/music/recent?limit=10').set(as(p))).body.items).toHaveLength(10);
+
+    expect((await api().get('/api/v1/music/recent').set(as(other))).body.items).toHaveLength(0);
+    expect((await api().delete('/api/v1/music/recent').set(as(p))).status).toBe(204);
+    expect((await api().get('/api/v1/music/recent').set(as(p))).body.items).toHaveLength(0);
+    expect((await api().post('/api/v1/music/recent').set(as(p)).send({ ref: 'spotify:x' })).status).toBe(404);
+  });
+
+  it('playlists: add by ref once, ✓ where a song is, move one song (one row), remove, delete with Undo, 404 for others', async () => {
+    fakeProviders();
+    const p = await registerPatient();
+    const pl = (await api().post('/api/v1/music/playlists').set(as(p)).send({ name: 'Sleep' })).body;
+    const other = (await api().post('/api/v1/music/playlists').set(as(p)).send({ name: 'Focus Music' })).body;
+    for (const i of [0, 1, 2, 3]) {
+      const a = await api().post(`/api/v1/music/playlists/${pl.id}/items`).set(as(p)).send({ ref: ref(i) });
+      expect(a.status).toBe(201);
+      expect(a.body.added).toBe(true);
+    }
+    const again = await api().post(`/api/v1/music/playlists/${pl.id}/items`).set(as(p)).send({ ref: ref(1) });
+    expect(again.body.added).toBe(false); // "Already in this playlist"
+
+    const lists = await api().get(`/api/v1/music/playlists?ref=${encodeURIComponent(ref(1))}`).set(as(p));
+    const has = Object.fromEntries(lists.body.playlists.map((x: { id: string; hasSong: boolean }) => [x.id, x.hasSong]));
+    expect(has).toEqual({ [pl.id]: true, [other.id]: false });
+
+    const order = async () => (await api().get(`/api/v1/music/playlists/${pl.id}`).set(as(p))).body.tracks.map((t: T) => t.ref);
+    const positions = async () => new Map((await prisma.playlistItem.findMany({ where: { playlistId: pl.id } })).map((i) => [i.trackId, i.position]));
+    const before = await positions();
+    // Move the last song to the top: only its own row changes.
+    expect((await api().patch(`/api/v1/music/playlists/${pl.id}/items/${encodeURIComponent(ref(3))}/position`).set(as(p)).send({ index: 0 })).status).toBe(204);
+    expect(await order()).toEqual([ref(3), ref(0), ref(1), ref(2)]);
+    const after = await positions();
+    expect([...after].filter(([id, pos]) => before.get(id) !== pos)).toHaveLength(1);
+    // Down by one (index 2 = after the next song).
+    await api().patch(`/api/v1/music/playlists/${pl.id}/items/${ref(3)}/position`).set(as(p)).send({ index: 1 });
+    expect(await order()).toEqual([ref(0), ref(3), ref(1), ref(2)]);
+    // No room left between two songs: the list is spaced out again, in the right order.
+    const ids = await prisma.playlistItem.findMany({ where: { playlistId: pl.id }, orderBy: { position: 'asc' } });
+    await prisma.playlistItem.update({ where: { playlistId_trackId: { playlistId: pl.id, trackId: ids[1].trackId } }, data: { position: ids[0].position + 1 } });
+    await api().patch(`/api/v1/music/playlists/${pl.id}/items/${ref(2)}/position`).set(as(p)).send({ index: 1 });
+    expect(await order()).toEqual([ref(0), ref(2), ref(3), ref(1)]);
+
+    expect((await api().delete(`/api/v1/music/playlists/${pl.id}/items/${encodeURIComponent(ref(2))}`).set(as(p))).status).toBe(204);
+    expect(await order()).toEqual([ref(0), ref(3), ref(1)]);
+
+    // Another person: 404 everywhere.
+    const b = await registerPatient();
+    expect((await api().get(`/api/v1/music/playlists/${pl.id}`).set(as(b))).body.error.code).toBe('PLAYLIST_NOT_FOUND');
+    expect((await api().patch(`/api/v1/music/playlists/${pl.id}/items/${ref(0)}/position`).set(as(b)).send({ index: 1 })).status).toBe(404);
+    expect((await api().post(`/api/v1/music/playlists/${pl.id}/items`).set(as(b)).send({ ref: ref(4) })).status).toBe(404);
+    expect((await api().delete(`/api/v1/music/playlists/${pl.id}`).set(as(b))).status).toBe(404);
+
+    // Delete: gone from the list, songs stay saved; Undo brings it back with its songs.
+    await api().put(`/api/v1/music/library/${ref(0)}`).set(as(p));
+    expect((await api().delete(`/api/v1/music/playlists/${pl.id}`).set(as(p))).status).toBe(204);
+    expect((await api().get('/api/v1/music/playlists').set(as(p))).body.playlists.map((x: { id: string }) => x.id)).toEqual([other.id]);
+    expect((await api().get(`/api/v1/music/playlists/${pl.id}`).set(as(p))).status).toBe(404);
+    expect((await api().post(`/api/v1/music/playlists/${pl.id}/restore`).set(as(b))).status).toBe(404);
+    const back = await api().post(`/api/v1/music/playlists/${pl.id}/restore`).set(as(p));
+    expect(back.status).toBe(200);
+    expect(back.body.trackCount).toBe(3);
+    expect(await order()).toEqual([ref(0), ref(3), ref(1)]);
+    expect((await api().post(`/api/v1/music/playlists/${pl.id}/restore`).set(as(p))).status).toBe(404);
+    expect((await api().get('/api/v1/music/library').set(as(p))).body.total).toBe(1);
+  });
+
+  it('a deleted playlist goes for good after a day; recent songs are kept by the prune; my data has them', async () => {
+    fakeProviders();
+    const p = await registerPatient();
+    const pl = (await api().post('/api/v1/music/playlists').set(as(p)).send({ name: 'Old' })).body;
+    await api().delete(`/api/v1/music/playlists/${pl.id}`).set(as(p));
+    await purgeDeletedPlaylists();
+    expect(await prisma.playlist.count({ where: { id: pl.id } })).toBe(1);
+    await prisma.playlist.update({ where: { id: pl.id }, data: { deletedAt: new Date(Date.now() - 2 * 86400_000) } });
+    await purgeDeletedPlaylists();
+    expect(await prisma.playlist.count({ where: { id: pl.id } })).toBe(0);
+
+    await api().post('/api/v1/music/recent').set(as(p)).send({ ref: ref(6) });
+    await prisma.musicTrack.updateMany({ where: { externalId: POOL[6].id }, data: { createdAt: new Date(Date.now() - 2 * 86400_000) } });
+    await pruneMusicTracks();
+    expect(await prisma.musicTrack.count({ where: { externalId: POOL[6].id } })).toBe(1);
+
+    const data = await exportMyData(p.user.id);
+    expect(data.music.recentlyPlayed).toEqual([expect.objectContaining({ title: POOL[6].title })]);
+    expect(data.music.playlists).toEqual([]);
   });
 });

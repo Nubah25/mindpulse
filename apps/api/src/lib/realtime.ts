@@ -47,7 +47,8 @@ export function notifyUser(userId: string, topic: string) {
 export function notifyOnWrite(req: Request, res: Response, next: NextFunction) {
   if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
     res.on('finish', () => {
-      if (req.user && res.statusCode >= 200 && res.statusCode < 300) {
+      // A route can stay quiet (res.locals.quiet): a background record nobody waits for on another screen.
+      if (req.user && res.statusCode >= 200 && res.statusCode < 300 && !res.locals.quiet) {
         const topic = req.path.replace(/^\/+/, '').split('/')[0] || 'data';
         if (topic !== 'auth') notifyUser(req.user.id, topic);
       }

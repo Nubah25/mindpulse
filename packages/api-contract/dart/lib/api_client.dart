@@ -185,6 +185,8 @@ class ApiClient {
           return value is DateTime ? value : DateTime.tryParse(value);
         case 'AddPlaylistItem201Response':
           return AddPlaylistItem201Response.fromJson(value);
+        case 'AddPlaylistItemRequest':
+          return AddPlaylistItemRequest.fromJson(value);
         case 'AddToMusicLibrary201Response':
           return AddToMusicLibrary201Response.fromJson(value);
         case 'AddYoutubeFavoriteRequest':
@@ -339,6 +341,12 @@ class ApiClient {
           return JournalEntry.fromJson(value);
         case 'JournalResult':
           return JournalResult.fromJson(value);
+        case 'ListMusicLibrary200Response':
+          return ListMusicLibrary200Response.fromJson(value);
+        case 'ListRecentlyPlayed200Response':
+          return ListRecentlyPlayed200Response.fromJson(value);
+        case 'ListRecentlyPlayed200ResponseItemsInner':
+          return ListRecentlyPlayed200ResponseItemsInner.fromJson(value);
         case 'LoginRequest':
           return LoginRequest.fromJson(value);
         case 'Me':
@@ -383,6 +391,8 @@ class ApiClient {
           return MoodCanvasSaved.fromJson(value);
         case 'MoodCanvasSvgCheck':
           return MoodCanvasSvgCheck.fromJson(value);
+        case 'MovePlaylistItemRequest':
+          return MovePlaylistItemRequest.fromJson(value);
         case 'MusicBlockedTrack':
           return MusicBlockedTrack.fromJson(value);
         case 'MusicCatalogueTrack':
@@ -467,6 +477,8 @@ class ApiClient {
           return QuestionSetVersionRequestQuestionsInner.fromJson(value);
         case 'QuestionSetVersionRequestQuestionsInnerOptionsInner':
           return QuestionSetVersionRequestQuestionsInnerOptionsInner.fromJson(value);
+        case 'RecordRecentlyPlayed201Response':
+          return RecordRecentlyPlayed201Response.fromJson(value);
         case 'Refresh200Response':
           return Refresh200Response.fromJson(value);
         case 'RefreshRequest':

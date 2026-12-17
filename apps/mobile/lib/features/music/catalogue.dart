@@ -326,6 +326,7 @@ class _ItemCard extends ConsumerWidget {
         button: true,
         label: t('music.track.play', {'title': item.title}),
         excludeSemantics: true,
+        onTap: busy ? null : () => playItems(ref, context, list, item),
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
           onTap: busy ? null : () => playItems(ref, context, list, item),

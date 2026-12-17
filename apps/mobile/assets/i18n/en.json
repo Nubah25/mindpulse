@@ -739,7 +739,8 @@
       "forYou": "For you",
       "favourites": "Favourites",
       "playlists": "Playlists",
-      "home": "Home"
+      "home": "Home",
+      "library": "My Library"
     },
     "howFeeling": "How are you feeling?",
     "fromLastPick": "Your last pick",
@@ -813,7 +814,7 @@
       "create": "Create",
       "rename": "Rename",
       "delete": "Delete playlist",
-      "confirmDelete": "Delete “{{name}}”? This can't be undone.",
+      "confirmDelete": "Delete “{{name}}”? Its songs stay in My Library.",
       "back": "All playlists",
       "reorder": "Reorder",
       "done": "Done",
@@ -822,8 +823,18 @@
       "remove": "Remove {{title}}",
       "removed": "Removed {{title}}.",
       "undo": "Undo",
-      "empty": "This playlist is empty. Add songs from For you or Favourites.",
-      "limit": "You've reached the limit."
+      "empty": "This playlist is empty. Add songs from Home or My Library.",
+      "limit": "You've reached the limit.",
+      "suggestions": "Suggestions",
+      "deleted": "Deleted {{name}}.",
+      "hasSong": "already has this song",
+      "suggest": {
+        "favorites": "My Favorites",
+        "relaxing": "Relaxing Songs",
+        "sleep": "Sleep",
+        "happy": "Happy Songs",
+        "focus": "Focus Music"
+      }
     },
     "source": "Source: {{source}}",
     "sourceLink": "Source and licence",
@@ -938,6 +949,28 @@
       "noResults": "No songs found for “{{q}}”. Try another word or pick a mood.",
       "addSongHint": "To find more songs, use the search bar at the top of the page.",
       "showAll": "Show all {{count}} songs"
+    },
+    "library": {
+      "songs": "Songs",
+      "playlists": "Playlists",
+      "recent": "Recently Played",
+      "sort": "Sort",
+      "newest": "Newest",
+      "az": "A–Z",
+      "filter": "Filter your songs",
+      "empty": "Songs you save will appear here.",
+      "findMusic": "Find music",
+      "noMatch": "No saved songs match “{{q}}”.",
+      "unavailable": "Unavailable",
+      "remove": "Remove",
+      "removeSong": "Remove {{title}} from My Library",
+      "removed": "Removed {{title}} from My Library.",
+      "undo": "Undo",
+      "clearHistory": "Clear history",
+      "confirmClear": "Clear your Recently Played list?",
+      "recentEmpty": "Songs you listen to will appear here.",
+      "continue": "Continue listening",
+      "saveFailed": "That didn’t save. Please try again."
     }
   },
   "download": {

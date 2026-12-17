@@ -2757,6 +2757,55 @@ paths:
                     items:
                       $ref: "#/components/schemas/MusicTrack"
   /music/library:
+    get:
+      tags:
+        - music
+      operationId: listMusicLibrary
+      description: My Library (the same list as Favourites), newest first or A–Z, with an optional filter on the song name or artist. A song the provider removed stays, with `available` false, until the person removes it.
+      parameters:
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, az]
+            default: newest
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 50
+      responses:
+        "200":
+          description: One page of saved songs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor, partial, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MusicTrack"
+                  nextCursor:
+                    type:
+                      - string
+                      - "null"
+                  partial:
+                    type: boolean
+                  total:
+                    type: integer
     post:
       tags:
         - music
@@ -2797,6 +2846,41 @@ paths:
         "503":
           $ref: "#/components/responses/Error"
   /music/library/{ref}:
+    put:
+      tags:
+        - music
+      operationId: putMusicLibrary
+      description: Save a song to My Library. Safe to repeat.
+      parameters:
+        - name: ref
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ref, trackId, inLibrary]
+                properties:
+                  ref:
+                    type: string
+                  trackId:
+                    type: string
+                    format: uuid
+                  inLibrary:
+                    type: boolean
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
     delete:
       tags:
         - music
@@ -2812,6 +2896,92 @@ paths:
           description: Removed (or wasn't there)
         "404":
           $ref: "#/components/responses/Error"
+  /music/recent:
+    get:
+      tags:
+        - music
+      operationId: listRecentlyPlayed
+      description: Recently Played, latest first (at most 50; one row per song).
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 50
+      responses:
+        "200":
+          description: Recently played songs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor, partial]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/MusicTrack"
+                        - type: object
+                          required: [playedAt]
+                          properties:
+                            playedAt:
+                              type: string
+                              format: date-time
+                  nextCursor: # always null: one page of up to 50
+                    oneOf:
+                      - type: string
+                      - type: "null"
+                  partial:
+                    type: boolean
+    post:
+      tags:
+        - music
+      operationId: recordRecentlyPlayed
+      description: A song was listened to (30 seconds, or half of a song shorter than a minute). Its time moves to now; only the latest 50 are kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ref]
+              properties:
+                ref:
+                  type: string
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ref, trackId, playedAt]
+                properties:
+                  ref:
+                    type: string
+                  trackId:
+                    type: string
+                    format: uuid
+                  playedAt:
+                    type: string
+                    format: date-time
+        "404":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - music
+      operationId: clearRecentlyPlayed
+      description: Clear history (Recently Played only).
+      responses:
+        "204":
+          description: Cleared
   /music/youtube:
     post:
       tags:
@@ -2892,6 +3062,12 @@ paths:
       tags:
         - music
       operationId: listPlaylists
+      parameters:
+        - name: ref
+          in: query
+          description: A song; each playlist then says whether it already has it (`hasSong`).
+          schema:
+            type: string
       responses:
         "200":
           description: The person's playlists and the read-only starters
@@ -2980,10 +3156,16 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TrackRef"
+              oneOf:
+                - $ref: "#/components/schemas/TrackRef"
+                - type: object
+                  required: [ref]
+                  properties:
+                    ref:
+                      type: string
       responses:
         "201":
-          description: Added at the end (no-op if already there)
+          description: Added at the end (no-op if already there — `added` is false)
           content:
             application/json:
               schema:
@@ -2996,6 +3178,54 @@ paths:
                     type: string
                   added:
                     type: boolean
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /music/playlists/{id}/items/{trackId}/position:
+    patch:
+      tags:
+        - music
+      operationId: movePlaylistItem
+      description: Move one song (by its track id or ref) to `index` (0 = first). Only that song's row changes.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: trackId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [index]
+              properties:
+                index:
+                  type: integer
+                  minimum: 0
+      responses:
+        "204":
+          description: Moved
+        "404":
+          $ref: "#/components/responses/Error"
+  /music/playlists/{id}/restore:
+    post:
+      tags:
+        - music
+      operationId: restorePlaylist
+      description: Undo a delete (possible for a day).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistSummary"
         "404":
           $ref: "#/components/responses/Error"
         "409":
@@ -5864,6 +6094,12 @@ components:
       properties:
         id:
           type: string
+        ref:
+          type: string
+          description: The song's catalogue reference ("audius:D7KyD", "local:soft-morning")
+        available:
+          type: boolean
+          description: False when the provider said the song is gone (shown greyed with Remove)
         source:
           type: string
           enum:
@@ -6240,6 +6476,9 @@ components:
         support:
           type: boolean
           description: Create / rename only — the name contains a crisis keyword; offer support
+        hasSong:
+          type: boolean
+          description: Only with `?ref=` — the song is already in this playlist
     PlaylistDetail:
       allOf:
         - $ref: "#/components/schemas/PlaylistSummary"

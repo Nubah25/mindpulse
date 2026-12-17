@@ -85,11 +85,14 @@ function useLibrary(item: Item) {
   useEffect(() => setInLib(item.inLibrary), [item.inLibrary]);
   const m = useMutation({
     mutationFn: (add: boolean) => (add
-      ? call(api.POST('/music/library', { body: { ref: item.ref } }))
+      ? call(api.PUT('/music/library/{ref}', { params: { path: { ref: item.ref } } }))
       : call(api.DELETE('/music/library/{ref}', { params: { path: { ref: item.ref } } }))),
     onMutate: (add) => setInLib(add),
     onError: (_e, add) => setInLib(!add),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['music', 'favourites'] }),
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ['music', 'favourites'] }),
+      qc.invalidateQueries({ queryKey: ['music', 'library'] }),
+    ]),
   });
   return { inLib, toggle: () => m.mutate(!inLib), error: m.error };
 }
@@ -160,8 +163,10 @@ function ItemCard({ item, onPlay, busy }: { item: Item; onPlay(): void; busy?: b
   const { t } = useTranslation();
   return (
     <li className="w-36 shrink-0 snap-start sm:w-40">
-      <button onClick={onPlay} disabled={busy} aria-label={t('music.track.play', { title: item.title })}
+      {/* The spoken name is "Play", then the visible text (WCAG 2.5.3, label in name). */}
+      <button onClick={onPlay} disabled={busy}
         className="group block w-full rounded-2xl text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200">
+        <span className="sr-only">{t('music.player.play')} </span>
         <span className="relative block">
           <Cover item={item} className="aspect-square h-auto w-full" />
           <span aria-hidden className={cx('absolute bottom-2 right-2 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-sage-700 shadow transition-opacity duration-200 dark:bg-ink-900/90 dark:text-sage-100',
@@ -288,7 +293,7 @@ export function Row({ id, index, onSeeAll, onBundled }: { id: RowId; index: numb
 
 // ───────────── Endless lists (category page, search) ─────────────
 
-function useEndless<T extends HTMLElement>(more: () => void, active: boolean) {
+export function useEndless<T extends HTMLElement>(more: () => void, active: boolean) {
   const ref = useRef<T | null>(null);
   useEffect(() => {
     if (!active || !ref.current || typeof IntersectionObserver === 'undefined') return;

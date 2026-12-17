@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/i18n.dart';
+import '../../core/realtime.dart' show dataVersionProvider;
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import 'catalogue.dart';
@@ -14,10 +15,15 @@ import 'player.dart';
 
 String songs(Translate t, int n) => t('music.songs_other', {'count': n});
 
-/// Music: the search bar (always there), then Home (mood picker, Recommended, categories, rows, My Library)
-/// · Favourites · Playlists. Same order and words as the web.
+/// Music: the search bar (always there), then Home (mood picker, Continue listening, Recommended, categories,
+/// rows, Recently Played, My Library) · My Library (Songs · Playlists · Recently Played). Same order and words
+/// as the web. Old links (?tab=1 favourites, ?tab=2 playlists) open the matching library tab.
+/// Which My Library tab to show (0 Songs, 1 Playlists, 2 Recently Played) — set by the home shortcuts.
+final musicLibTabProvider = StateProvider.autoDispose<int?>((_) => null);
+
 class MusicScreen extends ConsumerStatefulWidget {
   const MusicScreen({super.key, this.initialTab = 0, this.initialMood});
+  /// 0 Home; 1 My Library (Songs); 2 My Library (Playlists); 3 My Library (Recently Played).
   final int initialTab;
   /// e.g. "tired" from a Weekly Progress next step (wind-down mix).
   final String? initialMood;
@@ -26,8 +32,9 @@ class MusicScreen extends ConsumerStatefulWidget {
   ConsumerState<MusicScreen> createState() => _MusicScreenState();
 }
 
-class _MusicScreenState extends ConsumerState<MusicScreen> {
+class _MusicScreenState extends ConsumerState<MusicScreen> with WidgetsBindingObserver {
   final _q = TextEditingController();
+  BuildContext? _tabs;
   final _focus = FocusNode();
   Timer? _typing, _pause;
   /// Search starts at 2 characters, 350 ms after typing stops; "settled" after Enter or a 1 s pause.
@@ -38,6 +45,7 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _focus.addListener(() async {
       if (_focus.hasFocus) {
         final r = await readRecentSearches();
@@ -48,8 +56,22 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
     });
   }
 
+  /// Back in the app: what changed on the other device (a new playlist, a saved song) shows up.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) syncMusic(ref);
+  }
+
+  /// "Find music": back to Home with the search box ready.
+  void _findMusic() {
+    final c = _tabs;
+    if (c != null) DefaultTabController.of(c).animateTo(0);
+    _focus.requestFocus();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _typing?.cancel();
     _pause?.cancel();
     _q.dispose();
@@ -93,10 +115,14 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
     final t = ref.watch(tProvider);
     final searching = term.length >= 2 && _q.text.trim().length >= 2;
     final beforeTyping = _focus.hasFocus && _q.text.trim().isEmpty;
+    // A change saved on another device (when live sync is on) refreshes the personal lists.
+    ref.listen(dataVersionProvider, (_, __) => syncMusic(ref));
     return DefaultTabController(
-      length: 3,
-      initialIndex: widget.initialTab,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      length: 2,
+      initialIndex: widget.initialTab == 0 ? 0 : 1,
+      child: Builder(builder: (tabsContext) {
+        _tabs = tabsContext;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -141,12 +167,17 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
         else ...[
           TabBar(isScrollable: false, tabs: [
             Tab(text: t('music.tabs.home')),
-            Tab(text: t('music.tabs.favourites')),
-            Tab(text: t('music.tabs.playlists')),
+            Tab(text: t('music.tabs.library')),
           ]),
-          Expanded(child: TabBarView(children: [ForYouTab(initialMood: widget.initialMood), const FavouritesTab(), const PlaylistsTab()])),
+          Expanded(
+            child: TabBarView(children: [
+              ForYouTab(initialMood: widget.initialMood),
+              LibraryTab(initialIndex: (widget.initialTab - 1).clamp(0, 2), onFindMusic: _findMusic),
+            ]),
+          ),
         ],
-      ]),
+      ]);
+      }),
     );
   }
 }
@@ -165,11 +196,13 @@ void playFrom(WidgetRef ref, List<Track> list, Track t, {String? mood, bool fall
 // ───────────── Track row ─────────────
 
 class TrackRow extends ConsumerWidget {
-  const TrackRow({super.key, required this.track, required this.onPlay, this.mood, this.trailing});
+  const TrackRow({super.key, required this.track, required this.onPlay, this.mood, this.trailing, this.onHeart});
   final Track track;
   final VoidCallback onPlay;
   final String? mood;
   final Widget? trailing;
+  /// My Library: ♥ removes the song (with Undo) instead of the usual toggle.
+  final VoidCallback? onHeart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -210,7 +243,14 @@ class TrackRow extends ConsumerWidget {
             ),
           ),
           if (trailing != null) trailing!,
-          _FavouriteHeart(track: track),
+          if (onHeart != null)
+            IconButton(
+              tooltip: t('music.track.unfavourite', {'title': track.title}),
+              icon: Icon(Icons.favorite_rounded, color: MpColors.roseText(context)),
+              onPressed: onHeart,
+            )
+          else
+            _FavouriteHeart(track: track),
           IconButton(
             tooltip: t('music.track.more', {'title': track.title}),
             icon: const Icon(Icons.more_vert_rounded),
@@ -286,7 +326,20 @@ class _TrackMenuState extends ConsumerState<TrackMenu> {
     final t = ref.watch(tProvider);
     final repo = ref.read(musicRepoProvider);
     final tr = widget.track;
-    final lists = ref.watch(musicPlaylistsProvider);
+    final lists = ref.watch(musicPlaylistsForProvider(tr.ref));
+    Future<void> create(String raw) async {
+      final name = raw.trim();
+      if (name.isEmpty) return;
+      try {
+        await repo.createPlaylist(name, trackIds: [tr.id]);
+        _name.clear();
+        setState(() => msg = t('music.added', {'name': name}));
+      } catch (e) {
+        setState(() => msg = friendlyError(e, t('common.error')));
+      }
+      refreshMusic(ref);
+    }
+
     Future<void> opinion(String o) async {
       await repo.opinion(tr, tr.opinion == o ? null : o, mood: widget.mood).catchError((_) {});
       refreshMusic(ref);
@@ -304,39 +357,48 @@ class _TrackMenuState extends ConsumerState<TrackMenu> {
         ]),
         const SizedBox(height: 16),
         Text(t('music.addToPlaylist'), style: const TextStyle(fontWeight: FontWeight.w600)),
-        if (msg != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(msg!, style: const TextStyle(color: MpColors.sage))),
+        if (msg != null) Padding(padding: const EdgeInsets.only(top: 4), child: Semantics(liveRegion: true, child: Text(msg!, style: const TextStyle(color: MpColors.sage)))),
         const SizedBox(height: 4),
-        lists.when(
-          loading: () => const LinearProgressIndicator(),
-          error: (_, __) => Text(t('common.error')),
-          data: (l) => Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final pl in l.mine)
-              ActionChip(
-                label: Text('${pl.coverEmoji ?? '🎵'} ${pl.name}'),
-                onPressed: () async {
-                  final added = await repo.addToPlaylist(pl.id, tr.id).catchError((_) => false);
-                  setState(() => msg = added ? t('music.added', {'name': pl.name}) : t('music.alreadyThere', {'name': pl.name}));
-                  refreshMusic(ref);
-                },
-              ),
-          ]),
-        ),
-        const SizedBox(height: 8),
         Row(children: [
           Expanded(child: TextField(controller: _name, maxLength: 60, decoration: InputDecoration(labelText: t('music.newPlaylist'), counterText: ''))),
           const SizedBox(width: 8),
-          FilledButton.tonal(
-            onPressed: () async {
-              final name = _name.text.trim();
-              if (name.isEmpty) return;
-              await repo.createPlaylist(name, trackIds: [tr.id]).catchError((_) => PlaylistInfo(id: '', name: name, trackCount: 0));
-              _name.clear();
-              setState(() => msg = t('music.added', {'name': name}));
-              refreshMusic(ref);
-            },
-            child: Text(t('common.add')),
-          ),
+          FilledButton.tonal(onPressed: () => create(_name.text), child: Text(t('common.add'))),
         ]),
+        lists.when(
+          loading: () => const LinearProgressIndicator(),
+          error: (_, __) => Text(t('common.error')),
+          data: (l) {
+            final taken = {for (final pl in l.mine) pl.name.toLowerCase()};
+            final ideas = [for (final k in playlistSuggestions) t('music.playlist.suggest.$k')].where((n) => !taken.contains(n.toLowerCase())).toList();
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (ideas.isNotEmpty) ...[
+                Text(t('music.playlist.suggestions'), style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 4),
+                Wrap(spacing: 8, runSpacing: 8, children: [for (final n in ideas) ActionChip(label: Text(n), onPressed: () => create(n))]),
+                const SizedBox(height: 8),
+              ],
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final pl in l.mine)
+                  Semantics(
+                    label: pl.hasSong ? '${pl.name}, ${t('music.playlist.hasSong')}' : null,
+                    child: ActionChip(
+                      avatar: pl.hasSong ? const Icon(Icons.check_rounded, size: 18, color: MpColors.sage) : null,
+                      label: Text('${pl.coverEmoji ?? '🎵'} ${pl.name}'),
+                      onPressed: () async {
+                        if (pl.hasSong) {
+                          setState(() => msg = t('music.alreadyThere', {'name': pl.name}));
+                          return;
+                        }
+                        final added = await repo.addToPlaylist(pl.id, tr.id).catchError((_) => false);
+                        setState(() => msg = added ? t('music.added', {'name': pl.name}) : t('music.alreadyThere', {'name': pl.name}));
+                        refreshMusic(ref);
+                      },
+                    ),
+                  ),
+              ]),
+            ]);
+          },
+        ),
         const SizedBox(height: 16),
         Text(
           '${t('music.source', {'source': t('music.sources.${tr.source}')})}${tr.licence != null && !tr.isYoutube ? ' · ${tr.licence}' : ''}',
@@ -398,6 +460,7 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
                 ),
             ]),
             const SizedBox(height: 12),
+            const ContinueListening(),
             mix.when(
               loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
               error: (e, _) => Text(friendlyError(e, t('common.error'))),
@@ -451,6 +514,7 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
             CategoryChips(onPick: (c) => openCategory(context, c)),
             const AllDownNote(),
             for (final id in musicRows) HomeRow(id: id),
+            const RecentRow(),
             const SizedBox(height: 24),
             const _LibraryShortcut(),
           ],
@@ -466,9 +530,13 @@ class _LibraryShortcut extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final favs = ref.watch(musicFavouritesProvider).valueOrNull?.length ?? 0;
+    final saved = ref.watch(musicLibraryCountProvider).valueOrNull ?? 0;
     final lists = ref.watch(musicPlaylistsProvider).valueOrNull?.mine.length ?? 0;
     final tabs = DefaultTabController.maybeOf(context);
+    void open(int lib) {
+      ref.read(musicLibTabProvider.notifier).state = lib;
+      tabs?.animateTo(1);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Semantics(header: true, child: Text(t('music.home.library'), style: Theme.of(context).textTheme.titleMedium)),
       const SizedBox(height: 8),
@@ -477,10 +545,10 @@ class _LibraryShortcut extends ConsumerWidget {
         child: ListTile(
           minVerticalPadding: 12,
           leading: CircleAvatar(backgroundColor: MpColors.sageLight, child: Icon(Icons.favorite_rounded, color: MpColors.roseText(context))),
-          title: Text(t('music.tabs.favourites'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(songs(t, favs)),
+          title: Text(t('music.library.songs'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(songs(t, saved)),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => tabs?.animateTo(1),
+          onTap: () => open(0),
         ),
       ),
       Card(
@@ -490,7 +558,7 @@ class _LibraryShortcut extends ConsumerWidget {
           title: Text(t('music.tabs.playlists'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(t('music.home.playlistCount_other', {'count': lists})),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => tabs?.animateTo(2),
+          onTap: () => open(1),
         ),
       ),
     ]);
@@ -519,15 +587,289 @@ class _SupportFirst extends ConsumerWidget {
   }
 }
 
-// ───────────── Favourites ─────────────
+// ───────────── My Library ─────────────
 
-class FavouritesTab extends ConsumerStatefulWidget {
-  const FavouritesTab({super.key});
+/// My Library: Songs · Playlists · Recently Played.
+class LibraryTab extends ConsumerStatefulWidget {
+  const LibraryTab({super.key, this.initialIndex = 0, required this.onFindMusic});
+  final int initialIndex;
+  final VoidCallback onFindMusic;
   @override
-  ConsumerState<FavouritesTab> createState() => _FavouritesTabState();
+  ConsumerState<LibraryTab> createState() => _LibraryTabState();
 }
 
-class _FavouritesTabState extends ConsumerState<FavouritesTab> {
+class _LibraryTabState extends ConsumerState<LibraryTab> with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 3, vsync: this, initialIndex: ref.read(musicLibTabProvider) ?? widget.initialIndex);
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    ref.listen(musicLibTabProvider, (_, i) {
+      if (i != null) _tabs.animateTo(i);
+    });
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TabBar(controller: _tabs, tabs: [
+        Tab(text: t('music.library.songs')),
+        Tab(text: t('music.library.playlists')),
+        Tab(text: t('music.library.recent')),
+      ]),
+      Expanded(
+        child: TabBarView(controller: _tabs, children: [
+          SongsView(onFindMusic: widget.onFindMusic),
+          const PlaylistsTab(),
+          const RecentView(),
+        ]),
+      ),
+    ]);
+  }
+}
+
+const _undoTime = Duration(seconds: 10);
+
+/// Saved songs: sort, filter, pages of 50 while scrolling, remove with a 10-second Undo, unavailable songs
+/// greyed with Remove.
+class SongsView extends ConsumerStatefulWidget {
+  const SongsView({super.key, required this.onFindMusic});
+  final VoidCallback onFindMusic;
+  @override
+  ConsumerState<SongsView> createState() => _SongsViewState();
+}
+
+class _SongsViewState extends ConsumerState<SongsView> {
+  final _filter = TextEditingController();
+  Timer? _typing;
+  String sort = 'newest';
+  String q = '';
+  final items = <Track>[];
+  final hidden = <String>{};
+  String? cursor;
+  bool loading = false, started = false, done = false;
+  Object? error;
+  int _seq = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _typing?.cancel();
+    _filter.dispose();
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    final seq = ++_seq;
+    setState(() {
+      items.clear();
+      hidden.clear();
+      loading = false; // an older request still running is ignored (see _seq)
+      cursor = null;
+      done = false;
+      error = null;
+      started = false;
+    });
+    await _more(seq);
+  }
+
+  Future<void> _more([int? seq]) async {
+    final mine = seq ?? _seq;
+    if (loading || done) return;
+    setState(() => loading = true);
+    try {
+      final page = await ref.read(musicRepoProvider).library(sort: sort, q: q, cursor: cursor);
+      if (mine != _seq || !mounted) return;
+      setState(() {
+        final have = {for (final x in items) x.id};
+        items.addAll(page.items.where((x) => have.add(x.id)));
+        cursor = page.nextCursor;
+        done = page.nextCursor == null;
+        started = true;
+      });
+    } catch (e) {
+      if (mine == _seq && mounted) setState(() => error = e);
+    } finally {
+      if (mine == _seq && mounted) setState(() => loading = false);
+    }
+  }
+
+  void _filterChanged(String v) {
+    _typing?.cancel();
+    _typing = Timer(const Duration(milliseconds: 300), () {
+      q = v.trim();
+      _reload();
+    });
+  }
+
+  /// The row goes at once; the server follows. Undo saves it again; a failure puts it back.
+  Future<void> _remove(Track tr) async {
+    final t = ref.read(tProvider);
+    final repo = ref.read(musicRepoProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => hidden.add(tr.id));
+    try {
+      await repo.setInLibrary(tr.ref, false);
+    } catch (_) {
+      if (mounted) setState(() => hidden.remove(tr.id));
+      messenger.showSnackBar(SnackBar(content: Text(t('music.library.saveFailed'))));
+      return;
+    }
+    // The cursor counts rows: one fewer on the server, so the next page doesn't skip a song.
+    final at = int.tryParse(cursor ?? '');
+    if (at != null && at > 0) cursor = '${at - 1}';
+    if (!mounted) return;
+    ref.invalidate(musicFavouritesProvider);
+    ref.invalidate(musicLibraryCountProvider);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      duration: _undoTime,
+      content: Text(t('music.library.removed', {'title': tr.title})),
+      action: SnackBarAction(
+        label: t('music.library.undo'),
+        onPressed: () async {
+          try {
+            await repo.setInLibrary(tr.ref, true);
+          } catch (_) {
+            messenger.showSnackBar(SnackBar(content: Text(t('music.library.saveFailed'))));
+            return;
+          }
+          if (!mounted) return;
+          if (items.any((x) => x.id == tr.id)) {
+            setState(() => hidden.remove(tr.id));
+          } else {
+            _reload();
+          }
+          ref.invalidate(musicFavouritesProvider);
+          ref.invalidate(musicLibraryCountProvider);
+        },
+      ),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    ref.listen(musicLibraryVersionProvider, (_, __) => _reload());
+    final p = ref.read(musicPlayerProvider.notifier);
+    final list = [for (final x in items) if (!hidden.contains(x.id)) x];
+    final playable = [for (final x in list) if (x.playable) x];
+    final empty = started && done && q.isEmpty && list.isEmpty;
+
+    final children = <Widget>[
+      if (!started && error == null)
+        const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+      else if (error != null && items.isEmpty)
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(listError(t, error!)),
+          TextButton(onPressed: _reload, child: Text(t('music.home.retry'))),
+        ])
+      else if (empty)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(children: [
+              const ExcludeSemantics(child: Text('🎧', style: TextStyle(fontSize: 36))),
+              const SizedBox(height: 8),
+              Text(t('music.library.empty'), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: widget.onFindMusic, child: Text(t('music.library.findMusic'))),
+            ]),
+          ),
+        )
+      else ...[
+        TextField(
+          controller: _filter,
+          maxLength: 100,
+          onChanged: _filterChanged,
+          decoration: InputDecoration(labelText: t('music.library.filter'), counterText: '', prefixIcon: const Icon(Icons.filter_list_rounded)),
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text(t('music.library.sort')),
+          for (final o in const ['newest', 'az'])
+            ChoiceChip(
+              label: Text(t(o == 'az' ? 'music.library.az' : 'music.library.newest')),
+              selected: sort == o,
+              onSelected: (_) {
+                if (sort == o) return;
+                sort = o;
+                _reload();
+              },
+            ),
+        ]),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.icon(onPressed: playable.isEmpty ? null : () => p.play(playable), icon: const Icon(Icons.play_arrow_rounded), label: Text(t('music.playAll'))),
+          FilledButton.tonalIcon(onPressed: playable.isEmpty ? null : () => p.play(playable, shuffle: true), icon: const Icon(Icons.shuffle_rounded), label: Text(t('music.shuffle'))),
+        ]),
+        const SizedBox(height: 8),
+        if (list.isEmpty && started) Text(t('music.library.noMatch', {'q': q})),
+        for (final tr in list)
+          tr.available
+              ? TrackRow(key: ValueKey(tr.id), track: tr.copyWith(favourite: true), onPlay: () => playFrom(ref, playable, tr), onHeart: () => _remove(tr))
+              : UnavailableRow(key: ValueKey(tr.id), track: tr, onRemove: () => _remove(tr)),
+        if (loading && started) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
+      ],
+      const SizedBox(height: 20),
+      const AddYoutubeCard(),
+    ];
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        if (n.metrics.axis == Axis.vertical && n.metrics.extentAfter < 600 && !done && !loading && error == null && started) _more();
+        return false;
+      },
+      child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 120), children: children),
+    );
+  }
+}
+
+/// A saved song the provider removed: its saved name, "Unavailable" and Remove (never removed by itself).
+class UnavailableRow extends ConsumerWidget {
+  const UnavailableRow({super.key, required this.track, this.onRemove});
+  final Track track;
+  final VoidCallback? onRemove;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+        child: Row(children: [
+          ExcludeSemantics(child: Icon(Icons.music_off_rounded, color: muted)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(track.title.isEmpty ? t('music.library.unavailable') : track.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: muted)),
+              Text([if (track.artist.isNotEmpty) track.artist, t('music.library.unavailable')].join(' · '), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted)),
+            ]),
+          ),
+          if (onRemove != null)
+            TextButton(onPressed: onRemove, child: Text(t('music.library.remove'), semanticsLabel: t('music.library.removeSong', {'title': track.title}))),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Save a YouTube link (it plays in YouTube's own player).
+class AddYoutubeCard extends ConsumerStatefulWidget {
+  const AddYoutubeCard({super.key});
+  @override
+  ConsumerState<AddYoutubeCard> createState() => _AddYoutubeCardState();
+}
+
+class _AddYoutubeCardState extends ConsumerState<AddYoutubeCard> {
   final _link = TextEditingController();
   String? linkError;
 
@@ -553,41 +895,158 @@ class _FavouritesTabState extends ConsumerState<FavouritesTab> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
-    final favs = ref.watch(musicFavouritesProvider);
-    final p = ref.read(musicPlayerProvider.notifier);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-      children: [
-        Text(t('music.addSong'), style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 4),
-        Text(t('music.home.addSongHint'), style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(
-            child: TextField(
-              controller: _link, keyboardType: TextInputType.url, maxLength: 500,
-              decoration: InputDecoration(labelText: t('music.youtube.label'), hintText: t('music.youtube.placeholder'), counterText: '', errorText: linkError, errorMaxLines: 3),
-            ),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(t('music.addSong'), style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 4),
+      Text(t('music.home.addSongHint'), style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(
+          child: TextField(
+            controller: _link, keyboardType: TextInputType.url, maxLength: 500,
+            decoration: InputDecoration(labelText: t('music.youtube.label'), hintText: t('music.youtube.placeholder'), counterText: '', errorText: linkError, errorMaxLines: 3),
           ),
-          const SizedBox(width: 8),
-          FilledButton.tonal(onPressed: _addLink, child: Text(t('music.youtube.add'))),
-        ]),
-        const SizedBox(height: 20),
-        favs.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Text(friendlyError(e, t('common.error'))),
-          data: (list) => list.isEmpty
-              ? Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(children: [const Text('🎧', style: TextStyle(fontSize: 36)), const SizedBox(height: 8), Text(t('music.favEmpty'), textAlign: TextAlign.center)])))
-              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    FilledButton.icon(onPressed: list.any((x) => x.playable) ? () => p.play(list) : null, icon: const Icon(Icons.play_arrow_rounded), label: Text(t('music.playAll'))),
-                    FilledButton.tonalIcon(onPressed: list.any((x) => x.playable) ? () => p.play(list, shuffle: true) : null, icon: const Icon(Icons.shuffle_rounded), label: Text(t('music.shuffle'))),
-                  ]),
-                  const SizedBox(height: 8),
-                  for (final tr in list) TrackRow(track: tr, onPlay: () => playFrom(ref, list, tr)),
-                ]),
         ),
-      ],
+        const SizedBox(width: 8),
+        FilledButton.tonal(onPressed: _addLink, child: Text(t('music.youtube.add'))),
+      ]),
+    ]);
+  }
+}
+
+/// Recently Played: the latest 50, Play all and Clear history.
+class RecentView extends ConsumerWidget {
+  const RecentView({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
+    final recent = ref.watch(musicRecentProvider);
+    final p = ref.read(musicPlayerProvider.notifier);
+    return recent.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text(listError(t, e))),
+      data: (list) {
+        if (list.isEmpty) return Padding(padding: const EdgeInsets.all(20), child: Text(t('music.library.recentEmpty')));
+        final playable = [for (final x in list) if (x.playable) x];
+        return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 120), children: [
+          Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.spaceBetween, children: [
+            FilledButton.icon(onPressed: playable.isEmpty ? null : () => p.play(playable), icon: const Icon(Icons.play_arrow_rounded), label: Text(t('music.playAll'))),
+            TextButton(
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    content: Text(t('music.library.confirmClear')),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('common.cancel'))),
+                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('music.library.clearHistory'))),
+                    ],
+                  ),
+                );
+                if (ok != true) return;
+                await ref.read(musicRepoProvider).clearRecent().catchError((_) {});
+                ref.invalidate(musicRecentProvider);
+              },
+              child: Text(t('music.library.clearHistory')),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          for (final tr in list)
+            tr.available
+                ? TrackRow(key: ValueKey(tr.id), track: tr, onPlay: () => playFrom(ref, playable, tr))
+                : UnavailableRow(key: ValueKey(tr.id), track: tr),
+        ]);
+      },
+    );
+  }
+}
+
+/// The last song played, to pick up again (with the rest of Recently Played after it).
+class ContinueListening extends ConsumerWidget {
+  const ContinueListening({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
+    final list = [for (final x in ref.watch(musicRecentProvider).valueOrNull ?? const <Track>[]) if (x.playable) x];
+    final playingId = ref.watch(musicPlayerProvider.select((s) => s.track?.id));
+    if (list.isEmpty || list.first.id == playingId) return const SizedBox.shrink();
+    final last = list.first;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(header: true, child: Text(t('music.library.continue'), style: Theme.of(context).textTheme.titleMedium)),
+        const SizedBox(height: 8),
+        Card(
+          margin: EdgeInsets.zero,
+          child: ListTile(
+            minVerticalPadding: 12,
+            leading: TrackArt(last, size: 48),
+            title: Text(last.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(last.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+            trailing: const Icon(Icons.play_circle_fill_rounded, color: MpColors.sage, size: 36),
+            onTap: () => ref.read(musicPlayerProvider.notifier).play(list, startId: last.id),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Home's Recently Played row (10, with See all).
+class RecentRow extends ConsumerWidget {
+  const RecentRow({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
+    final all = ref.watch(musicRecentProvider).valueOrNull ?? const <Track>[];
+    final shown = [for (final x in all) if (x.available) x].take(10).toList();
+    if (shown.isEmpty) return const SizedBox.shrink();
+    final playable = [for (final x in all) if (x.playable) x];
+    final name = t('music.library.recent');
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Semantics(header: true, child: Text(name, style: Theme.of(context).textTheme.titleMedium))),
+          TextButton(
+            onPressed: () {
+              ref.read(musicLibTabProvider.notifier).state = 2;
+              DefaultTabController.maybeOf(context)?.animateTo(1);
+            },
+            child: Text(t('music.home.seeAll'), semanticsLabel: t('music.home.seeAllOf', {'name': name})),
+          ),
+        ]),
+        SizedBox(
+          height: 190,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: shown.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (_, i) {
+              final tr = shown[i];
+              return SizedBox(
+                width: 132,
+                child: Semantics(
+                  button: true,
+                  label: tr.isYoutube ? '${t('music.openYoutube')}: ${tr.title}' : t('music.track.play', {'title': tr.title}),
+                  excludeSemantics: true,
+                  onTap: () => playFrom(ref, playable, tr),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => playFrom(ref, playable, tr),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      TrackArt(tr, size: 132),
+                      const SizedBox(height: 6),
+                      Text(tr.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(tr.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+                    ]),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -640,6 +1099,25 @@ class _PlaylistsTabState extends ConsumerState<PlaylistsTab> {
               child: Text(t('music.playlist.create')),
             ),
           ]),
+          Builder(builder: (context) {
+            final taken = {for (final pl in l.mine) pl.name.toLowerCase()};
+            final ideas = [for (final k in playlistSuggestions) t('music.playlist.suggest.$k')].where((n) => !taken.contains(n.toLowerCase())).toList();
+            if (ideas.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text(t('music.playlist.suggestions'), style: Theme.of(context).textTheme.bodySmall),
+                for (final n in ideas)
+                  ActionChip(
+                    label: Text(n),
+                    onPressed: () => setState(() {
+                      _name.text = n;
+                      _name.selection = TextSelection.collapsed(offset: n.length);
+                    }),
+                  ),
+              ]),
+            );
+          }),
           const SizedBox(height: 8),
           if (l.mine.isEmpty) Text(t('music.playlistsEmpty')),
           for (final pl in l.mine)
@@ -711,13 +1189,16 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     final x = list.removeAt(from);
     list.insert(to, x);
     setState(() => order = list);
-    await ref.read(musicRepoProvider).reorder(widget.id, [for (final t in list) t.id]).catchError((_) {});
-    ref.invalidate(musicPlaylistsProvider);
+    try {
+      await ref.read(musicRepoProvider).moveItem(widget.id, x.id, to);
+    } catch (_) {
+      ref.invalidate(musicPlaylistProvider(widget.id));
+    }
   }
 
   Future<void> _remove(Track tr) async {
     final t = ref.read(tProvider);
-    final before = [for (final x in order!) x.id];
+    final at = order!.indexWhere((x) => x.id == tr.id);
     final repo = ref.read(musicRepoProvider);
     setState(() => order = order!.where((x) => x.id != tr.id).toList());
     await repo.removeFromPlaylist(widget.id, tr.id).catchError((_) {});
@@ -729,7 +1210,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         label: t('music.playlist.undo'),
         onPressed: () async {
           await repo.addToPlaylist(widget.id, tr.id).catchError((_) => false);
-          await repo.reorder(widget.id, before).catchError((_) {});
+          await repo.moveItem(widget.id, tr.id, at).catchError((_) {});
           ref.invalidate(musicPlaylistProvider(widget.id));
           ref.invalidate(musicPlaylistsProvider);
         },
@@ -759,6 +1240,8 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
 
   Future<void> _delete(PlaylistInfo info) async {
     final t = ref.read(tProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -770,9 +1253,30 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
       ),
     );
     if (ok != true) return;
-    await ref.read(musicRepoProvider).deletePlaylist(widget.id).catchError((_) {});
-    ref.invalidate(musicPlaylistsProvider);
-    if (mounted) context.pop();
+    final repo = ref.read(musicRepoProvider);
+    try {
+      await repo.deletePlaylist(widget.id);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t('common.error')))));
+      return;
+    }
+    container.invalidate(musicPlaylistsProvider);
+    messenger.showSnackBar(SnackBar(
+      duration: _undoTime,
+      content: Text(t('music.playlist.deleted', {'name': info.name})),
+      action: SnackBarAction(
+        label: t('music.playlist.undo'),
+        onPressed: () async {
+          try {
+            await repo.restorePlaylist(info.id);
+          } catch (e) {
+            messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t('common.error')))));
+          }
+          container.invalidate(musicPlaylistsProvider);
+        },
+      ),
+    ));
+    if (mounted) context.canPop() ? context.pop() : context.go('/music');
   }
 
   @override
@@ -802,8 +1306,8 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           ]),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            FilledButton.icon(onPressed: list.any((x) => x.playable) ? () => p.play(list, mood: d.info.mood) : null, icon: const Icon(Icons.play_arrow_rounded), label: Text(t('music.playAll'))),
-            FilledButton.tonalIcon(onPressed: list.any((x) => x.playable) ? () => p.play(list, shuffle: true, mood: d.info.mood) : null, icon: const Icon(Icons.shuffle_rounded), label: Text(t('music.shuffle'))),
+            FilledButton.icon(onPressed: list.any((x) => x.playable) ? () => p.play([for (final x in list) if (x.playable) x], mood: d.info.mood) : null, icon: const Icon(Icons.play_arrow_rounded), label: Text(t('music.playAll'))),
+            FilledButton.tonalIcon(onPressed: list.any((x) => x.playable) ? () => p.play([for (final x in list) if (x.playable) x], shuffle: true, mood: d.info.mood) : null, icon: const Icon(Icons.shuffle_rounded), label: Text(t('music.shuffle'))),
             OutlinedButton(onPressed: list.length < 2 ? null : () => setState(() => reorder = !reorder), child: Text(reorder ? t('music.playlist.done') : t('music.playlist.reorder'))),
             TextButton(onPressed: () => _rename(d.info), child: Text(t('music.playlist.rename'))),
             TextButton(onPressed: () => _delete(d.info), style: TextButton.styleFrom(foregroundColor: MpColors.roseText(context)), child: Text(t('music.playlist.delete'))),
@@ -818,7 +1322,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
             key: ValueKey(tr.id),
             track: tr,
             mood: d.info.mood,
-            onPlay: () => playFrom(ref, list, tr, mood: d.info.mood),
+            onPlay: () => playFrom(ref, [for (final x in list) if (x.playable || x.id == tr.id) x], tr, mood: d.info.mood),
             trailing: reorder
                 ? Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(onPressed: i == 0 ? null : () => _move(i, i - 1), tooltip: t('music.playlist.up', {'title': tr.title}), icon: const Icon(Icons.arrow_upward_rounded)),

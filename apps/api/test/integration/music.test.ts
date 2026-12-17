@@ -241,8 +241,10 @@ describe('playlists', () => {
       expect((await (api() as never as Record<string, (u: string) => { set: (h: object) => { send: (b?: object) => Promise<{ status: number }> } }>)[m](path).set(as(other)).send(body)).status).toBe(404);
     }
 
+    // Deleted: gone from the person's lists at once, restorable for a day (Undo), then purged nightly.
     expect((await api().delete(`/api/v1/music/playlists/${id}`).set(as(p))).status).toBe(204);
-    expect(await prisma.playlistItem.count({ where: { playlistId: id } })).toBe(0);
+    expect((await api().get(`/api/v1/music/playlists/${id}`).set(as(p))).status).toBe(404);
+    expect((await prisma.playlist.findUniqueOrThrow({ where: { id } })).deletedAt).not.toBeNull();
   });
 
   it('copies a starter, saves a mix as a playlist, and enforces the playlist limit', async () => {
