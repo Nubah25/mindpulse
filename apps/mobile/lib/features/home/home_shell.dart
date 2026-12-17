@@ -42,7 +42,7 @@ class HomeShell extends ConsumerWidget {
     final index = _tabs
         .indexWhere((tab) => location.startsWith(tab.$1))
         .clamp(0, _tabs.length - 1);
-    return Scaffold(
+    final home = Scaffold(
       body: SafeArea(child: child),
       // On the Companion the top bar's "Talk to a Helpline" takes this place, so nothing floats over the chat.
       // Games stay a calm space: no support button floats over the game cards either (support is on every other tab).
@@ -72,6 +72,14 @@ class HomeShell extends ConsumerWidget {
           ),
         ),
       ]),
+    );
+    // Back from a tab or a tile goes Home first; from Home it leaves the app.
+    return PopScope(
+      canPop: location == '/today',
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) context.go('/today');
+      },
+      child: home,
     );
   }
 }
