@@ -25,23 +25,9 @@ class WeeklyProgressScreen extends ConsumerStatefulWidget {
 
 class _WeeklyProgressScreenState extends ConsumerState<WeeklyProgressScreen> {
   @override
-  void initState() {
-    super.initState();
-    // Answers saved while offline go out as soon as this screen opens online.
-    final repo = ref.read(wpRepoProvider);
-    if (repo.hasPending) {
-      repo.flushPending().then((r) {
-        if (r == null || !mounted) return;
-        ref.invalidate(wpStatusProvider);
-        ref.invalidate(wpHistoryProvider);
-        if (r.supportLevel == 'emergency' && r.supportEventId != null) context.push('/support?event=${r.supportEventId}');
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
+    ref.watch(wpPendingSyncProvider); // answers saved while offline go out
     final history = ref.watch(wpHistoryProvider);
     final pending = ref.watch(wpRepoProvider).hasPending;
     return RefreshIndicator(
@@ -58,7 +44,7 @@ class _WeeklyProgressScreenState extends ConsumerState<WeeklyProgressScreen> {
         const WeeklyProgressCard(),
         ...history.when(
           loading: () => const [Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))],
-          error: (e, _) => [ErrorBanner(friendlyError(e, t))],
+          error: (e, _) => [ErrorBanner(friendlyError(e, t), onRetry: () => ref.invalidate(wpHistoryProvider))],
           data: (weeks) {
             final done = weeks.where((w) => w.record != null).toList();
             if (done.isEmpty) return [Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(t('weeklyProgress.empty'))), const WpDisclaimer()];

@@ -121,7 +121,7 @@ class _WpFlowScreenState extends ConsumerState<WpFlowScreen> {
       body: SafeArea(
         child: qs.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Padding(padding: const EdgeInsets.all(20), child: ErrorBanner(friendlyError(e, t))),
+          error: (e, _) => Padding(padding: const EdgeInsets.all(20), child: ErrorBanner(friendlyError(e, t), onRetry: () => ref.invalidate(wpQuestionsProvider))),
           data: (q) {
             if (result != null) return _result(t, result!);
             if (message != null) return _done(t, message!);
