@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,24 +8,94 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import 'catalogue.dart';
 import 'music_api.dart';
 import 'player.dart';
 
 String songs(Translate t, int n) => t('music.songs_other', {'count': n});
 
-/// Music for your mood: For you · Favourites · Playlists.
-class MusicScreen extends ConsumerWidget {
+/// Music: the search bar (always there), then Home (mood picker, Recommended, categories, rows, My Library)
+/// · Favourites · Playlists. Same order and words as the web.
+class MusicScreen extends ConsumerStatefulWidget {
   const MusicScreen({super.key, this.initialTab = 0, this.initialMood});
   final int initialTab;
   /// e.g. "tired" from a Weekly Progress next step (wind-down mix).
   final String? initialMood;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MusicScreen> createState() => _MusicScreenState();
+}
+
+class _MusicScreenState extends ConsumerState<MusicScreen> {
+  final _q = TextEditingController();
+  final _focus = FocusNode();
+  Timer? _typing, _pause;
+  /// Search starts at 2 characters, 350 ms after typing stops; "settled" after Enter or a 1 s pause.
+  String term = '';
+  bool settled = false;
+  List<String> recent = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() async {
+      if (_focus.hasFocus) {
+        final r = await readRecentSearches();
+        if (mounted) setState(() => recent = r);
+      } else if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _typing?.cancel();
+    _pause?.cancel();
+    _q.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _changed(String v) {
+    _typing?.cancel();
+    _pause?.cancel();
+    final text = v.trim();
+    _typing = Timer(const Duration(milliseconds: 350), () => setState(() { term = text; settled = false; }));
+    _pause = Timer(const Duration(seconds: 1), () => setState(() { term = text; settled = true; }));
+    setState(() {});
+  }
+
+  void _submit(String v) {
+    _typing?.cancel();
+    _pause?.cancel();
+    setState(() { term = v.trim(); settled = true; });
+  }
+
+  void _search(String v) {
+    _q.text = v;
+    _submit(v);
+  }
+
+  void _clear() {
+    _q.clear();
+    _changed('');
+  }
+
+  void _pick(String category) {
+    _clear();
+    _focus.unfocus();
+    openCategory(context, category);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
+    final searching = term.length >= 2 && _q.text.trim().length >= 2;
+    final beforeTyping = _focus.hasFocus && _q.text.trim().isEmpty;
     return DefaultTabController(
       length: 3,
-      initialIndex: initialTab,
+      initialIndex: widget.initialTab,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -31,14 +103,49 @@ class MusicScreen extends ConsumerWidget {
             Text(t('music.title'), style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 4),
             Text(t('music.subtitle')),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _q,
+              focusNode: _focus,
+              maxLength: 100,
+              textInputAction: TextInputAction.search,
+              onChanged: _changed,
+              onSubmitted: _submit,
+              decoration: InputDecoration(
+                labelText: t('music.home.searchLabel'),
+                hintText: t('music.home.searchPlaceholder'),
+                counterText: '',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _q.text.isEmpty ? null : IconButton(tooltip: t('music.home.clear'), icon: const Icon(Icons.close_rounded), onPressed: _clear),
+              ),
+            ),
           ]),
         ),
-        TabBar(isScrollable: false, tabs: [
-          Tab(text: t('music.tabs.forYou')),
-          Tab(text: t('music.tabs.favourites')),
-          Tab(text: t('music.tabs.playlists')),
-        ]),
-        Expanded(child: TabBarView(children: [ForYouTab(initialMood: initialMood), const FavouritesTab(), const PlaylistsTab()])),
+        if (beforeTyping)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (recent.isNotEmpty) ...[
+                Row(children: [
+                  Expanded(child: Text(t('music.home.recentSearches'), style: const TextStyle(fontWeight: FontWeight.w600))),
+                  TextButton(onPressed: () async { await clearRecentSearches(); setState(() => recent = const []); }, child: Text(t('music.home.clear'))),
+                ]),
+                Wrap(spacing: 8, runSpacing: 8, children: [for (final r in recent) ActionChip(label: Text(r), onPressed: () => _search(r))]),
+                const SizedBox(height: 12),
+              ],
+              CategoryChips(onPick: _pick),
+            ]),
+          ),
+        if (searching)
+          Expanded(child: SearchResults(key: const ValueKey('search'), term: term, settled: settled, onPick: _pick))
+        else ...[
+          TabBar(isScrollable: false, tabs: [
+            Tab(text: t('music.tabs.home')),
+            Tab(text: t('music.tabs.favourites')),
+            Tab(text: t('music.tabs.playlists')),
+          ]),
+          Expanded(child: TabBarView(children: [ForYouTab(initialMood: widget.initialMood), const FavouritesTab(), const PlaylistsTab()])),
+        ],
       ]),
     );
   }
@@ -68,7 +175,6 @@ class TrackRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final now = ref.watch(musicPlayerProvider.select((s) => s.track?.id)) == track.id;
-    final repo = ref.read(musicRepoProvider);
     final sub = [
       track.artist,
       if (track.isYoutube) t('music.playsOnYoutube') else if (track.durationSec != null) fmtDuration(Duration(seconds: track.durationSec!)),
@@ -104,14 +210,7 @@ class TrackRow extends ConsumerWidget {
             ),
           ),
           if (trailing != null) trailing!,
-          IconButton(
-            tooltip: track.favourite ? t('music.track.unfavourite', {'title': track.title}) : t('music.track.favourite', {'title': track.title}),
-            icon: Icon(track.favourite ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: track.favourite ? MpColors.roseText(context) : null),
-            onPressed: () async {
-              await repo.setFavourite(track, !track.favourite).catchError((_) {});
-              refreshMusic(ref);
-            },
-          ),
+          _FavouriteHeart(track: track),
           IconButton(
             tooltip: t('music.track.more', {'title': track.title}),
             icon: const Icon(Icons.more_vert_rounded),
@@ -119,6 +218,46 @@ class TrackRow extends ConsumerWidget {
           ),
         ]),
       ),
+    );
+  }
+}
+
+/// ♥ on a saved-shape song: changes at once where it is shown, without re-making the mix (that would
+/// reshuffle it under the person); rolled back if saving fails.
+class _FavouriteHeart extends ConsumerStatefulWidget {
+  const _FavouriteHeart({required this.track});
+  final Track track;
+  @override
+  ConsumerState<_FavouriteHeart> createState() => _FavouriteHeartState();
+}
+
+class _FavouriteHeartState extends ConsumerState<_FavouriteHeart> {
+  late bool on = widget.track.favourite;
+
+  @override
+  void didUpdateWidget(_FavouriteHeart old) {
+    super.didUpdateWidget(old);
+    if (old.track.favourite != widget.track.favourite || old.track.id != widget.track.id) on = widget.track.favourite;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    final title = widget.track.title;
+    return IconButton(
+      tooltip: on ? t('music.track.unfavourite', {'title': title}) : t('music.track.favourite', {'title': title}),
+      icon: Icon(on ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: on ? MpColors.roseText(context) : null),
+      onPressed: () async {
+        final next = !on;
+        setState(() => on = next);
+        try {
+          await ref.read(musicRepoProvider).setFavourite(widget.track, next);
+        } catch (_) {
+          if (mounted) setState(() => on = !next);
+        }
+        ref.invalidate(musicFavouritesProvider);
+        ref.invalidate(musicPlaylistProvider);
+      },
     );
   }
 }
@@ -225,6 +364,7 @@ class ForYouTab extends ConsumerStatefulWidget {
 class _ForYouTabState extends ConsumerState<ForYouTab> {
   late String? mood = _known(widget.initialMood);
   bool? instrumental;
+  bool all = false;
 
   static String? _known(String? m) => const ['low', 'anxious', 'angry', 'tired', 'neutral', 'happy'].contains(m) ? m : null;
 
@@ -253,6 +393,7 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
                   onSelected: (_) => setState(() {
                     mood = m;
                     instrumental = null;
+                    all = false;
                   }),
                 ),
             ]),
@@ -298,14 +439,61 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
                   ),
                   if (m.fallback && m.tracks.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(t('music.mixFallback'), style: Theme.of(context).textTheme.bodySmall)),
                   if (m.tracks.isEmpty) Text(t('music.empty')),
-                  for (final tr in m.tracks) TrackRow(track: tr, mood: chosen, onPlay: () => playFrom(ref, m.tracks, tr, mood: chosen, fallback: m.fallback)),
+                  for (final tr in all ? m.tracks : m.tracks.take(10)) TrackRow(track: tr, mood: chosen, onPlay: () => playFrom(ref, m.tracks, tr, mood: chosen, fallback: m.fallback)),
+                  if (!all && m.tracks.length > 10)
+                    Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => setState(() => all = true), child: Text(t('music.home.showAll', {'count': m.tracks.length})))),
                 ]);
               },
             ),
+            const SizedBox(height: 24),
+            Semantics(header: true, child: Text(t('music.home.browse'), style: Theme.of(context).textTheme.titleMedium)),
+            const SizedBox(height: 8),
+            CategoryChips(onPick: (c) => openCategory(context, c)),
+            const AllDownNote(),
+            for (final id in musicRows) HomeRow(id: id),
+            const SizedBox(height: 24),
+            const _LibraryShortcut(),
           ],
         );
       },
     );
+  }
+}
+
+/// My Library: song and playlist counts; each opens its tab.
+class _LibraryShortcut extends ConsumerWidget {
+  const _LibraryShortcut();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
+    final favs = ref.watch(musicFavouritesProvider).valueOrNull?.length ?? 0;
+    final lists = ref.watch(musicPlaylistsProvider).valueOrNull?.mine.length ?? 0;
+    final tabs = DefaultTabController.maybeOf(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Semantics(header: true, child: Text(t('music.home.library'), style: Theme.of(context).textTheme.titleMedium)),
+      const SizedBox(height: 8),
+      Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: ListTile(
+          minVerticalPadding: 12,
+          leading: CircleAvatar(backgroundColor: MpColors.sageLight, child: Icon(Icons.favorite_rounded, color: MpColors.roseText(context))),
+          title: Text(t('music.tabs.favourites'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(songs(t, favs)),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => tabs?.animateTo(1),
+        ),
+      ),
+      Card(
+        child: ListTile(
+          minVerticalPadding: 12,
+          leading: const CircleAvatar(backgroundColor: MpColors.sageLight, child: Text('🎵')),
+          title: Text(t('music.tabs.playlists'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(t('music.home.playlistCount_other', {'count': lists})),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => tabs?.animateTo(2),
+        ),
+      ),
+    ]);
   }
 }
 
@@ -340,25 +528,13 @@ class FavouritesTab extends ConsumerStatefulWidget {
 }
 
 class _FavouritesTabState extends ConsumerState<FavouritesTab> {
-  final _q = TextEditingController();
   final _link = TextEditingController();
-  List<Track>? results;
-  bool searching = false;
   String? linkError;
 
   @override
   void dispose() {
-    _q.dispose();
     _link.dispose();
     super.dispose();
-  }
-
-  Future<void> _search() async {
-    final q = _q.text.trim();
-    if (q.isEmpty) return;
-    setState(() => searching = true);
-    final r = await ref.read(musicRepoProvider).search(q).catchError((_) => <Track>[]);
-    if (mounted) setState(() { results = r; searching = false; });
   }
 
   Future<void> _addLink() async {
@@ -383,19 +559,8 @@ class _FavouritesTabState extends ConsumerState<FavouritesTab> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
       children: [
         Text(t('music.addSong'), style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(
-            child: TextField(
-              controller: _q, maxLength: 100, textInputAction: TextInputAction.search, onSubmitted: (_) => _search(),
-              decoration: InputDecoration(labelText: t('music.search'), hintText: t('music.searchPlaceholder'), counterText: ''),
-            ),
-          ),
-          IconButton(onPressed: _search, tooltip: t('music.search'), icon: const Icon(Icons.search_rounded)),
-        ]),
-        if (searching) const LinearProgressIndicator(),
-        if (results != null && results!.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(t('music.searchEmpty'))),
-        for (final tr in results ?? const <Track>[]) TrackRow(track: tr, onPlay: () => playFrom(ref, results!, tr)),
+        const SizedBox(height: 4),
+        Text(t('music.home.addSongHint'), style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 8),
         Row(children: [
           Expanded(

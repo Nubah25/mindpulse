@@ -14,6 +14,7 @@ import '../features/games/games_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/home/today_screen.dart';
 import '../features/medicine/medicine_screen.dart';
+import '../features/music/catalogue.dart';
 import '../features/music/music_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/progress/monthly_screen.dart';
@@ -77,6 +78,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/games', builder: (_, state) => GamesScreen(key: ValueKey(state.uri.query), retired: state.uri.queryParameters['retired'] == '1')),
           GoRoute(path: '/music', builder: (_, state) => MusicScreen(key: ValueKey(state.uri.query), initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0, initialMood: state.uri.queryParameters['mood'])),
           GoRoute(path: '/music/playlist/:id', builder: (_, state) => PlaylistScreen(id: state.pathParameters['id']!)),
+          // "See all": a category or Trending, scrolling on and on.
+          GoRoute(path: '/music/category/:id', builder: (_, state) => CategoryScreen(id: state.pathParameters['id']!)),
           GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
         ],
       ),

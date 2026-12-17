@@ -200,6 +200,8 @@ void main() {
   testWidgets('favourite a song sends it to the server', (tester) async {
     final api = musicApi();
     await pumpMusic(tester, api, const MusicScreen());
+    await tester.ensureVisible(find.byTooltip('Add Song t2 to favourites'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add Song t2 to favourites'));
     await tester.pumpAndSettle();
     expect(api.lastBody('POST', '/music/favorites'), {'trackId': 't2'});
