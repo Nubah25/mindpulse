@@ -22,9 +22,10 @@ const safeboxKinds = ['photo', 'voice', 'playlist', 'note'];
 const _maxFile = 15 * 1024 * 1024;
 const _maxRecording = 60;
 
+/// On top of the tabs and the support button, which would otherwise cover its Cancel button.
 /// Dragging it down would close it without asking, so only Cancel, Back and a tap outside close it.
 Future<T?> showSafeboxSheet<T>(BuildContext context, Widget sheet) =>
-    showModalBottomSheet<T>(context: context, isScrollControlled: true, useSafeArea: true, enableDrag: false, builder: (_) => sheet);
+    showModalBottomSheet<T>(context: context, useRootNavigator: true, isScrollControlled: true, useSafeArea: true, enableDrag: false, builder: (_) => sheet);
 
 /// Removes the app's own temporary copy of a picked file. The person's original is elsewhere and is never touched.
 Future<void> removeTempCopy(String? path) async {
@@ -34,6 +35,21 @@ Future<void> removeTempCopy(String? path) async {
     if (path.startsWith(temp) && await File(path).exists()) await File(path).delete();
   } catch (e) {
     debugPrint('MindPulse: a temporary copy could not be removed (${e.runtimeType})');
+  }
+}
+
+/// The photo picker copies the photo in full into a folder of its own (named with a uuid) and hands over a second,
+/// smaller copy. Neither may stay: the Safe Box keeps its own encrypted one.
+Future<void> removePickerCopies([Directory? folder]) async {
+  if (kIsWeb || (folder == null && !Platform.isAndroid)) return;
+  try {
+    await for (final f in (folder ?? await getTemporaryDirectory()).list()) {
+      final name = f.path.split(Platform.pathSeparator).last;
+      if (f is Directory && RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$').hasMatch(name)) await f.delete(recursive: true);
+      if (f is File && name.startsWith('scaled_')) await f.delete();
+    }
+  } catch (e) {
+    debugPrint('MindPulse: the photo picker\'s copies could not be removed (${e.runtimeType})');
   }
 }
 
@@ -106,6 +122,7 @@ class _SafeboxSheetState extends ConsumerState<SafeboxSheet> {
       if (x == null) return;
       final b = await x.readAsBytes();
       await removeTempCopy(kIsWeb ? null : x.path);
+      await removePickerCopies();
       if (b.length > _maxFile) return _problem('tooBig');
       if (b.isEmpty) return _problem('photoFailed');
       if (!mounted) return;
@@ -126,7 +143,7 @@ class _SafeboxSheetState extends ConsumerState<SafeboxSheet> {
     _starting = true;
     try {
       if (!await _recorder.hasPermission()) {
-        if (mounted) setState(() => _error = ref.read(tProvider)('journal.micBlocked'));
+        if (mounted) setState(() => _error = ref.read(tProvider)('journal.rec.deniedPhone'));
         return;
       }
       ref.read(pauseMusicProvider)();

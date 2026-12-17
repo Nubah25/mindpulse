@@ -61,6 +61,7 @@ class _SafeBoxScreenState extends ConsumerState<SafeBoxScreen> {
         photo = await x.readAsBytes();
         await removeTempCopy(x.path);
       }
+      await removePickerCopies(); // also the ones left by earlier versions
     } catch (e) {
       debugPrint('MindPulse: Safe Box clean-up (${e.runtimeType})');
     }

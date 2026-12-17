@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:mindpulse/core/i18n.dart';
 import 'package:mindpulse/features/medicine/dose_notifications.dart';
 import 'package:mindpulse/features/medicine/medicine_screen.dart';
@@ -61,6 +62,19 @@ void main() {
 
     fake.routes['GET /medicine/today'] = (_) => {'date': '2026-12-09', 'doses': [_dose('d1', '08:00', 'taken'), _dose('d2', '20:00', 'pending')]};
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('without a connection: says so, and Try again loads the doses', (tester) async {
+    final fake = _fake();
+    final load = fake.routes['GET /medicine/today']!;
+    fake.routes['GET /medicine/today'] = (_) => throw http.ClientException('offline');
+    await h.pumpScreen(tester, fake, const MedicineScreen());
+    expect(find.textContaining("You're offline"), findsOneWidget);
+    fake.routes['GET /medicine/today'] = load;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('08:00'), findsOneWidget);
+    expect(find.textContaining("You're offline"), findsNothing);
   });
 
   testWidgets('a taken dose tapped again goes back to pending', (tester) async {
