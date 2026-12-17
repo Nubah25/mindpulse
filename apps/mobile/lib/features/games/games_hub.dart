@@ -6,6 +6,7 @@ import 'package:mindpulse_games/mindpulse_games.dart';
 
 import '../../core/i18n.dart';
 import '../../core/session.dart';
+import '../../core/widgets.dart';
 import 'games_api.dart';
 
 final gameCatalogueProvider = FutureProvider.autoDispose<List<Game>>((ref) => ref.read(gamesRepoProvider).catalogue());
@@ -89,7 +90,7 @@ class _GamesScreenState extends ConsumerState<GamesScreen> {
 
     return games.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(t('common.error'))),
+      error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(20), child: ErrorBanner(friendlyError(e, t), onRetry: () => ref.invalidate(gameCatalogueProvider)))),
       data: (list) {
         final ids = list.map((g) => g.id);
         final suggestedId = suggestedGame(mood, ids);

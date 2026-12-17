@@ -79,7 +79,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         _messages.addAll(conv?.messages ?? const []);
       }
     } catch (e) {
-      _error = friendlyError(e, ref.read(tProvider)('common.error'));
+      _error = friendlyError(e, ref.read(tProvider));
     }
     if (mounted) setState(() => _loading = false);
     _scrollToEnd();
@@ -103,7 +103,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         _musicCards.clear();
       });
     } catch (e) {
-      _update(() => _error = friendlyError(e, t('common.error')));
+      _update(() => _error = friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -197,12 +197,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       _messages.removeWhere((m) => m.id.startsWith('pending'));
       if (!mounted) return;
       _input.text = text; // keep what they wrote
-      setState(() => _error = e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t('common.error')));
+      setState(() => _error = e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t));
     } catch (e) {
       _messages.removeWhere((m) => m.id.startsWith('pending'));
       if (!mounted) return;
       _input.text = text;
-      setState(() => _error = friendlyError(e, t('common.error')));
+      setState(() => _error = friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _sending = false);
       _scrollToEnd();
@@ -226,7 +226,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         if (r.fallback) _notices[r.assistantMessage.id] = _Notice(crisis: false, fallback: true, support: r.support);
       });
     } catch (e) {
-      _update(() => _error = e is ApiException && e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t('common.error')));
+      _update(() => _error = e is ApiException && e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _sending = false);
       _scrollToEnd();
@@ -607,7 +607,7 @@ class _MusicCardState extends ConsumerState<MusicCard> {
         ref.read(musicPlayerProvider.notifier).play(mix.tracks, mood: widget.mood, fallback: mix.fallback);
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, ref.read(tProvider)('common.error')))));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, ref.read(tProvider)))));
     } finally {
       if (mounted) setState(() => busy = false);
     }

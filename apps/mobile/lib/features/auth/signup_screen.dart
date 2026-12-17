@@ -109,7 +109,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       }
       // The router moves on to the short screening once the session updates.
     } catch (e) {
-      setState(() => _error = friendlyError(e, t('common.error')));
+      setState(() => _error = friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

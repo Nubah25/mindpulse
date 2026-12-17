@@ -227,7 +227,7 @@ class _VoiceEntryScreenState extends ConsumerState<VoiceEntryScreen> {
         _note = t('journal.entry.updated');
       });
     } catch (err) {
-      setState(() => _note = friendlyError(err, t('common.error')));
+      setState(() => _note = friendlyError(err, t));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

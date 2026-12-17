@@ -58,7 +58,7 @@ class _WeeklyProgressScreenState extends ConsumerState<WeeklyProgressScreen> {
         const WeeklyProgressCard(),
         ...history.when(
           loading: () => const [Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))],
-          error: (e, _) => [ErrorBanner(friendlyError(e, t('common.error')))],
+          error: (e, _) => [ErrorBanner(friendlyError(e, t))],
           data: (weeks) {
             final done = weeks.where((w) => w.record != null).toList();
             if (done.isEmpty) return [Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(t('weeklyProgress.empty'))), const WpDisclaimer()];

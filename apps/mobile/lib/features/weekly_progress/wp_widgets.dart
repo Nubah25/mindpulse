@@ -198,7 +198,7 @@ class _WeeklyReminderSettingsState extends ConsumerState<WeeklyReminderSettings>
         });
       }
     } catch (e) {
-      if (mounted) setState(() => note = friendlyError(e, t('common.error')));
+      if (mounted) setState(() => note = friendlyError(e, t));
     }
   }
 

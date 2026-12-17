@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show SocketException;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:mindpulse_api/api.dart';
 
 import 'config.dart';
+import 'i18n.dart' show Translate;
 import 'realtime.dart' show dataVersionProvider;
 import 'secure_storage.dart';
 import 'sse.dart';
@@ -229,17 +231,23 @@ class _RefreshingClient extends http.BaseClient {
     ..followRedirects = r.followRedirects;
 }
 
-/// Turn an ApiException into the friendly message the API sent.
-String friendlyError(Object e, String fallback) {
+/// No connection (the generated client reports it as an ApiException wrapping the network error).
+bool isOffline(Object e) {
+  if (e is SocketException || e is http.ClientException || e is TimeoutException) return true;
+  return e is ApiException && (e.code == 0 || isOffline(e.innerException ?? Object()));
+}
+
+/// What to tell the person: the message the API sent, that there is no connection, or that something went wrong.
+String friendlyError(Object e, Translate t) {
+  if (isOffline(e)) return t('common.offline');
   if (e is ApiException) {
     try {
       final body = jsonDecode(e.message ?? '') as Map<String, dynamic>;
       final msg = (body['error'] as Map<String, dynamic>?)?['message'];
       if (msg is String) return msg;
     } catch (_) {}
-    if (e.code == 0) return 'Can’t reach MindPulse. Check your connection.';
   }
-  return fallback;
+  return t('common.error');
 }
 
 final apiProvider = Provider<Api>((_) => Api());

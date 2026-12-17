@@ -68,7 +68,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
     try {
       await f();
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e, ref.read(tProvider)('common.error')));
+      if (mounted) setState(() => _error = friendlyError(e, ref.read(tProvider)));
     }
   }
 
@@ -121,7 +121,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
           _Heading(t('medicine.today')),
           ...today.when(
             loading: () => const [Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))],
-            error: (e, _) => [ErrorBanner(friendlyError(e, t('common.error')))],
+            error: (e, _) => [ErrorBanner(friendlyError(e, t))],
             data: (d) => d.doses.isEmpty
                 ? [Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(t('medicine.noDoses')))]
                 : [for (final dose in d.doses) _DoseCard(dose: dose, t: t, onAnswer: (s) => _answer(dose, s))],
@@ -355,7 +355,7 @@ class _PrescriptionFormState extends ConsumerState<_PrescriptionForm> {
       await f();
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e, ref.read(tProvider)('common.error')));
+      if (mounted) setState(() => _error = friendlyError(e, ref.read(tProvider)));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

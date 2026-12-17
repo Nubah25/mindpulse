@@ -182,7 +182,7 @@ class _DownloadDataState extends ConsumerState<_DownloadData> {
       await share(bytes, name, 'application/json');
       if (mounted) setState(() => _done = true);
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e, t('common.error')));
+      if (mounted) setState(() => _error = friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -243,7 +243,7 @@ class _DeleteAccountState extends ConsumerState<_DeleteAccount> {
       await safebox.clear();
       await doses.clear();
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e, t('common.error')));
+      if (mounted) setState(() => _error = friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -319,7 +319,7 @@ class _MusicHistory extends ConsumerWidget {
                 ref.invalidate(musicInsightProvider);
                 messenger.showSnackBar(SnackBar(content: Text(t('music.history.done'))));
               } catch (e) {
-                messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t('common.error')))));
+                messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t))));
               }
             },
             child: Text(t('music.history.delete')),

@@ -78,10 +78,10 @@ class _WpFlowScreenState extends ConsumerState<WpFlowScreen> {
       if (e.code == 409) {
         setState(() => message = t('weeklyProgress.already'));
       } else {
-        setState(() => error = friendlyError(e, t('common.error')));
+        setState(() => error = friendlyError(e, t));
       }
     } catch (e) {
-      if (mounted) setState(() => error = friendlyError(e, t('common.error')));
+      if (mounted) setState(() => error = friendlyError(e, t));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -121,7 +121,7 @@ class _WpFlowScreenState extends ConsumerState<WpFlowScreen> {
       body: SafeArea(
         child: qs.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Padding(padding: const EdgeInsets.all(20), child: ErrorBanner(friendlyError(e, t('common.error')))),
+          error: (e, _) => Padding(padding: const EdgeInsets.all(20), child: ErrorBanner(friendlyError(e, t))),
           data: (q) {
             if (result != null) return _result(t, result!);
             if (message != null) return _done(t, message!);

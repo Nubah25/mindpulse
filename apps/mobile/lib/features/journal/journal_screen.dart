@@ -51,7 +51,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
         if (ev != null) _comfortEvent = ev.id;
       });
     } catch (e) {
-      setState(() => _error = friendlyError(e, t('common.error')));
+      setState(() => _error = friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -140,7 +140,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
       if (_filter != 'text') const PendingVoiceList(),
       ...entries.when(
         loading: () => const [Center(child: CircularProgressIndicator())],
-        error: (e, _) => [ErrorBanner(friendlyError(e, t('common.error')))],
+        error: (e, _) => [ErrorBanner(friendlyError(e, t))],
         data: (page) => page.items.isEmpty
             ? [Text(_filter == 'voice' ? t('journal.voiceEmpty') : _filter == 'text' ? t('journal.writtenEmpty') : t('journal.empty'))]
             : [

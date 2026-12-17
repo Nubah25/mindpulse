@@ -340,7 +340,7 @@ class _TrackMenuState extends ConsumerState<TrackMenu> {
         _name.clear();
         setState(() => msg = t('music.added', {'name': name}));
       } catch (e) {
-        setState(() => msg = friendlyError(e, t('common.error')));
+        setState(() => msg = friendlyError(e, t));
       }
       refreshMusic(ref);
     }
@@ -441,7 +441,7 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
     final moods = ref.watch(musicMoodsProvider);
     return moods.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(friendlyError(e, t('common.error')))),
+      error: (e, _) => Center(child: Text(friendlyError(e, t))),
       data: (info) {
         final chosen = mood ?? info.suggested ?? 'neutral';
         final instr = instrumental ?? info.instrumentalByMood[chosen] ?? false;
@@ -468,7 +468,7 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
             const ContinueListening(),
             mix.when(
               loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-              error: (e, _) => Text(friendlyError(e, t('common.error'))),
+              error: (e, _) => Text(friendlyError(e, t)),
               data: (m) {
                 if (m.supportEventId != null) return _SupportFirst(eventId: m.supportEventId!);
                 final p = ref.read(musicPlayerProvider.notifier);
@@ -913,7 +913,7 @@ class _AddYoutubeCardState extends ConsumerState<AddYoutubeCard> {
       refreshMusic(ref);
       if (mounted) _toast(context, t('music.youtube.added'));
     } catch (e) {
-      setState(() => linkError = friendlyError(e, t('music.youtube.invalid')).contains('YouTube') ? t('music.youtube.invalid') : friendlyError(e, t('common.error')));
+      setState(() => linkError = friendlyError(e, t('music.youtube.invalid')).contains('YouTube') ? t('music.youtube.invalid') : friendlyError(e, t));
     }
   }
 
@@ -1102,7 +1102,7 @@ class _PlaylistsTabState extends ConsumerState<PlaylistsTab> {
     final repo = ref.read(musicRepoProvider);
     return lists.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(friendlyError(e, t('common.error')))),
+      error: (e, _) => Center(child: Text(friendlyError(e, t))),
       data: (l) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
         children: [
@@ -1118,7 +1118,7 @@ class _PlaylistsTabState extends ConsumerState<PlaylistsTab> {
                   await repo.createPlaylist(name);
                   _name.clear();
                 } catch (e) {
-                  if (context.mounted) _toast(context, friendlyError(e, t('common.error')));
+                  if (context.mounted) _toast(context, friendlyError(e, t));
                 }
                 refreshMusic(ref);
               },
@@ -1283,7 +1283,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     try {
       await repo.deletePlaylist(widget.id);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t('common.error')))));
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t))));
       return;
     }
     container.invalidate(musicPlaylistsProvider);
@@ -1296,7 +1296,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           try {
             await repo.restorePlaylist(info.id);
           } catch (e) {
-            messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t('common.error')))));
+            messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t))));
           }
           container.invalidate(musicPlaylistsProvider);
         },
@@ -1314,7 +1314,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     });
     return detail.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(friendlyError(e, t('common.error')))),
+      error: (e, _) => Center(child: Text(friendlyError(e, t))),
       data: (d) {
         final list = order ?? d.tracks;
         final p = ref.read(musicPlayerProvider.notifier);

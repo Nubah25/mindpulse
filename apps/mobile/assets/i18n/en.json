@@ -18,7 +18,10 @@
     "error": "Something went wrong. Please try again.",
     "continue": "Continue",
     "cancel": "Cancel",
-    "delete": "Delete"
+    "delete": "Delete",
+    "tryAgain": "Try again",
+    "offline": "You're offline. Check your connection and try again.",
+    "callFailed": "The phone app couldn't be opened. Please call {{number}}."
   },
   "auth": {
     "signIn": "Sign in",
@@ -61,7 +64,9 @@
     "uploadBody": "Optional — helps a pharmacist confirm doses and reminders for the medicines above.",
     "removeFile": "Remove file",
     "uploadTooBig": "Please choose a photo or PDF under 5 MB.",
-    "baselinePrompt": "Over the last 2 weeks, how often have you been bothered by:"
+    "baselinePrompt": "Over the last 2 weeks, how often have you been bothered by:",
+    "previousQuestion": "Previous question",
+    "nextQuestion": "Next question"
   },
   "emergency": {
     "title": "You're not alone right now",
@@ -379,7 +384,8 @@
       "failed": "The microphone couldn't start. Please try again, or write instead.",
       "unsupported": "This browser can't record audio. You can write instead, or record in the MindPulse app.",
       "writeInstead": "Write instead",
-      "openSettings": "Open settings"
+      "openSettings": "Open settings",
+      "saveFailed": "This couldn't be saved on your phone. It may be out of space. Your recording is still here: free some space and tap Save again."
     },
     "review": {
       "heading": "Listen before you save",
@@ -692,7 +698,20 @@
     "prescriptions": "Prescriptions",
     "addPrescription": "Add prescription (photo or PDF)",
     "create": "Create Account",
-    "prescriptionsHint": "Helps a pharmacist confirm doses and reminders for your medicines. You can add more than one."
+    "prescriptionsHint": "Helps a pharmacist confirm doses and reminders for your medicines. You can add more than one.",
+    "filesNotSent": "Your account is ready, but a prescription file wasn't sent. You can add it again in Medicines.",
+    "errors": {
+      "fullName": "Add your full name",
+      "ageNumber": "Enter your age as a whole number",
+      "agePositive": "Age must be a positive number",
+      "ageMin": "You must be at least 13",
+      "ageMax": "Enter a real age",
+      "email": "Enter a valid email address",
+      "contactName": "Add a name",
+      "relationship": "Add the relationship",
+      "phone": "Enter a valid phone number",
+      "accept": "Please read and accept this to continue"
+    }
   },
   "screening": {
     "step": "Last step · 5 quick questions",

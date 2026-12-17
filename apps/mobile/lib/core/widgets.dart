@@ -74,18 +74,30 @@ class ChoiceTile extends StatelessWidget {
   }
 }
 
-class ErrorBanner extends StatelessWidget {
-  const ErrorBanner(this.message, {super.key});
+class ErrorBanner extends ConsumerWidget {
+  const ErrorBanner(this.message, {super.key, this.onRetry});
   final String message;
 
+  /// Shows "Try again" under the message.
+  final VoidCallback? onRetry;
+
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context, WidgetRef ref) => Semantics(
         liveRegion: true,
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: MpColors.roseLight, borderRadius: BorderRadius.circular(14)),
-          child: Text(message, style: const TextStyle(color: MpColors.rose)),
+          child: onRetry == null
+              ? Text(message, style: const TextStyle(color: MpColors.rose))
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(message, style: const TextStyle(color: MpColors.rose)),
+                  TextButton(
+                    style: TextButton.styleFrom(foregroundColor: MpColors.rose, padding: EdgeInsets.zero),
+                    onPressed: onRetry,
+                    child: Text(ref.watch(tProvider)('common.tryAgain')),
+                  ),
+                ]),
         ),
       );
 }
