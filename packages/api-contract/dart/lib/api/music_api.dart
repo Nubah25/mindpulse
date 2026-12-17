@@ -61,14 +61,14 @@ class MusicApi {
   ///
   /// * [String] id (required):
   ///
-  /// * [TrackRef] trackRef (required):
-  Future<Response> addPlaylistItemWithHttpInfo(String id, TrackRef trackRef, { Future<void>? abortTrigger, }) async {
+  /// * [AddPlaylistItemRequest] addPlaylistItemRequest (required):
+  Future<Response> addPlaylistItemWithHttpInfo(String id, AddPlaylistItemRequest addPlaylistItemRequest, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/music/playlists/{id}/items'
       .replaceAll('{id}', id);
 
     // ignore: prefer_final_locals
-    Object? postBody = trackRef;
+    Object? postBody = addPlaylistItemRequest;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
@@ -93,9 +93,9 @@ class MusicApi {
   ///
   /// * [String] id (required):
   ///
-  /// * [TrackRef] trackRef (required):
-  Future<AddPlaylistItem201Response?> addPlaylistItem(String id, TrackRef trackRef, { Future<void>? abortTrigger, }) async {
-    final response = await addPlaylistItemWithHttpInfo(id, trackRef, abortTrigger: abortTrigger,);
+  /// * [AddPlaylistItemRequest] addPlaylistItemRequest (required):
+  Future<AddPlaylistItem201Response?> addPlaylistItem(String id, AddPlaylistItemRequest addPlaylistItemRequest, { Future<void>? abortTrigger, }) async {
+    final response = await addPlaylistItemWithHttpInfo(id, addPlaylistItemRequest, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
@@ -208,6 +208,43 @@ class MusicApi {
     
     }
     return null;
+  }
+
+  /// Clear history (Recently Played only).
+  ///
+  /// Note: This method returns the HTTP [Response].
+  Future<Response> clearRecentlyPlayedWithHttpInfo({ Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/recent';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'DELETE',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Clear history (Recently Played only).
+  Future<void> clearRecentlyPlayed({ Future<void>? abortTrigger, }) async {
+    final response = await clearRecentlyPlayedWithHttpInfo(abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
   }
 
   /// Performs an HTTP 'POST /music/playlists' operation and returns the [Response].
@@ -754,6 +791,84 @@ class MusicApi {
     return null;
   }
 
+  /// My Library (the same list as Favourites), newest first or A–Z, with an optional filter on the song name or artist. A song the provider removed stays, with `available` false, until the person removes it.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] sort:
+  ///
+  /// * [String] q:
+  ///
+  /// * [String] cursor:
+  ///
+  /// * [int] limit:
+  Future<Response> listMusicLibraryWithHttpInfo({ String? sort, String? q, String? cursor, int? limit, Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/library';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    if (sort != null) {
+      queryParams.addAll(_queryParams('', 'sort', sort));
+    }
+    if (q != null) {
+      queryParams.addAll(_queryParams('', 'q', q));
+    }
+    if (cursor != null) {
+      queryParams.addAll(_queryParams('', 'cursor', cursor));
+    }
+    if (limit != null) {
+      queryParams.addAll(_queryParams('', 'limit', limit));
+    }
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// My Library (the same list as Favourites), newest first or A–Z, with an optional filter on the song name or artist. A song the provider removed stays, with `available` false, until the person removes it.
+  ///
+  /// Parameters:
+  ///
+  /// * [String] sort:
+  ///
+  /// * [String] q:
+  ///
+  /// * [String] cursor:
+  ///
+  /// * [int] limit:
+  Future<ListMusicLibrary200Response?> listMusicLibrary({ String? sort, String? q, String? cursor, int? limit, Future<void>? abortTrigger, }) async {
+    final response = await listMusicLibraryWithHttpInfo(sort: sort, q: q, cursor: cursor, limit: limit, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'ListMusicLibrary200Response',) as ListMusicLibrary200Response;
+    
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /music/moods' operation and returns the [Response].
   Future<Response> listMusicMoodsWithHttpInfo({ Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
@@ -797,7 +912,11 @@ class MusicApi {
   }
 
   /// Performs an HTTP 'GET /music/playlists' operation and returns the [Response].
-  Future<Response> listPlaylistsWithHttpInfo({ Future<void>? abortTrigger, }) async {
+  /// Parameters:
+  ///
+  /// * [String] ref:
+  ///   A song; each playlist then says whether it already has it (`hasSong`).
+  Future<Response> listPlaylistsWithHttpInfo({ String? ref, Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/music/playlists';
 
@@ -807,6 +926,10 @@ class MusicApi {
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
+
+    if (ref != null) {
+      queryParams.addAll(_queryParams('', 'ref', ref));
+    }
 
     const contentTypes = <String>[];
 
@@ -823,8 +946,12 @@ class MusicApi {
     );
   }
 
-  Future<PlaylistList?> listPlaylists({ Future<void>? abortTrigger, }) async {
-    final response = await listPlaylistsWithHttpInfo(abortTrigger: abortTrigger,);
+  /// Parameters:
+  ///
+  /// * [String] ref:
+  ///   A song; each playlist then says whether it already has it (`hasSong`).
+  Future<PlaylistList?> listPlaylists({ String? ref, Future<void>? abortTrigger, }) async {
+    final response = await listPlaylistsWithHttpInfo(ref: ref, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
@@ -833,6 +960,225 @@ class MusicApi {
     // FormatException when trying to decode an empty string.
     if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
       return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'PlaylistList',) as PlaylistList;
+    
+    }
+    return null;
+  }
+
+  /// Recently Played, latest first (at most 50; one row per song).
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [int] limit:
+  Future<Response> listRecentlyPlayedWithHttpInfo({ int? limit, Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/recent';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    if (limit != null) {
+      queryParams.addAll(_queryParams('', 'limit', limit));
+    }
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Recently Played, latest first (at most 50; one row per song).
+  ///
+  /// Parameters:
+  ///
+  /// * [int] limit:
+  Future<ListRecentlyPlayed200Response?> listRecentlyPlayed({ int? limit, Future<void>? abortTrigger, }) async {
+    final response = await listRecentlyPlayedWithHttpInfo(limit: limit, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'ListRecentlyPlayed200Response',) as ListRecentlyPlayed200Response;
+    
+    }
+    return null;
+  }
+
+  /// Move one song (by its track id or ref) to `index` (0 = first). Only that song's row changes.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [String] trackId (required):
+  ///
+  /// * [MovePlaylistItemRequest] movePlaylistItemRequest (required):
+  Future<Response> movePlaylistItemWithHttpInfo(String id, String trackId, MovePlaylistItemRequest movePlaylistItemRequest, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/playlists/{id}/items/{trackId}/position'
+      .replaceAll('{id}', id)
+      .replaceAll('{trackId}', trackId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = movePlaylistItemRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'PATCH',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Move one song (by its track id or ref) to `index` (0 = first). Only that song's row changes.
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [String] trackId (required):
+  ///
+  /// * [MovePlaylistItemRequest] movePlaylistItemRequest (required):
+  Future<void> movePlaylistItem(String id, String trackId, MovePlaylistItemRequest movePlaylistItemRequest, { Future<void>? abortTrigger, }) async {
+    final response = await movePlaylistItemWithHttpInfo(id, trackId, movePlaylistItemRequest, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+  }
+
+  /// Save a song to My Library. Safe to repeat.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] ref (required):
+  Future<Response> putMusicLibraryWithHttpInfo(String ref, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/library/{ref}'
+      .replaceAll('{ref}', ref);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'PUT',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Save a song to My Library. Safe to repeat.
+  ///
+  /// Parameters:
+  ///
+  /// * [String] ref (required):
+  Future<AddToMusicLibrary201Response?> putMusicLibrary(String ref, { Future<void>? abortTrigger, }) async {
+    final response = await putMusicLibraryWithHttpInfo(ref, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'AddToMusicLibrary201Response',) as AddToMusicLibrary201Response;
+    
+    }
+    return null;
+  }
+
+  /// A song was listened to (30 seconds, or half of a song shorter than a minute). Its time moves to now; only the latest 50 are kept.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [AdminBlockMusicRequest] adminBlockMusicRequest (required):
+  Future<Response> recordRecentlyPlayedWithHttpInfo(AdminBlockMusicRequest adminBlockMusicRequest, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/recent';
+
+    // ignore: prefer_final_locals
+    Object? postBody = adminBlockMusicRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// A song was listened to (30 seconds, or half of a song shorter than a minute). Its time moves to now; only the latest 50 are kept.
+  ///
+  /// Parameters:
+  ///
+  /// * [AdminBlockMusicRequest] adminBlockMusicRequest (required):
+  Future<RecordRecentlyPlayed201Response?> recordRecentlyPlayed(AdminBlockMusicRequest adminBlockMusicRequest, { Future<void>? abortTrigger, }) async {
+    final response = await recordRecentlyPlayedWithHttpInfo(adminBlockMusicRequest, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'RecordRecentlyPlayed201Response',) as RecordRecentlyPlayed201Response;
     
     }
     return null;
@@ -1059,6 +1405,60 @@ class MusicApi {
     // FormatException when trying to decode an empty string.
     if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
       return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'ResolveMusicTracks200Response',) as ResolveMusicTracks200Response;
+    
+    }
+    return null;
+  }
+
+  /// Undo a delete (possible for a day).
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<Response> restorePlaylistWithHttpInfo(String id, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/playlists/{id}/restore'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Undo a delete (possible for a day).
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<PlaylistSummary?> restorePlaylist(String id, { Future<void>? abortTrigger, }) async {
+    final response = await restorePlaylistWithHttpInfo(id, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'PlaylistSummary',) as PlaylistSummary;
     
     }
     return null;

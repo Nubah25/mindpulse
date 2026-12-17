@@ -5,13 +5,15 @@
  *   GET    /music/search?q=&page=               free catalogue search (with cursor=: the new paged shape)
  *   GET    /music/categories/:id/tracks         GET /music/trending · GET /music/tracks/:ref (new shape, by ref)
  *   POST   /music/tracks/resolve                new-shape songs as playable rows · POST /music/tracks/:ref/playback
- *   POST   /music/library                       ♡ by ref · DELETE /music/library/:ref
+ *   GET    /music/library                       My Library (paged, newest / A–Z, filter) · PUT|POST /music/library(/:ref) · DELETE /music/library/:ref
+ *   GET    /music/recent                        Recently Played (50) · POST /music/recent · DELETE /music/recent
  *   POST   /music/youtube                       save a YouTube link as a favourite (plays in YouTube's player)
  *   GET    /music/favorites                     POST /music/favorites · DELETE /music/favorites/:trackId
  *   GET    /music/playlists                     POST (create / copy a starter / save a mix)
  *   GET    /music/playlists/:id                 PATCH · DELETE
- *   POST   /music/playlists/:id/items           DELETE /music/playlists/:id/items/:trackId
- *   PUT    /music/playlists/:id/order
+ *   POST   /music/playlists/:id/items           DELETE /music/playlists/:id/items/:trackId (by trackId or ref)
+ *   PATCH  /music/playlists/:id/items/:itemId/position   move one song (one row changes) · PUT .../order (older clients)
+ *   POST   /music/playlists/:id/restore         Undo a delete (within a day)
  *   POST   /music/tracks/:id/opinion            helped / not for me / clear
  *   POST   /music/sessions                      PATCH /music/sessions/:id (mood after, tracks played)
  *   GET    /music/insights                      "calm music helped you 4 of the last 5 times…"
@@ -217,8 +219,12 @@ export function trackDto(t: MusicTrack, p?: Personal) {
   // Provider songs: details from the live overlay (hydrate() first); an unavailable one has no stream.
   const l = PROVIDER_SOURCES.has(t.source) ? (liveFor(t)?.v ?? null) : null;
   const provider = PROVIDER_SOURCES.has(t.source);
+  // Unavailable: the provider said the song is gone (never because it was merely unreachable).
+  const gone = t.availability === 'unavailable' || (provider && liveFor(t) !== null && l === null);
   return {
     id: t.id,
+    ref: refOf(t.source, t.externalId),
+    available: !gone,
     source: t.source,
     externalId: t.externalId,
     title: l?.title ?? t.title ?? '',
@@ -471,18 +477,68 @@ musicRouter.post(
   }),
 );
 
-/** ♡ on a song in the new shape: saved to the library (the same list as Favourites). Saving twice keeps one. */
+/** Save a song (by ref) to My Library, the same list as Favourites. Saving twice keeps one row. */
+async function saveToLibrary(userId: string, ref: string) {
+  const [row] = await rowsForRefs([ref]);
+  if (!row) throw new TrackUnavailableError();
+  if (!(await prisma.favoriteTrack.findUnique({ where: { userId_trackId: { userId, trackId: row.id } } }))
+    && (await prisma.favoriteTrack.count({ where: { userId } })) >= LIMITS.favourites) throw limit('favourites');
+  await prisma.favoriteTrack.createMany({ data: [{ userId, trackId: row.id }], skipDuplicates: true });
+  return { ref, trackId: row.id, inLibrary: true };
+}
+
+/** ♡ on a song in the new shape (older clients). */
 musicRouter.post(
   '/music/library',
   asyncHandler(async (req, res) => {
     const ref = refParam(z.object({ ref: z.string().max(120) }).parse(req.body).ref);
+    res.status(201).json(await saveToLibrary(req.user!.id, ref));
+  }),
+);
+
+/** ♡: safe to repeat. */
+musicRouter.put(
+  '/music/library/:ref',
+  asyncHandler(async (req, res) => {
+    res.json(await saveToLibrary(req.user!.id, refParam(req.params.ref)));
+  }),
+);
+
+/**
+ * My Library: saved songs, newest first or A–Z, with an optional filter on the name or artist. A song the
+ * provider removed stays, marked `available: false`, until the person removes it.
+ */
+musicRouter.get(
+  '/music/library',
+  asyncHandler(async (req, res) => {
+    const q = z.object({
+      sort: z.enum(['newest', 'az']).default('newest'),
+      q: z.string().trim().max(100).optional(),
+      cursor: z.string().regex(/^\d{1,5}$/).optional(),
+      limit: z.coerce.number().int().min(1).max(50).default(50),
+    }).parse(req.query);
     const userId = req.user!.id;
-    const [row] = await rowsForRefs([ref]);
-    if (!row) throw new TrackUnavailableError();
-    if (!(await prisma.favoriteTrack.findUnique({ where: { userId_trackId: { userId, trackId: row.id } } }))
-      && (await prisma.favoriteTrack.count({ where: { userId } })) >= LIMITS.favourites) throw limit('favourites');
-    await prisma.favoriteTrack.createMany({ data: [{ userId, trackId: row.id }], skipDuplicates: true });
-    res.status(201).json({ ref, trackId: row.id, inLibrary: true });
+    const offset = Number(q.cursor ?? 0);
+    const text = q.q ? { contains: q.q, mode: 'insensitive' as const } : undefined;
+    const where: Prisma.FavoriteTrackWhereInput = { userId, ...(text ? { track: { OR: [{ title: text }, { artist: text }] } } : {}) };
+    const [rows, total] = await Promise.all([
+      prisma.favoriteTrack.findMany({
+        where,
+        include: { track: true },
+        orderBy: q.sort === 'az' ? [{ track: { title: 'asc' } }, { createdAt: 'desc' }] : [{ createdAt: 'desc' }, { trackId: 'asc' }],
+        skip: offset,
+        take: q.limit + 1,
+      }),
+      prisma.favoriteTrack.count({ where }),
+    ]);
+    const page = rows.slice(0, q.limit);
+    res.set('Cache-Control', 'private, no-store');
+    res.json({
+      items: await withPersonal(userId, page.map((r) => r.track)),
+      nextCursor: rows.length > q.limit ? String(offset + q.limit) : null,
+      partial: false,
+      total,
+    });
   }),
 );
 
@@ -492,6 +548,59 @@ musicRouter.delete(
     const p = parseRef(refParam(req.params.ref))!;
     const source = p.provider === 'local' ? 'bundled' : p.provider;
     await prisma.favoriteTrack.deleteMany({ where: { userId: req.user!.id, track: { source, externalId: p.id } } });
+    res.status(204).end();
+  }),
+);
+
+// ───────────── Recently Played ─────────────
+
+export const RECENT_MAX = 50;
+
+musicRouter.get(
+  '/music/recent',
+  asyncHandler(async (req, res) => {
+    const { limit } = z.object({ limit: z.coerce.number().int().min(1).max(RECENT_MAX).default(RECENT_MAX) }).parse(req.query);
+    const userId = req.user!.id;
+    const rows = await prisma.musicRecent.findMany({ where: { userId }, include: { track: true }, orderBy: { lastPlayedAt: 'desc' }, take: limit });
+    res.set('Cache-Control', 'private, no-store');
+    const items = await withPersonal(userId, rows.map((r) => r.track));
+    res.json({ items: items.map((t, i) => ({ ...t, playedAt: rows[i].lastPlayedAt })), nextCursor: null, partial: false });
+  }),
+);
+
+/**
+ * A song was listened to (30 s, or half of a song under a minute — the app decides). One row per song: its
+ * time moves to now; anything past the latest 50 is removed in the same transaction.
+ */
+musicRouter.post(
+  '/music/recent',
+  asyncHandler(async (req, res) => {
+    const ref = refParam(z.object({ ref: z.string().max(120) }).parse(req.body).ref);
+    const userId = req.user!.id;
+    const p = parseRef(ref)!;
+    const source = p.provider === 'local' ? 'bundled' : p.provider;
+    // A song already saved, played or in a playlist needs no provider lookup.
+    const row = (await prisma.musicTrack.findUnique({ where: { source_externalId: { source, externalId: p.id } } })) ?? (await rowsForRefs([ref]))[0];
+    if (!row) throw new TrackUnavailableError();
+    const now = new Date();
+    await prisma.$transaction([
+      prisma.musicRecent.upsert({ where: { userId_trackId: { userId, trackId: row.id } }, create: { userId, trackId: row.id, lastPlayedAt: now }, update: { lastPlayedAt: now } }),
+      prisma.$executeRaw`
+        DELETE FROM music_recent WHERE user_id = ${userId}::uuid AND track_id IN (
+          SELECT track_id FROM music_recent WHERE user_id = ${userId}::uuid ORDER BY last_played_at DESC, track_id OFFSET ${RECENT_MAX})`,
+    ]);
+    // No live "data changed" push for this one: every song would make the person's other screens reload
+    // everything (and reshuffle their lists). They pick it up when they come back to the foreground.
+    res.locals.quiet = true;
+    res.status(201).json({ ref, trackId: row.id, playedAt: now });
+  }),
+);
+
+/** Clear history (Recently Played only; mood sessions have their own delete). */
+musicRouter.delete(
+  '/music/recent',
+  asyncHandler(async (req, res) => {
+    await prisma.musicRecent.deleteMany({ where: { userId: req.user!.id } });
     res.status(204).end();
   }),
 );
@@ -591,9 +700,14 @@ const playlistFields = {
 /** The crisis keyword check on a playlist name: the name is kept, and the app offers support alongside. */
 const nameNeedsSupport = async (name: string) => (await keywordAssessment(name)).level !== 'none';
 
-async function ownPlaylist(userId: string, id: string) {
+/** Positions are spaced out, so moving one song changes only its own row (see the position route). */
+const GAP = 1024;
+const playlistNotFound = () => new HttpError(404, 'This playlist doesn’t exist any more.', 'PLAYLIST_NOT_FOUND');
+
+async function ownPlaylist(userId: string, id: string, { deleted = false } = {}) {
   const p = await prisma.playlist.findUnique({ where: { id } });
-  if (!p || p.userId !== userId) throw notFound(); // 404, never 403: don't reveal other people's playlists
+  // 404, never 403: don't reveal other people's playlists. A deleted one is only found to restore it.
+  if (!p || p.userId !== userId || (p.deletedAt !== null) !== deleted) throw playlistNotFound();
   return p;
 }
 
@@ -601,18 +715,28 @@ const summary = (p: { id: string; name: string; description: string | null; mood
   id: p.id, name: p.name, description: p.description, mood: p.mood, coverEmoji: p.coverEmoji, trackCount: p._count.items, createdAt: p.createdAt, updatedAt: p.updatedAt,
 });
 
+/** `?ref=` (a song) marks the playlists it is already in (the ✓ in "Add to playlist"). */
 musicRouter.get(
   '/music/playlists',
   asyncHandler(async (req, res) => {
     const userId = req.user!.id;
-    const [rows, bundled] = await Promise.all([
-      prisma.playlist.findMany({ where: { userId }, orderBy: { updatedAt: 'desc' }, include: { _count: { select: { items: true } } } }),
+    const { ref } = z.object({ ref: z.string().max(120).optional() }).parse(req.query);
+    const song = ref ? parseRef(ref) : null;
+    const [rows, bundled, containing] = await Promise.all([
+      prisma.playlist.findMany({ where: { userId, deletedAt: null }, orderBy: { updatedAt: 'desc' }, include: { _count: { select: { items: true } } } }),
       upsertTracks(BUNDLED),
+      song
+        ? prisma.playlistItem.findMany({
+          where: { playlist: { userId, deletedAt: null }, track: { source: song.provider === 'local' ? 'bundled' : song.provider, externalId: song.id } },
+          select: { playlistId: true },
+        })
+        : Promise.resolve(null),
     ]);
+    const has = containing ? new Set(containing.map((c) => c.playlistId)) : null;
     const byExt = new Map(bundled.map((t) => [t.externalId, t]));
     const p = await personal(userId, bundled.map((t) => t.id));
     res.json({
-      playlists: rows.map(summary),
+      playlists: rows.map((r) => (has ? { ...summary(r), hasSong: has.has(r.id) } : summary(r))),
       starters: STARTERS.map((s) => ({ key: s.key, name: s.name, nameBn: s.nameBn, coverEmoji: s.emoji, mood: s.mood, tracks: s.trackIds.map((x) => trackDto(byExt.get(x)!, p)) })),
     });
   }),
@@ -625,7 +749,7 @@ musicRouter.post(
       .object({ ...playlistFields, fromStarter: z.string().max(40).optional(), trackIds: z.array(uuid).max(LIMITS.items).optional() })
       .parse(req.body);
     const userId = req.user!.id;
-    if ((await prisma.playlist.count({ where: { userId } })) >= LIMITS.playlists) throw limit('playlists');
+    if ((await prisma.playlist.count({ where: { userId, deletedAt: null } })) >= LIMITS.playlists) throw limit('playlists');
     let trackIds = [...new Set(body.trackIds ?? [])];
     let { mood: m, coverEmoji } = body;
     if (body.fromStarter) {
@@ -639,7 +763,7 @@ musicRouter.post(
     }
     if (trackIds.length && (await prisma.musicTrack.count({ where: { id: { in: trackIds } } })) !== trackIds.length) throw notFound();
     const p = await prisma.playlist.create({
-      data: { userId, name: body.name, description: body.description ?? null, mood: m ?? null, coverEmoji: coverEmoji ?? null, items: { create: trackIds.map((trackId, position) => ({ trackId, position })) } },
+      data: { userId, name: body.name, description: body.description ?? null, mood: m ?? null, coverEmoji: coverEmoji ?? null, items: { create: trackIds.map((trackId, i) => ({ trackId, position: i * GAP })) } },
       include: { _count: { select: { items: true } } },
     });
     res.status(201).json({ ...summary(p), support: await nameNeedsSupport(body.name) });
@@ -651,7 +775,7 @@ musicRouter.get(
   asyncHandler(async (req, res) => {
     const userId = req.user!.id;
     const p = await ownPlaylist(userId, uuid.parse(req.params.id));
-    const items = await prisma.playlistItem.findMany({ where: { playlistId: p.id }, orderBy: { position: 'asc' }, include: { track: true } });
+    const items = await prisma.playlistItem.findMany({ where: { playlistId: p.id }, orderBy: [{ position: 'asc' }, { addedAt: 'asc' }], include: { track: true } });
     res.json({ ...summary({ ...p, _count: { items: items.length } }), tracks: await withPersonal(userId, items.map((i) => i.track)) });
   }),
 );
@@ -666,26 +790,48 @@ musicRouter.patch(
   }),
 );
 
+/** Delete: hidden at once and restorable for a day (Undo). Songs stay in My Library. */
 musicRouter.delete(
   '/music/playlists/:id',
   asyncHandler(async (req, res) => {
     const p = await ownPlaylist(req.user!.id, uuid.parse(req.params.id));
-    await prisma.playlist.delete({ where: { id: p.id } });
+    await prisma.playlist.update({ where: { id: p.id }, data: { deletedAt: new Date() } });
     res.status(204).end();
   }),
 );
 
 musicRouter.post(
+  '/music/playlists/:id/restore',
+  asyncHandler(async (req, res) => {
+    const userId = req.user!.id;
+    const p = await ownPlaylist(userId, uuid.parse(req.params.id), { deleted: true });
+    if ((await prisma.playlist.count({ where: { userId, deletedAt: null } })) >= LIMITS.playlists) throw limit('playlists');
+    const r = await prisma.playlist.update({ where: { id: p.id }, data: { deletedAt: null }, include: { _count: { select: { items: true } } } });
+    res.json(summary(r));
+  }),
+);
+
+/** Nightly: playlists deleted more than a day ago go for good. */
+export const purgeDeletedPlaylists = () => prisma.playlist.deleteMany({ where: { deletedAt: { lt: addDays(new Date(), -1) } } });
+
+musicRouter.post(
   '/music/playlists/:id/items',
   asyncHandler(async (req, res) => {
-    const { trackId } = z.object({ trackId: uuid }).parse(req.body);
+    // By the song's row id (older clients) or its ref (catalogue songs, saved on first use).
+    const body = z.union([z.object({ trackId: uuid }), z.object({ ref: z.string().max(120) })]).parse(req.body);
     const p = await ownPlaylist(req.user!.id, uuid.parse(req.params.id));
-    await ensureTrack(trackId);
+    let trackId: string;
+    if ('trackId' in body) trackId = (await ensureTrack(body.trackId)).id;
+    else {
+      const [row] = await rowsForRefs([refParam(body.ref)]);
+      if (!row) throw new TrackUnavailableError();
+      trackId = row.id;
+    }
     if ((await prisma.playlistItem.count({ where: { playlistId: p.id } })) >= LIMITS.items) throw limit('songs in a playlist');
     // Appended at the end in one statement; adding a track that's already there does nothing.
     const added = await prisma.$executeRaw`
       INSERT INTO playlist_items (playlist_id, track_id, position)
-      SELECT ${p.id}::uuid, ${trackId}::uuid, COALESCE(MAX(position), -1) + 1 FROM playlist_items WHERE playlist_id = ${p.id}::uuid
+      SELECT ${p.id}::uuid, ${trackId}::uuid, COALESCE(MAX(position), ${-GAP}) + ${GAP} FROM playlist_items WHERE playlist_id = ${p.id}::uuid
       ON CONFLICT DO NOTHING`;
     await prisma.playlist.update({ where: { id: p.id }, data: { updatedAt: new Date() } });
     res.status(201).json({ trackId, added: added > 0 });
@@ -696,8 +842,56 @@ musicRouter.delete(
   '/music/playlists/:id/items/:trackId',
   asyncHandler(async (req, res) => {
     const p = await ownPlaylist(req.user!.id, uuid.parse(req.params.id));
-    const trackId = uuid.parse(req.params.trackId);
-    await prisma.playlistItem.deleteMany({ where: { playlistId: p.id, trackId } });
+    const trackId = await itemTrackId(p.id, req.params.trackId);
+    if (trackId) await prisma.playlistItem.deleteMany({ where: { playlistId: p.id, trackId } });
+    await prisma.playlist.update({ where: { id: p.id }, data: { updatedAt: new Date() } });
+    res.status(204).end();
+  }),
+);
+
+/** A playlist item: its song row id, or the song's ref ("audius:x"). Null when it isn't in the playlist. */
+async function itemTrackId(playlistId: string, raw: string): Promise<string | null> {
+  if (uuid.safeParse(raw).success) return raw;
+  const r = parseRef(raw);
+  if (!r) return null;
+  const item = await prisma.playlistItem.findFirst({
+    where: { playlistId, track: { source: r.provider === 'local' ? 'bundled' : r.provider, externalId: r.id } },
+    select: { trackId: true },
+  });
+  return item?.trackId ?? null;
+}
+
+/**
+ * Move one song to `index` (0 = first). It takes a position between its new neighbours, so only its own
+ * row changes; when they have no room left between them, the whole list is spaced out again once.
+ */
+musicRouter.patch(
+  '/music/playlists/:id/items/:itemId/position',
+  asyncHandler(async (req, res) => {
+    const { index } = z.object({ index: z.number().int().min(0).max(LIMITS.items) }).parse(req.body);
+    const p = await ownPlaylist(req.user!.id, uuid.parse(req.params.id));
+    const trackId = await itemTrackId(p.id, req.params.itemId);
+    const items = await prisma.playlistItem.findMany({ where: { playlistId: p.id }, orderBy: [{ position: 'asc' }, { addedAt: 'asc' }], select: { trackId: true, position: true } });
+    if (!trackId || !items.some((i) => i.trackId === trackId)) throw notFound();
+    const others = items.filter((i) => i.trackId !== trackId);
+    const at = Math.min(index, others.length);
+    const before = others[at - 1];
+    const after = others[at];
+    let position: number | null;
+    if (!before && !after) position = 0;
+    else if (!before) position = after!.position - GAP;
+    else if (!after) position = before.position + GAP;
+    else position = after.position - before.position > 1 ? Math.floor((before.position + after.position) / 2) : null;
+    if (position !== null) {
+      await prisma.playlistItem.update({ where: { playlistId_trackId: { playlistId: p.id, trackId } }, data: { position } });
+    } else {
+      const order = [...others.slice(0, at).map((i) => i.trackId), trackId, ...others.slice(at).map((i) => i.trackId)];
+      await prisma.$executeRaw`
+        UPDATE playlist_items p SET position = (v.pos - 1) * ${GAP}
+        FROM unnest(${order}::uuid[]) WITH ORDINALITY AS v(track_id, pos)
+        WHERE p.playlist_id = ${p.id}::uuid AND p.track_id = v.track_id`;
+    }
+    await prisma.playlist.update({ where: { id: p.id }, data: { updatedAt: new Date() } });
     res.status(204).end();
   }),
 );
@@ -714,7 +908,7 @@ musicRouter.put(
     }
     // One statement, so the order is never half-applied.
     await prisma.$executeRaw`
-      UPDATE playlist_items p SET position = v.pos - 1
+      UPDATE playlist_items p SET position = (v.pos - 1) * ${GAP}
       FROM unnest(${trackIds}::uuid[]) WITH ORDINALITY AS v(track_id, pos)
       WHERE p.playlist_id = ${p.id}::uuid AND p.track_id = v.track_id`;
     await prisma.playlist.update({ where: { id: p.id }, data: { updatedAt: new Date() } });

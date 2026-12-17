@@ -399,7 +399,8 @@ export async function forClient(userId: string, items: ProviderTrack[]): Promise
 }
 
 /**
- * Nightly: remove provider song references nobody uses any more (not saved, in no playlist, no opinion),
+ * Nightly: remove provider song references nobody uses any more (not saved, in no playlist, no opinion,
+ * not recently played),
  * at least a day old. Blocked songs are kept.
  */
 export function pruneMusicTracks() {
@@ -408,5 +409,6 @@ export function pruneMusicTracks() {
     WHERE t.source IN ('jamendo', 'audius') AND NOT t.is_blocked AND t.created_at < now() - interval '1 day'
       AND NOT EXISTS (SELECT 1 FROM favorite_tracks f WHERE f.track_id = t.id)
       AND NOT EXISTS (SELECT 1 FROM playlist_items i WHERE i.track_id = t.id)
-      AND NOT EXISTS (SELECT 1 FROM track_opinions o WHERE o.track_id = t.id)`;
+      AND NOT EXISTS (SELECT 1 FROM track_opinions o WHERE o.track_id = t.id)
+      AND NOT EXISTS (SELECT 1 FROM music_recent r WHERE r.track_id = t.id)`;
 }

@@ -21,7 +21,7 @@ export const EXPORTED_TABLES = [
   'PatientProfile', 'CurrentMedicine', 'EmergencyContact', 'Device', 'Checkin', 'Assessment', 'JournalEntry',
   'GameSession', 'GameProgress', 'GameSettings', 'MoodCanvasArtwork', 'ChatConversation', 'CompanionMemory',
   'DailyRiskIndex', 'SupportEvent', 'SafeboxItemMeta', 'MedicineSuggestion', 'UserPrescription', 'PrescriptionUpload',
-  'FavoriteTrack', 'Playlist', 'TrackOpinion', 'ListenSession',
+  'FavoriteTrack', 'Playlist', 'TrackOpinion', 'ListenSession', 'MusicRecent',
 ] as const;
 
 /** Models with a userId that are deliberately not exported, and why (the reason also goes into the file). */
@@ -49,7 +49,7 @@ export async function exportMyData(userId: string, opts: { baseUrl?: string } = 
   const old = { orderBy: { createdAt: 'asc' as const } };
   const [
     user, profile, medicines, contacts, devices, checkins, assessments, journal, sessions, progress, settings, pictures,
-    chats, memories, risk, support, safebox, suggestions, prescriptions, uploads, favourites, playlists, opinions, listens,
+    chats, memories, risk, support, safebox, suggestions, prescriptions, uploads, favourites, playlists, opinions, listens, recent,
   ] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, role: true, status: true, createdAt: true, lastLoginAt: true } }),
     prisma.patientProfile.findUnique(w),
@@ -72,9 +72,10 @@ export async function exportMyData(userId: string, opts: { baseUrl?: string } = 
     prisma.userPrescription.findMany({ ...w, ...old, include: { reminders: { orderBy: { scheduledFor: 'asc' } } } }),
     prisma.prescriptionUpload.findMany({ ...w, ...old, omit: { data: true } }),
     prisma.favoriteTrack.findMany({ ...w, ...old, include: { track: { select: { title: true, artist: true } } } }),
-    prisma.playlist.findMany({ ...w, ...old, include: { items: { orderBy: { position: 'asc' }, include: { track: { select: { title: true, artist: true } } } } } }),
+    prisma.playlist.findMany({ where: { userId, deletedAt: null }, ...old, include: { items: { orderBy: { position: 'asc' }, include: { track: { select: { title: true, artist: true } } } } } }),
     prisma.trackOpinion.findMany({ ...w, ...old, include: { track: { select: { title: true, artist: true } } } }),
     prisma.listenSession.findMany({ ...w, orderBy: { startedAt: 'asc' } }),
+    prisma.musicRecent.findMany({ ...w, orderBy: { lastPlayedAt: 'desc' }, include: { track: { select: { title: true, artist: true } } } }),
   ]);
 
   const answers = (list: { question: { key: string; text: string }; value: unknown }[]) =>
@@ -140,9 +141,10 @@ export async function exportMyData(userId: string, opts: { baseUrl?: string } = 
     },
     music: {
       favourites: favourites.map((f) => ({ title: f.track.title, artist: f.track.artist, addedAt: f.createdAt })),
-      playlists: playlists.map(({ items, userId: _u, ...pl }) => ({ ...pl, tracks: items.map((i) => ({ title: i.track.title, artist: i.track.artist })) })),
+      playlists: playlists.map(({ items, userId: _u, deletedAt: _d, ...pl }) => ({ ...pl, tracks: items.map((i) => ({ title: i.track.title, artist: i.track.artist })) })),
       opinions: opinions.map((o) => ({ title: o.track.title, artist: o.track.artist, opinion: o.opinion, at: o.updatedAt })),
       listening: listens.map(noIds),
+      recentlyPlayed: recent.map((r) => ({ title: r.track.title, artist: r.track.artist, playedAt: r.lastPlayedAt })),
     },
   };
 }

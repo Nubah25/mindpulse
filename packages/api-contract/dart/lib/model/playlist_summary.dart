@@ -22,6 +22,7 @@ class PlaylistSummary {
     this.createdAt,
     this.updatedAt,
     this.support,
+    this.hasSong,
   });
 
   String id;
@@ -61,6 +62,15 @@ class PlaylistSummary {
   ///
   bool? support;
 
+  /// Only with `?ref=` — the song is already in this playlist
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  bool? hasSong;
+
   @override
   bool operator ==(Object other) => identical(this, other) || other is PlaylistSummary &&
     other.id == id &&
@@ -71,7 +81,8 @@ class PlaylistSummary {
     other.trackCount == trackCount &&
     other.createdAt == createdAt &&
     other.updatedAt == updatedAt &&
-    other.support == support;
+    other.support == support &&
+    other.hasSong == hasSong;
 
   @override
   int get hashCode =>
@@ -84,10 +95,11 @@ class PlaylistSummary {
     (trackCount.hashCode) +
     (createdAt == null ? 0 : createdAt!.hashCode) +
     (updatedAt == null ? 0 : updatedAt!.hashCode) +
-    (support == null ? 0 : support!.hashCode);
+    (support == null ? 0 : support!.hashCode) +
+    (hasSong == null ? 0 : hasSong!.hashCode);
 
   @override
-  String toString() => 'PlaylistSummary[id=$id, name=$name, description=$description, mood=$mood, coverEmoji=$coverEmoji, trackCount=$trackCount, createdAt=$createdAt, updatedAt=$updatedAt, support=$support]';
+  String toString() => 'PlaylistSummary[id=$id, name=$name, description=$description, mood=$mood, coverEmoji=$coverEmoji, trackCount=$trackCount, createdAt=$createdAt, updatedAt=$updatedAt, support=$support, hasSong=$hasSong]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -124,6 +136,11 @@ class PlaylistSummary {
     } else {
       json[r'support'] = null;
     }
+    if (this.hasSong != null) {
+      json[r'hasSong'] = this.hasSong;
+    } else {
+      json[r'hasSong'] = null;
+    }
     return json;
   }
 
@@ -157,6 +174,7 @@ class PlaylistSummary {
         createdAt: mapDateTime(json, r'createdAt', r''),
         updatedAt: mapDateTime(json, r'updatedAt', r''),
         support: mapValueOfType<bool>(json, r'support'),
+        hasSong: mapValueOfType<bool>(json, r'hasSong'),
       );
     }
     return null;

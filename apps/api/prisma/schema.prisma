@@ -210,6 +210,7 @@ model User {
   playlists          Playlist[]
   trackOpinions      TrackOpinion[]
   listenSessions     ListenSession[]
+  musicRecent        MusicRecent[]
   prescriptions      UserPrescription[]
   prescriptionFiles  PrescriptionUpload[]
   moodCanvasArtworks MoodCanvasArtwork[]
@@ -984,6 +985,7 @@ model MusicTrack {
   favorites FavoriteTrack[]
   items     PlaylistItem[]
   opinions  TrackOpinion[]
+  recent    MusicRecent[]
 
   @@unique([source, externalId])
   @@map("music_tracks")
@@ -1043,6 +1045,8 @@ model Playlist {
   coverEmoji  String?    @map("cover_emoji")
   createdAt   DateTime   @default(now()) @map("created_at")
   updatedAt   DateTime   @updatedAt @map("updated_at")
+  /// Deleted, but restorable for a day (Undo); removed for good by the nightly job.
+  deletedAt   DateTime?  @map("deleted_at")
 
   user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   items PlaylistItem[]
@@ -1063,6 +1067,20 @@ model PlaylistItem {
   @@id([playlistId, trackId])
   @@index([playlistId, position])
   @@map("playlist_items")
+}
+
+/// Recently Played: one row per song, its time updated when played again; the latest 50 per person are kept.
+model MusicRecent {
+  userId       String   @map("user_id") @db.Uuid
+  trackId      String   @map("track_id") @db.Uuid
+  lastPlayedAt DateTime @default(now()) @map("last_played_at")
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track MusicTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@id([userId, trackId])
+  @@index([userId, lastPlayedAt])
+  @@map("music_recent")
 }
 
 model TrackOpinion {

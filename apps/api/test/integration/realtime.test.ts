@@ -63,6 +63,21 @@ describe('realtime sync (Socket.IO, room user:{id})', () => {
     expect(otherEvents).toHaveLength(0);
   });
 
+  it('music: a playlist made on one device reaches the other; a Recently Played record stays quiet', async () => {
+    const a = await registerPatient();
+    const phone = open(a.accessToken);
+    await new Promise<void>((r) => phone.on('connect', () => r()));
+    const topics: string[] = [];
+    phone.on('data.changed', (e: { topic: string }) => topics.push(e.topic));
+    const auth = { Authorization: `Bearer ${a.accessToken}` };
+    expect((await request(url).post('/api/v1/music/recent').set(auth).send({ ref: 'local:soft-morning' })).status).toBe(201);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(topics).toEqual([]);
+    expect((await request(url).post('/api/v1/music/playlists').set(auth).send({ name: 'Sleep' })).status).toBe(201);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(topics).toEqual(['music']);
+  });
+
   it('refuses a socket without a valid token; /realtime reports it enabled', async () => {
     const bad = open('not-a-token');
     const err = await new Promise<Error>((r) => bad.on('connect_error', r));

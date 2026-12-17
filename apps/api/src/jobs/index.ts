@@ -11,6 +11,7 @@ import { ensureBundledModelReport, evaluateModel } from '../lib/modelReports';
 import { runDueNudges, runMedicineReminders, runWeeklyProgressReminders } from './reminders';
 import { pruneMusicCache } from '../music/cache';
 import { pruneMusicTracks } from '../music/catalog';
+import { purgeDeletedPlaylists } from '../routes/music';
 
 /** Nightly risk index at 02:30 in each user's own time zone, for the day that just ended. */
 export async function runNightlyRisk(now = new Date()) {
@@ -58,10 +59,12 @@ export function startJobs() {
       .then((n) => n && console.log(`[jobs] storage deletions retried: ${n} removed`))
       .catch((e) => console.error('[jobs] storage deletions', e));
   });
-  // Nightly 03:15: drop song references nobody uses any more, and expired shared-cache rows.
+  // Nightly 03:15: playlists deleted over a day ago, then song references nobody uses any more, and expired
+  // shared-cache rows.
   cron.schedule('15 3 * * *', () => {
-    Promise.all([pruneMusicTracks(), pruneMusicCache()])
-      .then(([t, c]) => console.log(`[jobs] music pruned: ${t} unused song reference(s), ${c.count} cache row(s)`))
+    purgeDeletedPlaylists()
+      .then((d) => Promise.all([d, pruneMusicTracks(), pruneMusicCache()]))
+      .then(([d, t, c]) => console.log(`[jobs] music pruned: ${d.count} deleted playlist(s), ${t} unused song reference(s), ${c.count} cache row(s)`))
       .catch((e) => console.error('[jobs] music prune', e));
   });
   ensureBundledModelReport().catch((e) => console.error('[jobs] model report', e));

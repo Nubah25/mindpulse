@@ -176,6 +176,7 @@ Class | Method | HTTP request | Description
 *MusicApi* | [**addPlaylistItem**](doc//MusicApi.md#addplaylistitem) | **POST** /music/playlists/{id}/items | 
 *MusicApi* | [**addToMusicLibrary**](doc//MusicApi.md#addtomusiclibrary) | **POST** /music/library | 
 *MusicApi* | [**addYoutubeFavorite**](doc//MusicApi.md#addyoutubefavorite) | **POST** /music/youtube | 
+*MusicApi* | [**clearRecentlyPlayed**](doc//MusicApi.md#clearrecentlyplayed) | **DELETE** /music/recent | 
 *MusicApi* | [**createPlaylist**](doc//MusicApi.md#createplaylist) | **POST** /music/playlists | 
 *MusicApi* | [**deleteMusicHistory**](doc//MusicApi.md#deletemusichistory) | **DELETE** /music/history | 
 *MusicApi* | [**deletePlaylist**](doc//MusicApi.md#deleteplaylist) | **DELETE** /music/playlists/{id} | 
@@ -187,13 +188,19 @@ Class | Method | HTTP request | Description
 *MusicApi* | [**getMusicTrending**](doc//MusicApi.md#getmusictrending) | **GET** /music/trending | 
 *MusicApi* | [**getPlaylist**](doc//MusicApi.md#getplaylist) | **GET** /music/playlists/{id} | 
 *MusicApi* | [**listMusicFavorites**](doc//MusicApi.md#listmusicfavorites) | **GET** /music/favorites | 
+*MusicApi* | [**listMusicLibrary**](doc//MusicApi.md#listmusiclibrary) | **GET** /music/library | 
 *MusicApi* | [**listMusicMoods**](doc//MusicApi.md#listmusicmoods) | **GET** /music/moods | 
 *MusicApi* | [**listPlaylists**](doc//MusicApi.md#listplaylists) | **GET** /music/playlists | 
+*MusicApi* | [**listRecentlyPlayed**](doc//MusicApi.md#listrecentlyplayed) | **GET** /music/recent | 
+*MusicApi* | [**movePlaylistItem**](doc//MusicApi.md#moveplaylistitem) | **PATCH** /music/playlists/{id}/items/{trackId}/position | 
+*MusicApi* | [**putMusicLibrary**](doc//MusicApi.md#putmusiclibrary) | **PUT** /music/library/{ref} | 
+*MusicApi* | [**recordRecentlyPlayed**](doc//MusicApi.md#recordrecentlyplayed) | **POST** /music/recent | 
 *MusicApi* | [**removeFromMusicLibrary**](doc//MusicApi.md#removefrommusiclibrary) | **DELETE** /music/library/{ref} | 
 *MusicApi* | [**removeMusicFavorite**](doc//MusicApi.md#removemusicfavorite) | **DELETE** /music/favorites/{trackId} | 
 *MusicApi* | [**removePlaylistItem**](doc//MusicApi.md#removeplaylistitem) | **DELETE** /music/playlists/{id}/items/{trackId} | 
 *MusicApi* | [**reorderPlaylist**](doc//MusicApi.md#reorderplaylist) | **PUT** /music/playlists/{id}/order | 
 *MusicApi* | [**resolveMusicTracks**](doc//MusicApi.md#resolvemusictracks) | **POST** /music/tracks/resolve | 
+*MusicApi* | [**restorePlaylist**](doc//MusicApi.md#restoreplaylist) | **POST** /music/playlists/{id}/restore | 
 *MusicApi* | [**searchMusic**](doc//MusicApi.md#searchmusic) | **GET** /music/search | 
 *MusicApi* | [**setTrackOpinion**](doc//MusicApi.md#settrackopinion) | **POST** /music/tracks/{id}/opinion | 
 *MusicApi* | [**startListenSession**](doc//MusicApi.md#startlistensession) | **POST** /music/sessions | 
@@ -227,6 +234,7 @@ Class | Method | HTTP request | Description
 ## Documentation For Models
 
  - [AddPlaylistItem201Response](doc//AddPlaylistItem201Response.md)
+ - [AddPlaylistItemRequest](doc//AddPlaylistItemRequest.md)
  - [AddToMusicLibrary201Response](doc//AddToMusicLibrary201Response.md)
  - [AddYoutubeFavoriteRequest](doc//AddYoutubeFavoriteRequest.md)
  - [Adherence](doc//Adherence.md)
@@ -304,6 +312,9 @@ Class | Method | HTTP request | Description
  - [InlineObjectError](doc//InlineObjectError.md)
  - [JournalEntry](doc//JournalEntry.md)
  - [JournalResult](doc//JournalResult.md)
+ - [ListMusicLibrary200Response](doc//ListMusicLibrary200Response.md)
+ - [ListRecentlyPlayed200Response](doc//ListRecentlyPlayed200Response.md)
+ - [ListRecentlyPlayed200ResponseItemsInner](doc//ListRecentlyPlayed200ResponseItemsInner.md)
  - [LoginRequest](doc//LoginRequest.md)
  - [Me](doc//Me.md)
  - [MeCurrentMedicinesInner](doc//MeCurrentMedicinesInner.md)
@@ -326,6 +337,7 @@ Class | Method | HTTP request | Description
  - [MoodCanvasDifficulty](doc//MoodCanvasDifficulty.md)
  - [MoodCanvasSaved](doc//MoodCanvasSaved.md)
  - [MoodCanvasSvgCheck](doc//MoodCanvasSvgCheck.md)
+ - [MovePlaylistItemRequest](doc//MovePlaylistItemRequest.md)
  - [MusicBlockedTrack](doc//MusicBlockedTrack.md)
  - [MusicCatalogueTrack](doc//MusicCatalogueTrack.md)
  - [MusicCategoryConfig](doc//MusicCategoryConfig.md)
@@ -368,6 +380,7 @@ Class | Method | HTTP request | Description
  - [QuestionSetVersionRequest](doc//QuestionSetVersionRequest.md)
  - [QuestionSetVersionRequestQuestionsInner](doc//QuestionSetVersionRequestQuestionsInner.md)
  - [QuestionSetVersionRequestQuestionsInnerOptionsInner](doc//QuestionSetVersionRequestQuestionsInnerOptionsInner.md)
+ - [RecordRecentlyPlayed201Response](doc//RecordRecentlyPlayed201Response.md)
  - [Refresh200Response](doc//Refresh200Response.md)
  - [RefreshRequest](doc//RefreshRequest.md)
  - [RegisterDeviceRequest](doc//RegisterDeviceRequest.md)
