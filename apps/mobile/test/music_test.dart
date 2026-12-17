@@ -59,6 +59,11 @@ class FakeAudio implements AudioBackend {
   void fail() => _err.add('boom');
 }
 
+class _Bangla extends LocaleNotifier {
+  @override
+  String build() => 'bn';
+}
+
 Map<String, dynamic> track(String id, {String source = 'bundled', int energy = 1, bool favourite = false, String? title}) => {
       'id': id, 'source': source, 'externalId': source == 'youtube' ? 'abcdefghijk' : id, 'title': title ?? 'Song $id', 'artist': 'MindPulse',
       'durationSec': 80, 'artworkUrl': null, 'streamUrl': source == 'youtube' ? null : '/music/$id.mp3', 'licence': 'CC0 1.0 (public domain)',
@@ -112,10 +117,10 @@ h.FakeApi musicApi({String? supportEventId, bool emptyLibrary = false, List<Map<
   return f;
 }
 
-Future<FakeAudio> pumpMusic(WidgetTester tester, h.FakeApi api, Widget screen, {Size size = const Size(420, 900), ThemeMode? themeMode, List<RouteBase> routes = const []}) async {
+Future<FakeAudio> pumpMusic(WidgetTester tester, h.FakeApi api, Widget screen, {Size size = const Size(420, 900), ThemeMode? themeMode, List<RouteBase> routes = const [], bool bangla = false}) async {
   final audio = FakeAudio();
   await h.pumpScreen(tester, api, Column(children: [Expanded(child: screen), const MiniPlayer()]),
-      size: size, themeMode: themeMode, routes: routes, overrides: [audioBackendProvider.overrideWithValue(audio)]);
+      size: size, themeMode: themeMode, routes: routes, overrides: [audioBackendProvider.overrideWithValue(audio), if (bangla) localeProvider.overrideWith(_Bangla.new)]);
   return audio;
 }
 
@@ -396,6 +401,80 @@ void main() {
       });
     }
   }
+
+  // Phase 5: long lists, unavailable songs in a playlist, screen readers, Bangla.
+  testWidgets('a playlist of 500 songs builds only the rows near the screen, and scrolls to the end', (tester) async {
+    final api = musicApi();
+    api.routes['GET /music/playlists/p1'] = (_) => {'id': 'p1', 'name': 'Evening', 'mood': null, 'coverEmoji': null, 'trackCount': 500, 'tracks': [for (var i = 0; i < 500; i++) track('s$i')]};
+    await pumpMusic(tester, api, const PlaylistScreen(id: 'p1'));
+    expect(find.byType(TrackRow, skipOffstage: false).evaluate().length, lessThan(40));
+    await tester.scrollUntilVisible(find.text('Song s499'), 4000, scrollable: find.byType(Scrollable).first, maxScrolls: 100);
+    expect(find.text('Song s499'), findsOneWidget);
+    expect(find.byType(TrackRow, skipOffstage: false).evaluate().length, lessThan(40));
+  });
+
+  testWidgets('My Library loads 50 at a time and keeps going without repeats', (tester) async {
+    final api = musicApi();
+    api.routes['GET /music/library'] = (r) {
+      final from = int.parse(r.url.queryParameters['cursor'] ?? '0');
+      final limit = int.parse(r.url.queryParameters['limit'] ?? '50');
+      return {'items': [for (var i = from; i < min(from + limit, 120); i++) track('s$i', favourite: true)], 'nextCursor': from + limit < 120 ? '${from + limit}' : null, 'partial': false, 'total': 120};
+    };
+    await pumpMusic(tester, api, const MusicScreen(initialTab: 1));
+    List<String?> cursors() => [for (final r in api.requests) if (r.url.path.endsWith('/music/library') && r.url.queryParameters['limit'] == '50') r.url.queryParameters['cursor']];
+    expect(cursors().length, 1);
+    final list = find.descendant(of: find.byType(SongsView), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('Song s119'), 1500, scrollable: list, maxScrolls: 60);
+    expect(cursors(), [null, '50', '100']);
+    expect(find.byType(TrackRow, skipOffstage: false).evaluate().length, lessThan(40));
+  });
+
+  testWidgets('a song that is gone is greyed out in its playlist, skipped by Play all, and can be removed', (tester) async {
+    final api = musicApi();
+    api.routes['GET /music/playlists/p1'] = (_) => {'id': 'p1', 'name': 'Evening', 'mood': null, 'coverEmoji': null, 'trackCount': 2, 'tracks': [{...track('b', title: 'Bravo'), 'available': false}, track('a', title: 'Alpha')]};
+    final audio = await pumpMusic(tester, api, const PlaylistScreen(id: 'p1'));
+    expect(find.byType(UnavailableRow), findsOneWidget);
+    expect(find.textContaining('Unavailable'), findsOneWidget);
+    await tester.tap(find.text('Play all'));
+    await tester.pumpAndSettle();
+    expect(audio.played, ['asset:music/a.mp3']);
+    await tester.tap(find.byTooltip('Remove Bravo'));
+    await tester.pumpAndSettle();
+    expect(api.requests.any((r) => r.method == 'DELETE' && r.url.path.endsWith('/music/playlists/p1/items/b')), isTrue);
+  });
+
+  testWidgets('a screen reader can start a song from the Recently Played row', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final audio = await pumpMusic(tester, musicApi(recent: [track('r1', title: 'Rain walk')]), const MusicScreen(), size: const Size(420, 3000));
+    tester.semantics.tap(find.semantics.byLabel('Play Rain walk').last);
+    await tester.pumpAndSettle();
+    expect(audio.played, ['asset:music/r1.mp3']);
+    semantics.dispose();
+  });
+
+  for (final entry in <String, Widget>{
+    'Home': const MusicScreen(), 'Songs': const MusicScreen(initialTab: 1), 'Playlists': const MusicScreen(initialTab: 2),
+    'Recently Played': const MusicScreen(initialTab: 3), 'Playlist': const PlaylistScreen(id: 'p1'),
+  }.entries) {
+    testWidgets('Bangla: ${entry.key} fits a 320 px phone at 200% text, with nothing left untranslated', (tester) async {
+      await pumpMusic(tester, musicApi(recent: [track('r1')]), MediaQuery.withClampedTextScaling(minScaleFactor: 2, maxScaleFactor: 2, child: entry.value), size: const Size(320, 568), bangla: true);
+      expect(tester.takeException(), isNull);
+      final shown = [for (final w in tester.widgetList<Text>(find.byType(Text, skipOffstage: false))) w.data ?? ''];
+      expect(shown.where((s) => s.contains(RegExp('[\u0980-\u09ff]'))), isNotEmpty);
+      expect(shown.where((s) => s.contains('music.') || s.contains('{{')), isEmpty);
+    });
+  }
+
+  testWidgets('search suggestions fit a 320 px phone at 200% text with the keyboard open, and the songs keep most of the screen', (tester) async {
+    await pumpMusic(tester, musicApi(), MediaQuery.withClampedTextScaling(minScaleFactor: 2, maxScaleFactor: 2, child: const MusicScreen(initialTab: 1)), size: const Size(320, 568), bangla: true);
+    expect(tester.getSize(find.byType(SongsView)).height, greaterThan(200));
+    await tester.tap(find.byType(TextField).first);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ActionChip), findsWidgets);
+  });
 
   // Same checks as a11y_test.dart: 48 dp / 44 pt tap targets, labelled controls, WCAG AA text contrast.
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {

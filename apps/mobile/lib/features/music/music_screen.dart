@@ -122,14 +122,30 @@ class _MusicScreenState extends ConsumerState<MusicScreen> with WidgetsBindingOb
       initialIndex: widget.initialTab == 0 ? 0 : 1,
       child: Builder(builder: (tabsContext) {
         _tabs = tabsContext;
+        return LayoutBuilder(builder: (context, box) {
+        // Little room (a small phone, large text, the keyboard open): the songs matter more than the subtitle.
+        final tight = box.maxHeight < 620 || MediaQuery.textScalerOf(context).scale(14) > 22;
+        final ideas = Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (recent.isNotEmpty) ...[
+              Row(children: [
+                Expanded(child: Text(t('music.home.recentSearches'), style: const TextStyle(fontWeight: FontWeight.w600))),
+                TextButton(onPressed: () async { await clearRecentSearches(); setState(() => recent = const []); }, child: Text(t('music.home.clear'))),
+              ]),
+              Wrap(spacing: 8, runSpacing: 8, children: [for (final r in recent) ActionChip(label: Text(r), onPressed: () => _search(r))]),
+              const SizedBox(height: 12),
+            ],
+            CategoryChips(onPick: _pick),
+          ]),
+        );
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          padding: EdgeInsets.fromLTRB(20, tight ? 8 : 20, 20, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t('music.title'), style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 4),
-            Text(t('music.subtitle')),
-            const SizedBox(height: 12),
+            if (!tight) ...[const SizedBox(height: 4), Text(t('music.subtitle'))],
+            SizedBox(height: tight ? 8 : 12),
             TextField(
               controller: _q,
               focusNode: _focus,
@@ -147,23 +163,11 @@ class _MusicScreenState extends ConsumerState<MusicScreen> with WidgetsBindingOb
             ),
           ]),
         ),
-        if (beforeTyping)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (recent.isNotEmpty) ...[
-                Row(children: [
-                  Expanded(child: Text(t('music.home.recentSearches'), style: const TextStyle(fontWeight: FontWeight.w600))),
-                  TextButton(onPressed: () async { await clearRecentSearches(); setState(() => recent = const []); }, child: Text(t('music.home.clear'))),
-                ]),
-                Wrap(spacing: 8, runSpacing: 8, children: [for (final r in recent) ActionChip(label: Text(r), onPressed: () => _search(r))]),
-                const SizedBox(height: 12),
-              ],
-              CategoryChips(onPick: _pick),
-            ]),
-          ),
+        if (beforeTyping && !tight) ideas,
         if (searching)
           Expanded(child: SearchResults(key: const ValueKey('search'), term: term, settled: settled, onPick: _pick))
+        else if (beforeTyping && tight)
+          Expanded(child: SingleChildScrollView(child: ideas))
         else ...[
           TabBar(isScrollable: false, tabs: [
             Tab(text: t('music.tabs.home')),
@@ -177,6 +181,7 @@ class _MusicScreenState extends ConsumerState<MusicScreen> with WidgetsBindingOb
           ),
         ],
       ]);
+      });
       }),
     );
   }
@@ -613,8 +618,10 @@ class _LibraryTabState extends ConsumerState<LibraryTab> with SingleTickerProvid
     ref.listen(musicLibTabProvider, (_, i) {
       if (i != null) _tabs.animateTo(i);
     });
+    // Large text: the tabs scroll sideways instead of wrapping out of the bar.
+    final large = MediaQuery.textScalerOf(context).scale(14) > 18;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      TabBar(controller: _tabs, tabs: [
+      TabBar(controller: _tabs, isScrollable: large, tabAlignment: large ? TabAlignment.start : null, tabs: [
         Tab(text: t('music.library.songs')),
         Tab(text: t('music.library.playlists')),
         Tab(text: t('music.library.recent')),
@@ -631,6 +638,18 @@ class _LibraryTabState extends ConsumerState<LibraryTab> with SingleTickerProvid
 }
 
 const _undoTime = Duration(seconds: 10);
+
+/// A list whose song rows are built only as they come into view (smooth with hundreds of songs).
+ListView _rowList({required EdgeInsets padding, List<Widget> head = const [], required int count, required Widget Function(int i) row, List<Widget> tail = const []}) =>
+    ListView.builder(
+      padding: padding,
+      itemCount: head.length + count + tail.length,
+      itemBuilder: (_, i) {
+        if (i < head.length) return head[i];
+        i -= head.length;
+        return i < count ? row(i) : tail[i - count];
+      },
+    );
 
 /// Saved songs: sort, filter, pages of 50 while scrolling, remove with a 10-second Undo, unavailable songs
 /// greyed with Remove.
@@ -763,7 +782,8 @@ class _SongsViewState extends ConsumerState<SongsView> {
     final playable = [for (final x in list) if (x.playable) x];
     final empty = started && done && q.isEmpty && list.isEmpty;
 
-    final children = <Widget>[
+    final rows = !empty && started;
+    final head = <Widget>[
       if (!started && error == null)
         const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
       else if (error != null && items.isEmpty)
@@ -812,11 +832,14 @@ class _SongsViewState extends ConsumerState<SongsView> {
         ]),
         const SizedBox(height: 8),
         if (list.isEmpty && started) Text(t('music.library.noMatch', {'q': q})),
-        for (final tr in list)
-          tr.available
-              ? TrackRow(key: ValueKey(tr.id), track: tr.copyWith(favourite: true), onPlay: () => playFrom(ref, playable, tr), onHeart: () => _remove(tr))
-              : UnavailableRow(key: ValueKey(tr.id), track: tr, onRemove: () => _remove(tr)),
-        if (loading && started) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
+      ],
+    ];
+    Widget row(Track tr) => tr.available
+        ? TrackRow(key: ValueKey(tr.id), track: tr.copyWith(favourite: true), onPlay: () => playFrom(ref, playable, tr), onHeart: () => _remove(tr))
+        : UnavailableRow(key: ValueKey(tr.id), track: tr, onRemove: () => _remove(tr));
+    final tail = <Widget>[
+      if (rows) ...[
+        if (loading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
       ],
       const SizedBox(height: 20),
       const AddYoutubeCard(),
@@ -826,15 +849,16 @@ class _SongsViewState extends ConsumerState<SongsView> {
         if (n.metrics.axis == Axis.vertical && n.metrics.extentAfter < 600 && !done && !loading && error == null && started) _more();
         return false;
       },
-      child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 120), children: children),
+      child: _rowList(padding: const EdgeInsets.fromLTRB(16, 16, 16, 120), head: head, count: rows ? list.length : 0, row: (i) => row(list[i]), tail: tail),
     );
   }
 }
 
 /// A saved song the provider removed: its saved name, "Unavailable" and Remove (never removed by itself).
 class UnavailableRow extends ConsumerWidget {
-  const UnavailableRow({super.key, required this.track, this.onRemove});
+  const UnavailableRow({super.key, required this.track, this.onRemove, this.trailing});
   final Track track;
+  final Widget? trailing;
   final VoidCallback? onRemove;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -854,6 +878,7 @@ class UnavailableRow extends ConsumerWidget {
               Text([if (track.artist.isNotEmpty) track.artist, t('music.library.unavailable')].join(' · '), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted)),
             ]),
           ),
+          if (trailing != null) trailing!,
           if (onRemove != null)
             TextButton(onPressed: onRemove, child: Text(t('music.library.remove'), semanticsLabel: t('music.library.removeSong', {'title': track.title}))),
         ]),
@@ -928,7 +953,7 @@ class RecentView extends ConsumerWidget {
       data: (list) {
         if (list.isEmpty) return Padding(padding: const EdgeInsets.all(20), child: Text(t('music.library.recentEmpty')));
         final playable = [for (final x in list) if (x.playable) x];
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 120), children: [
+        return _rowList(padding: const EdgeInsets.fromLTRB(16, 16, 16, 120), head: [
           Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.spaceBetween, children: [
             FilledButton.icon(onPressed: playable.isEmpty ? null : () => p.play(playable), icon: const Icon(Icons.play_arrow_rounded), label: Text(t('music.playAll'))),
             TextButton(
@@ -951,11 +976,12 @@ class RecentView extends ConsumerWidget {
             ),
           ]),
           const SizedBox(height: 8),
-          for (final tr in list)
-            tr.available
-                ? TrackRow(key: ValueKey(tr.id), track: tr, onPlay: () => playFrom(ref, playable, tr))
-                : UnavailableRow(key: ValueKey(tr.id), track: tr),
-        ]);
+        ], count: list.length, row: (i) {
+          final tr = list[i];
+          return tr.available
+              ? TrackRow(key: ValueKey(tr.id), track: tr, onPlay: () => playFrom(ref, playable, tr))
+              : UnavailableRow(key: ValueKey(tr.id), track: tr);
+        });
       },
     );
   }
@@ -1318,17 +1344,19 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
 
         Widget row(int i) {
           final tr = list[i];
+          final trailing = reorder
+                ? Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(onPressed: i == 0 ? null : () => _move(i, i - 1), tooltip: t('music.playlist.up', {'title': tr.title}), icon: const Icon(Icons.arrow_upward_rounded)),
+                    IconButton(onPressed: i == list.length - 1 ? null : () => _move(i, i + 1), tooltip: t('music.playlist.down', {'title': tr.title}), icon: const Icon(Icons.arrow_downward_rounded)),
+                  ])
+                : IconButton(onPressed: () => _remove(tr), tooltip: t('music.playlist.remove', {'title': tr.title}), icon: const Icon(Icons.close_rounded));
+          if (!tr.available) return UnavailableRow(key: ValueKey(tr.id), track: tr, trailing: trailing);
           return TrackRow(
             key: ValueKey(tr.id),
             track: tr,
             mood: d.info.mood,
             onPlay: () => playFrom(ref, [for (final x in list) if (x.playable || x.id == tr.id) x], tr, mood: d.info.mood),
-            trailing: reorder
-                ? Row(mainAxisSize: MainAxisSize.min, children: [
-                    IconButton(onPressed: i == 0 ? null : () => _move(i, i - 1), tooltip: t('music.playlist.up', {'title': tr.title}), icon: const Icon(Icons.arrow_upward_rounded)),
-                    IconButton(onPressed: i == list.length - 1 ? null : () => _move(i, i + 1), tooltip: t('music.playlist.down', {'title': tr.title}), icon: const Icon(Icons.arrow_downward_rounded)),
-                  ])
-                : IconButton(onPressed: () => _remove(tr), tooltip: t('music.playlist.remove', {'title': tr.title}), icon: const Icon(Icons.close_rounded)),
+            trailing: trailing,
           );
         }
 
@@ -1342,7 +1370,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
             itemBuilder: (_, i) => row(i),
           );
         }
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [header, for (var i = 0; i < list.length; i++) row(i)]);
+        return _rowList(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), head: [header], count: list.length, row: row);
       },
     );
   }

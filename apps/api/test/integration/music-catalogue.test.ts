@@ -150,6 +150,21 @@ describe('search', () => {
     expect(seen.has(`audius:${POOL[0].id}`) && seen.has(`audius:${POOL[0].id}dup`)).toBe(false);
   });
 
+  it('a nearly full page goes out after one provider call; the songs it is short of come with the next page', async () => {
+    process.env.JAMENDO_CLIENT_ID = '';
+    const calls = fakeProviders(); // the first 20 songs hold one exact re-upload, so at most 19 can be shown
+    const p = await registerPatient();
+    const first = await api().get('/api/v1/music/search').set(as(p)).query({ q: 'song', cursor: '', limit: 20 });
+    expect(first.status).toBe(200);
+    expect(first.body.items.length).toBeGreaterThanOrEqual(15);
+    expect(first.body.items.length).toBeLessThan(20);
+    expect(calls.audius).toHaveLength(1);
+    const second = await api().get('/api/v1/music/search').set(as(p)).query({ q: 'song', cursor: first.body.nextCursor, limit: 20 });
+    expect(calls.audius[1].searchParams.get('offset')).toBe('20');
+    const refs = [...first.body.items, ...second.body.items].map((x: { ref: string }) => x.ref);
+    expect(new Set(refs).size).toBe(refs.length);
+  });
+
   it('a cursor from another search (or junk) starts that search over instead of failing', async () => {
     fakeProviders();
     const p = await registerPatient();

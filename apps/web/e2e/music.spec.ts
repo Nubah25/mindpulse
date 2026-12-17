@@ -142,6 +142,38 @@ test('search, play, save to My Library and a playlist, and it is all still there
   await expect(page.getByRole('list', { name: 'Evening' }).getByText('Still Water')).toBeVisible();
 });
 
+/** A playlist with a song its provider removed: greyed out, skipped by Play all, removable. And 500 songs scroll. */
+test('playlist: a removed song is greyed out and skipped; a long playlist scrolls to its end', async ({ page }) => {
+  test.setTimeout(120_000);
+  await freshPatient(page, 'music-gone');
+  let size = 3;
+  // The real answer for a copied starter, with its first song marked as gone and repeated up to [size] songs.
+  await page.route(/\/api\/v1\/music\/playlists\/[0-9a-f-]{36}$/, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const res = await route.fetch();
+    const body = await res.json();
+    const base = body.tracks[1];
+    body.tracks = [{ ...body.tracks[0], title: 'Old song', available: false }, ...Array.from({ length: size - 1 }, (_, i) => ({ ...base, id: `${base.id}-${i}`, title: `Track ${i + 1}` }))];
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.goto('/app/music?tab=library&lib=playlists');
+  await page.getByRole('button', { name: 'Copy' }).first().click();
+  await page.getByRole('button', { name: /^Calm down/ }).click();
+  const list = page.getByRole('list', { name: 'Calm down' });
+  const gone = list.getByRole('listitem').filter({ hasText: 'Old song' });
+  await expect(gone.getByText(/Unavailable/)).toBeVisible();
+  await expect(gone.getByRole('button', { name: 'Remove Old song' })).toBeVisible();
+  await expect(gone.getByRole('button', { name: /Play/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /Play all/ }).click();
+  await expect(page.getByRole('button', { name: /^Open the player.*Track 1/ })).toBeVisible();
+
+  size = 500;
+  await page.reload();
+  await expect(list.getByRole('listitem')).toHaveCount(500);
+  await list.getByText('Track 499', { exact: true }).scrollIntoViewIfNeeded();
+  await expect(list.getByText('Track 499', { exact: true })).toBeInViewport();
+});
+
 /** The player: Up next, ♡ from the mini-player, the song kept (paused) after a reload, forgotten on sign-out. */
 test('player: up next, heart, the last song waits paused after a reload, and signing out forgets it', async ({ page }) => {
   test.setTimeout(120_000);

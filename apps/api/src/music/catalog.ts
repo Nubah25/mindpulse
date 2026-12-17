@@ -164,7 +164,9 @@ async function page(listKey: string, streams: Stream[], rawCursor: string | unde
   const cur = decodeCursor(rawCursor, k, streams.length);
   const rnd = seeded(`${listKey}|${cur.d}`);
   const size = Math.max(5, Math.min(MAX_PAGE, Math.ceil(limit / Math.max(1, streams.filter((s) => !s.late || rules.lateOk).length))));
-  const blocked = await blockedRefs();
+  // Read alongside the first provider call, not before it.
+  const blockedRead = blockedRefs();
+  blockedRead.catch(() => undefined); // reported where it's awaited below
   const seen = new Map<string, number[]>();
   for (const h of cur.h) {
     const [key, d] = h.split('.');
@@ -176,7 +178,10 @@ async function page(listKey: string, streams: Stream[], rawCursor: string | unde
   let partial = false;
   let anyOk = false;
 
-  for (let round = 0; round < 3 && out.length < limit; round++) {
+  // Filters (repeats, blocked, artist limit) often drop a few songs. A page that is nearly full goes out as it
+  // is: the cursor carries on from there, and topping it up would make the person wait for another provider call.
+  const enough = Math.ceil(limit * 0.75);
+  for (let round = 0; round < 3 && out.length < enough; round++) {
     const earlyDone = streams.every((s, i) => s.late || cur.o[i] === -1);
     const active = streams
       .map((s, i) => ({ s, i }))
@@ -200,6 +205,7 @@ async function page(listKey: string, streams: Stream[], rawCursor: string | unde
         }
       }),
     );
+    const blocked = await blockedRead;
     // Candidates in stream order (categories: the day's rotation; each block lightly shuffled for the day).
     let lists = results.map((r) => ({ i: r.i, items: rules.order === 'interleave' ? shuffle(r.items, rnd) : r.items }));
     if (rules.order === 'interleave') {

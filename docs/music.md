@@ -35,15 +35,33 @@ The page then says "Playing MindPulse's own calm tracks right now".
 - Categories keep the same order through a day (seeded by the date) and change the next day.
 - If one source fails the answer is `partial: true`. If all fail, categories and search use the bundled tracks,
   and an empty search answers `PROVIDER_DOWN`.
+- A page that is at least three quarters full after filtering goes out as it is, so a page usually costs one
+  round of provider calls. It can hold a few songs fewer than asked for; the cursor carries on.
 - A song that a source confirms is gone is marked unavailable. A song whose source can't be reached is not.
   A song that comes back is restored.
 - Errors: `TRACK_UNAVAILABLE` (410), `PROVIDER_DOWN` (503), `RATE_LIMITED` (429; 30 searches and 120 playback
   links a minute per person).
 
+## My Library, playlists and Recently Played
+
+| Part | How it works |
+|---|---|
+| **Songs** | One saved-songs list (`favorite_tracks`): the ♥ everywhere, "My Library" and the old favourites are the same list. Newest or A–Z, a filter, pages of 50, 10-second Undo |
+| **Playlists** | Name suggestions, a ✓ on playlists that already have the song, drag or ↑/↓ (one move changes one row). Deleting asks first, offers Undo, and never removes songs from My Library |
+| **Recently Played** | Recorded after 30 s of listening (half of a song shorter than a minute). One row per song, the latest 50 per person (`music_recent`), Clear history. *Continue listening* on the home page is the latest one |
+| **Songs that are gone** | Greyed out with their saved name and a Remove button; skipped when playing; never removed by themselves |
+
+- **Two devices.** The same API and database serve the web and the phone. Lists refresh when the page or app
+  comes back to the front, and at once where the live connection runs. Vercel has no live connection, so the
+  live site relies on the refresh.
+- **Deleted playlists** are hidden at once and can be restored for a day. The nightly job then erases them.
+  Vercel doesn't run the nightly jobs, so there they stay hidden in the database until it runs elsewhere.
+- *Download my data* includes the library, playlists and Recently Played; *Delete my data* removes them.
+
 ## Moods and mixes
 
 There are six moods: sad/low, anxious/stressed, angry, tired/can't sleep, okay, and happy.
-- The page preselects one from today's daily check-in (the mood face and hours slept).
+- The page preselects the mood the person picked last.
 - The person can always change it.
 
 The mood → music mapping lives in one file, `apps/api/src/lib/music.ts`.
@@ -77,7 +95,7 @@ in the last three sessions are left out unless nothing else is available.
 - **Personal data.**
   - Favourites, playlists, ratings and listening sessions are the person's own.
   - Other people get a 404 for someone else's playlist.
-  - *Settings → Music history* deletes sessions and ratings.
+  - *Settings → Music history* deletes sessions and ratings. *Recently Played → Clear history* clears that list.
   - Deleting the account removes all of it. Shared catalogue rows (song metadata only) stay.
 - **Admins** see only aggregates on *Analytics*: sessions per mood, how often people felt better
   afterwards, and how often the fallback played. Each figure is hidden below 10 people.
@@ -144,7 +162,9 @@ All endpoints are under `/api/v1/music`, for patients only, and documented in
 - categories, trending, one song, playback links
 - youtube
 - favourites
-- playlists, including items and order
+- My Library (sort, filter, pages)
+- playlists, including items, one-song moves and restore
+- Recently Played
 - track opinions
 - sessions
 - insights
@@ -159,12 +179,16 @@ All endpoints are under `/api/v1/music`, for patients only, and documented in
   - `test/integration/music-catalogue.test.ts`: the Audius adapter on real (trimmed) records, paging without
     repeats, partial results and outages, Bangla search, the crisis check, per-person limits, artist limits and
     excluded moods, the blocklist, the shared cache (and turning it off), the Jamendo budget, playback links
-    without secrets, outage vs removal, what is stored, the prune. Providers are faked: tests never call them.
+    without secrets, outage vs removal, what is stored, the prune, My Library, one-row playlist moves, delete
+    and restore, the 50-song Recently Played limit. Providers are faked: tests never call them.
   - Plus the chat music card in `companion.test.ts`.
 - **Web:**
   - `test/queue.test.mjs` for the player queue.
   - `e2e/music.spec.ts` for the full flow (runs in CI).
   - `test/i18n.test.mjs`: every string in English and Bangla, matching placeholders, mobile in sync.
-  - The Music pages in the axe scan (`e2e/a11y.spec.ts`).
+  - The Music pages in the axe scan (`e2e/a11y.spec.ts`), in English and Bangla, light and dark.
 - **Mobile:** `test/music_test.dart` covers the queue, screens, playlists, the "how do you feel now?"
-  question, 320/360 px at 100/130/200 % text, and tap-target, label and contrast checks in light and dark.
+  question, My Library, Recently Played, 500-song lists (only the rows near the screen are built), 320/360 px at
+  100/130/200 % text, Bangla at 320 px and 200 %, and tap-target, label and contrast checks in light and dark.
+- **Both:** `apps/mobile/test/cross_platform_test.dart` saves songs, a playlist and a play through the phone's
+  API client and reads them from the endpoints the web uses (runs in CI against a real API).
