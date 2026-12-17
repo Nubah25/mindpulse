@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:mindpulse_api/api.dart';
 
 import 'config.dart';
+import 'realtime.dart' show dataVersionProvider;
 import 'secure_storage.dart';
 import 'sse.dart';
 
@@ -19,13 +20,13 @@ abstract class TokenStore {
 }
 
 class SecureTokenStore implements TokenStore {
-  static const _key = 'mp.refreshToken';
-  final FlutterSecureStorage _storage;
-  final LegacySafeboxKeys _legacy;
   SecureTokenStore({FlutterSecureStorage storage = secureStorage, LegacySafeboxKeys? legacyKeys})
       : _storage = storage,
         _legacy = legacyKeys ?? legacySafeboxKeys;
 
+  static const _key = 'mp.refreshToken';
+  final FlutterSecureStorage _storage;
+  final LegacySafeboxKeys _legacy;
 
   /// Secure storage can stall or throw on some phones — e.g. when Android restores the app's data from a
   /// backup but not the matching key. Never let that stop the app from opening: treat it as "signed out".
@@ -45,25 +46,25 @@ class SecureTokenStore implements TokenStore {
     }
   }
 
-  @override
-  Future<void> write(String token) async {
-    await _legacy.rescue();
-    await _storage.write(key: _key, value: token);
-  }
-
   Future<String?> _read() async {
     await _legacy.rescue(); // before the first use of this storage: see LegacySafeboxKeys
     return _storage.read(key: _key);
   }
 
   @override
+  Future<void> write(String token) async {
+    await _legacy.rescue();
+    await _storage.write(key: _key, value: token);
+  }
+
+  @override
   Future<void> clear() async {
     try {
+      await _legacy.rescue();
       await _storage.delete(key: _key).timeout(const Duration(seconds: 5));
     } catch (e) {
       debugPrint('MindPulse: the saved sign-in could not be removed (${e.runtimeType})');
     }
-      await _legacy.rescue();
   }
 }
 
@@ -243,24 +244,92 @@ String friendlyError(Object e, String fallback) {
 
 final apiProvider = Provider<Api>((_) => Api());
 
+/// The signed-in person's profile as last seen, kept encrypted on the phone, so the app (and the Safe Box) opens
+/// without a connection. Forgotten on sign-out.
+class ProfileCache {
+  const ProfileCache([this._storage = secureStorage]);
+  final FlutterSecureStorage _storage;
+  static const _key = 'mp.me';
+
+  Future<Me?> read() async {
+    try {
+      final s = await _storage.read(key: _key).timeout(const Duration(seconds: 5));
+      return s == null ? null : Me.fromJson(jsonDecode(s));
+    } catch (e) {
+      debugPrint('MindPulse: no saved profile (${e.runtimeType})');
+      return null;
+    }
+  }
+
+  Future<void> write(Me? me) async {
+    try {
+      await (me == null ? _storage.delete(key: _key) : _storage.write(key: _key, value: jsonEncode(me)));
+    } catch (e) {
+      debugPrint('MindPulse: the profile was not kept for offline use (${e.runtimeType})');
+    }
+  }
+}
+
+final profileCacheProvider = Provider<ProfileCache>((_) => const ProfileCache());
+
 /// The signed-in user (null when signed out).
 class SessionNotifier extends AsyncNotifier<Me?> {
   Api get _api => ref.read(apiProvider);
+  ProfileCache get _cache => ref.read(profileCacheProvider);
 
   @override
   Future<Me?> build() async {
-    _api.onSignedOut = () => state = const AsyncData(null);
+    _api.onSignedOut = () => _set(null);
     // Opening the app must never hang on a spinner: if anything here fails or takes too long (no signal,
     // a slow first request to the server), open with the profile kept on the phone; without one, show the
     // sign-in screen. The saved session is kept, so the next launch signs in by itself again.
     Me? saved;
     try {
       if (!await _api.hasSession().timeout(const Duration(seconds: 8))) return null;
-      if (!await _api.refresh().timeout(const Duration(seconds: 20))) return null;
-      return await _api.profile.getProfile().timeout(const Duration(seconds: 20));
-    } catch (_) {
-      return null;
+      saved = await _cache.read();
+      final limit = Duration(seconds: saved == null ? 20 : 8);
+      if (await _api.refresh().timeout(limit)) {
+        final me = await _api.profile.getProfile().timeout(limit);
+        if (me != null) {
+          unawaited(_cache.write(me));
+          return me;
+        }
+      } else if (!await _api.hasSession()) {
+        return null; // the server ended the session
+      }
+    } catch (e) {
+      debugPrint('MindPulse: opening without the server (${e.runtimeType})');
     }
+    if (saved != null) _catchUpLater();
+    return saved;
+  }
+
+  /// Opened offline: gets the current profile, and lets every screen load again, once the server answers.
+  void _catchUpLater() {
+    var busy = false;
+    final timer = Timer.periodic(const Duration(seconds: 10), (timer) async {
+      if (busy) return;
+      busy = true;
+      try {
+        final me = await _api.profile.getProfile().timeout(const Duration(seconds: 20));
+        if (me != null && timer.isActive && state.valueOrNull?.id == me.id) {
+          _set(me);
+          ref.read(dataVersionProvider.notifier).state++;
+        }
+        timer.cancel();
+      } catch (e) {
+        debugPrint('MindPulse: still offline (${e is ApiException ? e.code : e.runtimeType})');
+        if (state.valueOrNull == null) timer.cancel();
+      } finally {
+        busy = false;
+      }
+    });
+    ref.onDispose(timer.cancel);
+  }
+
+  void _set(Me? me) {
+    state = AsyncData(me);
+    unawaited(_cache.write(me));
   }
 
   Future<Me> signIn(String email, String password) async {
@@ -277,21 +346,21 @@ class SessionNotifier extends AsyncNotifier<Me?> {
   Future<Me> _afterAuth(String access, String refresh) async {
     await _api.setTokens(access, refresh);
     final me = (await _api.profile.getProfile())!;
-    state = AsyncData(me);
+    _set(me);
     return me;
   }
 
   /// Replace the cached user immediately (e.g. with the onboarding response).
-  void setMe(Me me) => state = AsyncData(me);
+  void setMe(Me me) => _set(me);
 
-  Future<void> reload() async => state = AsyncData(await _api.profile.getProfile());
+  Future<void> reload() async => _set(await _api.profile.getProfile());
 
   /// "Delete my data" (spec §9.5): the server removes everything, then this device forgets the session.
   Future<void> deleteAccount(String password) async {
     final res = await _api.client.invokeAPI('/me/account', 'DELETE', const [], {'password': password}, {}, {}, 'application/json');
     if (res.statusCode >= 300) throw ApiException(res.statusCode, res.body);
     await _api.clearTokens();
-    state = const AsyncData(null);
+    _set(null);
   }
 
   Future<void> signOut() async {
@@ -300,7 +369,7 @@ class SessionNotifier extends AsyncNotifier<Me?> {
       unawaited(_api.auth.logout(RefreshRequest(refreshToken: rt)).catchError((_) {}));
     }
     await _api.clearTokens();
-    state = const AsyncData(null);
+    _set(null);
   }
 }
 
