@@ -43,15 +43,24 @@ test('music for your mood, favourites and playlists', async ({ page }) => {
   const secondTitle = (await second.getAttribute('aria-label'))!.replace(/^Add (.*) to favourites$/, '$1');
   await second.click();
   await expect(page.getByRole('button', { name: `Remove ${secondTitle} from favourites` })).toBeVisible(); // saved
-  await page.getByRole('tab', { name: 'Favourites' }).click();
-  await expect(page.getByRole('list', { name: 'Favourites' }).getByRole('listitem')).toHaveCount(2);
+  await page.getByRole('tab', { name: 'My Library' }).click();
+  await expect(page.getByRole('list', { name: 'Songs' }).getByRole('listitem')).toHaveCount(2);
+
+  // Removing a song (♥ → ♡) hides it at once, with Undo for a few seconds.
+  await page.getByRole('list', { name: 'Songs' }).getByRole('button', { name: `Remove ${firstTitle} from favourites` }).click();
+  await expect(page.getByRole('list', { name: 'Songs' }).getByRole('listitem')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('list', { name: 'Songs' }).getByRole('listitem')).toHaveCount(2);
+  await page.getByLabel('Filter your songs').fill(secondTitle.slice(0, 6));
+  await expect(page.getByRole('list', { name: 'Songs' }).getByText(secondTitle)).toBeVisible();
+  await page.getByLabel('Filter your songs').fill('');
 
   // A YouTube link that isn't one is refused kindly.
   await page.getByLabel('Paste a YouTube link').fill('https://example.com/video');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText("That doesn't look like a YouTube video link.")).toBeVisible();
 
-  // Copy a starter playlist, open it, reorder, remove with undo, then delete it.
+  // Copy a starter playlist, open it, reorder, remove with undo, then delete it (and undo that).
   await page.getByRole('tab', { name: 'Playlists' }).click();
   await page.getByRole('button', { name: 'Copy' }).first().click();
   await expect(page.getByText('Copied to your playlists.')).toBeVisible();
@@ -75,6 +84,8 @@ test('music for your mood, favourites and playlists', async ({ page }) => {
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Delete playlist' }).click();
   await expect(page.getByText('No playlists yet. Make one, or copy a starter.')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'Calm down 4 songs' })).toBeVisible();
 });
 
 /**
@@ -124,8 +135,8 @@ test('search, play, save to My Library and a playlist, and it is all still there
 
   // Reload: still saved.
   await page.reload();
-  await page.getByRole('tab', { name: 'Favourites' }).click();
-  await expect(page.getByRole('list', { name: 'Favourites' }).getByText('Still Water')).toBeVisible();
+  await page.getByRole('tab', { name: 'My Library' }).click();
+  await expect(page.getByRole('list', { name: 'Songs' }).getByText('Still Water')).toBeVisible();
   await page.getByRole('tab', { name: 'Playlists' }).click();
   await page.getByRole('button', { name: /^Evening/ }).click();
   await expect(page.getByRole('list', { name: 'Evening' }).getByText('Still Water')).toBeVisible();

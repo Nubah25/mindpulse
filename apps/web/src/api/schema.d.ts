@@ -1631,7 +1631,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** @description My Library (the same list as Favourites), newest first or A–Z, with an optional filter on the song name or artist. A song the provider removed stays, with `available` false, until the person removes it. */
+        get: operations["listMusicLibrary"];
         put?: never;
         /** @description Save a song (by `ref`) to My Library, the same list as Favourites. Saving twice keeps one. */
         post: operations["addToMusicLibrary"];
@@ -1649,9 +1650,29 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** @description Save a song to My Library. Safe to repeat. */
+        put: operations["putMusicLibrary"];
         post?: never;
         delete: operations["removeFromMusicLibrary"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Recently Played, latest first (at most 50; one row per song). */
+        get: operations["listRecentlyPlayed"];
+        put?: never;
+        /** @description A song was listened to (30 seconds, or half of a song shorter than a minute). Its time moves to now; only the latest 50 are kept. */
+        post: operations["recordRecentlyPlayed"];
+        /** @description Clear history (Recently Played only). */
+        delete: operations["clearRecentlyPlayed"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1747,6 +1768,40 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["addPlaylistItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/playlists/{id}/items/{trackId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Move one song (by its track id or ref) to `index` (0 = first). Only that song's row changes. */
+        patch: operations["movePlaylistItem"];
+        trace?: never;
+    };
+    "/music/playlists/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Undo a delete (possible for a day). */
+        post: operations["restorePlaylist"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2932,6 +2987,10 @@ export interface components {
         };
         MusicTrack: {
             id: string;
+            /** @description The song's catalogue reference ("audius:D7KyD", "local:soft-morning") */
+            ref?: string;
+            /** @description False when the provider said the song is gone (shown greyed with Remove) */
+            available?: boolean;
             /**
              * @description bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; audius = Audius (Open Music License); youtube = YouTube's own player only
              * @enum {string}
@@ -3066,6 +3125,8 @@ export interface components {
             updatedAt?: string;
             /** @description Create / rename only — the name contains a crisis keyword; offer support */
             support?: boolean;
+            /** @description Only with `?ref=` — the song is already in this playlist */
+            hasSong?: boolean;
         };
         PlaylistDetail: components["schemas"]["PlaylistSummary"] & {
             tracks: components["schemas"]["MusicTrack"][];
@@ -6319,6 +6380,36 @@ export interface operations {
             };
         };
     };
+    listMusicLibrary: {
+        parameters: {
+            query?: {
+                sort?: "newest" | "az";
+                q?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of saved songs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MusicTrack"][];
+                        nextCursor: string | null;
+                        partial: boolean;
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
     addToMusicLibrary: {
         parameters: {
             query?: never;
@@ -6336,6 +6427,37 @@ export interface operations {
         responses: {
             /** @description Saved */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ref: string;
+                        /** Format: uuid */
+                        trackId: string;
+                        inLibrary: boolean;
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putMusicLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6373,6 +6495,88 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
+        };
+    };
+    listRecentlyPlayed: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recently played songs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: (components["schemas"]["MusicTrack"] & {
+                            /** Format: date-time */
+                            playedAt: string;
+                        })[];
+                        nextCursor: null;
+                        partial: boolean;
+                    };
+                };
+            };
+        };
+    };
+    recordRecentlyPlayed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ref: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ref: string;
+                        /** Format: uuid */
+                        trackId: string;
+                        /** Format: date-time */
+                        playedAt: string;
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    clearRecentlyPlayed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleared */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     addYoutubeFavorite: {
@@ -6470,7 +6674,10 @@ export interface operations {
     };
     listPlaylists: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A song; each playlist then says whether it already has it (`hasSong`). */
+                ref?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6596,11 +6803,13 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TrackRef"];
+                "application/json": components["schemas"]["TrackRef"] | {
+                    ref: string;
+                };
             };
         };
         responses: {
-            /** @description Added at the end (no-op if already there) */
+            /** @description Added at the end (no-op if already there — `added` is false) */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -6610,6 +6819,58 @@ export interface operations {
                         trackId: string;
                         added: boolean;
                     };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    movePlaylistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                trackId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    index: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Moved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    restorePlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistSummary"];
                 };
             };
             404: components["responses"]["Error"];
