@@ -2,7 +2,10 @@
  * Music for your mood (patients only).
  *   GET    /music/moods                         the six moods + a suggestion (the last Music pick, if recent)
  *   GET    /music/mix?mood=&instrumental=       a 20-track mood mix (Jamendo, else the bundled tracks)
- *   GET    /music/search?q=&page=               free catalogue search
+ *   GET    /music/search?q=&page=               free catalogue search (with cursor=: the new paged shape)
+ *   GET    /music/categories/:id/tracks         GET /music/trending · GET /music/tracks/:ref (new shape, by ref)
+ *   POST   /music/tracks/resolve                new-shape songs as playable rows · POST /music/tracks/:ref/playback
+ *   POST   /music/library                       ♡ by ref · DELETE /music/library/:ref
  *   POST   /music/youtube                       save a YouTube link as a favourite (plays in YouTube's player)
  *   GET    /music/favorites                     POST /music/favorites · DELETE /music/favorites/:trackId
  *   GET    /music/playlists                     POST (create / copy a starter / save a mix)
@@ -353,6 +356,7 @@ musicRouter.get(
         genre: z.string().trim().max(40).optional(),
         mood: z.string().trim().max(40).optional(),
         instrumental: z.enum(['true', 'false']).optional(),
+        category: z.enum(CATEGORY_IDS).optional(),
         settled: z.enum(['true', 'false']).optional(),
         cursor: z.string().max(20_000),
         limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -362,7 +366,7 @@ musicRouter.get(
       // recorded). A crisis phrase gets the support card instead of songs.
       const level = settled ? (await keywordAssessment(q.q)).level : 'none';
       if (level === 'crisis') return res.json({ items: [], nextCursor: null, partial: false, support: true });
-      const r = await searchPage({ q: q.q, genre: q.genre, mood: q.mood, instrumental: q.instrumental === 'true', settled }, q.cursor || undefined, q.limit);
+      const r = await searchPage({ q: q.q, genre: q.genre, mood: q.mood, instrumental: q.instrumental === 'true', category: q.category, settled }, q.cursor || undefined, q.limit);
       return res.json({ ...(await listJson(req.user!.id, r)), support: level === 'concern' });
     }
     const q = z.object({ q: z.string().trim().min(1).max(100), page: z.coerce.number().int().min(1).max(20).default(1) }).parse(req.query);
@@ -438,6 +442,57 @@ musicRouter.post(
     }));
     res.set('Cache-Control', 'private, no-store');
     res.json(await playback(ref, saved));
+  }),
+);
+
+/**
+ * Songs in the new shape (by `ref`) as rows the current players and library use, in the order asked.
+ * Songs a provider says are gone (or blocked) are left out; when a provider can't be reached, its songs
+ * are left out for now too (nothing is marked unavailable).
+ */
+async function rowsForRefs(refs: string[]): Promise<MusicTrack[]> {
+  const found = await lookup(refs);
+  const live = refs.map((r) => found.get(r)).filter((v): v is ProviderTrack => !!v && typeof v === 'object');
+  return upsertTracks((await withAudio(live)).map(legacyTrack));
+}
+
+const refList = z.object({ refs: z.array(z.string().max(120)).min(1).max(50) });
+
+/**
+ * Bridge for the new home, category and search lists: their songs (by `ref`) in the shape the players
+ * play from (one bulk lookup per provider). Phase 3's player will use the playback endpoint instead.
+ */
+musicRouter.post(
+  '/music/tracks/resolve',
+  asyncHandler(async (req, res) => {
+    const refs = [...new Set(refList.parse(req.body).refs.map((r) => parseRef(r)).filter((p) => !!p).map((p) => `${p!.provider}:${p!.id}`))];
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ tracks: refs.length ? await withPersonal(req.user!.id, await rowsForRefs(refs)) : [] });
+  }),
+);
+
+/** ♡ on a song in the new shape: saved to the library (the same list as Favourites). Saving twice keeps one. */
+musicRouter.post(
+  '/music/library',
+  asyncHandler(async (req, res) => {
+    const ref = refParam(z.object({ ref: z.string().max(120) }).parse(req.body).ref);
+    const userId = req.user!.id;
+    const [row] = await rowsForRefs([ref]);
+    if (!row) throw new TrackUnavailableError();
+    if (!(await prisma.favoriteTrack.findUnique({ where: { userId_trackId: { userId, trackId: row.id } } }))
+      && (await prisma.favoriteTrack.count({ where: { userId } })) >= LIMITS.favourites) throw limit('favourites');
+    await prisma.favoriteTrack.createMany({ data: [{ userId, trackId: row.id }], skipDuplicates: true });
+    res.status(201).json({ ref, trackId: row.id, inLibrary: true });
+  }),
+);
+
+musicRouter.delete(
+  '/music/library/:ref',
+  asyncHandler(async (req, res) => {
+    const p = parseRef(refParam(req.params.ref))!;
+    const source = p.provider === 'local' ? 'bundled' : p.provider;
+    await prisma.favoriteTrack.deleteMany({ where: { userId: req.user!.id, track: { source, externalId: p.id } } });
+    res.status(204).end();
   }),
 );
 

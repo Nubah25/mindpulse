@@ -109,6 +109,59 @@ class MusicApi {
     return null;
   }
 
+  /// Save a song (by `ref`) to My Library, the same list as Favourites. Saving twice keeps one.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [AdminBlockMusicRequest] adminBlockMusicRequest (required):
+  Future<Response> addToMusicLibraryWithHttpInfo(AdminBlockMusicRequest adminBlockMusicRequest, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/library';
+
+    // ignore: prefer_final_locals
+    Object? postBody = adminBlockMusicRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Save a song (by `ref`) to My Library, the same list as Favourites. Saving twice keeps one.
+  ///
+  /// Parameters:
+  ///
+  /// * [AdminBlockMusicRequest] adminBlockMusicRequest (required):
+  Future<AddToMusicLibrary201Response?> addToMusicLibrary(AdminBlockMusicRequest adminBlockMusicRequest, { Future<void>? abortTrigger, }) async {
+    final response = await addToMusicLibraryWithHttpInfo(adminBlockMusicRequest, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'AddToMusicLibrary201Response',) as AddToMusicLibrary201Response;
+    
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'POST /music/youtube' operation and returns the [Response].
   /// Parameters:
   ///
@@ -785,6 +838,47 @@ class MusicApi {
     return null;
   }
 
+  /// Performs an HTTP 'DELETE /music/library/{ref}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] ref (required):
+  Future<Response> removeFromMusicLibraryWithHttpInfo(String ref, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/library/{ref}'
+      .replaceAll('{ref}', ref);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'DELETE',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] ref (required):
+  Future<void> removeFromMusicLibrary(String ref, { Future<void>? abortTrigger, }) async {
+    final response = await removeFromMusicLibraryWithHttpInfo(ref, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+  }
+
   /// Performs an HTTP 'DELETE /music/favorites/{trackId}' operation and returns the [Response].
   /// Parameters:
   ///
@@ -917,6 +1011,59 @@ class MusicApi {
     }
   }
 
+  /// Songs from the home, category and search lists (by `ref`) in the shape the players play from, in the order asked. Songs that are gone, blocked, or whose provider can't be reached right now are left out.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [ResolveMusicTracksRequest] resolveMusicTracksRequest (required):
+  Future<Response> resolveMusicTracksWithHttpInfo(ResolveMusicTracksRequest resolveMusicTracksRequest, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/tracks/resolve';
+
+    // ignore: prefer_final_locals
+    Object? postBody = resolveMusicTracksRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Songs from the home, category and search lists (by `ref`) in the shape the players play from, in the order asked. Songs that are gone, blocked, or whose provider can't be reached right now are left out.
+  ///
+  /// Parameters:
+  ///
+  /// * [ResolveMusicTracksRequest] resolveMusicTracksRequest (required):
+  Future<ResolveMusicTracks200Response?> resolveMusicTracks(ResolveMusicTracksRequest resolveMusicTracksRequest, { Future<void>? abortTrigger, }) async {
+    final response = await resolveMusicTracksWithHttpInfo(resolveMusicTracksRequest, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'ResolveMusicTracks200Response',) as ResolveMusicTracks200Response;
+    
+    }
+    return null;
+  }
+
   /// With a `cursor` parameter (empty for the first page) the answer is `{ items, nextCursor, partial, support }` (Audius first, Jamendo when `settled`, the bundled tracks if both are down). Without one it is the older `{ source, tracks }`. 30 searches a minute per person.
   ///
   /// Note: This method returns the HTTP [Response].
@@ -939,9 +1086,12 @@ class MusicApi {
   ///
   /// * [String] instrumental:
   ///
+  /// * [MusicCategoryId] category:
+  ///   A filter chip (Calm, Sleep…) adds that category's filters
+  ///
   /// * [String] settled:
   ///   true after Enter or a pause in typing: Jamendo joins and the crisis keyword check runs
-  Future<Response> searchMusicWithHttpInfo(String q, { int? page, String? cursor, int? limit, String? genre, String? mood, String? instrumental, String? settled, Future<void>? abortTrigger, }) async {
+  Future<Response> searchMusicWithHttpInfo(String q, { int? page, String? cursor, int? limit, String? genre, String? mood, String? instrumental, MusicCategoryId? category, String? settled, Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/music/search';
 
@@ -970,6 +1120,9 @@ class MusicApi {
     }
     if (instrumental != null) {
       queryParams.addAll(_queryParams('', 'instrumental', instrumental));
+    }
+    if (category != null) {
+      queryParams.addAll(_queryParams('', 'category', category));
     }
     if (settled != null) {
       queryParams.addAll(_queryParams('', 'settled', settled));
@@ -1010,10 +1163,13 @@ class MusicApi {
   ///
   /// * [String] instrumental:
   ///
+  /// * [MusicCategoryId] category:
+  ///   A filter chip (Calm, Sleep…) adds that category's filters
+  ///
   /// * [String] settled:
   ///   true after Enter or a pause in typing: Jamendo joins and the crisis keyword check runs
-  Future<MusicSearch?> searchMusic(String q, { int? page, String? cursor, int? limit, String? genre, String? mood, String? instrumental, String? settled, Future<void>? abortTrigger, }) async {
-    final response = await searchMusicWithHttpInfo(q, page: page, cursor: cursor, limit: limit, genre: genre, mood: mood, instrumental: instrumental, settled: settled, abortTrigger: abortTrigger,);
+  Future<MusicSearch?> searchMusic(String q, { int? page, String? cursor, int? limit, String? genre, String? mood, String? instrumental, MusicCategoryId? category, String? settled, Future<void>? abortTrigger, }) async {
+    final response = await searchMusicWithHttpInfo(q, page: page, cursor: cursor, limit: limit, genre: genre, mood: mood, instrumental: instrumental, category: category, settled: settled, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }

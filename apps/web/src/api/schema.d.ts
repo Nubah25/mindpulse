@@ -1607,6 +1607,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/music/tracks/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Songs from the home, category and search lists (by `ref`) in the shape the players play from, in the order asked. Songs that are gone, blocked, or whose provider can't be reached right now are left out. */
+        post: operations["resolveMusicTracks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Save a song (by `ref`) to My Library, the same list as Favourites. Saving twice keeps one. */
+        post: operations["addToMusicLibrary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/library/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeFromMusicLibrary"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/music/youtube": {
         parameters: {
             query?: never;
@@ -6114,6 +6164,8 @@ export interface operations {
                 genre?: string;
                 mood?: string;
                 instrumental?: "true" | "false";
+                /** @description A filter chip (Calm, Sleep…) adds that category's filters */
+                category?: components["schemas"]["MusicCategoryId"];
                 /** @description true after Enter or a pause in typing: Jamendo joins and the crisis keyword check runs */
                 settled?: "true" | "false";
             };
@@ -6237,6 +6289,90 @@ export interface operations {
             410: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    resolveMusicTracks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    refs: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The playable songs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        tracks: components["schemas"]["MusicTrack"][];
+                    };
+                };
+            };
+        };
+    };
+    addToMusicLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ref: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ref: string;
+                        /** Format: uuid */
+                        trackId: string;
+                        inLibrary: boolean;
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    removeFromMusicLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed (or wasn't there) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
         };
     };
     addYoutubeFavorite: {

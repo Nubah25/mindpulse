@@ -185,6 +185,8 @@ class ApiClient {
           return value is DateTime ? value : DateTime.tryParse(value);
         case 'AddPlaylistItem201Response':
           return AddPlaylistItem201Response.fromJson(value);
+        case 'AddToMusicLibrary201Response':
+          return AddToMusicLibrary201Response.fromJson(value);
         case 'AddYoutubeFavoriteRequest':
           return AddYoutubeFavoriteRequest.fromJson(value);
         case 'Adherence':
@@ -493,6 +495,10 @@ class ApiClient {
           return ReportSummaryWeeklyProgressLatest.fromJson(value);
         case 'ReportSummaryWeeklyProgressWeeksInner':
           return ReportSummaryWeeklyProgressWeeksInner.fromJson(value);
+        case 'ResolveMusicTracks200Response':
+          return ResolveMusicTracks200Response.fromJson(value);
+        case 'ResolveMusicTracksRequest':
+          return ResolveMusicTracksRequest.fromJson(value);
         case 'RespondReminderRequest':
           return RespondReminderRequest.fromJson(value);
         case 'ReturnMedicineRequest':

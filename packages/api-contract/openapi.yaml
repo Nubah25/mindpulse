@@ -2586,6 +2586,11 @@ paths:
             enum:
               - "true"
               - "false"
+        - name: category
+          in: query
+          description: A filter chip (Calm, Sleep…) adds that category's filters
+          schema:
+            $ref: "#/components/schemas/MusicCategoryId"
         - name: settled
           in: query
           description: "true after Enter or a pause in typing: Jamendo joins and the crisis keyword check runs"
@@ -2715,6 +2720,97 @@ paths:
         "429":
           $ref: "#/components/responses/Error"
         "503":
+          $ref: "#/components/responses/Error"
+  /music/tracks/resolve:
+    post:
+      tags:
+        - music
+      operationId: resolveMusicTracks
+      description: >-
+        Songs from the home, category and search lists (by `ref`) in the shape the players play from, in the
+        order asked. Songs that are gone, blocked, or whose provider can't be reached right now are left out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refs]
+              properties:
+                refs:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: string
+      responses:
+        "200":
+          description: The playable songs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tracks]
+                properties:
+                  tracks:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MusicTrack"
+  /music/library:
+    post:
+      tags:
+        - music
+      operationId: addToMusicLibrary
+      description: Save a song (by `ref`) to My Library, the same list as Favourites. Saving twice keeps one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ref]
+              properties:
+                ref:
+                  type: string
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ref, trackId, inLibrary]
+                properties:
+                  ref:
+                    type: string
+                  trackId:
+                    type: string
+                    format: uuid
+                  inLibrary:
+                    type: boolean
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /music/library/{ref}:
+    delete:
+      tags:
+        - music
+      operationId: removeFromMusicLibrary
+      parameters:
+        - name: ref
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Removed (or wasn't there)
+        "404":
           $ref: "#/components/responses/Error"
   /music/youtube:
     post:

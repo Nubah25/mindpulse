@@ -45,6 +45,7 @@ part 'api/support_api.dart';
 part 'api/weekly_progress_api.dart';
 
 part 'model/add_playlist_item201_response.dart';
+part 'model/add_to_music_library201_response.dart';
 part 'model/add_youtube_favorite_request.dart';
 part 'model/adherence.dart';
 part 'model/adherence_days_inner.dart';
@@ -199,6 +200,8 @@ part 'model/report_summary_monthly_check.dart';
 part 'model/report_summary_weekly_progress.dart';
 part 'model/report_summary_weekly_progress_latest.dart';
 part 'model/report_summary_weekly_progress_weeks_inner.dart';
+part 'model/resolve_music_tracks200_response.dart';
+part 'model/resolve_music_tracks_request.dart';
 part 'model/respond_reminder_request.dart';
 part 'model/return_medicine_request.dart';
 part 'model/review_prescription200_response.dart';

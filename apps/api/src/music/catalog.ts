@@ -275,6 +275,8 @@ export interface SearchInput {
   genre?: string;
   mood?: string;
   instrumental?: boolean;
+  /** A filter chip (Calm, Sleep…): that category's genres, moods, tags and exclusions, as if its word was typed. */
+  category?: CategoryId;
   /** Enter pressed, typing paused, or a later page: Jamendo joins (it has a small request budget). */
   settled?: boolean;
 }
@@ -283,7 +285,9 @@ const INSTRUMENTAL_GENRES = ['Ambient', 'Classical', 'Lo-Fi', 'Soundtrack'];
 
 export async function searchPage(input: SearchInput, cursor: string | undefined, limit = DEFAULT_PAGE): Promise<ListResult> {
   const text = input.q.trim();
-  const { categories: cats, english } = detectTerms(text);
+  const detected = detectTerms(text);
+  const english = detected.english;
+  const cats = input.category ? [input.category, ...detected.categories.filter((x) => x !== input.category)] : detected.categories;
   const conf = await categories();
   const cat = cats[0] ? conf[cats[0]] : null;
   const genres = input.genre ? [input.genre] : input.instrumental ? INSTRUMENTAL_GENRES : undefined;
@@ -304,7 +308,7 @@ export async function searchPage(input: SearchInput, cursor: string | undefined,
     excludeMoods: cat?.excludeMoods, instrumentalOnly: input.instrumental, perArtist: 4,
   };
   try {
-    return await page(`search:${JSON.stringify(input.genre ?? '')}:${input.mood ?? ''}:${input.instrumental ? 1 : 0}`, streams, cursor, limit, rules, musicConfig.searchCacheSeconds());
+    return await page(`search:${JSON.stringify(input.genre ?? '')}:${input.mood ?? ''}:${input.instrumental ? 1 : 0}:${input.category ?? ''}`, streams, cursor, limit, rules, musicConfig.searchCacheSeconds());
   } catch (e) {
     if (e instanceof ProviderDownError && !cursor) {
       const r = await local.search({ text: [text, ...english].join(' ') }, { offset: 0, limit });

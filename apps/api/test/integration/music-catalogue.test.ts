@@ -443,6 +443,66 @@ describe('playback and saved songs', () => {
   });
 });
 
+describe('home lists → player and library (by ref)', () => {
+  it('a search filter chip adds its category\'s filters (and a bad one is refused)', async () => {
+    const calls = fakeProviders();
+    const p = await registerPatient();
+    const r = await api().get('/api/v1/music/search?q=piano&cursor=&category=sleep').set(as(p));
+    expect(r.status).toBe(200);
+    expect(r.body.items.length).toBeGreaterThan(0);
+    expect(calls.audius.some((u) => u.searchParams.getAll('genre').includes('Ambient') || u.searchParams.getAll('genre[]').includes('Ambient'))).toBe(true);
+    expect((await api().get('/api/v1/music/search?q=piano&cursor=&category=loud').set(as(p))).status).toBe(400);
+  });
+
+
+  it('resolve turns list songs into playable rows, in order; gone and junk refs are left out', async () => {
+    fakeProviders({ missing: new Set(['gone2']) });
+    const p = await registerPatient();
+    const refs = [`audius:${POOL[4].id}`, 'audius:gone2', 'spotify:nope', `audius:${POOL[1].id}`, `audius:${POOL[4].id}`];
+    const r = await api().post('/api/v1/music/tracks/resolve').set(as(p)).send({ refs });
+    expect(r.status).toBe(200);
+    expect(r.body.tracks.map((t: { externalId?: string; title: string }) => t.title)).toEqual([POOL[4].title, POOL[1].title]);
+    expect(r.body.tracks[0].streamUrl).toMatch(/^https:\/\/api\.audius\.co\//);
+    expect(JSON.stringify(r.body)).not.toMatch(/api_key|app_key|client_id/i);
+    expect((await api().post('/api/v1/music/tracks/resolve').set(as(p)).send({ refs: [] })).status).toBe(400);
+    expect((await api().post('/api/v1/music/tracks/resolve').set(as(p)).send({ refs: Array(51).fill(refs[0]) })).status).toBe(400);
+  });
+
+  it('♡ by ref: saving twice keeps one, it shows as In Library everywhere, and removing it works', async () => {
+    fakeProviders();
+    const p = await registerPatient();
+    const ref = `audius:${POOL[2].id}`;
+    const a = await api().post('/api/v1/music/library').set(as(p)).send({ ref });
+    expect(a.status).toBe(201);
+    expect(a.body).toMatchObject({ ref, inLibrary: true });
+    expect((await api().post('/api/v1/music/library').set(as(p)).send({ ref })).status).toBe(201);
+    expect(await prisma.favoriteTrack.count({ where: { userId: p.user.id } })).toBe(1);
+
+    const favs = await api().get('/api/v1/music/favorites').set(as(p));
+    expect(favs.body.map((t: { title: string }) => t.title)).toEqual([POOL[2].title]);
+    const one = await api().get(`/api/v1/music/tracks/${ref}`).set(as(p));
+    expect(one.body.inLibrary).toBe(true);
+
+    // Another person doesn't see it.
+    const other = await registerPatient();
+    expect((await api().get(`/api/v1/music/tracks/${ref}`).set(as(other))).body.inLibrary).toBe(false);
+
+    expect((await api().delete(`/api/v1/music/library/${ref}`).set(as(p))).status).toBe(204);
+    expect(await prisma.favoriteTrack.count({ where: { userId: p.user.id } })).toBe(0);
+    expect((await api().delete(`/api/v1/music/library/${ref}`).set(as(p))).status).toBe(204);
+  });
+
+  it('♡ on a removed song is TRACK_UNAVAILABLE; a malformed ref is 404', async () => {
+    fakeProviders({ missing: new Set(['gone3']) });
+    const p = await registerPatient();
+    const gone = await api().post('/api/v1/music/library').set(as(p)).send({ ref: 'audius:gone3' });
+    expect(gone.status).toBe(410);
+    expect(gone.body.error.code).toBe('TRACK_UNAVAILABLE');
+    expect((await api().post('/api/v1/music/library').set(as(p)).send({ ref: 'spotify:x' })).status).toBe(404);
+    expect(await prisma.favoriteTrack.count({ where: { userId: p.user.id } })).toBe(0);
+  });
+});
+
 describe('what is stored', () => {
   it('provider songs keep a reference and a label only; labels can be switched off', async () => {
     const t = { source: 'jamendo' as const, externalId: 'lbl1', title: 'Rain', artist: 'X', durationSec: 100, artworkUrl: 'https://img.example/x.jpg', streamUrl: 'https://stream.example/x.mp3', licence: 'CC BY 3.0', pageUrl: 'https://www.jamendo.com/track/1', moodTags: [], energy: 2, instrumental: true };

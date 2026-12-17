@@ -3,6 +3,7 @@
 README.md
 analysis_options.yaml
 doc/AddPlaylistItem201Response.md
+doc/AddToMusicLibrary201Response.md
 doc/AddYoutubeFavoriteRequest.md
 doc/Adherence.md
 doc/AdherenceDaysInner.md
@@ -168,6 +169,8 @@ doc/ReportSummaryMonthlyCheck.md
 doc/ReportSummaryWeeklyProgress.md
 doc/ReportSummaryWeeklyProgressLatest.md
 doc/ReportSummaryWeeklyProgressWeeksInner.md
+doc/ResolveMusicTracks200Response.md
+doc/ResolveMusicTracksRequest.md
 doc/RespondReminderRequest.md
 doc/ReturnMedicineRequest.md
 doc/ReviewPrescription200Response.md
@@ -236,6 +239,7 @@ lib/auth/http_basic_auth.dart
 lib/auth/http_bearer_auth.dart
 lib/auth/oauth.dart
 lib/model/add_playlist_item201_response.dart
+lib/model/add_to_music_library201_response.dart
 lib/model/add_youtube_favorite_request.dart
 lib/model/adherence.dart
 lib/model/adherence_days_inner.dart
@@ -390,6 +394,8 @@ lib/model/report_summary_monthly_check.dart
 lib/model/report_summary_weekly_progress.dart
 lib/model/report_summary_weekly_progress_latest.dart
 lib/model/report_summary_weekly_progress_weeks_inner.dart
+lib/model/resolve_music_tracks200_response.dart
+lib/model/resolve_music_tracks_request.dart
 lib/model/respond_reminder_request.dart
 lib/model/return_medicine_request.dart
 lib/model/review_prescription200_response.dart
@@ -429,16 +435,3 @@ lib/model/weekly_reminder.dart
 lib/model/wp_question.dart
 lib/model/wp_scores.dart
 pubspec.yaml
-test/admin_block_music_request_test.dart
-test/admin_list_blocked_music200_response_test.dart
-test/admin_list_music_categories200_response_test.dart
-test/music_blocked_track_test.dart
-test/music_catalogue_track_test.dart
-test/music_category_config_audius_test.dart
-test/music_category_config_jamendo_test.dart
-test/music_category_config_test.dart
-test/music_category_id_test.dart
-test/music_category_setting_test.dart
-test/music_licence_test.dart
-test/music_playback_test.dart
-test/music_track_page_test.dart

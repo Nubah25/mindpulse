@@ -174,6 +174,7 @@ Class | Method | HTTP request | Description
 *MedicineApi* | [**uploadPrescription**](doc//MedicineApi.md#uploadprescription) | **POST** /medicine/uploads | 
 *MusicApi* | [**addMusicFavorite**](doc//MusicApi.md#addmusicfavorite) | **POST** /music/favorites | 
 *MusicApi* | [**addPlaylistItem**](doc//MusicApi.md#addplaylistitem) | **POST** /music/playlists/{id}/items | 
+*MusicApi* | [**addToMusicLibrary**](doc//MusicApi.md#addtomusiclibrary) | **POST** /music/library | 
 *MusicApi* | [**addYoutubeFavorite**](doc//MusicApi.md#addyoutubefavorite) | **POST** /music/youtube | 
 *MusicApi* | [**createPlaylist**](doc//MusicApi.md#createplaylist) | **POST** /music/playlists | 
 *MusicApi* | [**deleteMusicHistory**](doc//MusicApi.md#deletemusichistory) | **DELETE** /music/history | 
@@ -188,9 +189,11 @@ Class | Method | HTTP request | Description
 *MusicApi* | [**listMusicFavorites**](doc//MusicApi.md#listmusicfavorites) | **GET** /music/favorites | 
 *MusicApi* | [**listMusicMoods**](doc//MusicApi.md#listmusicmoods) | **GET** /music/moods | 
 *MusicApi* | [**listPlaylists**](doc//MusicApi.md#listplaylists) | **GET** /music/playlists | 
+*MusicApi* | [**removeFromMusicLibrary**](doc//MusicApi.md#removefrommusiclibrary) | **DELETE** /music/library/{ref} | 
 *MusicApi* | [**removeMusicFavorite**](doc//MusicApi.md#removemusicfavorite) | **DELETE** /music/favorites/{trackId} | 
 *MusicApi* | [**removePlaylistItem**](doc//MusicApi.md#removeplaylistitem) | **DELETE** /music/playlists/{id}/items/{trackId} | 
 *MusicApi* | [**reorderPlaylist**](doc//MusicApi.md#reorderplaylist) | **PUT** /music/playlists/{id}/order | 
+*MusicApi* | [**resolveMusicTracks**](doc//MusicApi.md#resolvemusictracks) | **POST** /music/tracks/resolve | 
 *MusicApi* | [**searchMusic**](doc//MusicApi.md#searchmusic) | **GET** /music/search | 
 *MusicApi* | [**setTrackOpinion**](doc//MusicApi.md#settrackopinion) | **POST** /music/tracks/{id}/opinion | 
 *MusicApi* | [**startListenSession**](doc//MusicApi.md#startlistensession) | **POST** /music/sessions | 
@@ -224,6 +227,7 @@ Class | Method | HTTP request | Description
 ## Documentation For Models
 
  - [AddPlaylistItem201Response](doc//AddPlaylistItem201Response.md)
+ - [AddToMusicLibrary201Response](doc//AddToMusicLibrary201Response.md)
  - [AddYoutubeFavoriteRequest](doc//AddYoutubeFavoriteRequest.md)
  - [Adherence](doc//Adherence.md)
  - [AdherenceDaysInner](doc//AdherenceDaysInner.md)
@@ -378,6 +382,8 @@ Class | Method | HTTP request | Description
  - [ReportSummaryWeeklyProgress](doc//ReportSummaryWeeklyProgress.md)
  - [ReportSummaryWeeklyProgressLatest](doc//ReportSummaryWeeklyProgressLatest.md)
  - [ReportSummaryWeeklyProgressWeeksInner](doc//ReportSummaryWeeklyProgressWeeksInner.md)
+ - [ResolveMusicTracks200Response](doc//ResolveMusicTracks200Response.md)
+ - [ResolveMusicTracksRequest](doc//ResolveMusicTracksRequest.md)
  - [RespondReminderRequest](doc//RespondReminderRequest.md)
  - [ReturnMedicineRequest](doc//ReturnMedicineRequest.md)
  - [ReviewPrescription200Response](doc//ReviewPrescription200Response.md)
