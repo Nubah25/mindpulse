@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/i18n.dart';
 import '../../core/realtime.dart';
 import '../../core/session.dart';
+import '../medicine/dose_notifications.dart' show doseNotifierProvider;
 import 'voice_queue.dart';
 import 'voice_recorder.dart';
 
@@ -55,7 +56,14 @@ Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
     );
     if (ok != true) return;
   }
+  final reminders = ref.read(doseNotifierProvider);
   await ref.read(sessionProvider.notifier).signOut();
+  // Whoever uses the phone next must not see this person's medicines in a reminder. They come back on sign-in.
+  try {
+    await reminders.clear();
+  } catch (e) {
+    debugPrint('MindPulse: the reminders could not be removed (${e.runtimeType})');
+  }
 }
 
 /// "Waiting to upload" cards: playable from the phone meanwhile, with Try again and Discard.

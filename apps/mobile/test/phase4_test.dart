@@ -106,6 +106,30 @@ void main() {
       expect(find.text('“Had a good walk after class.”'), findsOneWidget);
       expect(find.text('Calm'), findsOneWidget);
     });
+
+    testWidgets('a long entry opens in full; a delete that fails says so and keeps the entry', (tester) async {
+      final long = 'First line.\n${'More of the day. ' * 30}The very end.';
+      final fake = FakeApi();
+      fake.routes['GET /journal'] = (_) => [
+            {'id': 'j1', 'type': 'text', 'text': long, 'mood': 'calm', 'hasAudio': false, 'crisisFlag': false, 'createdAt': DateTime.now().toUtc().toIso8601String()},
+          ];
+      fake.routes['DELETE /journal/j1'] = (_) => throw http.ClientException('offline');
+      await pumpScreen(tester, fake, const JournalScreen());
+      await tester.tap(find.byIcon(Icons.edit_note_rounded));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectableText), findsOneWidget);
+      expect(tester.widget<SelectableText>(find.byType(SelectableText)).data, long);
+      Navigator.of(tester.element(find.byType(SelectableText))).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Delete entry'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining("You're offline"), findsOneWidget);
+      expect(find.byIcon(Icons.edit_note_rounded), findsOneWidget);
+    });
   });
 
   group('Safe Box', () {

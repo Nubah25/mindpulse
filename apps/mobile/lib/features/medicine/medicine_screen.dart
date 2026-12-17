@@ -9,6 +9,7 @@ import '../../core/realtime.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import 'dose_answers.dart';
 import 'dose_notifications.dart';
 
 final todayDosesProvider = FutureProvider.autoDispose<MedicineToday>((ref) async {
@@ -36,16 +37,21 @@ final doseReminderSyncProvider = FutureProvider<void>((ref) async {
   final me = ref.watch(sessionProvider).valueOrNull;
   if (me == null) return;
   final notifier = ref.read(doseNotifierProvider);
-  final api = ref.read(apiProvider);
+  final version = ref.read(dataVersionProvider.notifier);
+  final container = ref.container; // the reminders outlive this run of the provider (the answer is for whoever is signed in)
   await notifier.init((prescriptionId, time, status) async {
-    final today = await api.medicine.getTodayDoses();
-    final dose = today?.doses.where((d) => d.prescriptionId == prescriptionId && d.time == time).firstOrNull;
-    if (dose == null) return;
-    await api.medicine.respondReminder(dose.id, RespondReminderRequest(status: RespondReminderRequestStatusEnum.fromJson(status)!, source_: RespondReminderRequestSource_Enum.mobile));
-    ref.read(dataVersionProvider.notifier).state++;
+    final answers = container.read(doseAnswersProvider);
+    if (answers == null) return;
+    await answers.add(prescriptionId, time, status);
+    if (await answers.send() > 0) version.state++;
   });
+  // Answers tapped without a connection go up now.
+  if (await (ref.read(doseAnswersProvider)?.send() ?? Future.value(0)) > 0) {
+    ref.invalidate(todayDosesProvider);
+    ref.invalidate(adherenceProvider);
+  }
   final rx = await ref.watch(prescriptionsProvider.future);
-  final t = ref.read(tProvider);
+  final t = ref.watch(tProvider); // the buttons follow the app's language
   await notifier.sync(rx, me.profile?.timezone ?? 'Asia/Dhaka', takenLabel: t('medicine.taken'), skipLabel: t('medicine.skip'));
 });
 
@@ -80,12 +86,13 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
       });
 
   Future<void> _upload() async {
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'], withData: true);
-    final f = picked?.files.firstOrNull;
-    if (f == null || f.bytes == null) return;
-    final ext = (f.extension ?? '').toLowerCase();
+    if (_uploading) return;
     setState(() => _uploading = true);
     await _guard(() async {
+      final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'], withData: true);
+      final f = picked?.files.firstOrNull;
+      if (f == null || f.bytes == null) return;
+      final ext = (f.extension ?? '').toLowerCase();
       await ref.read(apiProvider).uploadPrescription(f.name, f.bytes!, ext == 'pdf' ? 'application/pdf' : ext == 'png' ? 'image/png' : 'image/jpeg');
       ref.invalidate(uploadsProvider);
     });
@@ -106,9 +113,11 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
     final t = ref.watch(tProvider);
     final today = ref.watch(todayDosesProvider);
     final week = ref.watch(adherenceProvider).valueOrNull;
-    final rx = ref.watch(prescriptionsProvider).valueOrNull ?? const [];
+    final rxList = ref.watch(prescriptionsProvider);
+    final rx = rxList.valueOrNull ?? const [];
     final suggestions = ref.watch(suggestionsProvider).valueOrNull ?? const [];
-    final uploads = ref.watch(uploadsProvider).valueOrNull ?? const [];
+    final uploadList = ref.watch(uploadsProvider);
+    final uploads = uploadList.valueOrNull ?? const [];
     return Scaffold(
       appBar: AppBar(title: Text(t('medicine.title'))),
       floatingActionButton: FloatingActionButton.extended(heroTag: 'add-medicine', onPressed: () => _edit(), icon: const Icon(Icons.add), label: Text(t('medicine.addTitle'))),
@@ -121,7 +130,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
           _Heading(t('medicine.today')),
           ...today.when(
             loading: () => const [Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))],
-            error: (e, _) => [ErrorBanner(friendlyError(e, t))],
+            error: (e, _) => [ErrorBanner(friendlyError(e, t), onRetry: () => ref.invalidate(todayDosesProvider))],
             data: (d) => d.doses.isEmpty
                 ? [Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(t('medicine.noDoses')))]
                 : [for (final dose in d.doses) _DoseCard(dose: dose, t: t, onAnswer: (s) => _answer(dose, s))],
@@ -129,6 +138,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
           if (week != null) _WeekCard(week: week, t: t),
           const SizedBox(height: 8),
           _Heading(t('medicine.noReminder')),
+          if (rxList.hasError && !rxList.hasValue) ErrorBanner(friendlyError(rxList.error!, t), onRetry: () => ref.invalidate(prescriptionsProvider)),
           for (final p in rx)
             Card(
               child: ListTile(
@@ -139,6 +149,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
             ),
           const SizedBox(height: 8),
           _Heading(t('medicine.uploads')),
+          if (uploadList.hasError && !uploadList.hasValue) ErrorBanner(friendlyError(uploadList.error!, t), onRetry: () => ref.invalidate(uploadsProvider)),
           for (final u in uploads)
             Card(
               child: ListTile(
