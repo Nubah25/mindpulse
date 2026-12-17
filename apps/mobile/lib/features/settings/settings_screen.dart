@@ -234,11 +234,14 @@ class _DeleteAccountState extends ConsumerState<_DeleteAccount> {
       _busy = true;
       _error = null;
     });
+    // Held on to now: once the account is gone these belong to nobody.
+    final safebox = ref.read(safeboxStoreProvider);
+    final doses = ref.read(doseNotifierProvider);
     try {
       await ref.read(sessionProvider.notifier).deleteAccount(_password.text);
       // Server data is gone; now this device's private copies.
-      await ref.read(safeboxStoreProvider).clear();
-      await ref.read(doseNotifierProvider).clear();
+      await safebox.clear();
+      await doses.clear();
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e, t('common.error')));
     } finally {

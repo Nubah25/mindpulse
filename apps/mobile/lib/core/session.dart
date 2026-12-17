@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:mindpulse_api/api.dart';
 
 import 'config.dart';
+import 'secure_storage.dart';
 import 'sse.dart';
 
 /// Where the rotating refresh token is kept (Keychain / Android Keystore).
@@ -18,30 +20,50 @@ abstract class TokenStore {
 
 class SecureTokenStore implements TokenStore {
   static const _key = 'mp.refreshToken';
-  final _storage = const FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+  final FlutterSecureStorage _storage;
+  final LegacySafeboxKeys _legacy;
+  SecureTokenStore({FlutterSecureStorage storage = secureStorage, LegacySafeboxKeys? legacyKeys})
+      : _storage = storage,
+        _legacy = legacyKeys ?? legacySafeboxKeys;
+
 
   /// Secure storage can stall or throw on some phones — e.g. when Android restores the app's data from a
-  /// backup but not the matching key. Never let that stop the app from opening: treat it as "signed out"
-  /// and clear the unreadable data so the next sign-in starts clean.
+  /// backup but not the matching key. Never let that stop the app from opening: treat it as "signed out".
+  /// An unreadable token is removed so the next sign-in starts clean; everything else in there (the Safe Box
+  /// keys) is left alone, and after a stall nothing is removed at all.
   @override
   Future<String?> read() async {
     try {
-      return await _storage.read(key: _key).timeout(const Duration(seconds: 5));
-    } catch (_) {
-      try {
-        await _storage.deleteAll().timeout(const Duration(seconds: 5));
-      } catch (_) {}
+      return await _read().timeout(const Duration(seconds: 5));
+    } on TimeoutException {
+      debugPrint('MindPulse: secure storage did not answer in time');
+      return null;
+    } catch (e) {
+      debugPrint('MindPulse: the saved sign-in could not be read (${e.runtimeType})');
+      await clear();
       return null;
     }
   }
 
   @override
-  Future<void> write(String token) => _storage.write(key: _key, value: token);
+  Future<void> write(String token) async {
+    await _legacy.rescue();
+    await _storage.write(key: _key, value: token);
+  }
+
+  Future<String?> _read() async {
+    await _legacy.rescue(); // before the first use of this storage: see LegacySafeboxKeys
+    return _storage.read(key: _key);
+  }
+
   @override
   Future<void> clear() async {
     try {
       await _storage.delete(key: _key).timeout(const Duration(seconds: 5));
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('MindPulse: the saved sign-in could not be removed (${e.runtimeType})');
+    }
+      await _legacy.rescue();
   }
 }
 
@@ -229,8 +251,9 @@ class SessionNotifier extends AsyncNotifier<Me?> {
   Future<Me?> build() async {
     _api.onSignedOut = () => state = const AsyncData(null);
     // Opening the app must never hang on a spinner: if anything here fails or takes too long (no signal,
-    // a slow first request to the server), show the sign-in screen. The saved session is kept, so the
-    // next launch signs in by itself again.
+    // a slow first request to the server), open with the profile kept on the phone; without one, show the
+    // sign-in screen. The saved session is kept, so the next launch signs in by itself again.
+    Me? saved;
     try {
       if (!await _api.hasSession().timeout(const Duration(seconds: 8))) return null;
       if (!await _api.refresh().timeout(const Duration(seconds: 20))) return null;

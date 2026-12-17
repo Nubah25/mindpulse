@@ -13,6 +13,7 @@ import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../music/player.dart' show musicPlayerProvider;
 import '../safebox/safebox_store.dart';
+import '../safebox/safebox_sync.dart';
 import 'artworks.dart';
 import 'device_sound.dart';
 import 'games_api.dart';
@@ -134,14 +135,11 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
   /// A MoodCanvas picture into the Safe Box (kept encrypted on this phone; only its title goes to the server).
   Future<bool> _addToSafeBox(Uint8List png, String title) async {
     try {
-      final id = SafeboxEntry.newId();
-      await ref.read(safeboxStoreProvider).put(SafeboxEntry(id: id, kind: 'photo', title: title, caption: 'MoodCanvas', bytes: png, mime: 'image/png', createdAt: DateTime.now()));
-      try {
-        await ref.read(apiProvider).safebox.createSafeboxMeta(SafeboxItemInput(localItemId: id, kind: SafeboxItemInputKindEnum.photo, title: title));
-      } catch (_) {}
+      await saveToSafebox(ref, SafeboxEntry(id: SafeboxEntry.newId(), kind: 'photo', title: title, caption: 'MoodCanvas', bytes: png, mime: 'image/png', createdAt: DateTime.now()));
       return true;
-    } catch (_) {
-      return false;
+    } catch (e) {
+      debugPrint('MindPulse: a picture could not be added to the Safe Box (${e.runtimeType})');
+      return false; // MoodCanvas says it wasn't saved
     }
   }
 

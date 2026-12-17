@@ -6,6 +6,7 @@ import '../../core/i18n.dart';
 import '../../core/realtime.dart';
 import '../medicine/medicine_screen.dart';
 import '../journal/voice_pending.dart';
+import '../safebox/safebox_sync.dart';
 import '../music/player.dart';
 import '../weekly_progress/wp_widgets.dart';
 import '../../core/session.dart';
@@ -35,6 +36,7 @@ class HomeShell extends ConsumerWidget {
         weeklyReminderSyncProvider); // and the weekly Weekly Progress reminder
     ref.watch(
         voiceUploadLoopProvider); // voice notes saved offline upload on their own
+    ref.watch(safeboxSyncLoopProvider); // and so do the titles of Safe Box items
     final index = _tabs
         .indexWhere((tab) => location.startsWith(tab.$1))
         .clamp(0, _tabs.length - 1);
