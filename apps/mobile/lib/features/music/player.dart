@@ -736,6 +736,7 @@ class FeelNowCard extends ConsumerWidget {
 
 Future<void> showFullPlayer(BuildContext context) => showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
