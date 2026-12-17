@@ -23,9 +23,39 @@ String newClientId([Random? r]) {
 /// Sessions, settings and progress for the Games section, with an offline queue: sessions are stored on the phone
 /// first and uploaded in batches; anything that can't be sent yet stays queued and goes next time.
 class GamesRepo {
-  GamesRepo(this._api, this._prefs);
+  GamesRepo(this._api, this._prefs, {this.userId}) {
+    _adoptOld();
+  }
   final Api _api;
   final SharedPreferences _prefs;
+
+  /// Sessions, progress and settings belong to this account: another one on the same phone never sees or sends them.
+  final String? userId;
+  String _k(String name) => userId == null ? name : '$name@$userId';
+
+  Iterable<String> _progressIds([bool old = false]) sync* {
+    final end = old || userId == null ? '' : '@$userId';
+    for (final k in _prefs.getKeys()) {
+      if (!k.startsWith('games.progress.') || !k.endsWith(end) || (end.isEmpty && k.contains('@'))) continue;
+      yield k.substring('games.progress.'.length, k.length - end.length);
+    }
+  }
+
+  /// An earlier version kept one copy for the whole phone: it goes to the first account seen.
+  void _adoptOld() {
+    if (userId == null) return;
+    for (final name in [pendingKey, draftsKey, settingsKey, for (final id in _progressIds(true).toList()) progressKey(id)]) {
+      final v = _prefs.getString(name);
+      if (v == null) continue;
+      if (_prefs.getString(_k(name)) == null) _prefs.setString(_k(name), v);
+      _prefs.remove(name);
+    }
+    final unsent = _prefs.getBool(settingsDirtyKey);
+    if (unsent != null) {
+      _prefs.setBool(_k(settingsDirtyKey), unsent);
+      _prefs.remove(settingsDirtyKey);
+    }
+  }
 
   static const pendingKey = 'games.pending';
   static const draftsKey = 'games.drafts';
@@ -38,9 +68,9 @@ class GamesRepo {
   static String progressKey(String gameId) => 'games.progress.$gameId';
 
   List<Map<String, dynamic>> get pending =>
-      (jsonDecode(_prefs.getString(pendingKey) ?? '[]') as List).cast<Map<String, dynamic>>();
+      (jsonDecode(_prefs.getString(_k(pendingKey)) ?? '[]') as List).cast<Map<String, dynamic>>();
 
-  Future<void> _setPending(List<Map<String, dynamic>> list) => _prefs.setString(pendingKey, jsonEncode(list));
+  Future<void> _setPending(List<Map<String, dynamic>> list) => _prefs.setString(_k(pendingKey), jsonEncode(list));
 
   Map<String, dynamic> _item(String gameId, DateTime startedAt, GameResult r, String clientId) => <String, dynamic>{
         'clientId': clientId,
@@ -57,9 +87,9 @@ class GamesRepo {
       };
 
   /// Sessions still being played, by client id: `{item, run}`.
-  Map<String, dynamic> get drafts => jsonDecode(_prefs.getString(draftsKey) ?? '{}') as Map<String, dynamic>;
+  Map<String, dynamic> get drafts => jsonDecode(_prefs.getString(_k(draftsKey)) ?? '{}') as Map<String, dynamic>;
 
-  Future<void> _setDrafts(Map<String, dynamic> d) => d.isEmpty ? _prefs.remove(draftsKey) : _prefs.setString(draftsKey, jsonEncode(d));
+  Future<void> _setDrafts(Map<String, dynamic> d) => d.isEmpty ? _prefs.remove(_k(draftsKey)) : _prefs.setString(_k(draftsKey), jsonEncode(d));
 
   /// The session so far (the game's checkpoint), kept under the client id the finished session will use, so the
   /// session isn't lost if the app is killed. The finished session replaces it; the server stores each id once.
@@ -124,30 +154,30 @@ class GamesRepo {
 
   /// Every game's progress kept on this phone (for the Continue card when offline).
   List<GameProgress> localProgressAll() => [
-        for (final k in _prefs.getKeys().where((k) => k.startsWith('games.progress.')))
-          if (_localProgress(k.substring('games.progress.'.length)) case final p?)
-            GameProgress(gameId: k.substring('games.progress.'.length), state: Map<String, Object>.from(p.state), updatedAt: p.at, platform: 'mobile'),
+        for (final id in _progressIds())
+          if (_localProgress(id) case final p?)
+            GameProgress(gameId: id, state: Map<String, Object>.from(p.state), updatedAt: p.at, platform: 'mobile'),
       ];
 
   /// Settings from the server, or the last ones seen (offline), or the defaults. A change made offline goes up
   /// first, so it isn't replaced by the server's older copy.
   Future<({GameSettingsData settings, int feelingPromptsLeft})> settings() async {
-    final unsent = _prefs.getBool(settingsDirtyKey) == true ? _prefs.getString(settingsKey) : null;
+    final unsent = _prefs.getBool(_k(settingsDirtyKey)) == true ? _prefs.getString(_k(settingsKey)) : null;
     if (unsent != null) await saveSettings(GameSettingsData.fromJson(jsonDecode(unsent) as Map<String, dynamic>));
     try {
       final s = (await _api.games.getGameSettings())!;
       final json = s.toJson();
-      await _prefs.setString(settingsKey, jsonEncode(json));
+      await _prefs.setString(_k(settingsKey), jsonEncode(json));
       return (settings: GameSettingsData.fromJson(json), feelingPromptsLeft: s.feelingPromptsLeftToday);
     } catch (_) {
-      final cached = _prefs.getString(settingsKey);
+      final cached = _prefs.getString(_k(settingsKey));
       final data = cached == null ? const GameSettingsData() : GameSettingsData.fromJson(jsonDecode(cached) as Map<String, dynamic>);
       return (settings: data, feelingPromptsLeft: 0); // offline: don't ask how they feel (can't respect the daily limit)
     }
   }
 
   Future<void> saveSettings(GameSettingsData s) async {
-    await _prefs.setString(settingsKey, jsonEncode(s.toJson()));
+    await _prefs.setString(_k(settingsKey), jsonEncode(s.toJson()));
     try {
       await _api.games.saveGameSettings(GameSettingsInput(
         soundOn: s.soundOn,
@@ -155,9 +185,9 @@ class GamesRepo {
         hapticsOn: s.hapticsOn,
         options: GameSettingsOptions(tapToSlice: s.options['tapToSlice'] as bool?, canvasSync: s.options['canvasSync'] as bool?),
       ));
-      await _prefs.remove(settingsDirtyKey);
+      await _prefs.remove(_k(settingsDirtyKey));
     } catch (_) {
-      await _prefs.setBool(settingsDirtyKey, true); // sent next time the settings are read
+      await _prefs.setBool(_k(settingsDirtyKey), true); // sent next time the settings are read
     }
   }
 
@@ -179,7 +209,7 @@ class GamesRepo {
   }
 
   ({Map<String, dynamic> state, DateTime at})? _localProgress(String gameId) {
-    final raw = _prefs.getString(progressKey(gameId));
+    final raw = _prefs.getString(_k(progressKey(gameId)));
     if (raw == null) return null;
     final j = jsonDecode(raw) as Map<String, dynamic>;
     return (state: Map<String, dynamic>.from(j['state'] as Map), at: DateTime.parse(j['at'] as String));
@@ -188,7 +218,7 @@ class GamesRepo {
   /// Save on the phone at once, then to the server (it keeps the newest).
   Future<void> saveProgress(String gameId, Map<String, dynamic> state) async {
     final at = DateTime.now().toUtc();
-    await _prefs.setString(progressKey(gameId), jsonEncode({'state': state, 'at': at.toIso8601String()}));
+    await _prefs.setString(_k(progressKey(gameId)), jsonEncode({'state': state, 'at': at.toIso8601String()}));
     await _push(gameId, state, at);
   }
 
@@ -203,4 +233,4 @@ class GamesRepo {
   }
 }
 
-final gamesRepoProvider = Provider<GamesRepo>((ref) => GamesRepo(ref.read(apiProvider), ref.read(prefsProvider)));
+final gamesRepoProvider = Provider<GamesRepo>((ref) => GamesRepo(ref.read(apiProvider), ref.read(prefsProvider), userId: ref.watch(sessionProvider.select((s) => s.valueOrNull?.id))));
