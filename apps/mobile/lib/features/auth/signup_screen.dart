@@ -77,11 +77,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     final t = ref.read(tProvider);
     final formOk = _form.currentState!.validate();
     setState(() {
-      _disclaimerError = _accept ? null : 'Please read and accept this to continue';
+      _disclaimerError = _accept ? null : t('signup.errors.accept');
       _error = null;
     });
     if (!formOk || _disclaimerError != null) return;
     setState(() => _busy = true);
+    // The short screening replaces this screen as soon as the account exists; what still has to be sent needs these.
+    final api = ref.read(apiProvider);
+    final reminder = ref.read(wpRepoProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final files = [..._files];
     try {
       await ref.read(sessionProvider.notifier).signUp(SignupRequest(
             email: _emailCtl.text.trim(),
@@ -98,18 +103,24 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
           ));
       // The Weekly Progress reminder they picked (can be changed later in Settings).
       try {
-        await ref.read(wpRepoProvider).saveReminder(day: _reminderDay, time: hhmm(_reminderTime));
-      } catch (_) {}
-      // Prescriptions go up with the new session; any that fail can be added again later.
-      final api = ref.read(apiProvider);
-      for (final f in _files) {
+        await reminder.saveReminder(day: _reminderDay, time: hhmm(_reminderTime));
+      } catch (e) {
+        debugPrint('MindPulse: the reminder time was not saved at sign-up (${e.runtimeType})');
+      }
+      // Prescriptions go up with the new session; any that fail can be added again under Medicines.
+      var failed = 0;
+      for (final f in files) {
         try {
           await api.uploadPrescription(f.name, f.bytes!, _mime(f.name));
-        } catch (_) {}
+        } catch (e) {
+          failed++;
+          debugPrint('MindPulse: a prescription was not sent at sign-up (${e is ApiException ? e.code : e.runtimeType})');
+        }
       }
+      if (failed > 0) messenger.showSnackBar(SnackBar(duration: const Duration(seconds: 8), content: Text(t('signup.filesNotSent'))));
       // The router moves on to the short screening once the session updates.
     } catch (e) {
-      setState(() => _error = friendlyError(e, t));
+      if (mounted) setState(() => _error = friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -141,7 +152,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   const SizedBox(height: 16),
 
                   TextFormField(controller: _fullName, decoration: InputDecoration(labelText: t('signup.fullName')), autofillHints: const [AutofillHints.name], textInputAction: TextInputAction.next,
-                      validator: (v) => required(v, 'Add your full name')),
+                      validator: (v) => required(v, t('signup.errors.fullName'))),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _age,
@@ -150,16 +161,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     textInputAction: TextInputAction.next,
                     validator: (v) {
                       final n = int.tryParse((v ?? '').trim());
-                      if (n == null) return 'Enter your age as a whole number';
-                      if (n <= 0) return 'Age must be a positive number';
-                      if (n < 13) return 'You must be at least 13';
-                      if (n > 120) return 'Enter a real age';
+                      if (n == null) return t('signup.errors.ageNumber');
+                      if (n <= 0) return t('signup.errors.agePositive');
+                      if (n < 13) return t('signup.errors.ageMin');
+                      if (n > 120) return t('signup.errors.ageMax');
                       return null;
                     },
                   ),
                   const SizedBox(height: 14),
                   TextFormField(controller: _emailCtl, decoration: InputDecoration(labelText: t('auth.email')), keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], textInputAction: TextInputAction.next,
-                      validator: (v) => _email.hasMatch((v ?? '').trim()) ? null : 'Enter a valid email address'),
+                      validator: (v) => _email.hasMatch((v ?? '').trim()) ? null : t('signup.errors.email')),
                   const SizedBox(height: 14),
                   TextFormField(controller: _password, obscureText: true, decoration: InputDecoration(labelText: t('auth.password'), helperText: t('auth.passwordHint')), autofillHints: const [AutofillHints.newPassword],
                       validator: (v) => (v ?? '').length >= 8 ? null : t('auth.passwordHint')),
@@ -174,12 +185,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Column(children: [
-                          TextFormField(controller: _contacts[i].name, decoration: InputDecoration(labelText: t('onboarding.contactName')), validator: (v) => required(v, 'Add a name')),
+                          TextFormField(controller: _contacts[i].name, decoration: InputDecoration(labelText: t('onboarding.contactName')), validator: (v) => required(v, t('signup.errors.contactName'))),
                           const SizedBox(height: 10),
-                          TextFormField(controller: _contacts[i].relation, decoration: InputDecoration(labelText: t('signup.relationship'), hintText: t('signup.relationshipPlaceholder')), validator: (v) => required(v, 'Add the relationship')),
+                          TextFormField(controller: _contacts[i].relation, decoration: InputDecoration(labelText: t('signup.relationship'), hintText: t('signup.relationshipPlaceholder')), validator: (v) => required(v, t('signup.errors.relationship'))),
                           const SizedBox(height: 10),
                           TextFormField(controller: _contacts[i].phone, decoration: InputDecoration(labelText: t('onboarding.contactPhone')), keyboardType: TextInputType.phone,
-                              validator: (v) => _phone.hasMatch((v ?? '').trim()) ? null : 'Enter a valid phone number'),
+                              validator: (v) => _phone.hasMatch((v ?? '').trim()) ? null : t('signup.errors.phone')),
                           if (_contacts.length > 1)
                             Align(
                               alignment: Alignment.centerRight,
