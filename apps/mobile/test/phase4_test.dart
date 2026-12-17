@@ -35,7 +35,7 @@ class FakeApi {
         final key = '${req.method} ${req.url.path.replaceFirst('/api/v1', '')}';
         final handler = routes[key];
         if (handler == null) return http.Response(jsonEncode({'error': {'code': 'not_found', 'message': key}}), 404);
-        final body = handler(req);
+        final body = await handler(req);
         if (body is http.Response) return body; // a custom status (e.g. 409)
         return http.Response.bytes(utf8.encode(jsonEncode(body)), key.startsWith('POST') ? 201 : 200, headers: {'content-type': 'application/json'});
       });

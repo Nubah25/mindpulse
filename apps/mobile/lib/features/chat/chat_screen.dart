@@ -86,20 +86,40 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   }
 
   Future<void> _newConversation() async {
-    final conv = await _api.chat.createConversation(
-      createConversationRequest: CreateConversationRequest(source_: CreateConversationRequestSource_Enum.fromJson('mobile')),
-    );
+    if (_sending || _messages.isEmpty) return; // an empty conversation is already a new one
+    final t = ref.read(tProvider);
     setState(() {
-      _convId = conv!.id;
-      _messages.clear();
-      _notices.clear();
+      _sending = true;
+      _error = null;
     });
+    try {
+      final conv = await _api.chat.createConversation(
+        createConversationRequest: CreateConversationRequest(source_: CreateConversationRequestSource_Enum.fromJson('mobile')),
+      );
+      _update(() {
+        _convId = conv!.id;
+        _messages.clear();
+        _notices.clear();
+        _musicCards.clear();
+      });
+    } catch (e) {
+      _update(() => _error = friendlyError(e, t('common.error')));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
+
+  /// Changes what is shown; after the person has left the screen there is nothing left to redraw.
+  void _update(VoidCallback f) => mounted ? setState(f) : f();
 
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _sending) return;
     final t = ref.read(tProvider);
+    // The reply keeps arriving if the person leaves meanwhile, and a support event in it must still count:
+    // these outlive the screen.
+    final api = _api;
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _sending = true;
       _error = null;
@@ -107,7 +127,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     _input.clear();
     try {
       if (_convId == null) {
-        final conv = await _api.chat.createConversation(
+        final conv = await api.chat.createConversation(
           createConversationRequest: CreateConversationRequest(source_: CreateConversationRequestSource_Enum.fromJson('mobile')),
         );
         _convId = conv!.id;
@@ -119,12 +139,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       Map<String, dynamic> meta = const {};
       Map<String, dynamic>? done;
       var lastPaint = DateTime.fromMillisecondsSinceEpoch(0);
-      setState(() => _messages.add(ChatMessage(id: 'pending-user', role: ChatMessageRoleEnum.user, content: text, createdAt: DateTime.now(), crisisFlag: false)));
-      await for (final ev in _api.streamChat(_convId!, text)) {
+      _update(() => _messages.add(ChatMessage(id: 'pending-user', role: ChatMessageRoleEnum.user, content: text, createdAt: DateTime.now(), crisisFlag: false)));
+      await for (final ev in api.streamChat(_convId!, text)) {
         switch (ev.event) {
           case 'meta':
             meta = ev.data;
-            setState(() => _messages[_messages.length - 1] = ChatMessage.fromJson(ev.data['userMessage'])!);
+            _update(() => _messages[_messages.length - 1] = ChatMessage.fromJson(ev.data['userMessage'])!);
+            // Home may already be showing: it looks for support events again and opens Emergency Support itself.
+            if (!mounted && ev.data['supportEvent'] != null) container.invalidate(pendingSupportProvider);
           case 'delta':
             firstMs ??= watch.elapsedMilliseconds;
             if (!_messages.contains(bot)) _messages.add(bot);
@@ -132,12 +154,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             // Repaint at most every ~50 ms while text streams in.
             if (DateTime.now().difference(lastPaint).inMilliseconds >= 50) {
               lastPaint = DateTime.now();
-              setState(() {});
+              _update(() {});
               _scrollToEnd();
             }
           case 'reset':
             if (!_messages.contains(bot)) _messages.add(bot);
-            setState(() => bot.content = ev.data['text'] as String);
+            _update(() => bot.content = ev.data['text'] as String);
           case 'done':
             done = ev.data;
         }
@@ -150,7 +172,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       final fallback = d['fallback'] == true;
       final sbJson = meta['safeboxSuggestion'] as Map<String, dynamic>?;
       final eventJson = (d['supportEvent'] ?? meta['supportEvent']) as Map<String, dynamic>?;
-      setState(() {
+      _update(() {
         _messages.remove(bot);
         _messages.add(reply);
         if (crisis || fallback || sbJson != null) {
@@ -168,15 +190,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         final musicMood = d['musicMood'];
         if (musicMood is String && !crisis && !fallback) _musicCards[reply.id] = musicMood;
       });
-      if (eventJson != null) ref.invalidate(pendingSupportProvider);
+      if (eventJson != null) container.invalidate(pendingSupportProvider);
       // A crisis opens Emergency Support straight away (same as on the web).
       if (eventJson?['level'] == 'emergency' && mounted) context.push('/support?event=${eventJson!['id']}');
     } on ApiException catch (e) {
       _messages.removeWhere((m) => m.id.startsWith('pending'));
+      if (!mounted) return;
       _input.text = text; // keep what they wrote
       setState(() => _error = e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t('common.error')));
     } catch (e) {
       _messages.removeWhere((m) => m.id.startsWith('pending'));
+      if (!mounted) return;
       _input.text = text;
       setState(() => _error = friendlyError(e, t('common.error')));
     } finally {
@@ -195,14 +219,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     });
     try {
       final r = (await _api.chat.retryChatReply(_convId!))!;
-      setState(() {
+      _update(() {
         final i = _messages.indexWhere((m) => m.id == failedId);
         if (i >= 0) _messages[i] = r.assistantMessage;
         _notices.remove(failedId);
         if (r.fallback) _notices[r.assistantMessage.id] = _Notice(crisis: false, fallback: true, support: r.support);
       });
     } catch (e) {
-      setState(() => _error = e is ApiException && e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t('common.error')));
+      _update(() => _error = e is ApiException && e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t('common.error')));
     } finally {
       if (mounted) setState(() => _sending = false);
       _scrollToEnd();

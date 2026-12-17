@@ -1,5 +1,6 @@
 // The Companion screen (phone): the support bar at the top, no games, the helpline sheet, and the crisis flow
 // inside the chat exactly as before.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -7,9 +8,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
 import 'package:mindpulse/core/i18n.dart';
+import 'package:mindpulse/core/widgets.dart';
+import 'package:mindpulse/features/chat/chat_screen.dart';
 import 'package:mindpulse/features/companion/widgets/helpline_sheet.dart';
 import 'package:mindpulse/features/home/home_shell.dart';
+import 'package:mindpulse/features/support/emergency_screen.dart';
 
 import 'companion_harness.dart';
 
@@ -185,6 +190,47 @@ void main() {
       expect(find.text('Call your emergency contact — Riya'), findsOneWidget);
       expect(find.textContaining('999'), findsWidgets);
       expect(helpline, findsOneWidget); // the shortcut is in addition, not instead
+    });
+
+    testWidgets('leaving while the reply is still arriving: no crash, and Home learns about the support event', (tester) async {
+      final api = companionApi();
+      final reply = Completer<void>();
+      var pending = <Map<String, dynamic>>[];
+      const event = {'id': 'ev1', 'level': 'emergency', 'trigger': 'crisis_words', 'createdAt': '2026-12-14T09:05:00.000Z'};
+      api.routes['GET /support/emergency'] = (_) => {...supportJson(), 'pendingEvents': pending};
+      api.routes['POST /chat/conversations/conv1/messages'] = (_) async {
+        await reply.future;
+        pending = [event];
+        return sseReply({'userMessage': msg('u9', 'user', 'I want to end it'), 'riskLevel': 'crisis', 'supportEvent': event, 'safeboxSuggestion': null, 'support': supportJson()}, 'I am here.');
+      };
+      await pumpCompanion(tester, api, routes: [
+        GoRoute(
+          path: '/home',
+          builder: (_, __) => Scaffold(body: Consumer(builder: (_, ref, __) => Text('EVENTS ${ref.watch(pendingSupportProvider).valueOrNull?.length}'))),
+        ),
+      ]);
+      await tester.enterText(find.byType(TextField), 'I want to end it');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pump();
+      GoRouter.of(tester.element(find.byType(ChatScreen))).go('/home');
+      await tester.pumpAndSettle();
+      expect(find.text('EVENTS 0'), findsOneWidget);
+      reply.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('EVENTS 1'), findsOneWidget);
+    });
+
+    testWidgets('New conversation without a connection says so instead of doing nothing', (tester) async {
+      final api = companionApi();
+      api.routes['POST /chat/conversations'] = (_) => throw http.ClientException('offline');
+      await pumpCompanion(tester, api);
+      await tester.tap(find.byTooltip('New conversation'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ErrorBanner), findsOneWidget);
+      expect(find.text('Physics on Sunday.'), findsOneWidget); // the conversation is still there
     });
   });
 }
