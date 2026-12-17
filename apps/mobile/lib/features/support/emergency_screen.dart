@@ -12,6 +12,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../music/player.dart' show musicPlayerProvider;
+import '../safebox/safebox_item.dart' show SafeboxSuggestionCard;
 
 /// Loading with an eventId logs that the screen was shown (server-side).
 final emergencyProvider = FutureProvider.autoDispose.family<EmergencySupport, String?>(
@@ -113,7 +114,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
                 ),
               if (d.openSafeBox) ...[
                 const SizedBox(height: 8),
-                Card(child: ListTile(leading: const Icon(Icons.lock_outline), title: Text(t('emergency.safebox')))),
+                SafeboxSuggestionCard(emptyTitle: t('emergency.openSafebox')),
               ],
               const SizedBox(height: 16),
               const Disclaimer(),

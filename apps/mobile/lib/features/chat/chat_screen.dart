@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../safebox/safebox_item.dart' show SafeboxSuggestionCard;
 import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -523,14 +524,7 @@ class _NoticeCard extends StatelessWidget {
             ]),
           ),
         if (n.hasSafebox && !n.crisis)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.lock_outline),
-              title: Text(t('chat.safeboxTitle')),
-              // Phase 4: open the matching local Safe Box item inline.
-              subtitle: Text(n.safeboxKind != null ? t('chat.safeboxBody', {'kind': t('chat.kinds.${n.safeboxKind}')}) : t('chat.safeboxEmpty')),
-            ),
-          ),
+          SafeboxSuggestionCard(kind: n.safeboxKind, emptyTitle: t('emergency.openSafebox'), emptyBody: t('chat.safeboxEmpty')),
         if ((n.crisis || (n.fallback && n.distress)) && s != null)
           Card(
             color: MpColors.roseLight,
