@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mindpulse/core/session.dart';
+import 'package:mindpulse/features/music/music_api.dart';
 import 'package:mindpulse/features/weekly_progress/wp_api.dart';
 import 'package:mindpulse_api/api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -76,6 +77,41 @@ void main() {
     expect(await webGet('/me/reminders/weekly', access), containsPair('day', 3));
     expect(await webGet('/me/reminders/weekly', access), containsPair('time', '19:30'));
     expect(await webGet('/me/reminders/weekly', access), containsPair('pushEnabled', false));
+  }, skip: skip);
+
+  test('a song saved on the phone, its playlist and Recently Played are what the web shows; changes on the web come back', () async {
+    final email = 'xplat-music-${DateTime.now().millisecondsSinceEpoch}@test.dev';
+    final reg = await http.post(Uri.parse('$base/auth/register'), headers: {'content-type': 'application/json'}, body: jsonEncode({
+      'email': email, 'password': 'Passw0rd!x', 'fullName': 'Cross Platform', 'age': 22,
+      'emergencyContacts': [{'name': 'Sister', 'relation': 'Sister', 'phone': '+8801711111111'}], 'acceptedDisclaimer': true,
+    }));
+    expect(reg.statusCode, 201, reason: reg.body);
+    final (api, access) = await signIn(email, 'Passw0rd!x');
+    final repo = MusicRepo(api);
+
+    // Phone: save two songs, put them in "Sleep", move one, play one.
+    await repo.setInLibrary('local:soft-morning', true);
+    await repo.setInLibrary('local:still-water', true);
+    final songs = (await repo.library(sort: 'az')).items;
+    expect(songs.map((s) => s.ref), unorderedEquals(['local:soft-morning', 'local:still-water']));
+    final pl = await repo.createPlaylist('Sleep', trackIds: [for (final s in songs) s.id]);
+    await repo.moveItem(pl.id, songs.last.id, 0);
+    await repo.recordRecent('local:still-water');
+
+    // Web: all of it is there, in the same order.
+    final lib = await webGet('/music/library?sort=az', access) as Map<String, dynamic>;
+    expect(lib['total'], 2);
+    final detail = await webGet('/music/playlists/${pl.id}', access) as Map<String, dynamic>;
+    expect(detail['name'], 'Sleep');
+    expect((detail['tracks'] as List).map((t) => t['id']), [songs.last.id, songs.first.id]);
+    final recent = await webGet('/music/recent', access) as Map<String, dynamic>;
+    expect((recent['items'] as List).map((t) => t['ref']), ['local:still-water']);
+
+    // Web removes a song → the phone no longer lists it, and the playlist keeps it.
+    final del = await http.delete(Uri.parse('$base/music/library/${Uri.encodeComponent('local:soft-morning')}'), headers: {'authorization': 'Bearer $access'});
+    expect(del.statusCode, 204, reason: del.body);
+    expect((await repo.library()).items.map((s) => s.ref), ['local:still-water']);
+    expect((await webGet('/music/playlists/${pl.id}', access) as Map)['tracks'], hasLength(2));
   }, skip: skip);
 
   test('"Yes" to the Weekly Progress safety question on the phone reaches the web as an emergency at once', () async {
