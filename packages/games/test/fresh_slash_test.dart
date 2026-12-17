@@ -7,10 +7,9 @@ class SlashHost {
   final sessions = <GameResult>[];
   final progress = <Map<String, dynamic>>[];
   final settings = <GameSettingsData>[];
-  final support = <String>[];
   int exits = 0;
 
-  GameHost host({Map<String, dynamic>? saved, GameSettingsData s = const GameSettingsData(), bool withSupport = true}) => GameHost(
+  GameHost host({Map<String, dynamic>? saved, GameSettingsData s = const GameSettingsData()}) => GameHost(
         settings: s,
         progress: saved,
         feelingPromptsLeft: 0,
@@ -18,7 +17,6 @@ class SlashHost {
         onExit: () => exits++,
         onSettingsChanged: settings.add,
         onProgress: progress.add,
-        onSupport: withSupport ? support.add : null,
       );
 }
 
@@ -59,26 +57,12 @@ Future<void> swipeFor(WidgetTester tester, double seconds) async {
   }
 }
 
-String today() {
-  final d = DateTime.now();
-  return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-}
-
 void main() {
   setUpAll(() {
     GameSound.enabled = false;
     FreshSlashGame.debugSeed = 3;
   });
   tearDown(() => TestWidgetsFlutterBinding.instance.platformDispatcher.views.first.resetPhysicalSize());
-
-  test('the support card rule: a 5 after that is higher than before, or a second 5 today', () {
-    expect(needsSupportCard(before: 2, after: 5, fivesToday: 1), isTrue);
-    expect(needsSupportCard(before: null, after: 5, fivesToday: 1), isTrue);
-    expect(needsSupportCard(before: 5, after: 5, fivesToday: 1), isFalse, reason: 'not higher than before (and only one 5 counted)');
-    expect(needsSupportCard(before: 5, after: 5, fivesToday: 2), isTrue);
-    expect(needsSupportCard(before: 3, after: 4, fivesToday: 0), isFalse);
-    expect(needsSupportCard(before: null, after: null, fivesToday: 2), isTrue);
-  });
 
   testWidgets('Frenzy: 60 seconds of slicing with a timer and points, then the end sheet and the session numbers', (tester) async {
     final h = SlashHost();
@@ -112,7 +96,7 @@ void main() {
     expect(h.exits, 1);
   });
 
-  testWidgets('Release: how tense before, a 90-second round, how tense after, the support card, breathing, a kind message', (tester) async {
+  testWidgets('Release: how tense before, a 90-second round, how tense after, breathing, a kind message (no support pop-up)', (tester) async {
     final h = SlashHost();
     await pumpSlash(tester, h.host());
     expect(find.text('How frustrated or tense do you feel?'), findsOneWidget);
@@ -124,15 +108,11 @@ void main() {
     expect(find.text('And now — how frustrated or tense do you feel?'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('5, a lot'));
     await tester.pump();
-    expect(h.progress.last['fives'], {'day': today(), 'n': 1});
 
-    expect(find.text('Still feeling a lot? Would you like to talk to MindPulse or open your Safe Box?'), findsOneWidget);
-    expect(find.text('Chat'), findsOneWidget);
-    expect(find.text('Safe Box'), findsOneWidget);
-    expect(find.text('Get support now'), findsOneWidget);
-    await tester.tap(find.text('Not now'));
-    await tester.pump();
-
+    // Even "5, a lot" goes straight on to breathing: nothing pops up over the game.
+    expect(find.textContaining('Still feeling a lot'), findsNothing);
+    expect(find.text('Get support now'), findsNothing);
+    expect(find.text('Not now'), findsNothing);
     expect(find.text('Breathe in…'), findsOneWidget);
     expect(find.text('Breath 1 of 3'), findsOneWidget);
     await wait(tester, 4.5);
@@ -149,31 +129,32 @@ void main() {
     expect(s.metrics['frustrationBefore'], 2);
     expect(s.metrics['frustrationAfter'], 5);
     expect(s.metrics['frustrationDelta'], 3);
-    expect(h.support, isEmpty);
   });
 
-  testWidgets('the support card\'s Chat logs the round first, then asks the host to open the chat', (tester) async {
+  testWidgets('two very tense rounds in a row: still no support pop-up, both rounds are logged', (tester) async {
     final h = SlashHost();
-    // A 5 already today: a 5 before this round is the second one.
-    await pumpSlash(tester, h.host(saved: {'fives': {'day': today(), 'n': 1}}));
-    await tester.tap(find.bySemanticsLabel('5, a lot'));
-    await tester.pump();
-    await wait(tester, 91);
-    await tester.tap(find.bySemanticsLabel('3'));
-    await tester.pump();
-    expect(find.text('Chat'), findsOneWidget);
-    await tester.tap(find.text('Chat'));
-    await tester.pump();
-    expect(h.support, ['chat']);
-    final s = h.sessions.single;
-    expect(s.metrics['frustrationBefore'], 5);
-    expect(s.metrics['frustrationAfter'], 3);
-    expect(s.metrics['frustrationDelta'], -2);
+    await pumpSlash(tester, h.host());
+    for (var round = 0; round < 2; round++) {
+      await tester.tap(find.bySemanticsLabel('5, a lot'));
+      await tester.pump();
+      await wait(tester, 91);
+      await tester.tap(find.bySemanticsLabel('5, a lot'));
+      await tester.pump();
+      expect(find.textContaining('Still feeling a lot'), findsNothing);
+      expect(find.text('Breathe in…'), findsOneWidget);
+      await tester.tap(find.text('Skip'));
+      await tester.pump();
+      expect(find.text('Feeling lighter? You let some of that out.'), findsOneWidget);
+      await tester.tap(find.text(round == 0 ? 'Play again' : 'Back to games'));
+      await tester.pump();
+    }
+    expect(h.sessions, hasLength(2));
+    expect(h.sessions.every((s) => s.metrics['frustrationAfter'] == 5), isTrue);
   });
 
-  testWidgets('Release with the questions skipped: no support card, the breaths finish by themselves', (tester) async {
+  testWidgets('Release with the questions skipped: the breaths finish by themselves', (tester) async {
     final h = SlashHost();
-    await pumpSlash(tester, h.host(withSupport: false));
+    await pumpSlash(tester, h.host());
     await tester.tap(find.text('Skip'));
     await tester.pump();
     await wait(tester, 91);

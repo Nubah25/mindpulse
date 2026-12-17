@@ -19,7 +19,6 @@ export 'src/common/artworks.dart' show Artwork, ArtworkMeta, ArtworkStore, Memor
 export 'src/common/host.dart' show GameHost, GameSettingsData;
 export 'src/games/candy_bloom/check.dart' show checkLevel, LevelCheck;
 export 'src/games/candy_bloom/engine.dart' show Level;
-export 'src/games/fresh_slash/fresh_slash.dart' show needsSupportCard;
 export 'src/common/look.dart' show GameLook, GameLogo;
 export 'src/common/shell.dart' show GameShell, ShellController, SoftStat;
 export 'src/common/sound.dart' show GameSound;

@@ -228,10 +228,7 @@ function Intro({ game, title, onPlay, onClose }: { game: Game; title: string; on
 }
 
 type GameResultMsg = { completed: boolean; metrics: Record<string, unknown>; freeText?: string; mode?: string; feelingAfter?: number };
-type EmbedMsg = { type?: string; event?: string; result?: GameResultMsg; settings?: Record<string, unknown>; state?: Record<string, unknown>; where?: string; requestId?: number; method?: string; args?: Record<string, unknown> };
-
-/** Where a game's "Still feeling a lot?" card can take the person. */
-const SUPPORT_ROUTES: Record<string, string> = { chat: '/app/chat', safe_box: '/app/safebox', support: '/app/support' };
+type EmbedMsg = { type?: string; event?: string; result?: GameResultMsg; settings?: Record<string, unknown>; state?: Record<string, unknown>; requestId?: number; method?: string; args?: Record<string, unknown> };
 
 /** One game, full screen, in the Flutter embed (same code as the phone). */
 function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang: 'en' | 'bn'; onClose(msg?: string): void }) {
@@ -372,8 +369,6 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
         saveDraft({ gameId: game.id, startedAt: started.current, result: msg.result }, sessionId.current);
       } else if (msg.event === 'exit') {
         onClose(savedAny.current ? t('games.saved') : undefined);
-      } else if (msg.event === 'support' && msg.where && SUPPORT_ROUTES[msg.where]) {
-        nav(SUPPORT_ROUTES[msg.where]);
       } else if (msg.event === 'settings' && msg.settings) {
         const { soundOn, volume, hapticsOn, options } = msg.settings as Schemas['GameSettingsInput'];
         const before = qc.getQueryData(['games', 'settings']) as Schemas['GameSettings'] | undefined;

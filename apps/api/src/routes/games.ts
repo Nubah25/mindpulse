@@ -199,8 +199,8 @@ function checkMetrics(gameId: string, metrics: Record<string, unknown>) {
 
 /** Stores one session (crisis-checking any free text); returns the response fields for it. */
 /**
- * Fresh Slash's "Still feeling a lot?": the same rule as the game's card (a 5 after that's higher than before,
- * or a second 5 in a day) logs a comfort support event. No push: the person is looking at the card already.
+ * Fresh Slash: a 5 after the round that's higher than before, or a second 5 in a day, quietly logs a comfort support
+ * event. No push and nothing shown in the game: games stay a calm space, with no pop-up.
  * "A day" here is the last 24 hours.
  */
 async function frustrationComfort(tx: Prisma.TransactionClient, userId: string, sessionId: string, m: Record<string, unknown>) {
