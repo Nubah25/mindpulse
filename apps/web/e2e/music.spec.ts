@@ -76,3 +76,57 @@ test('music for your mood, favourites and playlists', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete playlist' }).click();
   await expect(page.getByText('No playlists yet. Make one, or copy a starter.')).toBeVisible();
 });
+
+/**
+ * The large catalogue: search → play → change page, still playing → ♡ add to My Library → new playlist →
+ * add the song → reload, still there. Run with the providers off (as in CI), so search answers from the
+ * bundled songs and nothing calls Audius or Jamendo.
+ */
+test('search, play, save to My Library and a playlist, and it is all still there after a reload', async ({ page }) => {
+  test.setTimeout(120_000);
+  await freshPatient(page, 'music-search');
+  await page.goto('/app/music');
+  // The home: categories and rows, each with "See all".
+  await expect(page.getByRole('navigation', { name: 'Browse' }).getByRole('button', { name: 'Sleep' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'See all: Calm & Relax' })).toBeVisible();
+
+  // Before typing: the category chips. Then search (from 2 characters).
+  const search = page.getByLabel('Search music');
+  await search.click();
+  await expect(page.getByRole('region', { name: 'Recent searches and categories' })).toBeVisible();
+  await search.fill('still water');
+  await search.press('Enter');
+  const results = page.getByRole('list', { name: 'Results for still water' });
+  const row = results.getByRole('listitem').filter({ has: page.getByText('Still Water', { exact: true }) }).first();
+  await expect(row).toBeVisible({ timeout: 20_000 });
+
+  // Play → the mini-player; it keeps playing on another page.
+  await row.getByRole('button', { name: 'Play Still Water' }).click();
+  const mini = page.getByRole('button', { name: /^Open the player/ });
+  await expect(mini).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('link', { name: 'Today' }).first().click();
+  await expect(mini).toBeVisible();
+  await page.goto('/app/music');
+
+  // ♡ → ♥ In Library.
+  await search.fill('still water');
+  await row.getByRole('button', { name: 'Add Still Water to My Library' }).click();
+  await expect(row.getByRole('button', { name: 'Still Water is in My Library. Remove it' })).toBeVisible();
+
+  // ⋯ → Add to playlist → a new playlist with this song.
+  await row.getByRole('button', { name: 'More for Still Water' }).click();
+  await row.getByRole('button', { name: /Add to playlist/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add to playlist' });
+  await dialog.getByPlaceholder('New playlist').fill('Evening');
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(dialog.getByText('Added to Evening.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  // Reload: still saved.
+  await page.reload();
+  await page.getByRole('tab', { name: 'Favourites' }).click();
+  await expect(page.getByRole('list', { name: 'Favourites' }).getByText('Still Water')).toBeVisible();
+  await page.getByRole('tab', { name: 'Playlists' }).click();
+  await page.getByRole('button', { name: /^Evening/ }).click();
+  await expect(page.getByRole('list', { name: 'Evening' }).getByText('Still Water')).toBeVisible();
+});
