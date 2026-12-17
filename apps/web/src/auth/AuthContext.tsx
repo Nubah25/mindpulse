@@ -13,6 +13,13 @@ interface AuthState {
 
 const Ctx = createContext<AuthState | null>(null);
 
+/** Signing out forgets the music player's remembered song, so the next person on this browser never sees it. */
+function forgetLastSongs() {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('mindpulse.music.last.')) localStorage.removeItem(k);
+  } catch { /* private mode */ }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [hasSession, setHasSession] = useState(tokens.hasSession());
@@ -20,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => tokens.onSignedOut(() => {
     setHasSession(false);
     qc.clear();
+    forgetLastSongs();
   }), [qc]);
 
   const meQuery = useQuery({

@@ -21,6 +21,7 @@ class PlaylistSummary {
     required this.trackCount,
     this.createdAt,
     this.updatedAt,
+    this.support,
   });
 
   String id;
@@ -51,6 +52,15 @@ class PlaylistSummary {
   ///
   DateTime? updatedAt;
 
+  /// Create / rename only — the name contains a crisis keyword; offer support
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  bool? support;
+
   @override
   bool operator ==(Object other) => identical(this, other) || other is PlaylistSummary &&
     other.id == id &&
@@ -60,7 +70,8 @@ class PlaylistSummary {
     other.coverEmoji == coverEmoji &&
     other.trackCount == trackCount &&
     other.createdAt == createdAt &&
-    other.updatedAt == updatedAt;
+    other.updatedAt == updatedAt &&
+    other.support == support;
 
   @override
   int get hashCode =>
@@ -72,10 +83,11 @@ class PlaylistSummary {
     (coverEmoji == null ? 0 : coverEmoji!.hashCode) +
     (trackCount.hashCode) +
     (createdAt == null ? 0 : createdAt!.hashCode) +
-    (updatedAt == null ? 0 : updatedAt!.hashCode);
+    (updatedAt == null ? 0 : updatedAt!.hashCode) +
+    (support == null ? 0 : support!.hashCode);
 
   @override
-  String toString() => 'PlaylistSummary[id=$id, name=$name, description=$description, mood=$mood, coverEmoji=$coverEmoji, trackCount=$trackCount, createdAt=$createdAt, updatedAt=$updatedAt]';
+  String toString() => 'PlaylistSummary[id=$id, name=$name, description=$description, mood=$mood, coverEmoji=$coverEmoji, trackCount=$trackCount, createdAt=$createdAt, updatedAt=$updatedAt, support=$support]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -106,6 +118,11 @@ class PlaylistSummary {
       json[r'updatedAt'] = this.updatedAt!.toUtc().toIso8601String();
     } else {
       json[r'updatedAt'] = null;
+    }
+    if (this.support != null) {
+      json[r'support'] = this.support;
+    } else {
+      json[r'support'] = null;
     }
     return json;
   }
@@ -139,6 +156,7 @@ class PlaylistSummary {
         trackCount: mapValueOfType<int>(json, r'trackCount')!,
         createdAt: mapDateTime(json, r'createdAt', r''),
         updatedAt: mapDateTime(json, r'updatedAt', r''),
+        support: mapValueOfType<bool>(json, r'support'),
       );
     }
     return null;

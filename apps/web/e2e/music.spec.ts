@@ -76,3 +76,99 @@ test('music for your mood, favourites and playlists', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete playlist' }).click();
   await expect(page.getByText('No playlists yet. Make one, or copy a starter.')).toBeVisible();
 });
+
+/**
+ * The large catalogue: search → play → change page, still playing → ♡ add to My Library → new playlist →
+ * add the song → reload, still there. Run with the providers off (as in CI), so search answers from the
+ * bundled songs and nothing calls Audius or Jamendo.
+ */
+test('search, play, save to My Library and a playlist, and it is all still there after a reload', async ({ page }) => {
+  test.setTimeout(120_000);
+  await freshPatient(page, 'music-search');
+  await page.goto('/app/music');
+  // The home: categories and rows, each with "See all".
+  await expect(page.getByRole('navigation', { name: 'Browse' }).getByRole('button', { name: 'Sleep' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'See all: Calm & Relax' })).toBeVisible();
+
+  // Before typing: the category chips. Then search (from 2 characters).
+  const search = page.getByLabel('Search music');
+  await search.click();
+  await expect(page.getByRole('region', { name: 'Recent searches and categories' })).toBeVisible();
+  await search.fill('still water');
+  await search.press('Enter');
+  const results = page.getByRole('list', { name: 'Results for still water' });
+  const row = results.getByRole('listitem').filter({ has: page.getByText('Still Water', { exact: true }) }).first();
+  await expect(row).toBeVisible({ timeout: 20_000 });
+
+  // Play → the mini-player; it keeps playing on another page.
+  await row.getByRole('button', { name: 'Play Still Water' }).click();
+  const mini = page.getByRole('button', { name: /^Open the player/ });
+  await expect(mini).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('link', { name: 'Today' }).first().click();
+  await expect(mini).toBeVisible();
+  await page.goto('/app/music');
+
+  // ♡ → ♥ In Library.
+  await search.fill('still water');
+  await row.getByRole('button', { name: 'Add Still Water to My Library' }).click();
+  await expect(row.getByRole('button', { name: 'Still Water is in My Library. Remove it' })).toBeVisible();
+
+  // ⋯ → Add to playlist → a new playlist with this song.
+  await row.getByRole('button', { name: 'More for Still Water' }).click();
+  await row.getByRole('button', { name: /Add to playlist/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add to playlist' });
+  await dialog.getByPlaceholder('New playlist').fill('Evening');
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(dialog.getByText('Added to Evening.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  // Reload: still saved.
+  await page.reload();
+  await page.getByRole('tab', { name: 'Favourites' }).click();
+  await expect(page.getByRole('list', { name: 'Favourites' }).getByText('Still Water')).toBeVisible();
+  await page.getByRole('tab', { name: 'Playlists' }).click();
+  await page.getByRole('button', { name: /^Evening/ }).click();
+  await expect(page.getByRole('list', { name: 'Evening' }).getByText('Still Water')).toBeVisible();
+});
+
+/** The player: Up next, ♡ from the mini-player, the song kept (paused) after a reload, forgotten on sign-out. */
+test('player: up next, heart, the last song waits paused after a reload, and signing out forgets it', async ({ page }) => {
+  test.setTimeout(120_000);
+  await freshPatient(page, 'music-player');
+  await page.goto('/app/music');
+  await page.getByRole('radio', { name: /Anxious/ }).click();
+  await page.getByRole('button', { name: /Play all/ }).click();
+  const mini = page.getByRole('button', { name: /^Open the player/ });
+  await expect(mini).toBeVisible();
+  const first = (await mini.innerText()).split('\n').find((x) => x && !x.startsWith('Open the player'))!.trim();
+
+  // Full player: Up next lists the coming songs; tapping one plays it.
+  await mini.click();
+  const full = page.getByRole('dialog', { name: 'Now playing' });
+  await full.getByRole('button', { name: /Up next/ }).click();
+  const coming = full.getByRole('region', { name: 'Up next' }).getByRole('button');
+  await expect(coming.first()).toBeVisible();
+  const target = (await coming.nth(1).locator('span.font-medium').innerText()).trim();
+  await coming.nth(1).click();
+  await expect(full.getByRole('heading', { level: 2, name: target })).toBeVisible();
+  await expect(full.getByText(/^Source: /)).toBeVisible();
+  await full.getByRole('button', { name: /Close/ }).first().click();
+  expect(target).not.toBe(first);
+
+  // ♡ in the mini-player saves the playing song to Favourites.
+  await page.getByRole('button', { name: `Add ${target} to favourites` }).last().click();
+  await expect(page.getByRole('button', { name: `Remove ${target} from favourites` }).last()).toBeVisible();
+
+  // A reload: the same song waits, paused (nothing starts without a tap).
+  await page.waitForTimeout(5500); // the position is remembered every few seconds
+  await page.reload();
+  await expect(mini).toBeVisible();
+  await expect(mini).toContainText(target);
+  await expect(page.getByRole('button', { name: 'Play', exact: true }).last()).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('mindpulse.music.last.')))).toBe(true);
+
+  // Signing out forgets it.
+  await page.getByRole('button', { name: 'Sign out' }).first().click();
+  await expect(page).toHaveURL(/\/login/);
+  expect(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('mindpulse.music.last.')))).toBe(false);
+});

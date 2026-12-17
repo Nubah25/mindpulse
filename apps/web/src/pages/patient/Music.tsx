@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent, type LiHTMLAttributes, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type LiHTMLAttributes, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, call, ApiError, type Schemas } from '../../api/client';
 import { Button, Card, ErrorText, Input, PageTitle, Segmented, Spinner, cx } from '../../components/ui';
+import { AddToPlaylist } from '../../music/AddToPlaylist';
 import { Artwork, MOODS, MOOD_EMOJI, fmt, usePlayer, type Mood, type Track } from '../../music/player';
+import {
+  CategoryChips, CategoryPage, Notice, ROWS, Row, SearchResults, clearRecent, readRecent, useDebounced,
+  type Category, type Filter, type Item, type RowId,
+} from '../../music/catalogue';
 
 type Tab = 'for-you' | 'favourites' | 'playlists';
 type PlaylistSummary = Schemas['PlaylistSummary'];
@@ -17,30 +22,150 @@ const keys = {
   playlist: (id: string) => ['music', 'playlist', id] as const,
 };
 
-/** Music for your mood: For you · Favourites · Playlists. */
+const ROW_IDS = new Set<string>(ROWS);
+
+/**
+ * Music: the search bar (always there), then Home (mood picker, Recommended, categories, rows, My Library)
+ * · Favourites · Playlists. "See all" opens an endless category page (?category=).
+ */
 export function Music() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) ?? 'for-you';
-  const setTab = (v: Tab) => setParams((p) => { p.set('tab', v); p.delete('playlist'); return p; }, { replace: true });
+  const category = ROW_IDS.has(params.get('category') ?? '') ? (params.get('category') as RowId) : null;
+  const setTab = (v: Tab) => setParams((p) => { p.set('tab', v); p.delete('playlist'); p.delete('category'); return p; }, { replace: true });
+  const openCategory = (id: RowId | null) => setParams((p) => { if (id) { p.set('category', id); p.set('tab', 'for-you'); } else p.delete('category'); return p; });
+
+  // Search: starts after 2 characters, 350 ms after typing stops; "settled" after Enter or a 1 s pause.
+  const [text, setText] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [entered, setEntered] = useState<string | null>(null);
+  const [recent, setRecent] = useState<string[]>(() => readRecent());
+  const term = useDebounced(text.trim(), 350);
+  const paused = useDebounced(text.trim(), 1000);
+  const searching = term.length >= 2;
+  const settled = searching && (entered === term || paused === term);
+  const pick = (c: Category) => { setText(''); setEntered(null); openCategory(c); };
+
+  const [adding, setAdding] = useState<Track | null>(null);
+  const addToPlaylist = async (it: Item) => {
+    const { tracks } = await call(api.POST('/music/tracks/resolve', { body: { refs: [it.ref] } })).catch(() => ({ tracks: [] as Track[] }));
+    if (tracks[0]) setAdding(tracks[0]);
+  };
+
   return (
     <div className="mx-auto max-w-3xl space-y-6 pb-24">
       <PageTitle subtitle={t('music.subtitle')}>{t('music.title')}</PageTitle>
-      <Segmented<Tab>
-        label={t('music.title')}
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'for-you', label: t('music.tabs.forYou') },
-          { value: 'favourites', label: t('music.tabs.favourites') },
-          { value: 'playlists', label: t('music.tabs.playlists') },
-        ]}
-      />
-      <div role="tabpanel">
-        {tab === 'for-you' && <ForYou />}
-        {tab === 'favourites' && <Favourites />}
-        {tab === 'playlists' && <Playlists />}
-      </div>
+      <form role="search" className="relative" onSubmit={(e) => { e.preventDefault(); setEntered(text.trim()); }}>
+        <label htmlFor="music-search" className="sr-only">{t('music.home.searchLabel')}</label>
+        <span aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-500">⌕</span>
+        <Input id="music-search" type="search" value={text} maxLength={100} autoComplete="off" enterKeyHint="search"
+          onChange={(e) => { setText(e.target.value); setEntered(null); }}
+          onFocus={() => { setFocused(true); setRecent(readRecent()); }} onBlur={() => window.setTimeout(() => setFocused(false), 150)}
+          placeholder={t('music.home.searchPlaceholder')} className="!pl-10" />
+      </form>
+
+      {searching ? (
+        <SearchResults term={term} settled={settled} filter={filter} onFilter={setFilter} onPick={pick} addToPlaylist={addToPlaylist}
+          supportLink={(
+            <Card className="space-y-3 !bg-rose-50 ring-rose-100 dark:!bg-rose-700/20">
+              <h2 className="text-lg font-semibold text-rose-800 dark:text-rose-100">{t('music.supportFirst.title')}</h2>
+              <p>{t('music.supportFirst.body')}</p>
+              <Link to="/app/support" className="inline-flex min-h-12 items-center rounded-2xl bg-rose-600 px-5 font-medium text-white hover:bg-rose-700">{t('music.supportFirst.cta')}</Link>
+            </Card>
+          )} />
+      ) : (
+        <>
+      {focused && !text.trim() && (
+        <section className="space-y-4" aria-label={t('music.home.beforeSearch')}>
+          {recent.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold">{t('music.home.recentSearches')}</h2>
+                <button onMouseDown={(e) => e.preventDefault()} onClick={() => { clearRecent(); setRecent([]); }} className="min-h-11 rounded-xl px-2 text-sm text-sage-700 hover:bg-sage-50 dark:text-sage-200 dark:hover:bg-ink-900">{t('music.home.clear')}</button>
+              </div>
+              <ul className="flex flex-wrap gap-2">
+                {recent.map((r) => (
+                  <li key={r}><button onMouseDown={(e) => e.preventDefault()} onClick={() => { setText(r); setEntered(r); }} className="min-h-11 rounded-full bg-white px-4 text-sm ring-1 ring-sand-200 hover:bg-sage-50 dark:bg-ink-900 dark:ring-ink-700">{r}</button></li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div onMouseDown={(e) => e.preventDefault()}><CategoryChips onPick={pick} /></div>
+        </section>
+      )}
+      {category ? (
+        <CategoryPage id={category} onBack={() => openCategory(null)} addToPlaylist={addToPlaylist} />
+      ) : (
+        <>
+          <Segmented<Tab>
+            label={t('music.title')}
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: 'for-you', label: t('music.tabs.home') },
+              { value: 'favourites', label: t('music.tabs.favourites') },
+              { value: 'playlists', label: t('music.tabs.playlists') },
+            ]}
+          />
+          <div role="tabpanel">
+            {tab === 'for-you' && <Home onCategory={openCategory} onTab={setTab} />}
+            {tab === 'favourites' && <Favourites />}
+            {tab === 'playlists' && <Playlists />}
+          </div>
+        </>
+      )}
+        </>
+      )}
+
+      {adding && (
+        <div role="dialog" aria-modal="true" aria-label={t('music.addToPlaylist')} className="fixed inset-0 z-50 grid place-items-end bg-ink-950/40 p-3 sm:place-items-center"
+          onClick={(e) => e.target === e.currentTarget && setAdding(null)} onKeyDown={(e) => e.key === 'Escape' && setAdding(null)}>
+          <div className="w-full max-w-md rounded-3xl bg-white shadow-xl dark:bg-ink-900">
+            <p className="truncate px-4 pt-4 font-semibold">{adding.title}</p>
+            <AddToPlaylist track={adding} onDone={() => setAdding(null)} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Home: mood picker and Recommended, category chips, the rows, and a My Library shortcut. */
+function Home({ onCategory, onTab }: { onCategory(id: RowId): void; onTab(t: Tab): void }) {
+  const { t } = useTranslation();
+  const favs = useQuery({ queryKey: keys.favourites, queryFn: () => call(api.GET('/music/favorites')) });
+  const lists = useQuery({ queryKey: keys.playlists, queryFn: () => call(api.GET('/music/playlists')) });
+  const [bundledRows, setBundledRows] = useState<ReadonlySet<RowId>>(new Set());
+  const onBundled = useCallback((id: RowId, b: boolean) => setBundledRows((s) => {
+    if (s.has(id) === b) return s;
+    const n = new Set(s);
+    if (b) n.add(id); else n.delete(id);
+    return n;
+  }), []);
+  return (
+    <div className="space-y-8">
+      <ForYou />
+      <section aria-labelledby="browse" className="space-y-3">
+        <h2 id="browse" className="text-lg font-semibold">{t('music.home.browse')}</h2>
+        <CategoryChips onPick={onCategory} />
+      </section>
+      {bundledRows.size > 0 && <Notice>{t('music.home.allDown')}</Notice>}
+      {ROWS.map((id, i) => <Row key={id} id={id} index={i} onSeeAll={onCategory} onBundled={onBundled} />)}
+      <section aria-labelledby="my-library" className="space-y-3">
+        <h2 id="my-library" className="text-lg font-semibold">{t('music.home.library')}</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button onClick={() => onTab('favourites')} className="flex min-h-16 items-center gap-3 rounded-3xl bg-white p-4 text-left ring-1 ring-sand-200 transition-colors duration-200 hover:ring-sage-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:bg-ink-900 dark:ring-ink-700">
+            <span aria-hidden className="grid h-12 w-12 place-items-center rounded-2xl bg-rose-50 text-2xl text-rose-600 dark:bg-rose-700/20">♥</span>
+            <span><span className="block font-semibold">{t('music.tabs.favourites')}</span><span className="block text-sm text-ink-500 dark:text-sand-200">{t('music.songs', { count: favs.data?.length ?? 0 })}</span></span>
+          </button>
+          <button onClick={() => onTab('playlists')} className="flex min-h-16 items-center gap-3 rounded-3xl bg-white p-4 text-left ring-1 ring-sand-200 transition-colors duration-200 hover:ring-sage-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 dark:bg-ink-900 dark:ring-ink-700">
+            <span aria-hidden className="grid h-12 w-12 place-items-center rounded-2xl bg-sage-50 text-2xl dark:bg-sage-900">🎵</span>
+            <span><span className="block font-semibold">{t('music.tabs.playlists')}</span><span className="block text-sm text-ink-500 dark:text-sand-200">{t('music.home.playlistCount', { count: lists.data?.playlists.length ?? 0 })}</span></span>
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
@@ -50,11 +175,24 @@ export function Music() {
 function useTrackActions() {
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ['music'] });
+  // ♥ changes the heart where the song is shown, without re-making the mix (it would reshuffle under the person).
+  const setHeart = (id: string, favourite: boolean) => {
+    const mark = (x: Track) => (x.id === id ? { ...x, favourite } : x);
+    qc.setQueriesData<{ tracks: Track[] }>({ queryKey: ['music', 'mix'] }, (d) => (d ? { ...d, tracks: d.tracks.map(mark) } : d));
+    qc.setQueriesData<{ tracks: Track[] }>({ queryKey: ['music', 'playlist'] }, (d) => (d ? { ...d, tracks: d.tracks.map(mark) } : d));
+  };
   const favourite = useMutation({
     mutationFn: (tr: Track) => (tr.favourite
       ? call(api.DELETE('/music/favorites/{trackId}', { params: { path: { trackId: tr.id } } }))
       : call(api.POST('/music/favorites', { body: { trackId: tr.id } }))),
-    onSettled: refresh,
+    onMutate: (tr) => setHeart(tr.id, !tr.favourite),
+    onError: (_e, tr) => setHeart(tr.id, !!tr.favourite),
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ['music', 'favourites'] }),
+      qc.invalidateQueries({ queryKey: ['music', 'row'] }),
+      qc.invalidateQueries({ queryKey: ['music', 'list'] }),
+      qc.invalidateQueries({ queryKey: ['music', 'search'] }),
+    ]),
   });
   const opinion = useMutation({
     mutationFn: ({ tr, opinion, mood }: { tr: Track; opinion: 'helped' | 'not_for_me' | null; mood?: Mood }) =>
@@ -126,45 +264,6 @@ function TrackRow({ track, onPlay, mood, extra, liProps }: { track: Track; onPla
   );
 }
 
-function AddToPlaylist({ track, onDone }: { track: Track; onDone(): void }) {
-  const { t } = useTranslation();
-  const qc = useQueryClient();
-  const lists = useQuery({ queryKey: keys.playlists, queryFn: () => call(api.GET('/music/playlists')) });
-  const [msg, setMsg] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const add = useMutation({
-    mutationFn: async (pl: { id: string; name: string }) => {
-      const r = await call(api.POST('/music/playlists/{id}/items', { params: { path: { id: pl.id } }, body: { trackId: track.id } }));
-      return { ...r, name: pl.name };
-    },
-    onSuccess: (r) => { setMsg(r.added ? t('music.added', { name: r.name }) : t('music.alreadyThere', { name: r.name })); void qc.invalidateQueries({ queryKey: ['music'] }); },
-  });
-  const create = useMutation({
-    mutationFn: () => call(api.POST('/music/playlists', { body: { name: name.trim(), trackIds: [track.id] } })),
-    onSuccess: (pl) => { setMsg(t('music.added', { name: pl.name })); setName(''); void qc.invalidateQueries({ queryKey: ['music'] }); },
-  });
-  return (
-    <div className="space-y-2 border-t border-sand-200 p-3 dark:border-ink-700">
-      <p className="text-sm font-medium">{t('music.addToPlaylist')}</p>
-      {msg && <p role="status" className="text-sm text-sage-800 dark:text-sage-100">{msg}</p>}
-      <ErrorText error={add.error ?? create.error} />
-      <div className="flex flex-wrap gap-2">
-        {lists.data?.playlists.map((pl) => (
-          <button key={pl.id} onClick={() => add.mutate(pl)} className="min-h-11 rounded-full px-4 text-sm ring-1 ring-sand-300 hover:bg-sage-50 dark:ring-ink-700 dark:hover:bg-ink-950">
-            {pl.coverEmoji ?? '🎵'} {pl.name}
-          </button>
-        ))}
-      </div>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create.mutate(); }}>
-        <label className="sr-only" htmlFor={`np-${track.id}`}>{t('music.newPlaylist')}</label>
-        <Input id={`np-${track.id}`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={t('music.newPlaylist')} />
-        <Button type="submit" variant="secondary" disabled={!name.trim() || create.isPending}>{t('common.add')}</Button>
-        <Button type="button" variant="ghost" onClick={onDone}>{t('common.close')}</Button>
-      </form>
-    </div>
-  );
-}
-
 function play(p: ReturnType<typeof usePlayer>, list: Track[], tr: Track, mood?: Mood | null, fallback?: boolean) {
   if (tr.source === 'youtube') return p.openYoutube(tr);
   p.play(list, { startId: tr.id, mood: mood ?? null, fallback });
@@ -182,6 +281,7 @@ function ForYou() {
   const [mood, setMood] = useState<Mood | null>(() => (MOODS as readonly string[]).includes(params.get('mood') ?? '') ? (params.get('mood') as Mood) : null);
   const [instrumental, setInstrumental] = useState<boolean | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   const chosen: Mood = mood ?? moods.data?.suggested ?? 'neutral';
   const instr = instrumental ?? !!moods.data?.moods.find((m) => m.key === chosen)?.instrumental;
   const mix = useQuery({
@@ -201,13 +301,14 @@ function ForYou() {
   const fromLastPick = !mood && moods.data.suggested;
 
   return (
-    <div className="space-y-5">
+    <section className="space-y-5" aria-labelledby="recommended">
+      <h2 id="recommended" className="sr-only">{t('music.home.recommended')}</h2>
       <fieldset>
         <legend className="text-lg font-semibold">{t('music.howFeeling')}</legend>
         {fromLastPick && <p className="text-sm text-ink-500 dark:text-sand-200">{t('music.fromLastPick')}</p>}
         <div role="radiogroup" aria-label={t('music.howFeeling')} className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {MOODS.map((m) => (
-            <button key={m} role="radio" aria-checked={chosen === m} onClick={() => { setMood(m); setInstrumental(null); setNotice(null); }}
+            <button key={m} role="radio" aria-checked={chosen === m} onClick={() => { setMood(m); setInstrumental(null); setNotice(null); setAll(false); }}
               className={cx('flex min-h-14 items-center gap-2 rounded-2xl border-2 px-3 text-left transition focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200',
                 chosen === m ? 'border-sage-600 bg-sage-50 dark:bg-sage-900' : 'border-sand-200 bg-white hover:border-sage-300 dark:border-ink-700 dark:bg-ink-900')}>
               <span aria-hidden className="text-2xl">{MOOD_EMOJI[m]}</span>
@@ -239,13 +340,18 @@ function ForYou() {
           <ErrorText error={save.error} />
           {mix.data?.source === 'fallback' && tracks.length > 0 && <p className="text-sm text-ink-500 dark:text-sand-200">{t('music.mixFallback')}</p>}
           {mix.isPending ? <Spinner /> : mix.error ? <ErrorText error={mix.error} /> : !tracks.length ? <p>{t('music.empty')}</p> : (
-            <ul className="space-y-2" aria-label={t(`music.moods.${chosen}`)}>
-              {tracks.map((tr) => <TrackRow key={tr.id} track={tr} mood={chosen} onPlay={() => play(p, tracks, tr, chosen, mix.data?.source === 'fallback')} />)}
-            </ul>
+            <>
+              <ul className="space-y-2" aria-label={t(`music.moods.${chosen}`)}>
+                {(all ? tracks : tracks.slice(0, 10)).map((tr) => <TrackRow key={tr.id} track={tr} mood={chosen} onPlay={() => play(p, tracks, tr, chosen, mix.data?.source === 'fallback')} />)}
+              </ul>
+              {!all && tracks.length > 10 && (
+                <Button variant="ghost" onClick={() => setAll(true)}>{t('music.home.showAll', { count: tracks.length })}</Button>
+              )}
+            </>
           )}
         </Card>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -256,15 +362,8 @@ function Favourites() {
   const p = usePlayer();
   const qc = useQueryClient();
   const favs = useQuery({ queryKey: keys.favourites, queryFn: () => call(api.GET('/music/favorites')) });
-  const [q, setQ] = useState('');
-  const [term, setTerm] = useState('');
   const [link, setLink] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
-  const search = useQuery({
-    queryKey: ['music', 'search', term],
-    queryFn: () => call(api.GET('/music/search', { params: { query: { q: term } } })),
-    enabled: term.length > 0,
-  });
   const addYt = useMutation({
     mutationFn: () => call(api.POST('/music/youtube', { body: { url: link.trim() } })),
     onSuccess: () => { setLink(''); setMsg(t('music.youtube.added')); void qc.invalidateQueries({ queryKey: ['music'] }); },
@@ -276,16 +375,7 @@ function Favourites() {
     <div className="space-y-5">
       <Card className="space-y-4">
         <h2 className="text-lg font-semibold">{t('music.addSong')}</h2>
-        <form role="search" className="flex gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); setTerm(q.trim()); }}>
-          <label htmlFor="music-search" className="sr-only">{t('music.search')}</label>
-          <Input id="music-search" type="search" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder={t('music.searchPlaceholder')} />
-          <Button type="submit" variant="secondary" disabled={!q.trim()}>{t('music.search')}</Button>
-        </form>
-        {term && (search.isPending ? <Spinner /> : search.error ? <ErrorText error={search.error} /> : search.data!.tracks.length === 0 ? <p className="text-ink-500">{t('music.searchEmpty')}</p> : (
-          <ul className="space-y-2" aria-label={t('music.search')}>
-            {search.data!.tracks.map((tr) => <TrackRow key={tr.id} track={tr} onPlay={() => play(p, search.data!.tracks, tr)} />)}
-          </ul>
-        ))}
+        <p className="text-sm text-ink-500 dark:text-sand-200">{t('music.home.addSongHint')}</p>
         <form className="space-y-1.5" onSubmit={(e: FormEvent) => { e.preventDefault(); setMsg(null); addYt.mutate(); }}>
           <label htmlFor="yt-link" className="block text-sm font-medium">{t('music.youtube.label')}</label>
           <div className="flex gap-2">

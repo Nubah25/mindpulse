@@ -1679,6 +1679,117 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Helpline"
+  /admin/music/categories:
+    get:
+      tags:
+        - admin
+      operationId: adminListMusicCategories
+      responses:
+        "200":
+          description: The six music categories (current settings and defaults)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - categories
+                properties:
+                  categories:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MusicCategorySetting"
+  /admin/music/categories/{id}:
+    put:
+      tags:
+        - admin
+      operationId: adminUpdateMusicCategory
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MusicCategoryId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MusicCategoryConfig"
+      responses:
+        "200":
+          description: Saved
+        "400":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - admin
+      operationId: adminResetMusicCategory
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MusicCategoryId"
+      responses:
+        "204":
+          description: Back to the default
+  /admin/music/blocked:
+    get:
+      tags:
+        - admin
+      operationId: adminListBlockedMusic
+      responses:
+        "200":
+          description: Blocked songs
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MusicBlockedTrack"
+    post:
+      tags:
+        - admin
+      operationId: adminBlockMusic
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - ref
+              properties:
+                ref:
+                  type: string
+      responses:
+        "201":
+          description: Blocked everywhere (lists, search, mixes, playback)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicBlockedTrack"
+        "400":
+          $ref: "#/components/responses/Error"
+  /admin/music/blocked/{ref}:
+    delete:
+      tags:
+        - admin
+      operationId: adminUnblockMusic
+      parameters:
+        - name: ref
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Unblocked
   /admin/analytics:
     get:
       tags:
@@ -2432,6 +2543,10 @@ paths:
       tags:
         - music
       operationId: searchMusic
+      description: >-
+        With a `cursor` parameter (empty for the first page) the answer is `{ items, nextCursor, partial, support }`
+        (Audius first, Jamendo when `settled`, the bundled tracks if both are down). Without one it is the older
+        `{ source, tracks }`. 30 searches a minute per person.
       parameters:
         - name: q
           in: query
@@ -2441,16 +2556,262 @@ paths:
             maxLength: 100
         - name: page
           in: query
+          description: Older contract only
           schema:
             type: integer
             minimum: 1
+        - name: cursor
+          in: query
+          description: Send it (empty for the first page) to get the new paged answer
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+        - name: genre
+          in: query
+          schema:
+            type: string
+        - name: mood
+          in: query
+          schema:
+            type: string
+        - name: instrumental
+          in: query
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+        - name: category
+          in: query
+          description: A filter chip (Calm, Sleep…) adds that category's filters
+          schema:
+            $ref: "#/components/schemas/MusicCategoryId"
+        - name: settled
+          in: query
+          description: "true after Enter or a pause in typing: Jamendo joins and the crisis keyword check runs"
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
       responses:
         "200":
-          description: Matching free tracks
+          description: Matching songs
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/MusicSearch"
+        "429":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /music/categories/{id}/tracks:
+    get:
+      tags:
+        - music
+      operationId: getMusicCategoryTracks
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MusicCategoryId"
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: A page of the category (bundled tracks with `partial` when every source is down)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicTrackPage"
+        "404":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /music/trending:
+    get:
+      tags:
+        - music
+      operationId: getMusicTrending
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: Trending this week (calm genres, the same safety rules)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicTrackPage"
+        "503":
+          $ref: "#/components/responses/Error"
+  /music/tracks/{ref}:
+    get:
+      tags:
+        - music
+      operationId: getMusicTrack
+      parameters:
+        - name: ref
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Song reference, e.g. audius:D7KyD
+      responses:
+        "200":
+          description: One song with its credits, live from the provider
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicCatalogueTrack"
+        "404":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /music/tracks/{ref}/playback:
+    post:
+      tags:
+        - music
+      operationId: getMusicPlayback
+      description: >-
+        A link to play the song, fetched when needed. Play it without the bearer token. It never contains a key,
+        and is never stored. 120 a minute per person.
+      parameters:
+        - name: ref
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The audio link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicPlayback"
+        "404":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /music/tracks/resolve:
+    post:
+      tags:
+        - music
+      operationId: resolveMusicTracks
+      description: >-
+        Songs from the home, category and search lists (by `ref`) in the shape the players play from, in the
+        order asked. Songs that are gone, blocked, or whose provider can't be reached right now are left out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refs]
+              properties:
+                refs:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: string
+      responses:
+        "200":
+          description: The playable songs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tracks]
+                properties:
+                  tracks:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MusicTrack"
+  /music/library:
+    post:
+      tags:
+        - music
+      operationId: addToMusicLibrary
+      description: Save a song (by `ref`) to My Library, the same list as Favourites. Saving twice keeps one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ref]
+              properties:
+                ref:
+                  type: string
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ref, trackId, inLibrary]
+                properties:
+                  ref:
+                    type: string
+                  trackId:
+                    type: string
+                    format: uuid
+                  inLibrary:
+                    type: boolean
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /music/library/{ref}:
+    delete:
+      tags:
+        - music
+      operationId: removeFromMusicLibrary
+      parameters:
+        - name: ref
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Removed (or wasn't there)
+        "404":
+          $ref: "#/components/responses/Error"
   /music/youtube:
     post:
       tags:
@@ -5508,8 +5869,9 @@ components:
           enum:
             - bundled
             - jamendo
+            - audius
             - youtube
-          description: bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; youtube = YouTube's own player only
+          description: bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; audius = Audius (Open Music License); youtube = YouTube's own player only
         externalId:
           type: string
           description: Bundled file name, Jamendo track id, or YouTube video id
@@ -5631,10 +5993,21 @@ components:
           description: Set when an emergency hasn't been acknowledged — show support first, not music
     MusicSearch:
       type: object
-      required:
-        - source
-        - tracks
+      description: "Older contract: source + tracks. With `cursor`: items, nextCursor, partial, support."
       properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MusicCatalogueTrack"
+        nextCursor:
+          type:
+            - string
+            - "null"
+        partial:
+          type: boolean
+        support:
+          type: boolean
+          description: A crisis or concern phrase was searched; show the support card (no songs for a crisis phrase)
         source:
           type: string
           enum:
@@ -5644,6 +6017,195 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MusicTrack"
+    MusicCategoryId:
+      type: string
+      enum:
+        - calm
+        - sleep
+        - focus
+        - happy
+        - meditation
+        - stress
+    MusicCatalogueTrack:
+      type: object
+      description: A song from the live catalogue. Audio is never included; ask /music/tracks/{ref}/playback.
+      required:
+        - ref
+        - title
+        - artist
+        - artworkUrl
+        - artworkUrlLarge
+        - durationSec
+        - genre
+        - mood
+        - providerName
+        - providerUrl
+        - licence
+        - inLibrary
+      properties:
+        ref:
+          type: string
+          description: "provider:id, e.g. audius:D7KyD, jamendo:1234, local:calm-morning"
+        title:
+          type: string
+        artist:
+          type: string
+        artworkUrl:
+          type:
+            - string
+            - "null"
+        artworkUrlLarge:
+          type:
+            - string
+            - "null"
+        durationSec:
+          type: integer
+        genre:
+          type:
+            - string
+            - "null"
+        mood:
+          type:
+            - string
+            - "null"
+        providerName:
+          type: string
+        providerUrl:
+          type: string
+          description: The song's page at the provider (attribution link)
+        licence:
+          oneOf:
+            - $ref: "#/components/schemas/MusicLicence"
+            - type: "null"
+        inLibrary:
+          type: boolean
+    MusicLicence:
+      type: object
+      required:
+        - label
+        - url
+      properties:
+        label:
+          type: string
+        url:
+          type:
+            - string
+            - "null"
+    MusicTrackPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+        - partial
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MusicCatalogueTrack"
+        nextCursor:
+          type:
+            - string
+            - "null"
+        partial:
+          type: boolean
+          description: A source couldn't be reached; these are the songs that could be
+    MusicPlayback:
+      type: object
+      required:
+        - url
+        - expiresAt
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    MusicCategoryConfig:
+      type: object
+      required:
+        - enabled
+        - audius
+        - jamendo
+        - excludeMoods
+        - noExplicit
+        - preferInstrumental
+      properties:
+        enabled:
+          type: boolean
+        audius:
+          type: object
+          required:
+            - genres
+            - moods
+            - words
+          properties:
+            genres:
+              type: array
+              items:
+                type: string
+            moods:
+              type: array
+              items:
+                type: string
+            words:
+              type: array
+              items:
+                type: string
+        jamendo:
+          type: object
+          required:
+            - tags
+          properties:
+            tags:
+              type: array
+              items:
+                type: string
+        excludeMoods:
+          type: array
+          items:
+            type: string
+        noExplicit:
+          type: boolean
+        preferInstrumental:
+          type: boolean
+        minDurationSec:
+          type: integer
+    MusicCategorySetting:
+      type: object
+      required:
+        - id
+        - config
+        - changed
+        - default
+      properties:
+        id:
+          $ref: "#/components/schemas/MusicCategoryId"
+        config:
+          $ref: "#/components/schemas/MusicCategoryConfig"
+        changed:
+          type: boolean
+        default:
+          $ref: "#/components/schemas/MusicCategoryConfig"
+    MusicBlockedTrack:
+      type: object
+      required:
+        - ref
+      properties:
+        ref:
+          type: string
+        title:
+          type:
+            - string
+            - "null"
+        artist:
+          type:
+            - string
+            - "null"
+        blockedAt:
+          type: string
+          format: date-time
     PlaylistSummary:
       type: object
       required:
@@ -5675,6 +6237,9 @@ components:
         updatedAt:
           type: string
           format: date-time
+        support:
+          type: boolean
+          description: Create / rename only — the name contains a crisis keyword; offer support
     PlaylistDetail:
       allOf:
         - $ref: "#/components/schemas/PlaylistSummary"

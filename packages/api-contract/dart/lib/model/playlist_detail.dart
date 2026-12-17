@@ -21,6 +21,7 @@ class PlaylistDetail {
     required this.trackCount,
     this.createdAt,
     this.updatedAt,
+    this.support,
     this.tracks = const [],
   });
 
@@ -52,6 +53,15 @@ class PlaylistDetail {
   ///
   DateTime? updatedAt;
 
+  /// Create / rename only — the name contains a crisis keyword; offer support
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  bool? support;
+
   List<MusicTrack> tracks;
 
   @override
@@ -64,6 +74,7 @@ class PlaylistDetail {
     other.trackCount == trackCount &&
     other.createdAt == createdAt &&
     other.updatedAt == updatedAt &&
+    other.support == support &&
     _deepEquality.equals(other.tracks, tracks);
 
   @override
@@ -77,10 +88,11 @@ class PlaylistDetail {
     (trackCount.hashCode) +
     (createdAt == null ? 0 : createdAt!.hashCode) +
     (updatedAt == null ? 0 : updatedAt!.hashCode) +
+    (support == null ? 0 : support!.hashCode) +
     (tracks.hashCode);
 
   @override
-  String toString() => 'PlaylistDetail[id=$id, name=$name, description=$description, mood=$mood, coverEmoji=$coverEmoji, trackCount=$trackCount, createdAt=$createdAt, updatedAt=$updatedAt, tracks=$tracks]';
+  String toString() => 'PlaylistDetail[id=$id, name=$name, description=$description, mood=$mood, coverEmoji=$coverEmoji, trackCount=$trackCount, createdAt=$createdAt, updatedAt=$updatedAt, support=$support, tracks=$tracks]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -111,6 +123,11 @@ class PlaylistDetail {
       json[r'updatedAt'] = this.updatedAt!.toUtc().toIso8601String();
     } else {
       json[r'updatedAt'] = null;
+    }
+    if (this.support != null) {
+      json[r'support'] = this.support;
+    } else {
+      json[r'support'] = null;
     }
       json[r'tracks'] = this.tracks;
     return json;
@@ -147,6 +164,7 @@ class PlaylistDetail {
         trackCount: mapValueOfType<int>(json, r'trackCount')!,
         createdAt: mapDateTime(json, r'createdAt', r''),
         updatedAt: mapDateTime(json, r'updatedAt', r''),
+        support: mapValueOfType<bool>(json, r'support'),
         tracks: MusicTrack.listFromJson(json[r'tracks']),
       );
     }

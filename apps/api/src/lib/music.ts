@@ -45,7 +45,7 @@ export function moodFromEmotions(emotions: readonly string[]): MusicMood {
 }
 
 export interface CatalogueTrack {
-  source: 'bundled' | 'jamendo' | 'youtube';
+  source: 'bundled' | 'jamendo' | 'audius' | 'youtube';
   externalId: string;
   title: string;
   artist: string;

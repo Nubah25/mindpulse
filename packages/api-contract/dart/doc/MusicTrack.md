@@ -9,7 +9,7 @@ import 'package:mindpulse_api/api.dart';
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **id** | **String** |  | 
-**source_** | **String** | bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; youtube = YouTube's own player only | 
+**source_** | **String** | bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; audius = Audius (Open Music License); youtube = YouTube's own player only | 
 **externalId** | **String** | Bundled file name, Jamendo track id, or YouTube video id | 
 **title** | **String** |  | 
 **artist** | **String** |  | 

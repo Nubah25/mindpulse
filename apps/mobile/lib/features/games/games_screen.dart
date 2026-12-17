@@ -78,7 +78,8 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
   /// The first time, ask; after that, do what the person chose.
   Future<void> _decideMusic() async {
     if (!mounted) return;
-    if (_container.read(musicPlayerProvider).playing) {
+    // (Only if the player exists: no audio player is made just to ask.)
+    if (_container.exists(musicPlayerProvider) && _container.read(musicPlayerProvider).playing) {
       final prefs = ref.read(prefsProvider);
       var choice = prefs.getString(musicChoiceKey);
       if (choice == null) {

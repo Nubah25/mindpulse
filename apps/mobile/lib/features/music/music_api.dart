@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,7 +29,10 @@ class Track {
   bool get isBundled => source == 'bundled';
   /// Bundled tracks ship inside the app (assets/music/…), so they play offline.
   String? get assetPath => isBundled ? 'music/$externalId.mp3' : null;
-  bool get playable => !isYoutube && (isBundled || (streamUrl ?? '').isNotEmpty);
+  /// Every song but a YouTube link plays here: our own from the app, the rest through a short-lived link from the API.
+  bool get playable => !isYoutube;
+  /// The catalogue reference ("audius:D7KyD", "jamendo:123", "local:calm-01").
+  String get ref => '${isBundled ? 'local' : source}:$externalId';
 
   factory Track.fromJson(Map<String, dynamic> j) => Track(
         id: j['id'] as String,
@@ -47,6 +51,45 @@ class Track {
         favourite: j['favourite'] == true,
         opinion: j['opinion'] as String?,
       );
+}
+
+/// The six categories (home rows, chips, See all), in home order; Trending is a seventh row.
+const musicCategories = ['calm', 'sleep', 'focus', 'happy', 'meditation', 'stress'];
+const musicRows = [...musicCategories, 'trending'];
+
+/// A song in the large catalogue (home rows, category pages, search). `ref` ("audius:D7KyD") is its id;
+/// it has no audio link: playing it asks the API for playable rows first.
+class Item {
+  Item({
+    required this.ref, required this.title, required this.artist, this.artworkUrl, this.durationSec = 0,
+    required this.providerName, required this.providerUrl, this.licenceLabel, this.licenceUrl, this.inLibrary = false,
+  });
+  final String ref, title, artist, providerName, providerUrl;
+  final String? artworkUrl, licenceLabel, licenceUrl;
+  final int durationSec;
+  final bool inLibrary;
+  bool get isBundled => ref.startsWith('local:');
+
+  factory Item.fromJson(Map<String, dynamic> j) => Item(
+        ref: j['ref'] as String,
+        title: j['title'] as String,
+        artist: j['artist'] as String,
+        artworkUrl: j['artworkUrl'] as String?,
+        durationSec: (j['durationSec'] as num?)?.toInt() ?? 0,
+        providerName: j['providerName'] as String? ?? '',
+        providerUrl: j['providerUrl'] as String? ?? '',
+        licenceLabel: (j['licence'] as Map?)?['label'] as String?,
+        licenceUrl: (j['licence'] as Map?)?['url'] as String?,
+        inLibrary: j['inLibrary'] == true,
+      );
+}
+
+/// One page of a category, Trending or a search. `support`: the server's crisis check asks to show support.
+class ItemPage {
+  ItemPage(this.items, this.nextCursor, {this.partial = false, this.support = false});
+  final List<Item> items;
+  final String? nextCursor;
+  final bool partial, support;
 }
 
 class MoodInfo {
@@ -124,6 +167,39 @@ class MusicRepo {
     );
   }
 
+  ItemPage _page(dynamic j) {
+    final m = j as Map;
+    return ItemPage(
+      [for (final x in (m['items'] as List)) Item.fromJson(x as Map<String, dynamic>)],
+      m['nextCursor'] as String?,
+      partial: m['partial'] == true,
+      support: m['support'] == true,
+    );
+  }
+
+  /// A home row or See all page: a category, or 'trending'.
+  Future<ItemPage> rowPage(String id, {String? cursor, int limit = 20}) async => _page(await _call(
+        'GET', id == 'trending' ? '/music/trending' : '/music/categories/$id/tracks',
+        query: {if (cursor != null) 'cursor': cursor, 'limit': '$limit'},
+      ));
+
+  /// Search in the paged shape. [filter]: 'all', a category, or 'instrumental'.
+  Future<ItemPage> searchPage(String q, {String? cursor, bool settled = false, String filter = 'all', int limit = 20}) async => _page(await _call('GET', '/music/search', query: {
+        'q': q, 'cursor': cursor ?? '', 'limit': '$limit', 'settled': '$settled',
+        if (filter == 'instrumental') 'instrumental': 'true' else if (filter != 'all') 'category': filter,
+      }));
+
+  /// Catalogue songs (by ref) as rows the player plays from, in order; gone ones are left out.
+  Future<List<Track>> resolve(List<String> refs) async => _tracks(((await _call('POST', '/music/tracks/resolve', body: {'refs': refs})) as Map)['tracks']);
+  /// A playable link for one song (never stored; it may expire — [expiresAt]).
+  Future<({String url, DateTime? expiresAt})> playbackLink(String ref) async {
+    final j = await _call('POST', '/music/tracks/${Uri.encodeComponent(ref)}/playback') as Map<String, dynamic>;
+    final exp = j['expiresAt'] as String?;
+    return (url: j['url'] as String, expiresAt: exp == null ? null : DateTime.tryParse(exp));
+  }
+  Future<void> setInLibrary(String ref, bool on) =>
+      on ? _call('POST', '/music/library', body: {'ref': ref}) : _call('DELETE', '/music/library/${Uri.encodeComponent(ref)}');
+
   Future<List<Track>> search(String q) async => _tracks(((await _call('GET', '/music/search', query: {'q': q})) as Map)['tracks']);
   Future<List<Track>> favourites() async => _tracks(await _call('GET', '/music/favorites'));
   Future<void> setFavourite(Track t, bool on) => on ? _call('POST', '/music/favorites', body: {'trackId': t.id}) : _call('DELETE', '/music/favorites/${t.id}');
@@ -184,6 +260,13 @@ final musicFavouritesProvider = FutureProvider.autoDispose<List<Track>>((ref) =>
 final musicPlaylistsProvider = FutureProvider.autoDispose<Playlists>((ref) => ref.read(musicRepoProvider).playlists());
 final musicPlaylistProvider = FutureProvider.autoDispose.family<PlaylistDetail, String>((ref, id) => ref.read(musicRepoProvider).playlist(id));
 final musicInsightProvider = FutureProvider.autoDispose<Insight?>((ref) => ref.read(musicRepoProvider).insight());
+/// A home row's first ~10 songs (kept for a while: rows don't reload on every visit).
+final musicRowProvider = FutureProvider.autoDispose.family<ItemPage, String>((ref, id) {
+  final link = ref.keepAlive();
+  final timer = Timer(const Duration(minutes: 10), link.close);
+  ref.onDispose(timer.cancel);
+  return ref.read(musicRepoProvider).rowPage(id, limit: 10);
+});
 
 /// After any change, refresh every music list (favourite hearts, playlists, mixes).
 void refreshMusic(WidgetRef ref) {

@@ -12,6 +12,8 @@ import 'core/router.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
 import 'features/journal/journal_audio.dart' show journalAudioCacheProvider;
+import 'features/music/media_session.dart' show startMusicMedia;
+import 'features/music/player.dart' show musicPlayerProvider;
 
 Future<void> main() async {
   runZonedGuarded(() async {
@@ -30,6 +32,7 @@ Future<void> main() async {
     try {
       final i18n = await I18n.load();
       final prefs = await SharedPreferences.getInstance();
+      unawaited(startMusicMedia()); // lock-screen controls and playing with the screen off
       unawaited(GameLogo.precache()); // the five game logos, so the Games hub never shows empty boxes
       runApp(ProviderScope(
         overrides: [i18nProvider.overrideWithValue(i18n), prefsProvider.overrideWithValue(prefs)],
@@ -74,7 +77,11 @@ class MindPulseApp extends ConsumerWidget {
     final lang = ref.watch(localeProvider);
     // Signed out (by the patient or because the session ended): forget the voice notes played on this phone.
     ref.listen(sessionProvider, (prev, next) {
-      if (prev?.valueOrNull != null && next.valueOrNull == null) unawaited(ref.read(journalAudioCacheProvider).clear().catchError((_) {}));
+      if (prev?.valueOrNull != null && next.valueOrNull == null) {
+        unawaited(ref.read(journalAudioCacheProvider).clear().catchError((_) {}));
+        // The music stops and its queue is forgotten.
+        if (ref.exists(musicPlayerProvider)) unawaited(ref.read(musicPlayerProvider.notifier).signedOut());
+      }
     });
     return MaterialApp.router(
       title: 'MindPulse',

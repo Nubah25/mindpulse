@@ -50,6 +50,17 @@ async function main() {
       run('npx tsx prisma/seed.ts --cohort-only');
     }
 
+    // Music: the nightly prune (Vercel runs no cron here, so each deploy does it too). Never removes a
+    // saved, playlisted or blocked song, and the song references are all that's kept.
+    const pruned = await prisma.$executeRaw`
+      DELETE FROM music_tracks t
+      WHERE t.source IN ('jamendo', 'audius') AND NOT t.is_blocked AND t.created_at < now() - interval '1 day'
+        AND NOT EXISTS (SELECT 1 FROM favorite_tracks f WHERE f.track_id = t.id)
+        AND NOT EXISTS (SELECT 1 FROM playlist_items i WHERE i.track_id = t.id)
+        AND NOT EXISTS (SELECT 1 FROM track_opinions o WHERE o.track_id = t.id)`;
+    const expired = await prisma.musicCache.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+    console.log(`[deploy-db] music pruned: ${pruned} unused song reference(s), ${expired.count} expired cache row(s)`);
+
     for (const [email, pw] of [
       ['admin@mindpulse.dev', env.STAFF_ADMIN_PASSWORD],
       ['reviewer@mindpulse.dev', env.STAFF_REVIEWER_PASSWORD],

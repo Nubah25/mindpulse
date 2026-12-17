@@ -99,7 +99,7 @@ final voiceDepsProvider = Provider<VoiceDeps>((ref) => VoiceDeps(
       player: AudioplayersLocalPlayer.new,
       pauseMusic: (ref) {
         // The microphone would pick music up; it resumes only if the patient chooses.
-        if (ref.read(musicPlayerProvider).playing) unawaited(ref.read(musicPlayerProvider.notifier).pause());
+        if (ref.exists(musicPlayerProvider) && ref.read(musicPlayerProvider).playing) unawaited(ref.read(musicPlayerProvider.notifier).pause());
       },
     ));
 

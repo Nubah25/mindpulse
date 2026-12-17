@@ -13,31 +13,84 @@ part of openapi.api;
 class MusicSearch {
   /// Returns a new [MusicSearch] instance.
   MusicSearch({
-    required this.source_,
+    this.items = const [],
+    this.nextCursor,
+    this.partial,
+    this.support,
+    this.source_,
     this.tracks = const [],
   });
 
-  MusicSearchSource_Enum source_;
+  List<MusicCatalogueTrack> items;
+
+  String? nextCursor;
+
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  bool? partial;
+
+  /// A crisis or concern phrase was searched; show the support card (no songs for a crisis phrase)
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  bool? support;
+
+  MusicSearchSource_Enum? source_;
 
   List<MusicTrack> tracks;
 
   @override
   bool operator ==(Object other) => identical(this, other) || other is MusicSearch &&
+    _deepEquality.equals(other.items, items) &&
+    other.nextCursor == nextCursor &&
+    other.partial == partial &&
+    other.support == support &&
     other.source_ == source_ &&
     _deepEquality.equals(other.tracks, tracks);
 
   @override
   int get hashCode =>
     // ignore: unnecessary_parenthesis
-    (source_.hashCode) +
+    (items.hashCode) +
+    (nextCursor == null ? 0 : nextCursor!.hashCode) +
+    (partial == null ? 0 : partial!.hashCode) +
+    (support == null ? 0 : support!.hashCode) +
+    (source_ == null ? 0 : source_!.hashCode) +
     (tracks.hashCode);
 
   @override
-  String toString() => 'MusicSearch[source_=$source_, tracks=$tracks]';
+  String toString() => 'MusicSearch[items=$items, nextCursor=$nextCursor, partial=$partial, support=$support, source_=$source_, tracks=$tracks]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
+      json[r'items'] = this.items;
+    if (this.nextCursor != null) {
+      json[r'nextCursor'] = this.nextCursor;
+    } else {
+      json[r'nextCursor'] = null;
+    }
+    if (this.partial != null) {
+      json[r'partial'] = this.partial;
+    } else {
+      json[r'partial'] = null;
+    }
+    if (this.support != null) {
+      json[r'support'] = this.support;
+    } else {
+      json[r'support'] = null;
+    }
+    if (this.source_ != null) {
       json[r'source'] = this.source_;
+    } else {
+      json[r'source'] = null;
+    }
       json[r'tracks'] = this.tracks;
     return json;
   }
@@ -53,15 +106,15 @@ class MusicSearch {
       // Note 1: the values aren't checked for validity beyond being non-null.
       // Note 2: this code is stripped in release mode!
       assert(() {
-        assert(json.containsKey(r'source'), 'Required key "MusicSearch[source]" is missing from JSON.');
-        assert(json[r'source'] != null, 'Required key "MusicSearch[source]" has a null value in JSON.');
-        assert(json.containsKey(r'tracks'), 'Required key "MusicSearch[tracks]" is missing from JSON.');
-        assert(json[r'tracks'] != null, 'Required key "MusicSearch[tracks]" has a null value in JSON.');
         return true;
       }());
 
       return MusicSearch(
-        source_: MusicSearchSource_Enum.fromJson(json[r'source'])!,
+        items: MusicCatalogueTrack.listFromJson(json[r'items']),
+        nextCursor: mapValueOfType<String>(json, r'nextCursor'),
+        partial: mapValueOfType<bool>(json, r'partial'),
+        support: mapValueOfType<bool>(json, r'support'),
+        source_: MusicSearchSource_Enum.fromJson(json[r'source']),
         tracks: MusicTrack.listFromJson(json[r'tracks']),
       );
     }
@@ -110,8 +163,6 @@ class MusicSearch {
 
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
-    'source',
-    'tracks',
   };
 }
 

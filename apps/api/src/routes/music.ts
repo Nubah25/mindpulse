@@ -2,7 +2,10 @@
  * Music for your mood (patients only).
  *   GET    /music/moods                         the six moods + a suggestion (the last Music pick, if recent)
  *   GET    /music/mix?mood=&instrumental=       a 20-track mood mix (Jamendo, else the bundled tracks)
- *   GET    /music/search?q=&page=               free catalogue search
+ *   GET    /music/search?q=&page=               free catalogue search (with cursor=: the new paged shape)
+ *   GET    /music/categories/:id/tracks         GET /music/trending · GET /music/tracks/:ref (new shape, by ref)
+ *   POST   /music/tracks/resolve                new-shape songs as playable rows · POST /music/tracks/:ref/playback
+ *   POST   /music/library                       ♡ by ref · DELETE /music/library/:ref
  *   POST   /music/youtube                       save a YouTube link as a favourite (plays in YouTube's player)
  *   GET    /music/favorites                     POST /music/favorites · DELETE /music/favorites/:trackId
  *   GET    /music/playlists                     POST (create / copy a starter / save a mix)
@@ -16,15 +19,20 @@
  *
  * Audio never passes through this API: it streams from Jamendo, YouTube's player, or the app's own files.
  */
-import { Router } from 'express';
+import { Router, type ErrorRequestHandler, type Request } from 'express';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { z } from 'zod';
 import { Prisma, type MusicMood, type MusicTrack } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { BUNDLED, MOODS, MOOD_CONFIG, STARTERS, buildMix, bundledFor, improved, type CatalogueTrack } from '../lib/music';
-import { jamendoEnabled, moodTracks, searchTracks } from '../lib/jamendo';
+import { jamendoEnabled, moodTracks } from '../lib/jamendo';
+import { keywordAssessment } from '../lib/crisisPipeline';
 import { addDays } from '../lib/time';
+import { blockedRefs, categoryPage, forClient, lookup, playback, refOf, searchPage, trackDetails, trendingPage, type ListResult } from '../music/catalog';
+import { musicConfig } from '../music/config';
+import { CATEGORY_IDS, ProviderDownError, ProviderLimitedError, TrackUnavailableError, parseRef, type ProviderTrack } from '../music/types';
 
 export const musicRouter = Router();
 musicRouter.use('/music', requireAuth, requireRole('patient'));
@@ -35,7 +43,100 @@ const mood = z.enum(MOODS);
 const notFound = () => new HttpError(404, 'Not found', 'not_found');
 const limit = (what: string) => new HttpError(409, `You've reached the limit for ${what}.`, 'limit_reached');
 
+/** Per-person limits (per minute): searches and playback links. Settable for tests and load. */
+const perMinute = (name: string, env: string, d: number) =>
+  rateLimit({
+    windowMs: 60_000,
+    limit: () => Number(process.env[env] ?? d) || d,
+    keyGenerator: (req: Request) => req.user?.id ?? ipKeyGenerator(req.ip ?? ''),
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    identifier: name,
+    message: { error: { code: 'RATE_LIMITED', message: 'Let’s slow down a little — try again in a minute.' } },
+  });
+const searchLimiter = perMinute('music-search', 'MUSIC_SEARCHES_PER_MINUTE', 30);
+const playbackLimiter = perMinute('music-playback', 'MUSIC_PLAYBACKS_PER_MINUTE', 120);
+
+/** A song reference from the URL ("audius:D7KyD"), or 404. */
+const refParam = (raw: string) => {
+  const r = parseRef(raw);
+  if (!r) throw new HttpError(404, 'This song isn’t available any more.', 'TRACK_UNAVAILABLE');
+  return `${r.provider}:${r.id}`;
+};
+
+/** A list in the new shape, with each song's library heart. */
+async function listJson(userId: string, r: ListResult) {
+  return { items: await forClient(userId, r.items), nextCursor: r.nextCursor, partial: r.partial };
+}
+
 // ───────────── Tracks ─────────────
+
+/** Sources whose details are fetched live (only a reference and a label are kept in the database). */
+const PROVIDER_SOURCES = new Set<string>(['jamendo', 'audius']);
+type Stored = Omit<CatalogueTrack, 'title' | 'artist'> & { title: string | null; artist: string | null };
+
+/**
+ * Live details of provider songs this server instance has seen recently, for the old song shape (which
+ * carries a stream link). Memory only, short-lived and bounded: never written to the database.
+ */
+type Live = { title: string; artist: string; durationSec: number | null; artworkUrl: string | null; streamUrl: string | null; licence: string | null; pageUrl: string | null };
+const live = new Map<string, { at: number; v: Live | null }>();
+const LIVE_MAX = 3000;
+const liveTtl = () => Math.max(60, musicConfig.browseCacheSeconds()) * 1000;
+export const _forgetLiveTracks = () => live.clear();
+function remember(t: CatalogueTrack) {
+  if (!PROVIDER_SOURCES.has(t.source)) return;
+  const k = `${t.source}:${t.externalId}`;
+  live.delete(k);
+  if (live.size >= LIVE_MAX) live.delete(live.keys().next().value!);
+  live.set(k, { at: Date.now(), v: { title: t.title, artist: t.artist, durationSec: t.durationSec, artworkUrl: t.artworkUrl, streamUrl: t.streamUrl, licence: t.licence, pageUrl: t.pageUrl } });
+}
+const liveFor = (t: MusicTrack) => {
+  const e = live.get(`${t.source}:${t.externalId}`);
+  return e && Date.now() - e.at < liveTtl() ? e : null;
+};
+
+/** The old song shape's stream link for a live song (Audius's public stream link carries no key). */
+const legacyStream = (t: ProviderTrack) =>
+  t.provider === 'audius' ? `https://api.audius.co/v1/tracks/${encodeURIComponent(t.id)}/stream?app_name=MindPulse`
+    : t.provider === 'jamendo' ? (t.audioUrl ?? null)
+      : `/music/${t.id}.mp3`;
+
+export function legacyTrack(t: ProviderTrack): CatalogueTrack {
+  return {
+    source: t.provider === 'local' ? 'bundled' : t.provider,
+    externalId: t.id, title: t.title, artist: t.artist, durationSec: t.durationSec || null,
+    artworkUrl: t.artworkUrl, streamUrl: legacyStream(t), licence: t.licence?.label ?? null, pageUrl: t.providerUrl,
+    moodTags: [], energy: 2, instrumental: t.instrumental ?? false,
+  };
+}
+
+/**
+ * The old song shape needs Jamendo's direct audio link, which the shared cache doesn't keep: fill any
+ * missing ones with one bulk lookup.
+ */
+async function withAudio(items: ProviderTrack[]): Promise<ProviderTrack[]> {
+  const missing = items.filter((t) => t.provider === 'jamendo' && !t.audioUrl);
+  if (!missing.length) return items;
+  const found = await lookup(missing.map((t) => t.ref)).catch(() => new Map());
+  return items.map((t) => {
+    const v = found.get(t.ref);
+    return v && typeof v === 'object' ? { ...t, audioUrl: v.audioUrl } : t;
+  });
+}
+
+/** Fetch live details for provider rows this instance doesn't have (one bulk call per provider). */
+async function hydrate(rows: MusicTrack[]) {
+  const missing = rows.filter((t) => PROVIDER_SOURCES.has(t.source) && !liveFor(t));
+  if (!missing.length) return;
+  const found = await lookup(missing.map((t) => refOf(t.source, t.externalId)));
+  for (const t of missing) {
+    const v = found.get(refOf(t.source, t.externalId));
+    if (v && typeof v === 'object') remember(legacyTrack(v));
+    else if (v === 'unavailable') live.set(`${t.source}:${t.externalId}`, { at: Date.now(), v: null });
+    // 'unknown' (provider unreachable): nothing remembered, the song shows without a stream for now.
+  }
+}
 
 /**
  * Save catalogue tracks and return their rows, in order — ONE SQL statement (insert new ones; a known track
@@ -45,8 +146,14 @@ const limit = (what: string) => new HttpError(409, `You've reached the limit for
 async function upsertRows(list: CatalogueTrack[]): Promise<MusicTrack[]> {
   if (!list.length) return [];
   // One row per track (the same Jamendo track can come back for two stages): merge their moods.
-  const unique = new Map<string, CatalogueTrack>();
-  for (const t of list) {
+  // Provider songs keep only a reference and (optionally) a title/artist label: never audio links,
+  // covers, lengths or licences, which are fetched live (docs/music-licences.md).
+  const unique = new Map<string, Stored>();
+  for (const t0 of list) {
+    remember(t0);
+    const t = PROVIDER_SOURCES.has(t0.source)
+      ? { ...t0, durationSec: null, artworkUrl: null, streamUrl: null, licence: null, ...(musicConfig.storeLabels() ? {} : { title: null, artist: null }) }
+      : t0;
     const k = `${t.source}:${t.externalId}`;
     const prev = unique.get(k);
     unique.set(k, prev ? { ...prev, moodTags: [...new Set([...prev.moodTags, ...t.moodTags])] } : t);
@@ -107,17 +214,20 @@ async function personal(userId: string, trackIds: string[]): Promise<Personal> {
 }
 
 export function trackDto(t: MusicTrack, p?: Personal) {
+  // Provider songs: details from the live overlay (hydrate() first); an unavailable one has no stream.
+  const l = PROVIDER_SOURCES.has(t.source) ? (liveFor(t)?.v ?? null) : null;
+  const provider = PROVIDER_SOURCES.has(t.source);
   return {
     id: t.id,
     source: t.source,
     externalId: t.externalId,
-    title: t.title,
-    artist: t.artist,
-    durationSec: t.durationSec,
-    artworkUrl: t.artworkUrl,
-    streamUrl: t.streamUrl,
-    licence: t.licence,
-    pageUrl: t.pageUrl,
+    title: l?.title ?? t.title ?? '',
+    artist: l?.artist ?? t.artist ?? '',
+    durationSec: provider ? (l?.durationSec ?? null) : t.durationSec,
+    artworkUrl: provider ? (l?.artworkUrl ?? null) : t.artworkUrl,
+    streamUrl: provider ? (l?.streamUrl ?? null) : t.streamUrl,
+    licence: provider ? (l?.licence ?? null) : t.licence,
+    pageUrl: l?.pageUrl ?? t.pageUrl,
     moodTags: t.moodTags,
     energy: t.energy,
     instrumental: t.instrumental,
@@ -126,7 +236,7 @@ export function trackDto(t: MusicTrack, p?: Personal) {
   };
 }
 async function withPersonal(userId: string, tracks: MusicTrack[]) {
-  const p = await personal(userId, tracks.map((t) => t.id));
+  const [p] = await Promise.all([personal(userId, tracks.map((t) => t.id)), hydrate(tracks)]);
   return tracks.map((t) => trackDto(t, p));
 }
 
@@ -210,12 +320,13 @@ musicRouter.get(
     marks.context = Date.now() - t0;
     const catalogue = await upsertTracks([...(live ?? []), ...bundledFor(q.mood, instrumental)]);
     marks.upsert = Date.now() - t0;
-    // YouTube tracks can't play in a queue, so they stay out of mixes.
-    const playable = (t: MusicTrack) => t.source !== 'youtube';
+    // YouTube tracks can't play in a queue, so they stay out of mixes; nor do songs an admin blocked.
+    const blocked = await blockedRefs();
+    const playable = (t: MusicTrack) => t.source !== 'youtube' && !blocked.has(refOf(t.source, t.externalId));
     const mix = buildMix({
       mood: q.mood,
       instrumental,
-      catalogue,
+      catalogue: catalogue.filter(playable),
       favourites: favRows.map((f) => f.track).filter(playable),
       helped: opRows.filter((o) => o.opinion === 'helped').map((o) => o.track).filter(playable),
       notForMe: new Set(opRows.filter((o) => o.opinion === 'not_for_me').map((o) => o.trackId)),
@@ -229,18 +340,159 @@ musicRouter.get(
   }),
 );
 
+/**
+ * Search. With a `cursor` parameter (empty for the first page) it answers the new shape
+ * `{ items, nextCursor, partial, support }`; without one, the old `{ source, tracks }` for current clients.
+ * Search words are never logged.
+ */
 musicRouter.get(
   '/music/search',
+  searchLimiter,
   asyncHandler(async (req, res) => {
-    const q = z.object({ q: z.string().trim().min(1).max(100), page: z.coerce.number().int().min(1).max(20).default(1) }).parse(req.query);
-    let found: CatalogueTrack[] | null = null;
-    if (jamendoEnabled()) found = await searchTracks(q.q, q.page, 20).catch(() => null);
-    const source = found ? 'live' : 'fallback';
-    if (!found) {
-      const needle = q.q.toLowerCase();
-      found = q.page === 1 ? BUNDLED.filter((t) => `${t.title} ${t.artist} ${t.moodTags.join(' ')}`.toLowerCase().includes(needle)) : [];
+    res.set('Cache-Control', 'private, no-store');
+    if ('cursor' in req.query) {
+      const q = z.object({
+        q: z.string().trim().min(1).max(100),
+        genre: z.string().trim().max(40).optional(),
+        mood: z.string().trim().max(40).optional(),
+        instrumental: z.enum(['true', 'false']).optional(),
+        category: z.enum(CATEGORY_IDS).optional(),
+        settled: z.enum(['true', 'false']).optional(),
+        cursor: z.string().max(20_000),
+        limit: z.coerce.number().int().min(1).max(50).default(20),
+      }).parse(req.query);
+      const settled = q.settled === 'true' || !!q.cursor;
+      // Settled searches (Enter, a pause, a later page) get the crisis keyword check (no model call, nothing
+      // recorded). A crisis phrase gets the support card instead of songs.
+      const level = settled ? (await keywordAssessment(q.q)).level : 'none';
+      if (level === 'crisis') return res.json({ items: [], nextCursor: null, partial: false, support: true });
+      const r = await searchPage({ q: q.q, genre: q.genre, mood: q.mood, instrumental: q.instrumental === 'true', category: q.category, settled }, q.cursor || undefined, q.limit);
+      return res.json({ ...(await listJson(req.user!.id, r)), support: level === 'concern' });
     }
-    res.json({ source, tracks: await withPersonal(req.user!.id, await upsertTracks(found)) });
+    const q = z.object({ q: z.string().trim().min(1).max(100), page: z.coerce.number().int().min(1).max(20).default(1) }).parse(req.query);
+    let found: ProviderTrack[] = [];
+    let source: 'live' | 'fallback' = 'live';
+    try {
+      // The old contract pages by number: walk the cursor (each page is cached for a few minutes).
+      let cursor: string | undefined;
+      for (let n = 1; n <= q.page; n++) {
+        const r = await searchPage({ q: q.q, settled: true }, cursor, 20);
+        found = n === q.page ? r.items : [];
+        if (r.items.every((t) => t.provider === 'local') && r.items.length) source = 'fallback';
+        if (!r.nextCursor) break;
+        cursor = r.nextCursor;
+      }
+    } catch (e) {
+      if (!(e instanceof ProviderDownError)) throw e;
+      source = 'fallback';
+    }
+    res.json({ source, tracks: await withPersonal(req.user!.id, await upsertTracks((await withAudio(found)).map(legacyTrack))) });
+  }),
+);
+
+const listQuery = z.object({ cursor: z.string().max(20_000).optional(), limit: z.coerce.number().int().min(1).max(50).default(20) });
+
+musicRouter.get(
+  '/music/categories/:id/tracks',
+  asyncHandler(async (req, res) => {
+    const id = z.enum(CATEGORY_IDS).safeParse(req.params.id);
+    if (!id.success) throw notFound();
+    const q = listQuery.parse(req.query);
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await listJson(req.user!.id, await categoryPage(id.data, q.cursor || undefined, q.limit)));
+  }),
+);
+
+musicRouter.get(
+  '/music/trending',
+  asyncHandler(async (req, res) => {
+    const q = listQuery.parse(req.query);
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await listJson(req.user!.id, await trendingPage(q.cursor || undefined, q.limit)));
+  }),
+);
+
+/** One song with its credits (live from the provider). */
+musicRouter.get(
+  '/music/tracks/:ref',
+  asyncHandler(async (req, res) => {
+    const ref = refParam(req.params.ref);
+    const [t] = await forClient(req.user!.id, [await trackDetails(ref)]);
+    res.set('Cache-Control', 'private, no-store');
+    res.json(t);
+  }),
+);
+
+/**
+ * A link to play one song, fetched when it's needed. The client plays it without our token; it never
+ * contains a key or secret, and nothing about it is stored.
+ */
+musicRouter.post(
+  '/music/tracks/:ref/playback',
+  playbackLimiter,
+  asyncHandler(async (req, res) => {
+    const ref = refParam(req.params.ref);
+    const p = parseRef(ref)!;
+    const userId = req.user!.id;
+    const source = p.provider === 'local' ? 'bundled' : p.provider;
+    // Saved songs keep playing when Jamendo's monthly budget is nearly used up.
+    const saved = p.provider === 'jamendo' && !!(await prisma.musicTrack.findFirst({
+      where: { source, externalId: p.id, OR: [{ favorites: { some: { userId } } }, { items: { some: { playlist: { userId } } } }] },
+      select: { id: true },
+    }));
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await playback(ref, saved));
+  }),
+);
+
+/**
+ * Songs in the new shape (by `ref`) as rows the current players and library use, in the order asked.
+ * Songs a provider says are gone (or blocked) are left out; when a provider can't be reached, its songs
+ * are left out for now too (nothing is marked unavailable).
+ */
+async function rowsForRefs(refs: string[]): Promise<MusicTrack[]> {
+  const found = await lookup(refs);
+  const live = refs.map((r) => found.get(r)).filter((v): v is ProviderTrack => !!v && typeof v === 'object');
+  return upsertTracks((await withAudio(live)).map(legacyTrack));
+}
+
+const refList = z.object({ refs: z.array(z.string().max(120)).min(1).max(50) });
+
+/**
+ * Bridge for the new home, category and search lists: their songs (by `ref`) in the shape the players
+ * play from (one bulk lookup per provider). Phase 3's player will use the playback endpoint instead.
+ */
+musicRouter.post(
+  '/music/tracks/resolve',
+  asyncHandler(async (req, res) => {
+    const refs = [...new Set(refList.parse(req.body).refs.map((r) => parseRef(r)).filter((p) => !!p).map((p) => `${p!.provider}:${p!.id}`))];
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ tracks: refs.length ? await withPersonal(req.user!.id, await rowsForRefs(refs)) : [] });
+  }),
+);
+
+/** ♡ on a song in the new shape: saved to the library (the same list as Favourites). Saving twice keeps one. */
+musicRouter.post(
+  '/music/library',
+  asyncHandler(async (req, res) => {
+    const ref = refParam(z.object({ ref: z.string().max(120) }).parse(req.body).ref);
+    const userId = req.user!.id;
+    const [row] = await rowsForRefs([ref]);
+    if (!row) throw new TrackUnavailableError();
+    if (!(await prisma.favoriteTrack.findUnique({ where: { userId_trackId: { userId, trackId: row.id } } }))
+      && (await prisma.favoriteTrack.count({ where: { userId } })) >= LIMITS.favourites) throw limit('favourites');
+    await prisma.favoriteTrack.createMany({ data: [{ userId, trackId: row.id }], skipDuplicates: true });
+    res.status(201).json({ ref, trackId: row.id, inLibrary: true });
+  }),
+);
+
+musicRouter.delete(
+  '/music/library/:ref',
+  asyncHandler(async (req, res) => {
+    const p = parseRef(refParam(req.params.ref))!;
+    const source = p.provider === 'local' ? 'bundled' : p.provider;
+    await prisma.favoriteTrack.deleteMany({ where: { userId: req.user!.id, track: { source, externalId: p.id } } });
+    res.status(204).end();
   }),
 );
 
@@ -336,6 +588,9 @@ const playlistFields = {
   coverEmoji: z.string().trim().max(8).nullable().optional(),
 };
 
+/** The crisis keyword check on a playlist name: the name is kept, and the app offers support alongside. */
+const nameNeedsSupport = async (name: string) => (await keywordAssessment(name)).level !== 'none';
+
 async function ownPlaylist(userId: string, id: string) {
   const p = await prisma.playlist.findUnique({ where: { id } });
   if (!p || p.userId !== userId) throw notFound(); // 404, never 403: don't reveal other people's playlists
@@ -387,7 +642,7 @@ musicRouter.post(
       data: { userId, name: body.name, description: body.description ?? null, mood: m ?? null, coverEmoji: coverEmoji ?? null, items: { create: trackIds.map((trackId, position) => ({ trackId, position })) } },
       include: { _count: { select: { items: true } } },
     });
-    res.status(201).json(summary(p));
+    res.status(201).json({ ...summary(p), support: await nameNeedsSupport(body.name) });
   }),
 );
 
@@ -407,7 +662,7 @@ musicRouter.patch(
     const body = z.object({ ...playlistFields, name: playlistFields.name.optional() }).parse(req.body);
     const p = await ownPlaylist(req.user!.id, uuid.parse(req.params.id));
     const updated = await prisma.playlist.update({ where: { id: p.id }, data: body, include: { _count: { select: { items: true } } } });
-    res.json(summary(updated));
+    res.json({ ...summary(updated), support: body.name ? await nameNeedsSupport(body.name) : false });
   }),
 );
 
@@ -551,6 +806,16 @@ musicRouter.delete(
     res.status(204).end();
   }),
 );
+
+/** Provider problems as the app's music error codes (unknown errors still reach the main handler). */
+const musicErrors: ErrorRequestHandler = (err, _req, _res, next) => {
+  if (err instanceof TrackUnavailableError) return next(new HttpError(410, 'This song isn’t available any more.', 'TRACK_UNAVAILABLE'));
+  if (err instanceof ProviderLimitedError || err instanceof ProviderDownError) {
+    return next(new HttpError(503, 'Music is having trouble right now. Please try again in a moment.', 'PROVIDER_DOWN'));
+  }
+  next(err);
+};
+musicRouter.use(musicErrors);
 
 /** Aggregate music numbers for the admin Analytics page (no individual's songs, ever). */
 export async function musicAnalytics(from: Date) {

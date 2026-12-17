@@ -9,34 +9,20 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 import android.os.Build
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
-    private var noisyReceiver: BroadcastReceiver? = null
+// AudioServiceActivity: a FlutterActivity that shares its engine with the music service (background play).
+class MainActivity : AudioServiceActivity() {
+    // On the application, not this screen: the engine (and the music) can outlive the activity.
+    private val noisyReceivers = mutableMapOf<String, BroadcastReceiver>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        // Voice journal: headphones unplugged (or Bluetooth dropped) -> the app pauses the voice note.
-        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "mindpulse/audio_noisy").setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                noisyReceiver = object : BroadcastReceiver() {
-                    override fun onReceive(context: Context?, intent: Intent?) {
-                        if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) events.success(null)
-                    }
-                }
-                val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerReceiver(noisyReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-                else registerReceiver(noisyReceiver, filter)
-            }
-
-            override fun onCancel(arguments: Any?) {
-                noisyReceiver?.let { runCatching { unregisterReceiver(it) } }
-                noisyReceiver = null
-            }
-        })
+        // Headphones unplugged (or Bluetooth dropped): the voice journal and the music each pause.
+        for (name in listOf("mindpulse/audio_noisy", "mindpulse/music_noisy")) noisyChannel(flutterEngine, name)
         // Games start muted when the phone is on silent, vibrate or Do Not Disturb (read-only; no permission needed).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mindpulse/device_sound").setMethodCallHandler { call, result ->
             if (call.method == "isSilent") result.success(isSilent()) else result.notImplemented()
@@ -59,6 +45,27 @@ class MainActivity : FlutterActivity() {
                 runOnUiThread { result.success(ok) }
             }.start()
         }
+    }
+
+    private fun noisyChannel(flutterEngine: FlutterEngine, name: String) {
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, name).setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                noisyReceivers.remove(name)?.let { runCatching { applicationContext.unregisterReceiver(it) } }
+                val receiver = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context?, intent: Intent?) {
+                        if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) events.success(null)
+                    }
+                }
+                noisyReceivers[name] = receiver
+                val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) applicationContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                else applicationContext.registerReceiver(receiver, filter)
+            }
+
+            override fun onCancel(arguments: Any?) {
+                noisyReceivers.remove(name)?.let { runCatching { applicationContext.unregisterReceiver(it) } }
+            }
+        })
     }
 
     private fun isSilent(): Boolean {

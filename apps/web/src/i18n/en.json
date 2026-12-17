@@ -738,7 +738,8 @@
     "tabs": {
       "forYou": "For you",
       "favourites": "Favourites",
-      "playlists": "Playlists"
+      "playlists": "Playlists",
+      "home": "Home"
     },
     "howFeeling": "How are you feeling?",
     "fromLastPick": "Your last pick",
@@ -829,7 +830,8 @@
     "sources": {
       "bundled": "MindPulse (free, public domain)",
       "jamendo": "Jamendo (Creative Commons)",
-      "youtube": "YouTube"
+      "youtube": "YouTube",
+      "audius": "Audius (shared by the artist)"
     },
     "player": {
       "title": "Now playing",
@@ -851,7 +853,9 @@
       "breathe": "Breathe with it",
       "breatheHint": "Breathe in… and out",
       "stop": "Stop",
-      "cantPlay": "Couldn't play that one — skipping."
+      "cantPlay": "Couldn't play that one — skipping.",
+      "upNext": "Up next",
+      "queueEnd": "Nothing else in the queue."
     },
     "feelNow": {
       "title": "How do you feel now?",
@@ -874,6 +878,66 @@
       "delete": "Delete music history",
       "confirm": "Delete your listening history and ratings?",
       "done": "Music history deleted."
+    },
+    "home": {
+      "searchLabel": "Search music",
+      "searchPlaceholder": "Search songs, artists, genres or moods",
+      "beforeSearch": "Recent searches and categories",
+      "recentSearches": "Recent searches",
+      "clear": "Clear",
+      "recommended": "Recommended for you",
+      "browse": "Browse",
+      "chip": {
+        "calm": "Calm & Relax",
+        "sleep": "Sleep",
+        "focus": "Focus",
+        "happy": "Happy / Positive",
+        "meditation": "Meditation",
+        "stress": "Stress Relief"
+      },
+      "row": {
+        "calm": "Calm & Relax",
+        "sleep": "Sleep",
+        "focus": "Focus",
+        "happy": "Happy",
+        "meditation": "Meditation",
+        "stress": "Stress Relief",
+        "trending": "Trending"
+      },
+      "seeAll": "See all",
+      "seeAllOf": "See all: {{name}}",
+      "back": "Back to Music",
+      "retry": "Try again",
+      "rowError": "These songs didn't load.",
+      "offline": "You're offline.",
+      "busy": "One moment, please.",
+      "allDown": "Music is taking a short break. Try again soon.",
+      "unavailable": "This song is currently unavailable.",
+      "loadingMore": "Loading more songs",
+      "library": "My Library",
+      "playlistCount_one": "{{count}} playlist",
+      "playlistCount_other": "{{count}} playlists",
+      "addLibrary": "Add {{title}} to My Library",
+      "inLibrary": "{{title}} is in My Library. Remove it",
+      "viewOn": "View on {{provider}}",
+      "share": "Copy link",
+      "copied": "Link copied",
+      "credits": "{{artist}} · from {{provider}}",
+      "filters": "Filter results",
+      "filter": {
+        "all": "All",
+        "calm": "Calm",
+        "sleep": "Sleep",
+        "focus": "Focus",
+        "happy": "Happy",
+        "instrumental": "Instrumental"
+      },
+      "results": "Results for {{q}}",
+      "resultsCount_one": "{{count}} song found",
+      "resultsCount_other": "{{count}} songs found",
+      "noResults": "No songs found for “{{q}}”. Try another word or pick a mood.",
+      "addSongHint": "To find more songs, use the search bar at the top of the page.",
+      "showAll": "Show all {{count}} songs"
     }
   },
   "download": {

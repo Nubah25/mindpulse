@@ -982,6 +982,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/music/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminListMusicCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/music/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["adminUpdateMusicCategory"];
+        post?: never;
+        delete: operations["adminResetMusicCategory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/music/blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminListBlockedMusic"];
+        put?: never;
+        post: operations["adminBlockMusic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/music/blocked/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["adminUnblockMusic"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/analytics": {
         parameters: {
             query?: never;
@@ -1468,10 +1532,126 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description With a `cursor` parameter (empty for the first page) the answer is `{ items, nextCursor, partial, support }` (Audius first, Jamendo when `settled`, the bundled tracks if both are down). Without one it is the older `{ source, tracks }`. 30 searches a minute per person. */
         get: operations["searchMusic"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/categories/{id}/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMusicCategoryTracks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/trending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMusicTrending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/tracks/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMusicTrack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/tracks/{ref}/playback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A link to play the song, fetched when needed. Play it without the bearer token. It never contains a key, and is never stored. 120 a minute per person. */
+        post: operations["getMusicPlayback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/tracks/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Songs from the home, category and search lists (by `ref`) in the shape the players play from, in the order asked. Songs that are gone, blocked, or whose provider can't be reached right now are left out. */
+        post: operations["resolveMusicTracks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Save a song (by `ref`) to My Library, the same list as Favourites. Saving twice keeps one. */
+        post: operations["addToMusicLibrary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/library/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeFromMusicLibrary"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2753,10 +2933,10 @@ export interface components {
         MusicTrack: {
             id: string;
             /**
-             * @description bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; youtube = YouTube's own player only
+             * @description bundled = composed for MindPulse (CC0, shipped with the apps); jamendo = Creative Commons stream; audius = Audius (Open Music License); youtube = YouTube's own player only
              * @enum {string}
              */
-            source: "bundled" | "jamendo" | "youtube";
+            source: "bundled" | "jamendo" | "audius" | "youtube";
             /** @description Bundled file name, Jamendo track id, or YouTube video id */
             externalId: string;
             title: string;
@@ -2800,10 +2980,78 @@ export interface components {
                 supportEventId: string;
             } | null;
         };
+        /** @description Older contract: source + tracks. With `cursor`: items, nextCursor, partial, support. */
         MusicSearch: {
+            items?: components["schemas"]["MusicCatalogueTrack"][];
+            nextCursor?: string | null;
+            partial?: boolean;
+            /** @description A crisis or concern phrase was searched; show the support card (no songs for a crisis phrase) */
+            support?: boolean;
             /** @enum {string} */
-            source: "live" | "fallback";
-            tracks: components["schemas"]["MusicTrack"][];
+            source?: "live" | "fallback";
+            tracks?: components["schemas"]["MusicTrack"][];
+        };
+        /** @enum {string} */
+        MusicCategoryId: "calm" | "sleep" | "focus" | "happy" | "meditation" | "stress";
+        /** @description A song from the live catalogue. Audio is never included; ask /music/tracks/{ref}/playback. */
+        MusicCatalogueTrack: {
+            /** @description provider:id, e.g. audius:D7KyD, jamendo:1234, local:calm-morning */
+            ref: string;
+            title: string;
+            artist: string;
+            artworkUrl: string | null;
+            artworkUrlLarge: string | null;
+            durationSec: number;
+            genre: string | null;
+            mood: string | null;
+            providerName: string;
+            /** @description The song's page at the provider (attribution link) */
+            providerUrl: string;
+            licence: components["schemas"]["MusicLicence"] | null;
+            inLibrary: boolean;
+        };
+        MusicLicence: {
+            label: string;
+            url: string | null;
+        };
+        MusicTrackPage: {
+            items: components["schemas"]["MusicCatalogueTrack"][];
+            nextCursor: string | null;
+            /** @description A source couldn't be reached; these are the songs that could be */
+            partial: boolean;
+        };
+        MusicPlayback: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+        };
+        MusicCategoryConfig: {
+            enabled: boolean;
+            audius: {
+                genres: string[];
+                moods: string[];
+                words: string[];
+            };
+            jamendo: {
+                tags: string[];
+            };
+            excludeMoods: string[];
+            noExplicit: boolean;
+            preferInstrumental: boolean;
+            minDurationSec?: number;
+        };
+        MusicCategorySetting: {
+            id: components["schemas"]["MusicCategoryId"];
+            config: components["schemas"]["MusicCategoryConfig"];
+            changed: boolean;
+            default: components["schemas"]["MusicCategoryConfig"];
+        };
+        MusicBlockedTrack: {
+            ref: string;
+            title?: string | null;
+            artist?: string | null;
+            /** Format: date-time */
+            blockedAt?: string;
         };
         PlaylistSummary: {
             id: string;
@@ -2816,6 +3064,8 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+            /** @description Create / rename only — the name contains a crisis keyword; offer support */
+            support?: boolean;
         };
         PlaylistDetail: components["schemas"]["PlaylistSummary"] & {
             tracks: components["schemas"]["MusicTrack"][];
@@ -4922,6 +5172,142 @@ export interface operations {
             };
         };
     };
+    adminListMusicCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The six music categories (current settings and defaults) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        categories: components["schemas"]["MusicCategorySetting"][];
+                    };
+                };
+            };
+        };
+    };
+    adminUpdateMusicCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["MusicCategoryId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicCategoryConfig"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    adminResetMusicCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["MusicCategoryId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Back to the default */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminListBlockedMusic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Blocked songs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MusicBlockedTrack"][];
+                    };
+                };
+            };
+        };
+    };
+    adminBlockMusic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ref: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Blocked everywhere (lists, search, mixes, playback) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicBlockedTrack"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    adminUnblockMusic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unblocked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     adminAnalytics: {
         parameters: {
             query?: {
@@ -5770,7 +6156,18 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
+                /** @description Older contract only */
                 page?: number;
+                /** @description Send it (empty for the first page) to get the new paged answer */
+                cursor?: string;
+                limit?: number;
+                genre?: string;
+                mood?: string;
+                instrumental?: "true" | "false";
+                /** @description A filter chip (Calm, Sleep…) adds that category's filters */
+                category?: components["schemas"]["MusicCategoryId"];
+                /** @description true after Enter or a pause in typing: Jamendo joins and the crisis keyword check runs */
+                settled?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -5778,7 +6175,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Matching free tracks */
+            /** @description Matching songs */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5787,6 +6184,195 @@ export interface operations {
                     "application/json": components["schemas"]["MusicSearch"];
                 };
             };
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getMusicCategoryTracks: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["MusicCategoryId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the category (bundled tracks with `partial` when every source is down) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicTrackPage"];
+                };
+            };
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getMusicTrending: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trending this week (calm genres, the same safety rules) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicTrackPage"];
+                };
+            };
+            503: components["responses"]["Error"];
+        };
+    };
+    getMusicTrack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Song reference, e.g. audius:D7KyD */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One song with its credits, live from the provider */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicCatalogueTrack"];
+                };
+            };
+            404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getMusicPlayback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The audio link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicPlayback"];
+                };
+            };
+            404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    resolveMusicTracks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    refs: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The playable songs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        tracks: components["schemas"]["MusicTrack"][];
+                    };
+                };
+            };
+        };
+    };
+    addToMusicLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ref: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ref: string;
+                        /** Format: uuid */
+                        trackId: string;
+                        inLibrary: boolean;
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    removeFromMusicLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed (or wasn't there) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
         };
     };
     addYoutubeFavorite: {

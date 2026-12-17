@@ -148,6 +148,54 @@ class AdminApi {
     return null;
   }
 
+  /// Performs an HTTP 'POST /admin/music/blocked' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [AdminBlockMusicRequest] adminBlockMusicRequest (required):
+  Future<Response> adminBlockMusicWithHttpInfo(AdminBlockMusicRequest adminBlockMusicRequest, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/music/blocked';
+
+    // ignore: prefer_final_locals
+    Object? postBody = adminBlockMusicRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [AdminBlockMusicRequest] adminBlockMusicRequest (required):
+  Future<MusicBlockedTrack?> adminBlockMusic(AdminBlockMusicRequest adminBlockMusicRequest, { Future<void>? abortTrigger, }) async {
+    final response = await adminBlockMusicWithHttpInfo(adminBlockMusicRequest, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'MusicBlockedTrack',) as MusicBlockedTrack;
+    
+    }
+    return null;
+  }
+
   /// Check an SVG without saving it.
   ///
   /// Note: This method returns the HTTP [Response].
@@ -630,6 +678,48 @@ class AdminApi {
     return null;
   }
 
+  /// Performs an HTTP 'GET /admin/music/blocked' operation and returns the [Response].
+  Future<Response> adminListBlockedMusicWithHttpInfo({ Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/music/blocked';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<AdminListBlockedMusic200Response?> adminListBlockedMusic({ Future<void>? abortTrigger, }) async {
+    final response = await adminListBlockedMusicWithHttpInfo(abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'AdminListBlockedMusic200Response',) as AdminListBlockedMusic200Response;
+    
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /admin/crisis-keywords' operation and returns the [Response].
   Future<Response> adminListCrisisKeywordsWithHttpInfo({ Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
@@ -810,6 +900,48 @@ class AdminApi {
     return null;
   }
 
+  /// Performs an HTTP 'GET /admin/music/categories' operation and returns the [Response].
+  Future<Response> adminListMusicCategoriesWithHttpInfo({ Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/music/categories';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<AdminListMusicCategories200Response?> adminListMusicCategories({ Future<void>? abortTrigger, }) async {
+    final response = await adminListMusicCategoriesWithHttpInfo(abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'AdminListMusicCategories200Response',) as AdminListMusicCategories200Response;
+    
+    }
+    return null;
+  }
+
   /// Every version of every question set, newest first within each type.
   ///
   /// Note: This method returns the HTTP [Response].
@@ -960,6 +1092,47 @@ class AdminApi {
     return null;
   }
 
+  /// Performs an HTTP 'DELETE /admin/music/categories/{id}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [MusicCategoryId] id (required):
+  Future<Response> adminResetMusicCategoryWithHttpInfo(MusicCategoryId id, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/music/categories/{id}'
+      .replaceAll('{id}', id.toString());
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'DELETE',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [MusicCategoryId] id (required):
+  Future<void> adminResetMusicCategory(MusicCategoryId id, { Future<void>? abortTrigger, }) async {
+    final response = await adminResetMusicCategoryWithHttpInfo(id, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+  }
+
   /// Performs an HTTP 'POST /admin/moderation/{id}/resolve' operation and returns the [Response].
   /// Parameters:
   ///
@@ -1069,6 +1242,47 @@ class AdminApi {
     
     }
     return null;
+  }
+
+  /// Performs an HTTP 'DELETE /admin/music/blocked/{ref}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] ref (required):
+  Future<Response> adminUnblockMusicWithHttpInfo(String ref, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/music/blocked/{ref}'
+      .replaceAll('{ref}', ref);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'DELETE',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] ref (required):
+  Future<void> adminUnblockMusic(String ref, { Future<void>? abortTrigger, }) async {
+    final response = await adminUnblockMusicWithHttpInfo(ref, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
   }
 
   /// Performs an HTTP 'PUT /admin/crisis-keywords/{id}' operation and returns the [Response].
@@ -1286,6 +1500,51 @@ class AdminApi {
     
     }
     return null;
+  }
+
+  /// Performs an HTTP 'PUT /admin/music/categories/{id}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [MusicCategoryId] id (required):
+  ///
+  /// * [MusicCategoryConfig] musicCategoryConfig (required):
+  Future<Response> adminUpdateMusicCategoryWithHttpInfo(MusicCategoryId id, MusicCategoryConfig musicCategoryConfig, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/music/categories/{id}'
+      .replaceAll('{id}', id.toString());
+
+    // ignore: prefer_final_locals
+    Object? postBody = musicCategoryConfig;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'PUT',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [MusicCategoryId] id (required):
+  ///
+  /// * [MusicCategoryConfig] musicCategoryConfig (required):
+  Future<void> adminUpdateMusicCategory(MusicCategoryId id, MusicCategoryConfig musicCategoryConfig, { Future<void>? abortTrigger, }) async {
+    final response = await adminUpdateMusicCategoryWithHttpInfo(id, musicCategoryConfig, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
   }
 
   /// Pharmacist reviewer only: in_review → approved. Prescription-only items are refused.

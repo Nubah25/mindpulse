@@ -1,0 +1,1245 @@
+{
+ "_note": "Real Audius /v1 track records (trimmed to the fields MindPulse reads), fetched 16 Dec 2026. Used with a fake fetch: tests never call Audius.",
+ "data": [
+  {
+   "id": "0My1m",
+   "title": "Calm Piano Music & Guitar Music with Birds Singing_2",
+   "duration": 1893,
+   "genre": "Classical",
+   "mood": "Peaceful",
+   "tags": null,
+   "permalink": "/nasterblue/calm-piano-music-guitar-music-with-birds-singing_2-246966",
+   "play_count": 1025,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://val013.open-audio-validator.com/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/150x150.jpg",
+    "480x480": "https://val013.open-audio-validator.com/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/480x480.jpg",
+    "1000x1000": "https://val013.open-audio-validator.com/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/1000x1000.jpg"
+   },
+   "user": {
+    "id": "L5M7X",
+    "name": "nasterblue",
+    "handle": "nasterblue",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "zKxYp",
+   "title": "Calm Piano Music & Guitar Music with Birds Singing_7",
+   "duration": 37,
+   "genre": "Classical",
+   "mood": "Peaceful",
+   "tags": null,
+   "permalink": "/nasterblue/calm-piano-music-guitar-music-with-birds-singing_7-246963",
+   "play_count": 191,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://v.monophonic.digital/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/150x150.jpg",
+    "480x480": "https://v.monophonic.digital/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/480x480.jpg",
+    "1000x1000": "https://v.monophonic.digital/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/1000x1000.jpg"
+   },
+   "user": {
+    "id": "L5M7X",
+    "name": "nasterblue",
+    "handle": "nasterblue",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "GEz47",
+   "title": "Calm Piano Music & Guitar Music with Birds Singing_6",
+   "duration": 1893,
+   "genre": "Classical",
+   "mood": "Peaceful",
+   "tags": null,
+   "permalink": "/nasterblue/calm-piano-music-guitar-music-with-birds-singing_6-246962",
+   "play_count": 246,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-creator-2.theblueprint.xyz/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/150x150.jpg",
+    "480x480": "https://audius-creator-2.theblueprint.xyz/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/480x480.jpg",
+    "1000x1000": "https://audius-creator-2.theblueprint.xyz/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/1000x1000.jpg"
+   },
+   "user": {
+    "id": "L5M7X",
+    "name": "nasterblue",
+    "handle": "nasterblue",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "RYrkX",
+   "title": "Calm Piano Music & Guitar Music with Birds Singing_5",
+   "duration": 1894,
+   "genre": "Classical",
+   "mood": "Peaceful",
+   "tags": null,
+   "permalink": "/nasterblue/calm-piano-music-guitar-music-with-birds-singing_5-246961",
+   "play_count": 277,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://v.monophonic.digital/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/150x150.jpg",
+    "480x480": "https://v.monophonic.digital/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/480x480.jpg",
+    "1000x1000": "https://v.monophonic.digital/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/1000x1000.jpg"
+   },
+   "user": {
+    "id": "L5M7X",
+    "name": "nasterblue",
+    "handle": "nasterblue",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "m7GwA",
+   "title": "Calm Piano Music & Guitar Music with Birds Singing_3",
+   "duration": 1893,
+   "genre": "Classical",
+   "mood": "Peaceful",
+   "tags": null,
+   "permalink": "/nasterblue/calm-piano-music-guitar-music-with-birds-singing_3-246964",
+   "play_count": 222,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://v.monophonic.digital/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/150x150.jpg",
+    "480x480": "https://v.monophonic.digital/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/480x480.jpg",
+    "1000x1000": "https://v.monophonic.digital/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/1000x1000.jpg"
+   },
+   "user": {
+    "id": "L5M7X",
+    "name": "nasterblue",
+    "handle": "nasterblue",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "VK2y9",
+   "title": "Calm Piano Music & Guitar Music with Birds Singing_1",
+   "duration": 1861,
+   "genre": "Classical",
+   "mood": "Peaceful",
+   "tags": null,
+   "permalink": "/nasterblue/calm-piano-music-guitar-music-with-birds-singing_1-246960",
+   "play_count": 62781,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://v.monophonic.digital/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/150x150.jpg",
+    "480x480": "https://v.monophonic.digital/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/480x480.jpg",
+    "1000x1000": "https://v.monophonic.digital/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/1000x1000.jpg"
+   },
+   "user": {
+    "id": "L5M7X",
+    "name": "nasterblue",
+    "handle": "nasterblue",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "4WY50",
+   "title": "Calm Piano Music & Guitar Music with Birds Singing_4",
+   "duration": 1894,
+   "genre": "Classical",
+   "mood": "Peaceful",
+   "tags": null,
+   "permalink": "/nasterblue/calm-piano-music-guitar-music-with-birds-singing_4-246965",
+   "play_count": 235,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-creator-2.theblueprint.xyz/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/150x150.jpg",
+    "480x480": "https://audius-creator-2.theblueprint.xyz/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/480x480.jpg",
+    "1000x1000": "https://audius-creator-2.theblueprint.xyz/content/QmZCjgwY85U8Bqpe7xMFirHGX7TxQjJLiCqiRvYjgRpe2Y/1000x1000.jpg"
+   },
+   "user": {
+    "id": "L5M7X",
+    "name": "nasterblue",
+    "handle": "nasterblue",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "aZzZzyE",
+   "title": "calm piano - amp",
+   "duration": 196,
+   "genre": "Alternative",
+   "mood": null,
+   "tags": "",
+   "permalink": "/camilouu7f6dd545/calm-piano-amp",
+   "play_count": 10328,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-content-4.figment.io/content/01K526E4R1DN7VFP7WDB54BHAZ/150x150.jpg",
+    "480x480": "https://audius-content-4.figment.io/content/01K526E4R1DN7VFP7WDB54BHAZ/480x480.jpg",
+    "1000x1000": "https://audius-content-4.figment.io/content/01K526E4R1DN7VFP7WDB54BHAZ/1000x1000.jpg"
+   },
+   "user": {
+    "id": "YJXqMm7",
+    "name": "camilouu7f6dd545",
+    "handle": "camilouu7f6dd545",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "aAVgg",
+   "title": "Calm Piano Music",
+   "duration": 137,
+   "genre": "Classical",
+   "mood": "Sophisticated",
+   "tags": null,
+   "permalink": "/No1Cares/calm-piano-music-155105",
+   "play_count": 942,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-figment-1-validator-19.figment.io/content/QmXHYmAp244qcYGDGNpBPMRZrAsA52ncMCQAMd1rt4wj11/150x150.jpg",
+    "480x480": "https://audius-figment-1-validator-19.figment.io/content/QmXHYmAp244qcYGDGNpBPMRZrAsA52ncMCQAMd1rt4wj11/480x480.jpg",
+    "1000x1000": "https://audius-figment-1-validator-19.figment.io/content/QmXHYmAp244qcYGDGNpBPMRZrAsA52ncMCQAMd1rt4wj11/1000x1000.jpg"
+   },
+   "user": {
+    "id": "nd1GP",
+    "name": "No1Cares",
+    "handle": "No1Cares",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "r7EvQ",
+   "title": "valentine",
+   "duration": 200,
+   "genre": "Ambient",
+   "mood": "Romantic",
+   "tags": "jazzhop,chillhop,waltz,piano,jazz,calm,chill,lofi",
+   "permalink": "/gax/valentine-269130",
+   "play_count": 49244,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-creator-5.theblueprint.xyz/content/QmfMDqZCAsq8TpN71HytvwLHiugJcLgqB3srXRLsJA7KBx/150x150.jpg",
+    "480x480": "https://audius-creator-5.theblueprint.xyz/content/QmfMDqZCAsq8TpN71HytvwLHiugJcLgqB3srXRLsJA7KBx/480x480.jpg",
+    "1000x1000": "https://audius-creator-5.theblueprint.xyz/content/QmfMDqZCAsq8TpN71HytvwLHiugJcLgqB3srXRLsJA7KBx/1000x1000.jpg"
+   },
+   "user": {
+    "id": "bplrK",
+    "name": "gax",
+    "handle": "gax",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "OGwKxAQ",
+   "title": "Decay",
+   "duration": 216,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": "ambient,electronic",
+   "permalink": "/10GRI/decay",
+   "play_count": 9,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-creator-8.theblueprint.xyz/content/baeaaaiqsec3u4erwl5ohp72xriuouo6whkw2xdkfjhsjssd25hogrw5kzwfm6/150x150.jpg",
+    "480x480": "https://audius-creator-8.theblueprint.xyz/content/baeaaaiqsec3u4erwl5ohp72xriuouo6whkw2xdkfjhsjssd25hogrw5kzwfm6/480x480.jpg",
+    "1000x1000": "https://audius-creator-8.theblueprint.xyz/content/baeaaaiqsec3u4erwl5ohp72xriuouo6whkw2xdkfjhsjssd25hogrw5kzwfm6/1000x1000.jpg"
+   },
+   "user": {
+    "id": "eJOj7",
+    "name": "10GRI",
+    "handle": "10GRI",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "YRyXK5q",
+   "title": "myst washes through",
+   "duration": 287,
+   "genre": "Ambient",
+   "mood": "Melancholy",
+   "tags": "electronic,soundtrack,experimental",
+   "permalink": "/zadude/myst-washes-through",
+   "play_count": 14,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-content-6.figment.io/content/baeaaaiqseab6iwpjst2acgj2ncojcloayigiqpqq33zf6zatclzotsoagwniw/150x150.jpg",
+    "480x480": "https://audius-content-6.figment.io/content/baeaaaiqseab6iwpjst2acgj2ncojcloayigiqpqq33zf6zatclzotsoagwniw/480x480.jpg",
+    "1000x1000": "https://audius-content-6.figment.io/content/baeaaaiqseab6iwpjst2acgj2ncojcloayigiqpqq33zf6zatclzotsoagwniw/1000x1000.jpg"
+   },
+   "user": {
+    "id": "wPN7k",
+    "name": "zadude",
+    "handle": "zadude",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "bvdy1wb",
+   "title": "hlodeen",
+   "duration": 1869,
+   "genre": "Ambient",
+   "mood": "Energizing",
+   "tags": null,
+   "permalink": "/Sivupartaat/hlodeen",
+   "play_count": 14,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://cn1.mainnet.audiusindex.org/content/baeaaaiqseadtaamkdg37w7exbdo4xva5h3mch56tp23gel7h25hdsyavsn5be/150x150.jpg",
+    "480x480": "https://cn1.mainnet.audiusindex.org/content/baeaaaiqseadtaamkdg37w7exbdo4xva5h3mch56tp23gel7h25hdsyavsn5be/480x480.jpg",
+    "1000x1000": "https://cn1.mainnet.audiusindex.org/content/baeaaaiqseadtaamkdg37w7exbdo4xva5h3mch56tp23gel7h25hdsyavsn5be/1000x1000.jpg"
+   },
+   "user": {
+    "id": "BZjAqlj",
+    "name": "Sivupartaat",
+    "handle": "Sivupartaat",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "pPaEym5",
+   "title": "to the Max ego Free yah 🌟",
+   "duration": 111,
+   "genre": "Ambient",
+   "mood": null,
+   "tags": "Ego",
+   "permalink": "/Madhar/to-the-max-ego-free-yah-🌟",
+   "play_count": 22,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://cn0.mainnet.audiusindex.org/content/baeaaaiqsec23qa6cc5xgudb4yujdtpg2o3mn675q6l7fd6hbqrdawi3utmg3g/150x150.jpg",
+    "480x480": "https://cn0.mainnet.audiusindex.org/content/baeaaaiqsec23qa6cc5xgudb4yujdtpg2o3mn675q6l7fd6hbqrdawi3utmg3g/480x480.jpg",
+    "1000x1000": "https://cn0.mainnet.audiusindex.org/content/baeaaaiqsec23qa6cc5xgudb4yujdtpg2o3mn675q6l7fd6hbqrdawi3utmg3g/1000x1000.jpg"
+   },
+   "user": {
+    "id": "qyvdB",
+    "name": "Dharmax🫐",
+    "handle": "Madhar",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "JE88Kqd",
+   "title": "Silent Aperture View",
+   "duration": 115,
+   "genre": "Ambient",
+   "mood": null,
+   "tags": null,
+   "permalink": "/teresaandrade665bkwv/silent-aperture-view",
+   "play_count": 9,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://v.monophonic.digital/content/baeaaaiqsebharimgd3hbuawhhpcalsubwfprm3odhyxbgwxve2ni37ylv5esk/150x150.jpg",
+    "480x480": "https://v.monophonic.digital/content/baeaaaiqsebharimgd3hbuawhhpcalsubwfprm3odhyxbgwxve2ni37ylv5esk/480x480.jpg",
+    "1000x1000": "https://v.monophonic.digital/content/baeaaaiqsebharimgd3hbuawhhpcalsubwfprm3odhyxbgwxve2ni37ylv5esk/1000x1000.jpg"
+   },
+   "user": {
+    "id": "y2XE4Pr",
+    "name": "teresaandrade665bkwv",
+    "handle": "teresaandrade665bkwv",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "RE7pz",
+   "title": "Binaural for relaxing ",
+   "duration": 850,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": null,
+   "permalink": "/Tetsarri/binaural-for-relaxing",
+   "play_count": 2309,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://val013.open-audio-validator.com/content/QmYQFbqpY7FDzGenUf5f12cjPkGmswSrVeY2nxPuC2LU1X/150x150.jpg",
+    "480x480": "https://val013.open-audio-validator.com/content/QmYQFbqpY7FDzGenUf5f12cjPkGmswSrVeY2nxPuC2LU1X/480x480.jpg",
+    "1000x1000": "https://val013.open-audio-validator.com/content/QmYQFbqpY7FDzGenUf5f12cjPkGmswSrVeY2nxPuC2LU1X/1000x1000.jpg"
+   },
+   "user": {
+    "id": "jNxyG",
+    "name": "Tetsarri ",
+    "handle": "Tetsarri",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "mg32w",
+   "title": "Relaxing Sleep Music",
+   "duration": 411,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": "sleep,relaxing,calm,deepslep,relaxingmusic",
+   "permalink": "/relaxmoment_es/relaxing-sleep-music-293064",
+   "play_count": 30620,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-content-2.figment.io/content/QmVYv2SJiBpGHKTonWHYQSrUvEVRDKmj7aKYhdRFZPjry2/150x150.jpg",
+    "480x480": "https://audius-content-2.figment.io/content/QmVYv2SJiBpGHKTonWHYQSrUvEVRDKmj7aKYhdRFZPjry2/480x480.jpg",
+    "1000x1000": "https://audius-content-2.figment.io/content/QmVYv2SJiBpGHKTonWHYQSrUvEVRDKmj7aKYhdRFZPjry2/1000x1000.jpg"
+   },
+   "user": {
+    "id": "KKXqB",
+    "name": "Relax Moment",
+    "handle": "relaxmoment_es",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "w6O4lj5",
+   "title": "Relaxing Music",
+   "duration": 187,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": null,
+   "permalink": "/AgentednakYGG/relaxing-music",
+   "play_count": 744,
+   "is_streamable": true,
+   "is_stream_gated": true,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": false
+   },
+   "artwork": {
+    "150x150": "https://audius-discovery-1.altego.net/content/01JXM9J4P125YQPRQ42SB5MAE8/150x150.jpg",
+    "480x480": "https://audius-discovery-1.altego.net/content/01JXM9J4P125YQPRQ42SB5MAE8/480x480.jpg",
+    "1000x1000": "https://audius-discovery-1.altego.net/content/01JXM9J4P125YQPRQ42SB5MAE8/1000x1000.jpg"
+   },
+   "user": {
+    "id": "aAWKO41",
+    "name": "Agentednak24",
+    "handle": "AgentednakYGG",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "JadRZ",
+   "title": "Relax and Sleep to Healing 432HZ Binaural Meditation",
+   "duration": 548,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": "meditation,healingfrequencies,432hz,binauralbeats,soundtherapy,originalaudio,emdr,relaxingmusic",
+   "permalink": "/dossas/relax-and-sleep-to-healing-432hz-binaural-meditation",
+   "play_count": 4104,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-content-9.figment.io/content/QmRdf8UbcNCayvsjuHoY25XZUXQ2xeGD3Xad4dxoGZn6q7/150x150.jpg",
+    "480x480": "https://audius-content-9.figment.io/content/QmRdf8UbcNCayvsjuHoY25XZUXQ2xeGD3Xad4dxoGZn6q7/480x480.jpg",
+    "1000x1000": "https://audius-content-9.figment.io/content/QmRdf8UbcNCayvsjuHoY25XZUXQ2xeGD3Xad4dxoGZn6q7/1000x1000.jpg"
+   },
+   "user": {
+    "id": "95P5a",
+    "name": "DossasProductions",
+    "handle": "dossas",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "DXNky",
+   "title": "Summer Street",
+   "duration": 262,
+   "genre": "Acoustic",
+   "mood": "Peaceful",
+   "tags": "postrock,chill,easylistening,ambient,rock,summer,relaxing",
+   "permalink": "/chiais_bgm/summer-street-12124",
+   "play_count": 1172,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://v.monophonic.digital/content/QmY7ZSfzxJNCnsEcE7cmFm2SAhD8FzxNJ8uqzTgYD9wYJM/150x150.jpg",
+    "480x480": "https://v.monophonic.digital/content/QmY7ZSfzxJNCnsEcE7cmFm2SAhD8FzxNJ8uqzTgYD9wYJM/480x480.jpg",
+    "1000x1000": "https://v.monophonic.digital/content/QmY7ZSfzxJNCnsEcE7cmFm2SAhD8FzxNJ8uqzTgYD9wYJM/1000x1000.jpg"
+   },
+   "user": {
+    "id": "Lx2qj",
+    "name": "CHIAIS - Chill & Relaxing Music",
+    "handle": "chiais_bgm",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "JbzJd",
+   "title": "MyceliumBug - Relax (AUDIUS Exclusive)",
+   "duration": 143,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": "ambient,idm,afx,drone,intelligent,dance,music,relax",
+   "permalink": "/l3ug23/myceliumbug-relax-audius-exclusive-425807",
+   "play_count": 63,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-content-11.figment.io/content/QmW6CzUEuniNKJgx4dCBrFfN1sK8aasKdfNf6Chsk3eBRw/150x150.jpg",
+    "480x480": "https://audius-content-11.figment.io/content/QmW6CzUEuniNKJgx4dCBrFfN1sK8aasKdfNf6Chsk3eBRw/480x480.jpg",
+    "1000x1000": "https://audius-content-11.figment.io/content/QmW6CzUEuniNKJgx4dCBrFfN1sK8aasKdfNf6Chsk3eBRw/1000x1000.jpg"
+   },
+   "user": {
+    "id": "r4kWV",
+    "name": "MyceliumBug",
+    "handle": "l3ug23",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "6kdOl",
+   "title": "Ginge_Meditation_0_Relax",
+   "duration": 824,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": null,
+   "permalink": "/Ginge/ginge_meditation_0_relax",
+   "play_count": 82,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-creator-10.theblueprint.xyz/content/QmccwscojyoAtNbNLG9tWmRMgUbDexWRf1gvzYg45bbpFg/150x150.jpg",
+    "480x480": "https://audius-creator-10.theblueprint.xyz/content/QmccwscojyoAtNbNLG9tWmRMgUbDexWRf1gvzYg45bbpFg/480x480.jpg",
+    "1000x1000": "https://audius-creator-10.theblueprint.xyz/content/QmccwscojyoAtNbNLG9tWmRMgUbDexWRf1gvzYg45bbpFg/1000x1000.jpg"
+   },
+   "user": {
+    "id": "k2MrP",
+    "name": "Ginge.eth",
+    "handle": "Ginge",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "8ZZNm",
+   "title": "Sleep Music Delta Waves: Relaxing Music to Help you Sleep",
+   "duration": 428,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": "sleep,relaxing,deltawaves,sleeping",
+   "permalink": "/relaxmoment_es/sleep-music-delta-waves-relaxing-music-to-help-you-sleep",
+   "play_count": 13516,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-figment-1-validator-19.figment.io/content/QmYhuZnFbwvqNwUeGQZW7rS8GCEbhSvG92zA3JP8mBzKb5/150x150.jpg",
+    "480x480": "https://audius-figment-1-validator-19.figment.io/content/QmYhuZnFbwvqNwUeGQZW7rS8GCEbhSvG92zA3JP8mBzKb5/480x480.jpg",
+    "1000x1000": "https://audius-figment-1-validator-19.figment.io/content/QmYhuZnFbwvqNwUeGQZW7rS8GCEbhSvG92zA3JP8mBzKb5/1000x1000.jpg"
+   },
+   "user": {
+    "id": "KKXqB",
+    "name": "Relax Moment",
+    "handle": "relaxmoment_es",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "QNjm3",
+   "title": "Japanese Zen Session (Live)",
+   "duration": 498,
+   "genre": "Ambient",
+   "mood": "Tender",
+   "tags": "zen,meditation,mindfulness,ambient,downtempo",
+   "permalink": "/chiais_bgm/japanese-zen-session-live-424809",
+   "play_count": 659,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://val016.open-audio-validator.com/content/QmVLNJ1hxPP691bqdqvFQiGWRRw5ku7GzUhb9UpzGxBAxB/150x150.jpg",
+    "480x480": "https://val016.open-audio-validator.com/content/QmVLNJ1hxPP691bqdqvFQiGWRRw5ku7GzUhb9UpzGxBAxB/480x480.jpg",
+    "1000x1000": "https://val016.open-audio-validator.com/content/QmVLNJ1hxPP691bqdqvFQiGWRRw5ku7GzUhb9UpzGxBAxB/1000x1000.jpg"
+   },
+   "user": {
+    "id": "Lx2qj",
+    "name": "CHIAIS - Chill & Relaxing Music",
+    "handle": "chiais_bgm",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "x56VY",
+   "title": "Sleep Now Meditation - Relax Your Mind Magic Healing",
+   "duration": 587,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": "sleepmusic,sleep,meditation,ambient,relaxing,calm,study,yoga,nature,focus",
+   "permalink": "/reigovilbiks/sleep-now-meditation-relax-your-mind-magic-healing-106231",
+   "play_count": 7063,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-02.staked.cloud/content/QmT9JXEVLMJXZ3rCogJri6jKs3LAd3ZvZBxjRevAxjRa9g/150x150.jpg",
+    "480x480": "https://audius-02.staked.cloud/content/QmT9JXEVLMJXZ3rCogJri6jKs3LAd3ZvZBxjRevAxjRa9g/480x480.jpg",
+    "1000x1000": "https://audius-02.staked.cloud/content/QmT9JXEVLMJXZ3rCogJri6jKs3LAd3ZvZBxjRevAxjRa9g/1000x1000.jpg"
+   },
+   "user": {
+    "id": "ezrmq",
+    "name": "Reigo Vilbiks",
+    "handle": "reigovilbiks",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "DrzWV",
+   "title": "Fiji",
+   "duration": 248,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": "chill,postrock,summer,easylistening,shoegaze",
+   "permalink": "/chiais_bgm/fiji-12130",
+   "play_count": 550,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://val006.open-audio-validator.com/content/QmScJT5PFbdXqsXqynmQfVaoTDwJP85gczJ11dLFMAFfR3/150x150.jpg",
+    "480x480": "https://val006.open-audio-validator.com/content/QmScJT5PFbdXqsXqynmQfVaoTDwJP85gczJ11dLFMAFfR3/480x480.jpg",
+    "1000x1000": "https://val006.open-audio-validator.com/content/QmScJT5PFbdXqsXqynmQfVaoTDwJP85gczJ11dLFMAFfR3/1000x1000.jpg"
+   },
+   "user": {
+    "id": "Lx2qj",
+    "name": "CHIAIS - Chill & Relaxing Music",
+    "handle": "chiais_bgm",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "LREaG",
+   "title": "Relax",
+   "duration": 96,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": "relaxing,ambient,chill,space,smooth,hiphop,rnb,calm,soft,cool",
+   "permalink": "/ogmilkybeats/relax-19717",
+   "play_count": 707,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://v.monophonic.digital/content/QmVZ8ZDJksC4W6rYor68pqVRdkrNzx8CjHp9Naq281ZyYU/150x150.jpg",
+    "480x480": "https://v.monophonic.digital/content/QmVZ8ZDJksC4W6rYor68pqVRdkrNzx8CjHp9Naq281ZyYU/480x480.jpg",
+    "1000x1000": "https://v.monophonic.digital/content/QmVZ8ZDJksC4W6rYor68pqVRdkrNzx8CjHp9Naq281ZyYU/1000x1000.jpg"
+   },
+   "user": {
+    "id": "n0dwV",
+    "name": "OG Milky",
+    "handle": "ogmilkybeats",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "NoO4Z",
+   "title": "Spa Meditation | Ambient Calm Relax Chill Soothing Background",
+   "duration": 318,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": "ambient,meditation,relax,sleep,calm,yoga,zen,soothing,studying,reading",
+   "permalink": "/bluetreeaudio/spa-meditation-|-ambient-calm-relax-chill-soothing-background-373598",
+   "play_count": 5440,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://cn2.mainnet.audiusindex.org/content/QmadE6aUrWfdTUs1NhhTLtTMZAr8juZXkQLb1T49SyuF99/150x150.jpg",
+    "480x480": "https://cn2.mainnet.audiusindex.org/content/QmadE6aUrWfdTUs1NhhTLtTMZAr8juZXkQLb1T49SyuF99/480x480.jpg",
+    "1000x1000": "https://cn2.mainnet.audiusindex.org/content/QmadE6aUrWfdTUs1NhhTLtTMZAr8juZXkQLb1T49SyuF99/1000x1000.jpg"
+   },
+   "user": {
+    "id": "V4m7Q",
+    "name": "BlueTreeAudio | Music for Videos",
+    "handle": "bluetreeaudio",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "Ymmpr",
+   "title": "Relaxing Meditation",
+   "duration": 599,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": "relaxing,nature,dreamy,deep,chill,calm,relax,yoga,ambient,meditation",
+   "permalink": "/Momot/relaxing-meditation",
+   "play_count": 36,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://v.audius.rickyrombo.com/content/QmUtSB7BXLrBNZnBNGNdp795t9mbATEW7FmVQ6V3TRMgyu/150x150.jpg",
+    "480x480": "https://v.audius.rickyrombo.com/content/QmUtSB7BXLrBNZnBNGNdp795t9mbATEW7FmVQ6V3TRMgyu/480x480.jpg",
+    "1000x1000": "https://v.audius.rickyrombo.com/content/QmUtSB7BXLrBNZnBNGNdp795t9mbATEW7FmVQ6V3TRMgyu/1000x1000.jpg"
+   },
+   "user": {
+    "id": "EJbvR",
+    "name": "Momot ",
+    "handle": "Momot",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "933aA",
+   "title": "Relaxation Meditation",
+   "duration": 580,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": "relaxing,nature,dreamy,deep,chill,calm,relax,yoga,ambient,meditation",
+   "permalink": "/Momot/relaxation-meditation",
+   "play_count": 30,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://val002.open-audio-validator.com/content/QmUtSB7BXLrBNZnBNGNdp795t9mbATEW7FmVQ6V3TRMgyu/150x150.jpg",
+    "480x480": "https://val002.open-audio-validator.com/content/QmUtSB7BXLrBNZnBNGNdp795t9mbATEW7FmVQ6V3TRMgyu/480x480.jpg",
+    "1000x1000": "https://val002.open-audio-validator.com/content/QmUtSB7BXLrBNZnBNGNdp795t9mbATEW7FmVQ6V3TRMgyu/1000x1000.jpg"
+   },
+   "user": {
+    "id": "EJbvR",
+    "name": "Momot ",
+    "handle": "Momot",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "KKpZy",
+   "title": "calming rain sounds for relaxation meditation and sleep",
+   "duration": 303,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": "rain,meditation,sleep,relax,calm",
+   "permalink": "/outside/calming-rain-sounds-for-relaxation-meditation-and-sleep-107604",
+   "play_count": 7472,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://v.monophonic.digital/content/QmXZZjdENDHBaLqaHQ9TuxrXCjHGgZaEdjYhXtfBkjPJBx/150x150.jpg",
+    "480x480": "https://v.monophonic.digital/content/QmXZZjdENDHBaLqaHQ9TuxrXCjHGgZaEdjYhXtfBkjPJBx/480x480.jpg",
+    "1000x1000": "https://v.monophonic.digital/content/QmXZZjdENDHBaLqaHQ9TuxrXCjHGgZaEdjYhXtfBkjPJBx/1000x1000.jpg"
+   },
+   "user": {
+    "id": "eYqlr",
+    "name": "nature sounds",
+    "handle": "outside",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "Jb9N6",
+   "title": "Back of the Sky",
+   "duration": 256,
+   "genre": "Ambient",
+   "mood": "Tender",
+   "tags": "ambient,rock,chill",
+   "permalink": "/chiais_bgm/back-of-the-sky-389695",
+   "play_count": 231,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-creator-7.theblueprint.xyz/content/Qmcbxj6Ld8hKHLXToxgaKUcUoJRt5ZNf2j1k8D5tjjM93V/150x150.jpg",
+    "480x480": "https://audius-creator-7.theblueprint.xyz/content/Qmcbxj6Ld8hKHLXToxgaKUcUoJRt5ZNf2j1k8D5tjjM93V/480x480.jpg",
+    "1000x1000": "https://audius-creator-7.theblueprint.xyz/content/Qmcbxj6Ld8hKHLXToxgaKUcUoJRt5ZNf2j1k8D5tjjM93V/1000x1000.jpg"
+   },
+   "user": {
+    "id": "Lx2qj",
+    "name": "CHIAIS - Chill & Relaxing Music",
+    "handle": "chiais_bgm",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "LRR1R",
+   "title": "Ambulo - Overseas and Alone",
+   "duration": 140,
+   "genre": "Ambient",
+   "mood": "Tender",
+   "tags": "lofi,chillhop,ambient,relax,study,focus,beats,chillout,chilled,instrumental",
+   "permalink": "/collegemusic/ambulo-overseas-and-alone-19061",
+   "play_count": 73070,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-content-6.figment.io/content/QmbyrNswDCTkCVh2ADSoiqRGgTd4nhLh57NxsfiKqr79hR/150x150.jpg",
+    "480x480": "https://audius-content-6.figment.io/content/QmbyrNswDCTkCVh2ADSoiqRGgTd4nhLh57NxsfiKqr79hR/480x480.jpg",
+    "1000x1000": "https://audius-content-6.figment.io/content/QmbyrNswDCTkCVh2ADSoiqRGgTd4nhLh57NxsfiKqr79hR/1000x1000.jpg"
+   },
+   "user": {
+    "id": "D2P6Z",
+    "name": "College Music",
+    "handle": "collegemusic",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "z8vbO",
+   "title": "Heavy Thunderstorm Sounds  Relaxing Rain Thunder & Lightning Deep Sleep",
+   "duration": 3604,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": "relax,relaxation,thunderstorm,rain,rhudner,sleep,deepsleep,medi,meditation,meditate",
+   "permalink": "/NatureSound/heavy-thunderstorm-sounds-relaxing-rain-thunder-lightning-deep-sleep-164963",
+   "play_count": 3702,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://v.monophonic.digital/content/QmZFEgPJwJ3TFvscpTUjHzuyDiTYxKUR5Z4tTr6B7QpquE/150x150.jpg",
+    "480x480": "https://v.monophonic.digital/content/QmZFEgPJwJ3TFvscpTUjHzuyDiTYxKUR5Z4tTr6B7QpquE/480x480.jpg",
+    "1000x1000": "https://v.monophonic.digital/content/QmZFEgPJwJ3TFvscpTUjHzuyDiTYxKUR5Z4tTr6B7QpquE/1000x1000.jpg"
+   },
+   "user": {
+    "id": "nq0EY",
+    "name": "Nature Sound",
+    "handle": "NatureSound",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "w6rKr",
+   "title": "Relaxing Musica para dormir",
+   "duration": 11011,
+   "genre": "Ambient",
+   "mood": "Peaceful",
+   "tags": null,
+   "permalink": "/diegomatus/relaxing-musica-para-dormir",
+   "play_count": 2313,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://v.monophonic.digital/content/QmRKEjkZJ8tfAeGSrXUZNHLFJBfitkmPvD89EbZqTDozJe/150x150.jpg",
+    "480x480": "https://v.monophonic.digital/content/QmRKEjkZJ8tfAeGSrXUZNHLFJBfitkmPvD89EbZqTDozJe/480x480.jpg",
+    "1000x1000": "https://v.monophonic.digital/content/QmRKEjkZJ8tfAeGSrXUZNHLFJBfitkmPvD89EbZqTDozJe/1000x1000.jpg"
+   },
+   "user": {
+    "id": "0M4a2",
+    "name": "Diego Matus ™",
+    "handle": "diegomatus",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "BKQPRj",
+   "title": "Collateral Indian Givers ",
+   "duration": 213,
+   "genre": "Hip-Hop/Rap",
+   "mood": "Brooding",
+   "tags": "Daveeast,Hiphop,Boombap,Griselda,Lofi,Church,Live,Nas,50cent,Camron",
+   "permalink": "/Kutt4life/collateral-indian-givers",
+   "play_count": 105,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://val003.open-audio-validator.com/content/baeaaaiqsedaiupmn76idtvr37zbk5mgh2qjagf7ly7a3pxa2jgmgn6aupjona/150x150.jpg",
+    "480x480": "https://val003.open-audio-validator.com/content/baeaaaiqsedaiupmn76idtvr37zbk5mgh2qjagf7ly7a3pxa2jgmgn6aupjona/480x480.jpg",
+    "1000x1000": "https://val003.open-audio-validator.com/content/baeaaaiqsedaiupmn76idtvr37zbk5mgh2qjagf7ly7a3pxa2jgmgn6aupjona/1000x1000.jpg"
+   },
+   "user": {
+    "id": "OgrZQ",
+    "name": "Scan-N-Kutt",
+    "handle": "Kutt4life",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "v21x846",
+   "title": "You's A Ho (Screwed & Chopped)",
+   "duration": 272,
+   "genre": "Hip-Hop/Rap",
+   "mood": null,
+   "tags": null,
+   "permalink": "/PolliePopThaDJ/yous-a-ho-screwed-chopped",
+   "play_count": 73,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-content-8.figment.io/content/baeaaaiqsebgcnbvqfxakkrdmqydrnj7ogao2akszlg4suo3ws6wl3zzpsuqma/150x150.jpg",
+    "480x480": "https://audius-content-8.figment.io/content/baeaaaiqsebgcnbvqfxakkrdmqydrnj7ogao2akszlg4suo3ws6wl3zzpsuqma/480x480.jpg",
+    "1000x1000": "https://audius-content-8.figment.io/content/baeaaaiqsebgcnbvqfxakkrdmqydrnj7ogao2akszlg4suo3ws6wl3zzpsuqma/1000x1000.jpg"
+   },
+   "user": {
+    "id": "NoxlZ",
+    "name": "Pollie Pop",
+    "handle": "PolliePopThaDJ",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "aNjgyyE",
+   "title": "Ya No Tengo Palabras-Vicente Lerro-Latin Trap",
+   "duration": 158,
+   "genre": "Latin",
+   "mood": "Romantic",
+   "tags": "latintrap",
+   "permalink": "/VLerroRecord/ya-no-tengo-palabras-vicente-lerro-latin-trap-1",
+   "play_count": 424,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://val007.open-audio-validator.com/content/baeaaaiqseb7qc7ny4zuonddqxw23pyyicl2enhdbx2ygaa2ybdi7wi3xrl4kc/150x150.jpg",
+    "480x480": "https://val007.open-audio-validator.com/content/baeaaaiqseb7qc7ny4zuonddqxw23pyyicl2enhdbx2ygaa2ybdi7wi3xrl4kc/480x480.jpg",
+    "1000x1000": "https://val007.open-audio-validator.com/content/baeaaaiqseb7qc7ny4zuonddqxw23pyyicl2enhdbx2ygaa2ybdi7wi3xrl4kc/1000x1000.jpg"
+   },
+   "user": {
+    "id": "2qk1G",
+    "name": "Vicente Lerro Records",
+    "handle": "VLerroRecord",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "1Ad1bOE",
+   "title": "Autumn Fire",
+   "duration": 201,
+   "genre": "Electronic",
+   "mood": "Peaceful",
+   "tags": "wave,lofi",
+   "permalink": "/nickneutronz/autumn-fire",
+   "play_count": 10,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://val004.open-audio-validator.com/content/baeaaaiqsebuahv7cmtdlsxacuaewkaypce2gpztf5d6ixsvlevzdfbbapmk2g/150x150.jpg",
+    "480x480": "https://val004.open-audio-validator.com/content/baeaaaiqsebuahv7cmtdlsxacuaewkaypce2gpztf5d6ixsvlevzdfbbapmk2g/480x480.jpg",
+    "1000x1000": "https://val004.open-audio-validator.com/content/baeaaaiqsebuahv7cmtdlsxacuaewkaypce2gpztf5d6ixsvlevzdfbbapmk2g/1000x1000.jpg"
+   },
+   "user": {
+    "id": "DBpmx",
+    "name": "Nick Neutronz",
+    "handle": "nickneutronz",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  },
+  {
+   "id": "J7l2MPo",
+   "title": "232_ピヨピヨ ウェスタン",
+   "duration": 172,
+   "genre": "Pop",
+   "mood": "Upbeat",
+   "tags": "jpop,country,western,kawaii,anime,piyochi,rio",
+   "permalink": "/iClip/232_ピヨピヨ-ウェスタン",
+   "play_count": 1127,
+   "is_streamable": true,
+   "is_stream_gated": false,
+   "is_delete": false,
+   "is_available": true,
+   "is_unlisted": false,
+   "parental_warning_type": null,
+   "access": {
+    "stream": true
+   },
+   "artwork": {
+    "150x150": "https://audius-05.staked.cloud/content/baeaaaiqseafgwaidfdbotm6ark5pra3krvot36c47xr62ksiy7i2k7sfj2jma/150x150.jpg",
+    "480x480": "https://audius-05.staked.cloud/content/baeaaaiqseafgwaidfdbotm6ark5pra3krvot36c47xr62ksiy7i2k7sfj2jma/480x480.jpg",
+    "1000x1000": "https://audius-05.staked.cloud/content/baeaaaiqseafgwaidfdbotm6ark5pra3krvot36c47xr62ksiy7i2k7sfj2jma/1000x1000.jpg"
+   },
+   "user": {
+    "id": "VKlrRQ9",
+    "name": "PIYOCHI PROJECT",
+    "handle": "iClip",
+    "is_deactivated": false,
+    "is_available": true
+   }
+  }
+ ]
+}

@@ -738,7 +738,8 @@
     "tabs": {
       "forYou": "আপনার জন্য",
       "favourites": "প্রিয়",
-      "playlists": "প্লেলিস্ট"
+      "playlists": "প্লেলিস্ট",
+      "home": "হোম"
     },
     "howFeeling": "আপনি এখন কেমন বোধ করছেন?",
     "fromLastPick": "আপনার শেষ বাছাই",
@@ -829,7 +830,8 @@
     "sources": {
       "bundled": "MindPulse (বিনামূল্যে, পাবলিক ডোমেইন)",
       "jamendo": "Jamendo (ক্রিয়েটিভ কমন্স)",
-      "youtube": "YouTube"
+      "youtube": "YouTube",
+      "audius": "Audius (শিল্পীর শেয়ার করা)"
     },
     "player": {
       "title": "এখন বাজছে",
@@ -851,7 +853,9 @@
       "breathe": "সুরের সাথে শ্বাস নিন",
       "breatheHint": "শ্বাস নিন… এবং ছাড়ুন",
       "stop": "বন্ধ করুন",
-      "cantPlay": "এটি বাজানো গেল না — পরেরটিতে যাচ্ছি।"
+      "cantPlay": "এটি বাজানো গেল না — পরেরটিতে যাচ্ছি।",
+      "upNext": "এরপর",
+      "queueEnd": "সারিতে আর কোনো গান নেই।"
     },
     "feelNow": {
       "title": "এখন কেমন লাগছে?",
@@ -874,6 +878,66 @@
       "delete": "গানের ইতিহাস মুছুন",
       "confirm": "আপনার শোনার ইতিহাস ও রেটিং মুছবেন?",
       "done": "গানের ইতিহাস মুছে ফেলা হয়েছে।"
+    },
+    "home": {
+      "searchLabel": "গান খুঁজুন",
+      "searchPlaceholder": "গান, শিল্পী, ধরন বা মুড খুঁজুন",
+      "beforeSearch": "সাম্প্রতিক খোঁজ ও বিভাগ",
+      "recentSearches": "সাম্প্রতিক খোঁজ",
+      "clear": "মুছুন",
+      "recommended": "আপনার জন্য",
+      "browse": "বিভাগ",
+      "chip": {
+        "calm": "শান্ত ও আরাম",
+        "sleep": "ঘুম",
+        "focus": "মনোযোগ",
+        "happy": "খুশি / ইতিবাচক",
+        "meditation": "ধ্যান",
+        "stress": "চাপ কমানো"
+      },
+      "row": {
+        "calm": "শান্ত ও আরাম",
+        "sleep": "ঘুম",
+        "focus": "মনোযোগ",
+        "happy": "খুশি",
+        "meditation": "ধ্যান",
+        "stress": "চাপ কমানো",
+        "trending": "জনপ্রিয়"
+      },
+      "seeAll": "সব দেখুন",
+      "seeAllOf": "সব দেখুন: {{name}}",
+      "back": "মিউজিকে ফিরুন",
+      "retry": "আবার চেষ্টা করুন",
+      "rowError": "এই গানগুলো লোড হয়নি।",
+      "offline": "আপনি অফলাইনে আছেন।",
+      "busy": "এক মুহূর্ত, অনুগ্রহ করে।",
+      "allDown": "মিউজিক এখন একটু বিরতিতে আছে। একটু পরে আবার চেষ্টা করুন।",
+      "unavailable": "এই গানটি এখন পাওয়া যাচ্ছে না।",
+      "loadingMore": "আরও গান লোড হচ্ছে",
+      "library": "আমার লাইব্রেরি",
+      "playlistCount_one": "{{count}}টি প্লেলিস্ট",
+      "playlistCount_other": "{{count}}টি প্লেলিস্ট",
+      "addLibrary": "{{title}} আমার লাইব্রেরিতে রাখুন",
+      "inLibrary": "{{title}} আমার লাইব্রেরিতে আছে। সরিয়ে দিন",
+      "viewOn": "{{provider}}-এ দেখুন",
+      "share": "লিংক কপি করুন",
+      "copied": "লিংক কপি হয়েছে",
+      "credits": "{{artist}} · {{provider}} থেকে",
+      "filters": "ফলাফল ছাঁকুন",
+      "filter": {
+        "all": "সব",
+        "calm": "শান্ত",
+        "sleep": "ঘুম",
+        "focus": "মনোযোগ",
+        "happy": "খুশি",
+        "instrumental": "বাদ্যযন্ত্র"
+      },
+      "results": "{{q}}-এর ফলাফল",
+      "resultsCount_one": "{{count}}টি গান পাওয়া গেছে",
+      "resultsCount_other": "{{count}}টি গান পাওয়া গেছে",
+      "noResults": "“{{q}}”-এর জন্য কোনো গান পাওয়া যায়নি। অন্য শব্দ দিয়ে খুঁজুন বা একটি মুড বেছে নিন।",
+      "addSongHint": "আরও গান খুঁজতে পেজের উপরের সার্চ বার ব্যবহার করুন।",
+      "showAll": "সব {{count}}টি গান দেখুন"
     }
   },
   "download": {
