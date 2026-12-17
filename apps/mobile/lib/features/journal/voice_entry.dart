@@ -221,13 +221,14 @@ class _VoiceEntryScreenState extends ConsumerState<VoiceEntryScreen> {
     setState(() => _busy = true);
     try {
       final e = await patchJournalEntry(ref.read(apiProvider), _e.id, body);
+      if (!mounted) return;
       ref.read(dataVersionProvider.notifier).state++;
       setState(() {
         _e = e;
         _note = t('journal.entry.updated');
       });
     } catch (err) {
-      setState(() => _note = friendlyError(err, t));
+      if (mounted) setState(() => _note = friendlyError(err, t));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -261,11 +262,20 @@ class _VoiceEntryScreenState extends ConsumerState<VoiceEntryScreen> {
         ],
       ),
     );
-    if (ok != true) return;
-    await ref.read(apiProvider).journal.deleteJournal(_e.id);
-    await ref.read(journalPlayerProvider.notifier).forget(_e.id);
-    ref.read(dataVersionProvider.notifier).state++;
-    if (mounted) Navigator.of(context).pop();
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(apiProvider).journal.deleteJournal(_e.id);
+      if (!mounted) return;
+      await ref.read(journalPlayerProvider.notifier).forget(_e.id);
+      if (!mounted) return;
+      ref.read(dataVersionProvider.notifier).state++;
+      Navigator.of(context).pop();
+    } catch (err) {
+      if (mounted) setState(() => _note = friendlyError(err, t));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override

@@ -300,8 +300,9 @@ class _VoiceRecorderPanelState extends ConsumerState<VoiceRecorderPanel> {
         _title.clear();
         _mood = null;
       });
-    } catch (_) {
-      setState(() => _error = t('journal.rec.failed'));
+    } catch (e) {
+      debugPrint('MindPulse: recording did not start (${e.runtimeType})');
+      if (mounted) setState(() => _error = t('journal.rec.failed'));
     } finally {
       if (mounted) setState(() => _starting = false);
     }
@@ -310,13 +311,13 @@ class _VoiceRecorderPanelState extends ConsumerState<VoiceRecorderPanel> {
   Future<void> _pause() async {
     await _rec.pause();
     _watch.stop();
-    setState(() => _stage = _Stage.paused);
+    if (mounted) setState(() => _stage = _Stage.paused);
   }
 
   Future<void> _resume() async {
     await _rec.resume();
     _watch.start();
-    setState(() => _stage = _Stage.recording);
+    if (mounted) setState(() => _stage = _Stage.recording);
   }
 
   Future<void> _stop() async {
@@ -392,20 +393,37 @@ class _VoiceRecorderPanelState extends ConsumerState<VoiceRecorderPanel> {
     });
     await _player.pause();
     final store = _store;
+    final api = ref.read(apiProvider);
     final id = path.split(Platform.pathSeparator).last.split('/').last.replaceAll('.m4a', '');
-    final note = PendingVoiceNote(
-      clientEntryId: id,
-      userId: me.id,
-      path: path,
-      durationMs: _durationMs,
-      recordedAt: _recordedAt ?? DateTime.now(),
-      sha256: await sha256Hex(await store.readBytes(path)),
-      title: _title.text.trim().isEmpty ? null : _title.text.trim(),
-      mood: _mood,
-      waveform: downsamplePeaks(_levels),
-    );
-    await store.save(note); // safe on the phone before anything else
-    final out = await uploadNote(ref.read(apiProvider), store, note);
+    final UploadOutcome out;
+    try {
+      final note = PendingVoiceNote(
+        clientEntryId: id,
+        userId: me.id,
+        path: path,
+        durationMs: _durationMs,
+        recordedAt: _recordedAt ?? DateTime.now(),
+        sha256: await sha256Hex(await store.readBytes(path)),
+        title: _title.text.trim().isEmpty ? null : _title.text.trim(),
+        mood: _mood,
+        waveform: downsamplePeaks(_levels),
+      );
+      await store.save(note); // safe on the phone before anything else
+      out = await uploadNote(api, store, note).catchError((Object e) {
+        debugPrint('MindPulse: a voice note is still waiting (${e.runtimeType})');
+        return StillWaiting() as UploadOutcome; // it is on the phone already
+      });
+    } catch (e) {
+      // The phone couldn't keep it (its storage is full, say). The recording is still here to save again.
+      debugPrint('MindPulse: a voice note could not be kept (${e.runtimeType})');
+      if (mounted) {
+        setState(() {
+          _save = _Save.idle;
+          _error = t('journal.rec.saveFailed');
+        });
+      }
+      return;
+    }
     if (!mounted) return;
     switch (out) {
       case Uploaded(:final body):
