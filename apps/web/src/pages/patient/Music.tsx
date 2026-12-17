@@ -245,7 +245,8 @@ function TrackRow({ track, onPlay, mood, extra, liProps, onHeart }: { track: Tra
   const isNow = p.track?.id === track.id;
   const yt = track.source === 'youtube';
   return (
-    <li {...liProps} className="rounded-2xl bg-white ring-1 ring-sand-200 dark:bg-ink-900 dark:ring-ink-700">
+    // Rows off the screen aren't drawn (content-visibility), so hundreds of songs still scroll smoothly.
+    <li {...liProps} className="rounded-2xl bg-white ring-1 ring-sand-200 [content-visibility:auto] [contain-intrinsic-size:auto_4.5rem] dark:bg-ink-900 dark:ring-ink-700">
       <div className="flex items-center gap-1 p-1.5 sm:gap-2 sm:p-2">
         {/* The spoken name starts with "Play" and then reads the visible text (WCAG 2.5.3, label in name). */}
         <button onClick={onPlay}
@@ -497,16 +498,17 @@ function Songs({ onFindMusic }: { onFindMusic(): void }) {
 }
 
 /** A saved song the provider removed: its saved name, "Unavailable" and Remove (never removed by itself). */
-function UnavailableRow({ track, onRemove }: { track: Track; onRemove(): void }) {
+function UnavailableRow({ track, onRemove, extra, liProps }: { track: Track; onRemove?(): void; extra?: ReactNode; liProps?: LiHTMLAttributes<HTMLLIElement> }) {
   const { t } = useTranslation();
   return (
-    <li className="flex items-center gap-3 rounded-2xl bg-sand-50 p-2 ring-1 ring-sand-200 dark:bg-ink-950 dark:ring-ink-700">
+    <li {...liProps} className="flex items-center gap-3 rounded-2xl bg-sand-50 p-2 ring-1 ring-sand-200 dark:bg-ink-950 dark:ring-ink-700">
       <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-sand-100 text-ink-500 dark:bg-ink-900">♪</span>
       <span className="min-w-0 flex-1 text-ink-500 dark:text-sand-200">
         <span className="block truncate font-medium">{track.title || t('music.library.unavailable')}</span>
         <span className="block truncate text-sm">{track.artist ? `${track.artist} · ` : ''}{t('music.library.unavailable')}</span>
       </span>
-      <Button variant="ghost" className="!min-h-11" onClick={onRemove} aria-label={t('music.library.removeSong', { title: track.title })}>{t('music.library.remove')}</Button>
+      {extra}
+      {onRemove && <Button variant="ghost" className="!min-h-11" onClick={onRemove} aria-label={t('music.library.removeSong', { title: track.title })}>{t('music.library.remove')}</Button>}
     </li>
   );
 }
@@ -570,7 +572,7 @@ function Recent() {
       <ErrorText error={clear.error} />
       <ul className="space-y-2" aria-label={t('music.library.recent')}>
         {list.map((tr) => (tr.available === false
-          ? <UnavailableRow key={tr.id} track={tr} onRemove={() => undefined} />
+          ? <UnavailableRow key={tr.id} track={tr} />
           : <TrackRow key={tr.id} track={tr} onPlay={() => play(p, playable, tr)} />))}
       </ul>
     </section>
@@ -818,23 +820,25 @@ function PlaylistDetail({ id, onBack, onDeleted }: { id: string; onBack(): void;
         <ErrorText error={saveMove.error ?? remove.error ?? rename.error ?? del.error ?? undo.error} />
         {order.length === 0 ? <p className="text-ink-500 dark:text-sand-200">{t('music.playlist.empty')}</p> : (
           <ul className="space-y-2" aria-label={pl.data.name}>
-            {order.map((tr, i) => (
-                <TrackRow key={tr.id} track={tr}
-                  liProps={{
-                    draggable: reorder,
-                    onDragStart: () => { dragFrom.current = i; },
-                    onDragOver: (e) => { if (reorder) e.preventDefault(); },
-                    onDrop: () => { if (dragFrom.current != null) move(dragFrom.current, i); dragFrom.current = null; },
-                  }} mood={pl.data.mood ?? undefined} onPlay={() => (tr.available === false ? undefined : play(p, playable, tr, pl.data.mood ?? null))}
-                  extra={reorder ? (
-                    <span className="flex">
-                      <button onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={t('music.playlist.up', { title: tr.title })} className={rowBtn}>↑</button>
-                      <button onClick={() => move(i, i + 1)} disabled={i === order.length - 1} aria-label={t('music.playlist.down', { title: tr.title })} className={rowBtn}>↓</button>
-                    </span>
-                  ) : (
-                    <button onClick={() => remove.mutate(tr)} aria-label={t('music.playlist.remove', { title: tr.title })} className={cx(rowBtn, 'text-ink-500')}>✕</button>
-                  )} />
-            ))}
+            {order.map((tr, i) => {
+              const liProps: LiHTMLAttributes<HTMLLIElement> = {
+                draggable: reorder,
+                onDragStart: () => { dragFrom.current = i; },
+                onDragOver: (e) => { if (reorder) e.preventDefault(); },
+                onDrop: () => { if (dragFrom.current != null) move(dragFrom.current, i); dragFrom.current = null; },
+              };
+              const extra = reorder ? (
+                <span className="flex">
+                  <button onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={t('music.playlist.up', { title: tr.title })} className={rowBtn}>↑</button>
+                  <button onClick={() => move(i, i + 1)} disabled={i === order.length - 1} aria-label={t('music.playlist.down', { title: tr.title })} className={rowBtn}>↓</button>
+                </span>
+              ) : (
+                <button onClick={() => remove.mutate(tr)} aria-label={t('music.playlist.remove', { title: tr.title })} className={cx(rowBtn, 'text-ink-500')}>✕</button>
+              );
+              return tr.available === false
+                ? <UnavailableRow key={tr.id} track={tr} liProps={liProps} extra={extra} />
+                : <TrackRow key={tr.id} track={tr} liProps={liProps} extra={extra} mood={pl.data.mood ?? undefined} onPlay={() => play(p, playable, tr, pl.data.mood ?? null)} />;
+            })}
           </ul>
         )}
       </Card>

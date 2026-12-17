@@ -10,7 +10,7 @@ const ADMIN = { email: 'admin@mindpulse.dev', password: process.env.E2E_ADMIN_PA
 const REVIEWER = { email: 'reviewer@mindpulse.dev', password: process.env.E2E_REVIEWER_PASSWORD ?? 'MindPulse!2026' };
 const PATIENT = { email: 'ayesha@demo.mindpulse.dev', password: 'MindPulse!2026' };
 
-const PATIENT_PAGES = ['/app', '/app/weekly-progress', '/app/weekly-progress/start', '/app/journal', '/app/chat', '/app/safebox', '/app/games', '/app/music', '/app/music?tab=favourites', '/app/music?tab=playlists', '/app/medicine', '/app/reports', '/app/monthly', '/app/settings', '/app/support'];
+const PATIENT_PAGES = ['/app', '/app/weekly-progress', '/app/weekly-progress/start', '/app/journal', '/app/chat', '/app/safebox', '/app/games', '/app/music', '/app/music?tab=library&lib=songs', '/app/music?tab=library&lib=playlists', '/app/music?tab=library&lib=recent', '/app/medicine', '/app/reports', '/app/monthly', '/app/settings', '/app/support'];
 const ADMIN_PAGES = ['/admin', '/admin/questions', '/admin/games', '/admin/medicine', '/admin/crisis', '/admin/analytics', '/admin/moderation', '/admin/models', '/admin/audit'];
 const REVIEWER_PAGES = ['/admin/medicine', '/admin/prescriptions'];
 
@@ -52,6 +52,20 @@ for (const theme of ['light', 'dark'] as const) {
     await login(page, PATIENT);
     const all: Finding[] = [];
     for (const p of PATIENT_PAGES) all.push(...(await scan(page, p, theme)));
+    report(all);
+    expect(all).toEqual([]);
+  });
+
+  test(`music in Bangla has no WCAG 2.2 AA violations (${theme})`, async ({ page }) => {
+    await freshPatient(page, 'a11y-bn');
+    await page.evaluate(() => localStorage.setItem('mp.lang', 'bn'));
+    const all: Finding[] = [];
+    for (const p of ['/app/music', '/app/music?tab=library&lib=songs', '/app/music?tab=library&lib=playlists', '/app/music?tab=library&lib=recent']) {
+      all.push(...(await scan(page, p, theme)));
+      await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
+      // Nothing untranslated: no raw keys or unfilled placeholders on the page.
+      expect(await page.locator('main').innerText()).not.toMatch(/music\.[a-z]|\{\{/);
+    }
     report(all);
     expect(all).toEqual([]);
   });
