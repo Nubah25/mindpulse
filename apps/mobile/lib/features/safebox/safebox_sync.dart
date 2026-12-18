@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,7 +45,7 @@ class SafeboxSync {
 
   /// [force] ignores the growing wait between tries (something new was saved, the app came back to the front).
   Future<void> run({bool force = false}) {
-    if (_closed || (!force && DateTime.now().isBefore(_nextAt))) return Future.value();
+    if (_closed || (!force && clock.now().isBefore(_nextAt))) return Future.value();
     if (_running != null) {
       _again = true;
       return _running!;
@@ -80,7 +81,9 @@ class SafeboxSync {
         _nextAt = DateTime.fromMillisecondsSinceEpoch(0);
       } catch (e) {
         _failed++;
-        _nextAt = DateTime.now().add(backoff(_failed));
+        // No connection: trying costs nothing, so the next 15 s tick tries again (back online → sent soon).
+        // The server answering with an error: wait longer each time.
+        _nextAt = clock.now().add(_isOffline(e) ? const Duration(seconds: 10) : backoff(_failed));
         debugPrint('MindPulse: the Safe Box is waiting for the server (${e is ApiException && e.innerException == null ? e.code : e.runtimeType})');
         return;
       }

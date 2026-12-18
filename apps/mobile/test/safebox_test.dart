@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:clock/clock.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -318,6 +319,19 @@ void main() {
       expect(puts('a'), 1, reason: 'the second run had nothing new to send');
       expect(later.unsynced.value, isEmpty);
       expect(await (await phone.start()).waiting(), isEmpty);
+    });
+
+    test('a long time offline still sends within one tick of coming back', () async {
+      final box = await phone.start();
+      online = false;
+      await box.put(note('a'));
+      final s = sync(box);
+      for (var i = 0; i < 8; i++) {
+        await s.run(force: true); // eight failed tries: a growing wait would now be minutes
+      }
+      online = true;
+      await withClock(Clock.fixed(DateTime.now().add(const Duration(seconds: 15))), () => s.run());
+      expect(server.keys, ['a']);
     });
 
     test('a photo and a voice note go up with their files; "Saved" only once the server has them', () async {
