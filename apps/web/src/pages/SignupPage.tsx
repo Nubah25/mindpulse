@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
-import { Button, Card, Choice, Disclaimer, ErrorText, Field, Input } from '../components/ui';
+import { Button, Card, Choice, Disclaimer, ErrorText, Field, Input, PasswordInput } from '../components/ui';
 import { uploadPrescription } from './patient/Medicine';
 import { api, call } from '../api/client';
 import { ReminderFields, browserTimeZone } from '../weeklyProgress/shared';
@@ -124,7 +124,7 @@ export function SignupPage() {
             <Input id="email" type="email" autoComplete="email" {...register('email')} />
           </Field>
           <Field label={t('auth.password')} htmlFor="password" hint={t('auth.passwordHint')} error={errors.password?.message}>
-            <Input id="password" type="password" autoComplete="new-password" {...register('password')} />
+            <PasswordInput id="password" autoComplete="new-password" {...register('password')} />
           </Field>
 
           <Section title={t('signup.contacts')} hint={t('signup.contactsHint')} error={errors.contacts?.root?.message ?? errors.contacts?.message}>

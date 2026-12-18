@@ -8,7 +8,7 @@ export async function signUp(page: Page, opts: { prefix?: string; name?: string;
   await page.getByLabel('Full name').fill(opts.name ?? 'Tania Akter');
   await page.getByLabel('Age').fill('22');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('Passw0rd!x');
+  await page.getByLabel('Password', { exact: true }).fill('Passw0rd!x');
   await page.getByLabel('Name', { exact: true }).fill(c.name);
   await page.getByLabel('Relationship').fill(c.relation);
   await page.getByLabel('Phone').fill(c.phone);

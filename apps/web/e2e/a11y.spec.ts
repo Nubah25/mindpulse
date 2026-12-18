@@ -29,7 +29,7 @@ async function scan(page: Page, path: string, theme: 'light' | 'dark'): Promise<
 async function login(page: Page, who: { email: string; password: string }) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(who.email);
-  await page.getByLabel('Password').fill(who.password);
+  await page.getByLabel('Password', { exact: true }).fill(who.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/(app|admin)/);
 }

@@ -53,7 +53,7 @@ test('several emergency contacts and medications are saved; the screening then l
   await page.getByLabel('Full name').fill('Mitu Rahman');
   await page.getByLabel('Age').fill('21');
   await page.getByLabel('Email').fill(`e2e${Date.now()}@test.dev`);
-  await page.getByLabel('Password').fill('Passw0rd!x');
+  await page.getByLabel('Password', { exact: true }).fill('Passw0rd!x');
   await page.getByLabel('Name', { exact: true }).fill('Apu');
   await page.getByLabel('Relationship').fill('Sister');
   await page.getByLabel('Phone').fill('+8801712345678');
@@ -122,7 +122,7 @@ test('an account that stopped before the screening is sent back to it after sign
   await page.evaluate(() => localStorage.clear());
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('Passw0rd!x');
+  await page.getByLabel('Password', { exact: true }).fill('Passw0rd!x');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
 });
@@ -141,7 +141,7 @@ test('an onboarded patient keeps their session across a reload, and Bangla works
 test('admin signs in to the admin console; a patient cannot open it', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill('admin@mindpulse.dev');
-  await page.getByLabel('Password').fill(ADMIN_PASSWORD);
+  await page.getByLabel('Password', { exact: true }).fill(ADMIN_PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { name: 'Admin console' })).toBeVisible();
@@ -149,7 +149,7 @@ test('admin signs in to the admin console; a patient cannot open it', async ({ p
   await expect(page).toHaveURL(/\/login$/);
 
   await page.getByLabel('Email').fill('ayesha@demo.mindpulse.dev');
-  await page.getByLabel('Password').fill('MindPulse!2026');
+  await page.getByLabel('Password', { exact: true }).fill('MindPulse!2026');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app$/);
   await page.goto('/admin');

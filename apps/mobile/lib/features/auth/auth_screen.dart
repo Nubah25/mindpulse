@@ -79,10 +79,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     validator: (v) => (v ?? '').contains('@') ? null : t('signup.errors.email'),
                   ),
                   const SizedBox(height: 14),
-                  TextFormField(
+                  PasswordField(
                     controller: _password,
-                    obscureText: true,
-                    decoration: InputDecoration(labelText: t('auth.password')),
+                    label: t('auth.password'),
                     autofillHints: const [AutofillHints.password],
                     validator: (v) => (v ?? '').length >= 8 ? null : t('auth.passwordHint'),
                     onFieldSubmitted: (_) => _submit(),

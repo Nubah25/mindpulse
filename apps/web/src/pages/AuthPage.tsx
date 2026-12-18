@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
-import { AppVersion, Button, Card, Disclaimer, ErrorText, Field, Input } from '../components/ui';
+import { AppVersion, Button, Card, Disclaimer, ErrorText, Field, Input, PasswordInput } from '../components/ui';
 import { homeFor } from '../routes';
 import logo from '../assets/brand/mindpulse-icon.svg';
 
@@ -57,7 +57,7 @@ export function AuthPage() {
             <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Field label={t('auth.password')} htmlFor="password" error={passwordBad ? t('auth.passwordHint') : undefined}>
-            <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <ErrorText error={error} />
           <Button type="submit" block disabled={submitting}>

@@ -9,6 +9,8 @@
   html { -webkit-text-size-adjust: 100%; }
   body { @apply min-h-screen antialiased; font-size: 17px; line-height: 1.55; }
   :focus-visible { outline-offset: 2px; }
+  /* Edge adds its own eye to password boxes; ours (PasswordInput) is the only one. */
+  input::-ms-reveal, input::-ms-clear { display: none; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
