@@ -373,7 +373,9 @@ Future<void> showGameIntro(BuildContext context, WidgetRef ref, Game g) => showM
             (i == 0 ? FilledButton.icon : OutlinedButton.icon)(
               onPressed: () {
                 Navigator.of(ctx).pop();
-                router.push(modes.length == 1 ? '/games/${g.id}' : '/games/${g.id}?mode=$m');
+                // Always with the mode: Candy Bloom's single Play opens its path, not the garden left part-way
+                // (that is what the Continue card is for).
+                router.push('/games/${g.id}?mode=$m');
               },
               icon: const Icon(Icons.play_arrow_rounded),
               label: Text(modes.length == 1 ? t('games.play') : t('games.modes.${g.id}.$m')),

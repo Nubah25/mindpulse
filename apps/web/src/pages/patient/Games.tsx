@@ -226,7 +226,7 @@ function Intro({ game, title, onPlay, onClose }: { game: Game; title: string; on
           {modes.map((m, i) => (
             <button
               key={m}
-              onClick={() => onPlay(game.id, modes.length > 1 ? m : undefined)}
+              onClick={() => onPlay(game.id, m)}
               className={`min-h-[56px] rounded-2xl px-5 font-semibold focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-200 ${i === 0 ? 'bg-sage-600 text-white hover:bg-sage-700' : 'bg-white text-sage-800 ring-1 ring-sage-300 dark:bg-ink-950 dark:text-sage-100'}`}
             >
               ▶ {modes.length > 1 ? t(`games.modes.${game.id}.${m}`) : t('games.play')}

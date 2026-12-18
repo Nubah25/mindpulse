@@ -15,8 +15,8 @@ export const isSectionGame = (id: string) => (SECTION_GAMES as readonly string[]
 export const GAME_MODES: Record<string, readonly string[]> = {
   echoes_of_joy: ['classic'],
   mindword: ['clue', 'relax', 'review'],
-  candy_bloom: ['levels', 'zen'],
-  fresh_slash: ['release', 'zen', 'frenzy'],
+  candy_bloom: ['levels'],
+  fresh_slash: ['frenzy'],
   mood_canvas: ['coloring', 'free'],
 };
 

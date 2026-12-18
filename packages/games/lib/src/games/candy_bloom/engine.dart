@@ -184,7 +184,7 @@ class Garden {
   int score = 0, movesUsed = 0, extraMoves = 0, matches = 0, cascadesMax = 0, specialsCreated = 0, podsCollected = 0, invalidSwaps = 0;
   final List<int> collected = List.filled(pieceNames.length, 0);
 
-  /// Every piece cleared (Zen Garden's "Blooms grown").
+  /// Every piece cleared (logged as bloomsGrown).
   int blooms = 0;
 
   int get w => level.w;

@@ -120,12 +120,12 @@ export const METRIC_SCHEMAS: Record<string, z.ZodTypeAny> = {
     })
     .strict()
     .refine((m) => m.wordsSolved <= m.wordsAttempted, { message: 'wordsSolved cannot be more than wordsAttempted', path: ['wordsSolved'] }),
-  // One session per garden attempt (Garden Levels), or one per visit (Zen Garden: no level, score or stars).
+  // One session per garden attempt (Garden Levels, the only mode).
   candy_bloom: z
     .object({
       ...shellMetrics,
       mode: z.enum(CANDY_MODES),
-      levelId: z.number().int().min(1).max(9999).optional(),
+      levelId: z.number().int().min(1).max(9999),
       movesUsed: z.number().int().min(0).max(100_000),
       extraMovesUsed: z.number().int().min(0).max(5).optional(),
       score: z.number().int().min(0).max(10_000_000).optional(),
@@ -139,9 +139,7 @@ export const METRIC_SCHEMAS: Record<string, z.ZodTypeAny> = {
       stars: z.number().int().min(0).max(3).optional(),
       bloomsGrown: z.number().int().min(0).max(10_000_000),
     })
-    .strict()
-    .refine((m) => (m.mode === 'levels') === (m.levelId !== undefined), { message: 'levelId is for Garden Levels only', path: ['levelId'] })
-    .refine((m) => m.mode === 'levels' || (m.score === undefined && m.stars === undefined), { message: 'Zen Garden keeps no score or stars', path: ['score'] }),
+    .strict(),
   fresh_slash: z
     .object({
       ...shellMetrics,
@@ -158,7 +156,6 @@ export const METRIC_SCHEMAS: Record<string, z.ZodTypeAny> = {
       swipeSpeedStd: z.number().min(0).max(1_000_000),
     })
     .strict()
-    .refine((m) => m.mode === 'release' || (m.frustrationBefore === undefined && m.frustrationAfter === undefined), { message: 'Only Release asks how tense you feel', path: ['frustrationBefore'] })
     .refine(
       (m) => m.frustrationDelta === (m.frustrationBefore !== undefined && m.frustrationAfter !== undefined ? m.frustrationAfter - m.frustrationBefore : undefined),
       { message: 'frustrationDelta is after − before (and only when both are answered)', path: ['frustrationDelta'] },
@@ -209,7 +206,8 @@ async function frustrationComfort(tx: Prisma.TransactionClient, userId: string, 
   let fives = fivesIn(m);
   if (fives > 0) {
     const earlier = await tx.gameSession.findMany({
-      where: { userId, gameId: 'fresh_slash', mode: 'release', id: { not: sessionId }, createdAt: { gte: new Date(Date.now() - 24 * 3600 * 1000) } },
+      // Any mode: today's answers from an old Release round still count, and only rounds that asked hold any.
+      where: { userId, gameId: 'fresh_slash', id: { not: sessionId }, createdAt: { gte: new Date(Date.now() - 24 * 3600 * 1000) } },
       select: { metrics: true },
     });
     fives += earlier.reduce((n, e) => n + fivesIn(e.metrics), 0);
@@ -246,7 +244,7 @@ async function storeSession(userId: string, game: Game, body: SessionInput) {
         { source: 'game', gameId: game.id, sessionId: s.id },
       );
     }
-    if (!supportEvent && game.id === 'fresh_slash' && (metrics as { mode?: string }).mode === 'release') {
+    if (!supportEvent && game.id === 'fresh_slash' && (metrics as { mode?: string }).mode === 'frenzy') {
       supportEvent = await frustrationComfort(tx, userId, s.id, metrics as Record<string, unknown>);
     }
     return s;

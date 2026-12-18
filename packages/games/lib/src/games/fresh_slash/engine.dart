@@ -27,14 +27,15 @@ const goldenHits = 5;
 /// A swipe this fast (world units a second) slices; slower movement is just a finger resting.
 const minSliceSpeed = 350.0;
 
-enum SlashMode { release, zen, frenzy }
+/// Frenzy is the only mode (Release and Zen Orchard were retired).
+enum SlashMode { frenzy }
 
 SlashMode? slashModeNamed(String? name) => SlashMode.values.where((m) => m.name == name).firstOrNull;
 
 class _ModeRules {
   const _ModeRules({required this.duration, required this.gravity, required this.firstGolden, required this.goldenEvery, required this.cluster});
 
-  /// Seconds in a round (null: Zen Orchard has no end).
+  /// Seconds in a round (null would mean the round never ends).
   final double? duration;
 
   /// Gravity as a share of the screen height per second²: lower is floatier.
@@ -46,8 +47,6 @@ class _ModeRules {
 }
 
 const _rules = {
-  SlashMode.release: _ModeRules(duration: 90, gravity: 1.35, firstGolden: 25, goldenEvery: 30, cluster: 0.18),
-  SlashMode.zen: _ModeRules(duration: null, gravity: 0.85, firstGolden: 30, goldenEvery: 45, cluster: 0.08),
   SlashMode.frenzy: _ModeRules(duration: 60, gravity: 1.35, firstGolden: 10, goldenEvery: 15, cluster: 0.25),
 };
 
@@ -89,7 +88,7 @@ class SliceEvent {
   bool get goldenHit => fruit.golden && !burst;
 }
 
-/// One round (or one Zen Orchard visit).
+/// One round.
 class Orchard {
   Orchard(this.mode, {required int seed, this.height = 1600}) : _rng = Mulberry32(seed) {
     _nextGolden = _rules[mode]!.firstGolden;
@@ -128,13 +127,8 @@ class Orchard {
   /// Seconds until the next wave, and how many fruit it brings, by mode and how far into the round it is.
   (double, int) _wave(double t) {
     switch (mode) {
-      case SlashMode.release:
-        final p = math.min(1.0, t / 90);
-        return (1.5 - 0.75 * p, 1 + _rng.nextInt(math.min(4, 1 + (t / 25).floor())));
       case SlashMode.frenzy:
         return (0.55, 2 + _rng.nextInt(4));
-      case SlashMode.zen:
-        return (2.2, 1 + _rng.nextInt(2));
     }
   }
 
@@ -154,7 +148,7 @@ class Orchard {
     final cluster = t > 8 && _rng.nextDouble() < _r.cluster;
     if (cluster) {
       // A row of fruit at one height: one long swipe can slice them all.
-      final n = mode == SlashMode.zen ? 3 : 4 + _rng.nextInt(3);
+      final n = 4 + _rng.nextInt(3);
       final apex = _between(0.5, 0.7);
       final spacing = 150.0;
       final centre = _between(width / 2 - 100, width / 2 + 100);

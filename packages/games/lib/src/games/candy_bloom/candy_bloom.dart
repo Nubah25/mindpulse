@@ -13,7 +13,6 @@ import 'pieces.dart';
 
 export 'engine.dart' show Level;
 
-const _modes = ['levels', 'zen'];
 
 /// Extra moves offered once per attempt when a garden runs out of moves.
 const extraMovesOffer = 5;
@@ -35,36 +34,29 @@ Future<List<Level>> loadCandyBloomLevels() async {
 }
 
 /// A calm match-three garden. Garden Levels: 60 gardens along a path, each with a few moves and a gentle goal
-/// (gather flowers, clear the dew, bring seed pods down). Zen Garden: endless, no moves, no score.
+/// (gather flowers, clear the dew, bring seed pods down). It opens on the path of gardens.
 /// Never "game over": out of moves offers five more once, then a kind "try that garden again".
 class CandyBloomGame extends StatelessWidget {
   const CandyBloomGame(this.ctx, {super.key});
   final GameContext ctx;
 
-  String get mode {
-    final m = ctx.mode ?? ctx.host.progress?['mode'];
-    return _modes.contains(m) ? m as String : 'levels';
-  }
+  /// Garden Levels is the only mode. An old link or saved state from the retired Zen Garden opens it too.
+  static const mode = 'levels';
 
-  String _howTo(String mode) => mode == 'zen'
-      ? ctx.t(
-          'Swap two neighbouring flowers to make a line of three or more of the same flower. There are no moves to count and no score: just let the garden bloom for as long as you like.',
-          'একই ধরনের তিন বা তার বেশি ফুলের সারি বানাতে পাশাপাশি দুটি ফুল অদলবদল করুন। এখানে কোনো চাল গোনা হয় না, কোনো স্কোর নেই: যতক্ষণ ইচ্ছা বাগানটিকে ফুটতে দিন।')
-      : ctx.t(
+  String get _howTo => ctx.t(
           'Swap two neighbouring flowers (swipe, or tap one and then the other) to make a line of three or more. Four in a line makes a Breeze, an L or T makes a Full Blossom, five makes a Rainbow Seed. Each garden has a goal shown at the top; finish it within the moves. If you run out, you can have a few more moves.',
           'তিন বা তার বেশি ফুলের সারি বানাতে পাশাপাশি দুটি ফুল অদলবদল করুন (সোয়াইপ করুন, অথবা একটিতে ট্যাপ করে তারপর অন্যটিতে)। এক সারিতে চারটি মিলালে হাওয়া, L বা T আকারে মিলালে পূর্ণ ফুল, আর পাঁচটি মিলালে রংধনু বীজ তৈরি হয়। প্রতিটি বাগানের লক্ষ্য ওপরে দেখানো থাকে; চালগুলোর মধ্যে তা পূরণ করুন। চাল ফুরিয়ে গেলে আরও কয়েকটি চাল পেতে পারেন।');
 
   @override
   Widget build(BuildContext context) {
-    final m = mode;
     return GameShell(
       ctx: ctx,
       gameId: 'candy_bloom',
       title: ctx.t('Candy Bloom', 'ক্যান্ডি ব্লুম'),
-      mode: m,
+      mode: mode,
       background: CB.background,
-      howToPlay: _howTo(m),
-      builder: (_, shell) => _CandyBloom(ctx, shell, mode: m),
+      howToPlay: _howTo,
+      builder: (_, shell) => _CandyBloom(ctx, shell),
     );
   }
 }
@@ -81,10 +73,9 @@ class _Leaving {
 }
 
 class _CandyBloom extends StatefulWidget {
-  const _CandyBloom(this.ctx, this.shell, {required this.mode});
+  const _CandyBloom(this.ctx, this.shell);
   final GameContext ctx;
   final ShellController shell;
-  final String mode;
 
   @override
   State<_CandyBloom> createState() => _CandyBloomState();
@@ -93,7 +84,6 @@ class _CandyBloom extends StatefulWidget {
 class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin {
   late final GameContext c = widget.ctx;
   ShellController get shell => widget.shell;
-  bool get zen => widget.mode == 'zen';
 
   _Screen screen = _Screen.loading;
   List<Level> levels = const [];
@@ -165,12 +155,9 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
         if (e.value is num) starsById['${e.key}'] = (e.value as num).toInt();
       }
     }
-    if (zen) {
-      _startZen();
-      return;
-    }
     screen = _Screen.path;
-    // Continue (no mode picked): straight back into the garden left part-way.
+    // Continue (no mode picked): straight back into the garden left part-way. Play from the intro sheet
+    // (?mode=levels, or an old Zen Garden link) opens the path, with the next garden ready.
     final current = saved['current'];
     if (c.mode == null && current is Map) _resume(current);
   }
@@ -239,25 +226,6 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
     _armHint();
   }
 
-  void _startZen() {
-    narrow = _wantsNarrowSafe();
-    final size = narrow ? 7 : 8;
-    final l = Level(id: 0, w: size, h: size, moves: 1 << 30, types: 5, seed: _rng.nextInt(1 << 31), goals: const [], stars: const [1, 2, 3]);
-    level = l;
-    garden = Garden.start(l);
-    attemptLogged = false;
-    _syncShown();
-    screen = _Screen.play;
-    _armHint();
-  }
-
-  /// In initState there is no MediaQuery yet for [_wantsNarrow]; use the window instead.
-  bool _wantsNarrowSafe() {
-    final view = WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
-    if (view == null) return false;
-    return view.physicalSize.width / view.devicePixelRatio < 360;
-  }
-
   void _syncShown() {
     final g = garden!;
     shown = List.of(g.cells);
@@ -271,7 +239,6 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
   // ───────────── Saving and the session log ─────────────
 
   void _save() {
-    if (zen) return; // Zen Garden starts fresh each time; the path's progress is kept as it is.
     final g = garden;
     final inGarden = screen == _Screen.play && g != null && level != null && card != _Card.complete;
     final n = (inGarden ? levelIndex : reached) + 1;
@@ -296,7 +263,7 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
     final g = garden!;
     final (mean, std) = _gapStats();
     final common = <String, Object>{
-      'mode': widget.mode,
+      'mode': 'levels',
       'movesUsed': g.movesUsed,
       'matches': g.matches,
       'cascadesMax': g.cascadesMax,
@@ -307,7 +274,6 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
       'timeBetweenMovesMsStd': std.round(),
       'bloomsGrown': g.blooms,
     };
-    if (zen) return GameResult(completed: g.movesUsed > 0, mode: 'zen', metrics: common);
     return GameResult(completed: completed, mode: 'levels', metrics: {
       ...common,
       'levelId': level!.id,
@@ -323,9 +289,7 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
     return _result(completed: false);
   }
 
-  List<SoftStat> _softStats() => zen
-      ? [(c.t('Blooms grown', 'ফোটানো ফুল'), '${garden?.blooms ?? 0}')]
-      : [if (finishedThisVisit > 0) (c.t('Gardens grown', 'বাগান ফোটানো হয়েছে'), '$finishedThisVisit')];
+  List<SoftStat> _softStats() => [if (finishedThisVisit > 0) (c.t('Gardens grown', 'বাগান ফোটানো হয়েছে'), '$finishedThisVisit')];
 
   void _logAttempt({required bool completed}) {
     if (attemptLogged || garden == null) return;
@@ -486,16 +450,14 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
 
   void _afterMove() {
     final g = garden!;
-    if (!zen) {
-      if (g.goalsMet) {
-        _complete();
-        return;
-      }
-      if (g.movesLeft <= 0) {
-        setState(() => card = extraOffered ? _Card.tryAgain : _Card.soClose);
-        _save();
-        return;
-      }
+    if (g.goalsMet) {
+      _complete();
+      return;
+    }
+    if (g.movesLeft <= 0) {
+      setState(() => card = extraOffered ? _Card.tryAgain : _Card.soClose);
+      _save();
+      return;
     }
     _save();
     _armHint();
@@ -555,7 +517,7 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
   Widget _play2() {
     return Stack(children: [
       Column(children: [
-        if (!zen) _header(),
+        _header(),
         Expanded(child: Center(child: Padding(padding: const EdgeInsets.all(12), child: _board()))),
       ]),
       if (cheer != null || fresh)

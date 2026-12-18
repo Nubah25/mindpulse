@@ -47,8 +47,8 @@ describe('catalogue and content', () => {
     expect(res.body[0]).toMatchObject({ sortOrder: 1, goodFor: 'memory', modes: ['classic'], colorTokens: { from: '#F9BE9E', to: '#EC8EA8' } });
 
     expect(res.body[1]).toMatchObject({ sortOrder: 2, goodFor: 'focus', modes: ['clue', 'relax'], colorTokens: { from: '#AEDABF', to: '#5DAA98' } });
-    expect(res.body[2]).toMatchObject({ sortOrder: 3, goodFor: 'concentration', modes: ['levels', 'zen'], colorTokens: { from: '#F7A9C4', to: '#B7A2EA' } });
-    expect(res.body[3]).toMatchObject({ sortOrder: 4, goodFor: 'release', modes: ['release', 'zen', 'frenzy'], colorTokens: { from: '#FF9F80', to: '#FFD26C' } });
+    expect(res.body[2]).toMatchObject({ sortOrder: 3, goodFor: 'concentration', modes: ['levels'], colorTokens: { from: '#F7A9C4', to: '#B7A2EA' } });
+    expect(res.body[3]).toMatchObject({ sortOrder: 4, goodFor: 'release', modes: ['frenzy'], colorTokens: { from: '#FF9F80', to: '#FFD26C' } });
 
     expect(res.body[4]).toMatchObject({ sortOrder: 5, goodFor: 'calm', modes: ['coloring', 'free'], colorTokens: { from: '#9CD2F2', to: '#C0A6EE' } });
 
@@ -302,26 +302,26 @@ describe('Candy Bloom', () => {
     mode: 'levels', levelId: 12, movesUsed: 18, extraMovesUsed: 0, score: 2450, matches: 22, cascadesMax: 3, specialsCreated: 2,
     invalidSwaps: 1, hintsShown: 1, timeBetweenMovesMsMean: 3200, timeBetweenMovesMsStd: 900, stars: 2, bloomsGrown: 80, sessionLengthS: 95,
   };
-  const zen = {
+  const oldZen = {
     mode: 'zen', movesUsed: 40, matches: 45, cascadesMax: 4, specialsCreated: 3, invalidSwaps: 0, hintsShown: 0,
     timeBetweenMovesMsMean: 4100, timeBetweenMovesMsStd: 1500, bloomsGrown: 160, sessionLengthS: 300,
   };
 
-  it('stores one session per garden attempt (and per Zen Garden visit); refuses unknown or impossible metrics', async () => {
+  it('stores one session per garden attempt; refuses unknown or impossible metrics, and the retired Zen Garden', async () => {
     const p = await patient();
-    const ok = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [candy(garden), candy({ ...garden, levelId: 13, stars: 0 }), candy(zen, 'zen')] });
+    const ok = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [candy(garden), candy({ ...garden, levelId: 13, stars: 0 }), candy(oldZen, 'zen')] });
     expect(ok.status).toBe(201);
-    expect(ok.body.results.map((r: { status: string }) => r.status)).toEqual(['created', 'created', 'created']);
+    expect(ok.body.results.map((r: { status: string }) => r.status)).toEqual(['created', 'created', 'rejected']);
+    expect(ok.body.results[2].error).toBe('validation_error');
     const stored = await prisma.gameSession.findMany({ where: { userId: p.user.id, gameId: 'candy_bloom' } });
-    expect(stored).toHaveLength(3);
+    expect(stored).toHaveLength(2);
 
     for (const bad of [
       { ...garden, boardSeed: 9 }, // nothing beyond the listed metrics
       { ...garden, stars: 4 },
       { ...garden, extraMovesUsed: 10 }, // five extra moves are offered once
       { ...garden, levelId: undefined }, // a garden attempt names its level
-      { ...zen, score: 100 }, // Zen Garden keeps no score
-      { ...zen, levelId: 3 },
+      oldZen, // the retired Zen Garden
       { ...garden, mode: 'timed' },
     ]) {
       const res = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [candy(bad)] });
@@ -368,31 +368,31 @@ describe('Fresh Slash', () => {
     startedAt: new Date(at.getTime() - 150_000).toISOString(), endedAt: at.toISOString(), completed: true, localHour: 18, metrics,
   });
   const round = { fruitsSliced: 64, fruitsMissed: 20, combos: 3, maxCombo: 4, swipes: 120, meanSwipeSpeedPxS: 1850, swipeSpeedStd: 420, sessionLengthS: 140 };
-  const release = (before?: number, after?: number) => ({
-    mode: 'release', ...round,
+  const frenzy = (before?: number, after?: number) => ({
+    mode: 'frenzy', ...round,
     ...(before !== undefined ? { frustrationBefore: before } : {}),
     ...(after !== undefined ? { frustrationAfter: after } : {}),
     ...(before !== undefined && after !== undefined ? { frustrationDelta: after - before } : {}),
   });
   const comforts = (userId: string) => prisma.supportEvent.findMany({ where: { userId, trigger: 'game_frustration' } });
 
-  it('stores Release, Zen Orchard and Frenzy sessions; refuses unknown or inconsistent metrics', async () => {
+  it('stores Frenzy sessions (with or without the answers); refuses the retired modes and unknown or inconsistent metrics', async () => {
     const p = await patient();
     const ok = await api().post('/api/v1/games/sessions').set(p.auth).send({
-      sessions: [slash(release(4, 2)), slash(release()), slash({ mode: 'zen', ...round }), slash({ mode: 'frenzy', ...round })],
+      sessions: [slash(frenzy(4, 2)), slash(frenzy()), slash({ mode: 'zen', ...round }), slash({ ...frenzy(4, 2), mode: 'release' })],
     });
     expect(ok.status).toBe(201);
-    expect(ok.body.results.map((r: { status: string }) => r.status)).toEqual(['created', 'created', 'created', 'created']);
+    expect(ok.body.results.map((r: { status: string }) => r.status)).toEqual(['created', 'created', 'rejected', 'rejected']);
     expect(ok.body.results[0].supportEvent).toBeNull();
 
     for (const bad of [
-      { ...release(3, 2), bombs: 1 }, // nothing beyond the listed metrics
-      { ...release(3, 2), frustrationDelta: 1 }, // delta is after − before
-      { ...release(3), frustrationDelta: 0 }, // and only when both are answered
-      { ...release(6, 2), frustrationDelta: -4 },
-      { mode: 'zen', ...round, frustrationBefore: 3 }, // only Release asks
+      { ...frenzy(3, 2), bombs: 1 }, // nothing beyond the listed metrics
+      { ...frenzy(3, 2), frustrationDelta: 1 }, // delta is after − before
+      { ...frenzy(3), frustrationDelta: 0 }, // and only when both are answered
+      { ...frenzy(6, 2), frustrationDelta: -4 },
+      { ...frenzy(3, 2), mode: 'release' }, // retired
       { mode: 'classic', ...round },
-      { ...release(), fruitsSliced: -1 },
+      { ...frenzy(), fruitsSliced: -1 },
     ]) {
       const res = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [slash(bad)] });
       expect(res.body.results[0], JSON.stringify(bad)).toMatchObject({ status: 'rejected', error: 'validation_error' });
@@ -401,37 +401,49 @@ describe('Fresh Slash', () => {
 
   it('"Still feeling a lot?": a 5 after that is higher than before logs a comfort support event', async () => {
     const p = await patient();
-    const res = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [slash(release(2, 5))] });
+    const res = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [slash(frenzy(2, 5))] });
     expect(res.body.results[0]).toMatchObject({ status: 'created', supportEvent: { level: 'comfort', trigger: 'game_frustration' } });
     const [ev] = await comforts(p.user.id);
     expect(ev.context).toMatchObject({ source: 'game', gameId: 'fresh_slash', sessionId: res.body.results[0].session.id, frustrationBefore: 2, frustrationAfter: 5 });
 
     // 5 → 5 isn't higher, but it is two 5s in one day.
     const q = await patient();
-    const same = await api().post('/api/v1/games/sessions').set(q.auth).send({ sessions: [slash(release(5, 5))] });
+    const same = await api().post('/api/v1/games/sessions').set(q.auth).send({ sessions: [slash(frenzy(5, 5))] });
     expect(same.body.results[0].supportEvent).toMatchObject({ trigger: 'game_frustration' });
 
     // Lower after, or a 4: nothing.
     const r = await patient();
-    const calmer = await api().post('/api/v1/games/sessions').set(r.auth).send({ sessions: [slash(release(3, 2)), slash(release(1, 4))] });
+    const calmer = await api().post('/api/v1/games/sessions').set(r.auth).send({ sessions: [slash(frenzy(3, 2)), slash(frenzy(1, 4))] });
     expect(calmer.body.results.map((x: { supportEvent: unknown }) => x.supportEvent)).toEqual([null, null]);
     expect(await comforts(r.user.id)).toHaveLength(0);
   });
 
   it('a second 5 within a day logs it too; one from more than a day ago does not count', async () => {
     const p = await patient();
-    const first = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [slash(release(5, 3))] });
+    const first = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [slash(frenzy(5, 3))] });
     expect(first.body.results[0].supportEvent).toBeNull();
-    const second = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [slash(release(5, 4))] });
+    const second = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [slash(frenzy(5, 4))] });
     expect(second.body.results[0].supportEvent).toMatchObject({ level: 'comfort', trigger: 'game_frustration' });
 
     const q = await patient();
-    await api().post('/api/v1/games/sessions').set(q.auth).send({ sessions: [slash(release(5, 3))] });
+    await api().post('/api/v1/games/sessions').set(q.auth).send({ sessions: [slash(frenzy(5, 3))] });
     await prisma.gameSession.updateMany({ where: { userId: q.user.id }, data: { createdAt: new Date(Date.now() - 25 * 3600 * 1000) } });
-    const later = await api().post('/api/v1/games/sessions').set(q.auth).send({ sessions: [slash(release(5, 3))] });
+    const later = await api().post('/api/v1/games/sessions').set(q.auth).send({ sessions: [slash(frenzy(5, 3))] });
     expect(later.body.results[0].supportEvent).toBeNull();
-    // Zen and Frenzy never ask, so never count.
-    const zen = await api().post('/api/v1/games/sessions').set(q.auth).send({ sessions: [slash({ mode: 'frenzy', ...round })] });
-    expect(zen.body.results[0].supportEvent).toBeNull();
+    // A round with the questions skipped never counts.
+    const skipped = await api().post('/api/v1/games/sessions').set(q.auth).send({ sessions: [slash(frenzy())] });
+    expect(skipped.body.results[0].supportEvent).toBeNull();
+  });
+
+  it("an old Release round's 5 from earlier today still counts towards the second 5", async () => {
+    const p = await patient();
+    await prisma.gameSession.create({
+      data: {
+        userId: p.user.id, gameId: 'fresh_slash', mode: 'release', source: 'mobile', completed: true, localHour: 17,
+        startedAt: new Date(Date.now() - 3600_000), endedAt: new Date(Date.now() - 3500_000), metrics: { mode: 'release', ...round, frustrationBefore: 5, frustrationAfter: 3, frustrationDelta: -2 },
+      },
+    });
+    const res = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [slash(frenzy(5, 4))] });
+    expect(res.body.results[0].supportEvent).toMatchObject({ level: 'comfort', trigger: 'game_frustration' });
   });
 });

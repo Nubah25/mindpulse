@@ -633,7 +633,7 @@
       "memory": "Memory",
       "focus": "Focus",
       "concentration": "Concentration",
-      "release": "Release",
+      "release": "Letting off steam",
       "calm": "Calm"
     },
     "intro": {
@@ -667,12 +667,9 @@
         "relax": "Relax Mode"
       },
       "candy_bloom": {
-        "levels": "Garden Levels",
-        "zen": "Zen Garden"
+        "levels": "Garden Levels"
       },
       "fresh_slash": {
-        "release": "Release",
-        "zen": "Zen Orchard",
         "frenzy": "Frenzy"
       },
       "mood_canvas": {

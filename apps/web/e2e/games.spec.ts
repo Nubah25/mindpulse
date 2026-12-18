@@ -213,15 +213,16 @@ test('MindWord Clue Mode: pick a category, "Show me the word", and the Word Card
   await expect(page).toHaveURL(/\/app\/games$/);
 });
 
-test('Candy Bloom: its card and intro; a garden on the path, the hint shows a move, and the attempt is logged', async ({ page }) => {
+test('Candy Bloom: its card and intro (a single Play opens the path); a garden, the hint shows a move, and the attempt is logged', async ({ page }) => {
   await freshPatient(page, 'games');
   await page.goto('/app/games');
   const card = page.getByRole('button', { name: /Candy Bloom/ });
   await expect(card.locator('img')).toHaveAttribute('src', '/game-logos/candy-bloom.svg');
   await card.click();
   const intro = page.getByRole('dialog');
-  for (const m of ['Garden Levels', 'Zen Garden']) await expect(intro.getByRole('button', { name: new RegExp(m) })).toBeVisible();
-  await intro.getByRole('button', { name: /Garden Levels/ }).click();
+  await expect(intro.getByRole('button', { name: /▶/ })).toHaveText([/Play/]); // one Play, no mode to pick
+  await expect(intro.getByText(/Zen/)).toHaveCount(0);
+  await intro.getByRole('button', { name: /Play/ }).click();
   await expect(page).toHaveURL(/play=candy_bloom&mode=levels/);
   const f = await enableSemantics(page);
   await press(f, "Let's play");
@@ -252,28 +253,17 @@ test('Candy Bloom: its card and intro; a garden on the path, the hint shows a mo
   expect(sent.sessions[0].metrics).toMatchObject({ mode: 'levels', levelId: 1, movesUsed: 1, hintsShown: 1, stars: 0 });
 });
 
-test('Candy Bloom Zen Garden: no moves or score; leaving logs blooms grown', async ({ page }) => {
+test('Candy Bloom: an old Zen Garden link opens the path of gardens, with no error', async ({ page }) => {
   await freshPatient(page, 'games');
   await page.goto('/app/games?play=candy_bloom&mode=zen');
+  await expect(page).toHaveURL(/play=candy_bloom&mode=levels/);
   const f = await enableSemantics(page);
   await press(f, "Let's play");
-  await expect(f.getByRole('button', { name: /, row 8, column 8$/ })).toBeVisible();
-  await expect(f.getByText(/moves left/)).toHaveCount(0);
-  await snap(page, 'g-candy-zen');
-  let body = '';
-  await page.route('**/api/v1/games/sessions', async (route) => {
-    body = route.request().postData() ?? '';
-    await route.continue();
-  });
-  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
-  await leave(f);
-  expect((await (await saved).json()).results[0].status).toBe('created');
-  const sent = JSON.parse(body) as { sessions: { mode: string; metrics: Record<string, unknown> }[] };
-  expect(sent.sessions[0].metrics).toMatchObject({ mode: 'zen', bloomsGrown: 0 });
-  expect(sent.sessions[0].metrics).not.toHaveProperty('score');
+  await expect(f.getByRole('button', { name: 'Garden 1, ready to play' })).toBeVisible();
+  await expect(f.getByText(/Zen/)).toHaveCount(0);
 });
 
-test('Fresh Slash: Angry suggests it, Release first; tense before and after, no support pop-up, straight on to breathing', async ({ page }) => {
+test('Fresh Slash: Angry suggests it, a single Play starts Frenzy; tense before and after, no support pop-up, straight on to breathing', async ({ page }) => {
   test.setTimeout(240_000);
   await freshPatient(page, 'games');
   await page.goto('/app/games');
@@ -283,21 +273,22 @@ test('Fresh Slash: Angry suggests it, Release first; tense before and after, no 
   await expect(suggested.locator('img')).toHaveAttribute('src', '/game-logos/fresh-slash.svg');
   await suggested.click();
   const intro = page.getByRole('dialog');
-  await expect(intro.getByRole('button')).toContainText(['Release', 'Zen Orchard', 'Frenzy']);
-  await intro.getByRole('button', { name: /Release/ }).click();
-  await expect(page).toHaveURL(/play=fresh_slash&mode=release/);
+  await expect(intro.getByRole('button', { name: /▶/ })).toHaveText([/Play/]); // Frenzy only: no mode to pick
+  await expect(intro.getByText(/Release|Zen/)).toHaveCount(0);
+  await intro.getByRole('button', { name: /Play/ }).click();
+  await expect(page).toHaveURL(/play=fresh_slash&mode=frenzy/);
   const f = await enableSemantics(page);
   await press(f, "Let's play");
   await expect(f.getByText('How frustrated or tense do you feel?')).toBeVisible();
   await press(f, '2');
   await expect(f.getByText(/^\d+ seconds left$/)).toBeVisible();
-  await snap(page, 'g-slash-release');
+  await snap(page, 'g-slash-frenzy');
 
-  // The 90-second round plays out; then the same question again.
+  // The 60-second round plays out; then the same question again.
   await expect(f.getByText('And now — how frustrated or tense do you feel?')).toBeVisible({ timeout: 120_000 });
   await press(f, '5, a lot');
   // Even a very tense answer goes straight on to the breaths: nothing pops up over the game.
-  await expect(f.getByText('Breathe in…')).toBeVisible();
+  await expect(f.getByText('Breathe in…').first()).toBeVisible(); // (also announced to screen readers)
   await expect(f.getByText(/Still feeling a lot/)).toHaveCount(0);
   await expect(f.getByRole('button', { name: 'Get support now', exact: true })).toHaveCount(0);
   await snap(page, 'g-slash-breathe');
@@ -314,39 +305,19 @@ test('Fresh Slash: Angry suggests it, Release first; tense before and after, no 
   const res = await (await saved).json();
   expect(res.results[0]).toMatchObject({ status: 'created', supportEvent: { level: 'comfort', trigger: 'game_frustration' } });
   const sent = JSON.parse(body) as { sessions: { gameId: string; mode: string; metrics: Record<string, unknown> }[] };
-  expect(sent.sessions[0]).toMatchObject({ gameId: 'fresh_slash', mode: 'release' });
-  expect(sent.sessions[0].metrics).toMatchObject({ mode: 'release', frustrationBefore: 2, frustrationAfter: 5, frustrationDelta: 3 });
+  expect(sent.sessions[0]).toMatchObject({ gameId: 'fresh_slash', mode: 'frenzy' });
+  expect(sent.sessions[0].metrics).toMatchObject({ mode: 'frenzy', frustrationBefore: 2, frustrationAfter: 5, frustrationDelta: 3 });
 });
 
-test('Fresh Slash Zen Orchard: no timer or points, a swipe slices, leaving logs the visit', async ({ page }) => {
+test('Fresh Slash: old Release and Zen Orchard links open Frenzy, with no error', async ({ page }) => {
   await freshPatient(page, 'games');
-  await page.goto('/app/games?play=fresh_slash&mode=zen');
-  const f = await enableSemantics(page);
-  await press(f, "Let's play");
-  await expect(f.getByText(/seconds left|points/)).toHaveCount(0);
-  // Swipe across the orchard a few times, as a person would.
-  const box = (await page.locator('iframe').boundingBox())!;
-  for (let i = 0; i < 12; i++) {
-    await page.waitForTimeout(500);
-    const y = box.y + box.height * (0.3 + (i % 3) * 0.1);
-    await page.mouse.move(box.x + 10, y);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width - 10, y, { steps: 8 });
-    await page.mouse.up();
+  for (const old of ['release', 'zen']) {
+    await page.goto(`/app/games?play=fresh_slash&mode=${old}`);
+    await expect(page).toHaveURL(/play=fresh_slash&mode=frenzy/);
+    const f = await enableSemantics(page);
+    if (old === 'release') await press(f, "Let's play"); // the how-to card, the first time only
+    await expect(f.getByText('How frustrated or tense do you feel?')).toBeVisible();
   }
-  await snap(page, 'g-slash-zen');
-  let body = '';
-  await page.route('**/api/v1/games/sessions', async (route) => {
-    body = route.request().postData() ?? '';
-    await route.continue();
-  });
-  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
-  await leave(f);
-  expect((await (await saved).json()).results[0].status).toBe('created');
-  const m = (JSON.parse(body) as { sessions: { metrics: Record<string, unknown> }[] }).sessions[0].metrics;
-  expect(m).toMatchObject({ mode: 'zen' });
-  expect(m.swipes as number).toBeGreaterThan(5);
-  expect(m).not.toHaveProperty('frustrationBefore');
 });
 
 test('admin: the Candy Bloom level editor paints tiles, checks a garden with the game itself, and saves', async ({ page }) => {

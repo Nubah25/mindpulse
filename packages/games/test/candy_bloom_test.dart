@@ -217,21 +217,32 @@ void main() {
     expect(f2.sessions.single.metrics['levelId'], 2);
   });
 
-  testWidgets('Zen Garden: no moves, no score, no goals; blooms grown are counted', (tester) async {
+  testWidgets('an old Zen Garden link or saved state opens the path of gardens, quietly', (tester) async {
     final f = FakeHost();
-    await pumpCandy(tester, f.host(), mode: 'zen');
-    expect(find.textContaining('moves'), findsNothing);
-    expect(find.textContaining('Level'), findsNothing);
-    expect(find.bySemanticsLabel(RegExp(r', row 8, column 8$')), findsOneWidget);
-    // Zen keeps no board; the path's progress is never touched.
-    expect(f.progress, isEmpty);
+    final levels = [easy(1), never(2, moves: 12)];
+    await pumpCandy(tester, f.host(saved: {'mode': 'zen', 'reached': 1, 'stars': {'1': 2}}), mode: 'zen', levels: levels);
+    expect(tester.takeException(), isNull);
+    expect(find.bySemanticsLabel('Garden 2, ready to play'), findsOneWidget);
+    expect(find.textContaining('Zen'), findsNothing);
     await tester.tap(find.byTooltip('Back'));
     await tester.pump();
     await tester.tap(find.text('Exit'));
     await tester.pump();
-    expect(f.sessions.single.mode, 'zen');
-    expect(f.sessions.single.metrics.containsKey('score'), isFalse);
-    expect(f.sessions.single.metrics['bloomsGrown'], 0);
+    expect(f.sessions, isEmpty); // nothing was played, so nothing is logged
+  });
+
+  testWidgets('Play from the intro sheet (?mode=levels) opens the path even with a garden left part-way', (tester) async {
+    final f = FakeHost();
+    final levels = [easy(1), never(2, moves: 12)];
+    final g = Garden.start(levels[1]);
+    await pumpCandy(tester, f.host(saved: {
+      'mode': 'levels',
+      'reached': 1,
+      'stars': {'1': 2},
+      'current': {'level': 2, 'narrow': false, 'garden': g.toJson(), 'extraOffered': false, 'hints': 0},
+    }), mode: 'levels', levels: levels);
+    expect(find.bySemanticsLabel(RegExp(r'^Garden 2, ')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r' moves left$')), findsNothing);
   });
 
   testWidgets('a phone under 360 dp gets a 7 × 7 board; at 360 dp the cells are still large', (tester) async {
