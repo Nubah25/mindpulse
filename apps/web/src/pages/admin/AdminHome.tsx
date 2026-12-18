@@ -6,6 +6,7 @@ import { Card } from '../../components/ui';
 const SECTIONS = [
   ['questions', 'Versioned editor — edits create a new version and never change past answers.', 0],
   ['games', 'Content for the five games: cue cards, words, levels and coloring pages.', 0],
+  ['music', 'Songs the team picks by hand for a music category, such as Bangla & South Asian.', 0],
   ['medicine', 'Draft → in review → approved. Only a pharmacist reviewer can approve.', 0],
   ['crisis', 'English and Bangla crisis phrases; helplines per country (verify numbers).', 0],
   ['analytics', 'Active users, Weekly Progress completion and bands, risk bands, game and chat usage (k ≥ 10).', 0],

@@ -136,6 +136,7 @@
     "sections": {
       "questions": "Question sets",
       "games": "Game content",
+      "music": "Music",
       "medicine": "Medicine library",
       "crisis": "Crisis keywords & helplines",
       "analytics": "Analytics",
@@ -229,6 +230,29 @@
     "active": "Active",
     "verified": "Verified",
     "helplinesHelp": "Patients only see active helplines for their country. Mark a number verified once you have called it."
+  },
+  "adminMusic": {
+    "help": "Pick songs by hand for a category. They open its list, in this order, before the songs found by searching. Useful for Bangla & South Asian, where Audius and Jamendo have little to find. Songs whose titles are about suicide or self-harm can't be found here.",
+    "categories": "Music categories",
+    "picked": "Handpicked for {{name}}",
+    "none": "No songs picked yet. The list shows only songs found by searching.",
+    "unavailable": "Not available now",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "remove": "Remove {{name}}",
+    "removeShort": "Remove",
+    "save": "Save picks",
+    "saved": "Saved",
+    "find": "Find songs",
+    "searchLabel": "Song, artist or style",
+    "searchHint": "For example: Khalid Sangeet, rabindra sangeet, sitar",
+    "search": "Search",
+    "noResults": "No songs found. Try other words.",
+    "results": "Search results",
+    "added": "Added",
+    "add": "Add {{name}}",
+    "addShort": "Add",
+    "full": "You can pick up to {{max}} songs."
   },
   "adminGames": {
     "help": "Edit the content each game shows. Keep the same fields — the server rejects changes that would break the games.",
@@ -955,7 +979,8 @@
         "focus": "Focus",
         "happy": "Happy / Positive",
         "meditation": "Meditation",
-        "stress": "Stress Relief"
+        "stress": "Stress Relief",
+        "bangla": "Bangla & South Asian"
       },
       "row": {
         "calm": "Calm & Relax",
@@ -964,6 +989,7 @@
         "happy": "Happy",
         "meditation": "Meditation",
         "stress": "Stress Relief",
+        "bangla": "Bangla & South Asian",
         "trending": "Trending"
       },
       "seeAll": "See all",

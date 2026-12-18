@@ -13,7 +13,7 @@ import { fmt, usePlayer } from './player';
 export type Item = Schemas['MusicCatalogueTrack'];
 export type Category = Schemas['MusicCategoryId'];
 export type RowId = Category | 'trending';
-export const CATEGORIES: Category[] = ['calm', 'sleep', 'focus', 'happy', 'meditation', 'stress'];
+export const CATEGORIES: Category[] = ['calm', 'sleep', 'focus', 'happy', 'meditation', 'stress', 'bangla'];
 export const ROWS: RowId[] = [...CATEGORIES, 'trending'];
 /** Rows loaded straight away; the rest load as they come near the screen. */
 const EAGER = 3;
