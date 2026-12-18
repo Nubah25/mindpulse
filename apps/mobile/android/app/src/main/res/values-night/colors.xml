@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark mode: the app's dark background (brand.darkBackground). -->
+    <color name="splash_background">#12161A</color>
+</resources>

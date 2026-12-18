@@ -53,7 +53,7 @@ Future<void> startMusicMedia() async {
         androidNotificationChannelId: 'dev.mindpulse.music',
         androidNotificationChannelName: 'Music',
         androidNotificationChannelDescription: 'What is playing, with play, pause and skip',
-        androidNotificationIcon: 'mipmap/ic_launcher',
+        androidNotificationIcon: 'drawable/ic_stat_mindpulse',
       ),
     );
   } catch (e) {

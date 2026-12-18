@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 
 import '../../core/i18n.dart';
+import '../../core/brand.dart';
 import '../../core/session.dart';
 import '../weekly_progress/wp_api.dart';
 import '../weekly_progress/wp_widgets.dart';
@@ -147,7 +148,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 key: _form,
                 autovalidateMode: _live,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  const CircleAvatar(radius: 30, backgroundColor: MpColors.sage, child: Icon(Icons.spa_outlined, color: Colors.white, size: 30)),
+                  const Center(child: MindPulseLogo(size: 64)),
                   const SizedBox(height: 12),
                   Text(t('app.name'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: MpColors.sage, fontWeight: FontWeight.w600)),
                   Text(t('app.tagline'), textAlign: TextAlign.center),

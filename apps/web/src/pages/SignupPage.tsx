@@ -9,6 +9,7 @@ import { Button, Card, Choice, Disclaimer, ErrorText, Field, Input } from '../co
 import { uploadPrescription } from './patient/Medicine';
 import { api, call } from '../api/client';
 import { ReminderFields, browserTimeZone } from '../weeklyProgress/shared';
+import logo from '../assets/brand/mindpulse-icon.svg';
 
 const MAX_UPLOAD = 5 * 1024 * 1024;
 
@@ -105,7 +106,7 @@ export function SignupPage() {
   return (
     <div className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-6 p-4 py-8">
       <header className="text-center">
-        <div aria-hidden className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full bg-sage-600 text-2xl text-white">◍</div>
+        <img src={logo} alt="" width={56} height={56} className="mx-auto mb-3 h-14 w-14" />
         <h1 className="text-3xl font-semibold text-sage-800 dark:text-sage-100">{t('app.name')}</h1>
         <p className="mt-1 text-ink-500">{t('app.tagline')}</p>
       </header>

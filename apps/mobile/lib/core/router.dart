@@ -25,6 +25,8 @@ import '../features/medicine/dose_notifications.dart';
 import '../features/weekly_progress/wp_flow.dart';
 import '../features/weekly_progress/wp_progress.dart';
 import 'session.dart';
+import 'brand.dart';
+import 'theme.dart';
 
 /// Bridges Riverpod session changes into go_router's refreshListenable.
 class _SessionListenable extends ChangeNotifier {
@@ -117,9 +119,21 @@ class _SplashScreenState extends State<SplashScreen> {
     super.dispose();
   }
 
+  /// Continues the phone's launch screen without a jump: the same background and the logo at the same
+  /// size (100 dp) in the same place, then the name and a spinner below it.
   @override
-  Widget build(BuildContext context) => Scaffold(
-        body: Center(
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: dark ? MpColors.darkBackground : MpColors.logoBackground,
+      body: Stack(children: [
+        // The launch window ends above the navigation bar, so its logo is centred there too.
+        Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
+          child: const Center(child: MindPulseLogo(size: 100)),
+        ),
+        Align(
+          alignment: const Alignment(0, 0.42),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('MindPulse', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 24),
@@ -130,5 +144,7 @@ class _SplashScreenState extends State<SplashScreen> {
             ],
           ]),
         ),
-      );
+      ]),
+    );
+  }
 }

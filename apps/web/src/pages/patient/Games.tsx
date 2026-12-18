@@ -423,23 +423,32 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
     };
   }, []);
 
-  // While a game is open, the browser tab shows that game's logo.
+  // While a game is open, the browser tab shows that game's logo (every icon link the page has, so the
+  // browser can't pick the MindPulse .ico or .svg instead); closing it puts the MindPulse icons back.
   useEffect(() => {
     const href = logoUrl(game.id);
     if (!href) return;
-    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    const before = link?.getAttribute('href') ?? null;
-    const added = !link;
-    if (!link) {
-      link = document.createElement('link');
+    let links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]')];
+    const added = links.length === 0;
+    if (added) {
+      const link = document.createElement('link');
       link.rel = 'icon';
       document.head.appendChild(link);
+      links = [link];
     }
-    link.type = 'image/svg+xml';
-    link.href = href;
+    const before = links.map((l) => ({ href: l.getAttribute('href'), type: l.getAttribute('type') }));
+    for (const l of links) {
+      l.type = 'image/svg+xml';
+      l.href = href;
+    }
     return () => {
-      if (added) link?.remove();
-      else if (before != null) link?.setAttribute('href', before);
+      if (added) links[0].remove();
+      else links.forEach((l, i) => {
+        const was = before[i];
+        if (was.href != null) l.setAttribute('href', was.href);
+        if (was.type == null) l.removeAttribute('type');
+        else l.setAttribute('type', was.type);
+      });
     };
   }, [game.id]);
 

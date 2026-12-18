@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 
 const gameTokens = JSON.parse(readFileSync(new URL('./src/games/tokens.json', import.meta.url), 'utf8'));
+/** Brand tokens shared with the phone: assets/brand/brand.json. */
+const brand = JSON.parse(readFileSync(new URL('../../assets/brand/brand.json', import.meta.url), 'utf8'));
 
 /** Calm palette: sage/teal primary, warm sand neutrals, soft rose for support. */
 export default {
@@ -9,6 +11,7 @@ export default {
   theme: {
     extend: {
       colors: {
+        brand: { logoBackground: brand.logoBackground, primary: brand.primary },
         sage: { 50: '#f1f7f5', 100: '#dcebe6', 200: '#b9d7ce', 300: '#8fbdb0', 400: '#649f90', 500: '#468476', 600: '#2f6f6a', 700: '#285955', 800: '#234846', 900: '#1f3c3a' },
         sand: { 50: '#fbf9f5', 100: '#f4efe6', 200: '#e8dfcf', 300: '#d6c8ad' },
         // ink-500 is the secondary-text grey; it lightens in dark mode (index.css) to keep WCAG AA contrast.

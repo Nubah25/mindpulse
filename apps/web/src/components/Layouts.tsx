@@ -5,6 +5,7 @@ import { useRealtime } from '../api/realtime';
 import { prefetchPatientPages } from '../routes';
 import { useAuth } from '../auth/AuthContext';
 import { cx } from './ui';
+import logo from '../assets/brand/mindpulse-icon.svg';
 import { MiniPlayer, PlayerProvider } from '../music/player';
 import { usePendingVoice, useVoiceUploads } from '../journal/PendingNotes';
 
@@ -18,7 +19,7 @@ function Brand({ to }: { to: string }) {
   const { t } = useTranslation();
   return (
     <Link to={to} className="flex items-center gap-2 text-xl font-semibold text-sage-700 dark:text-sage-200">
-      <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-sage-600 text-white">◍</span>
+      <img src={logo} alt="" width={36} height={36} className="h-9 w-9" />
       {t('app.name')}
     </Link>
   );

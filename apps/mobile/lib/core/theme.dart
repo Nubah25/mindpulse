@@ -6,6 +6,9 @@ import 'i18n.dart';
 /// Calm palette shared with the web portal: sage primary, warm sand, soft rose for support.
 class MpColors {
   static const sage = Color(0xFF2F6F6A);
+  /// assets/brand/brand.json: behind the logo (launch screen), light and dark.
+  static const logoBackground = Color(0xFFF3F7F5);
+  static const darkBackground = Color(0xFF12161A);
   static const sageLight = Color(0xFFDCEBE6);
   static const sand = Color(0xFFFBF9F5);
   static const rose = Color(0xFFA8443A);

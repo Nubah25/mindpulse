@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
 import { AppVersion, Button, Card, Disclaimer, ErrorText, Field, Input } from '../components/ui';
 import { homeFor } from '../routes';
+import logo from '../assets/brand/mindpulse-icon.svg';
 
 // Plain checks instead of a form library: this page is in the first download for every visitor,
 // and zod + react-hook-form would more than double it. (The server validates again anyway.)
@@ -44,7 +45,7 @@ export function AuthPage() {
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-4">
       <header className="text-center">
-        <div aria-hidden className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full bg-sage-600 text-2xl text-white">◍</div>
+        <img src={logo} alt="" width={56} height={56} className="mx-auto mb-3 h-14 w-14" />
         <h1 className="text-3xl font-semibold text-sage-800 dark:text-sage-100">{t('app.name')}</h1>
         <p className="mt-1 text-ink-500">{t('app.tagline')}</p>
       </header>
