@@ -4,7 +4,7 @@
  */
 
 export type ProviderId = 'audius' | 'jamendo' | 'local';
-export const CATEGORY_IDS = ['calm', 'sleep', 'focus', 'happy', 'meditation', 'stress'] as const;
+export const CATEGORY_IDS = ['calm', 'sleep', 'focus', 'happy', 'meditation', 'stress', 'bangla'] as const;
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
 /** A song as clients see it. `ref` ("audius:D7KyD") is its id in URLs, the API and saved data. */

@@ -145,6 +145,8 @@ interface Rules {
   lateOk?: boolean;
   /** Fetch late streams once every earlier stream is finished. */
   lateWhenDone?: boolean;
+  /** Songs that open the first page as they are (the team's picks); the streams never repeat them. */
+  first?: ProviderTrack[];
 }
 
 async function block(s: Stream, offset: number, size: number, ttl: number): Promise<ProviderPage> {
@@ -179,6 +181,17 @@ async function page(listKey: string, streams: Stream[], rawCursor: string | unde
   const perArtist = new Map<string, number>();
   let partial = false;
   let anyOk = false;
+  const take = (t: ProviderTrack) => {
+    perArtist.set(t.artistKey, (perArtist.get(t.artistKey) ?? 0) + 1);
+    const key = dupKey(t);
+    seen.set(key, [...(seen.get(key) ?? []), t.durationSec]);
+    cur.h.push(`${key}.${t.durationSec}`);
+    out.push(t);
+  };
+  if (!rawCursor && rules.first?.length) {
+    const blocked = await blockedRead;
+    for (const t of rules.first) if (out.length < limit && !blocked.has(t.ref) && !isDup(t)) take(t);
+  }
 
   // Filters (repeats, blocked, artist limit) often drop a few songs. A page that is nearly full goes out as it
   // is: the cursor carries on from there, and topping it up would make the person wait for another provider call.
@@ -231,13 +244,8 @@ async function page(listKey: string, streams: Stream[], rawCursor: string | unde
       if (rules.noHeavy && t.heavy) continue;
       if (rules.minDurationSec && t.durationSec && t.durationSec < rules.minDurationSec) continue;
       if (rules.instrumentalOnly && t.instrumental === false) continue;
-      const a = perArtist.get(t.artistKey) ?? 0;
-      if (rules.perArtist && a >= rules.perArtist) continue;
-      perArtist.set(t.artistKey, a + 1);
-      const key = dupKey(t);
-      seen.set(key, [...(seen.get(key) ?? []), t.durationSec]);
-      cur.h.push(`${key}.${t.durationSec}`);
-      out.push(t);
+      if (rules.perArtist && (perArtist.get(t.artistKey) ?? 0) >= rules.perArtist) continue;
+      take(t);
     }
   }
   // Nothing could be asked (all down, switched off or out of budget): the caller falls back to our own tracks.
@@ -250,22 +258,34 @@ async function page(listKey: string, streams: Stream[], rawCursor: string | unde
 // ───────────── Categories, trending, search ─────────────
 
 function categoryStreams(c: CategoryConfig): Stream[] {
-  const streams: Stream[] = [
-    { provider: 'audius', kind: 'search', q: { text: '', genres: c.audius.genres, moods: c.audius.moods, sort: 'popular' }, purpose: 'browse' },
-    ...c.audius.words.map((w): Stream => ({ provider: 'audius', kind: 'search', q: { text: w, genres: c.audius.genres, sort: 'relevant' }, purpose: 'browse' })),
-  ];
+  const streams: Stream[] = [];
+  // Popular songs with the category's genres and moods (none set: no such stream, never "popular anything").
+  if (c.audius.genres.length || c.audius.moods.length) {
+    streams.push({ provider: 'audius', kind: 'search', q: { text: '', genres: c.audius.genres, moods: c.audius.moods, sort: 'popular' }, purpose: 'browse' });
+  }
+  streams.push(...c.audius.words.map((w): Stream => ({ provider: 'audius', kind: 'search', q: { text: w, genres: c.audius.genres, sort: 'relevant' }, purpose: 'browse' })));
   if (c.jamendo.tags.length) {
     streams.push({ provider: 'jamendo', kind: 'search', q: { text: '', tags: c.jamendo.tags, instrumental: c.preferInstrumental || undefined, sort: 'popular' }, purpose: 'browse' });
   }
+  streams.push(...c.jamendo.words.map((w): Stream => ({ provider: 'jamendo', kind: 'search', q: { text: w, sort: 'relevant' }, purpose: 'browse' })));
   return streams;
+}
+
+/** The team's handpicked songs that can be played now, in their order (a source that can't be reached: skipped). */
+export async function pinnedTracks(refs: string[]): Promise<ProviderTrack[]> {
+  if (!refs.length) return [];
+  const found = await lookup(refs);
+  return refs.map((r) => found.get(r)).filter((v): v is ProviderTrack => !!v && typeof v === 'object');
 }
 
 export async function categoryPage(id: CategoryId, cursor: string | undefined, limit = DEFAULT_PAGE): Promise<ListResult> {
   const c = (await categories())[id];
   if (!c.enabled) return { items: [], nextCursor: null, partial: false };
   try {
+    // Handpicked songs open the first page. A source that can't be reached only costs those songs.
+    const first = cursor ? [] : await pinnedTracks(c.pinned).catch(() => []);
     return await page(`cat:${id}`, categoryStreams(c), cursor, limit, {
-      order: 'interleave', excludeMoods: c.excludeMoods, noExplicit: c.noExplicit, noHeavy: true, minDurationSec: c.minDurationSec, perArtist: 2, lateOk: true,
+      order: 'interleave', excludeMoods: c.excludeMoods, noExplicit: c.noExplicit, noHeavy: true, minDurationSec: c.minDurationSec, perArtist: 2, lateOk: true, first,
     }, musicConfig.browseCacheSeconds());
   } catch (e) {
     // Both providers down: our own calm tracks, so the row is never empty.
@@ -305,8 +325,9 @@ export async function searchPage(input: SearchInput, cursor: string | undefined,
     { provider: 'audius', kind: 'search', q: { text, genres, moods, sort: 'relevant' }, purpose: 'search' },
   ];
   // "ঘুম", "calm piano"…: the category's filters too, with any translated words (always alongside the original text).
-  if (cat) {
-    const extra = english.filter((w) => !cats.includes(w as CategoryId)).join(' ');
+  const extra = english.filter((w) => !cats.includes(w as CategoryId)).join(' ');
+  // A category with no genres or moods (Bangla) adds nothing here: it would only be "popular anything".
+  if (cat && (extra || genres || moods || cat.audius.genres.length || cat.audius.moods.length)) {
     streams.push({ provider: 'audius', kind: 'search', q: { text: extra, genres: genres ?? cat.audius.genres, moods: moods ?? cat.audius.moods, sort: 'popular' }, purpose: 'search' });
   } else if (english.length) {
     streams.push({ provider: 'audius', kind: 'search', q: { text: english.join(' '), genres, moods, sort: 'relevant' }, purpose: 'search' });

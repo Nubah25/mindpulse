@@ -1244,6 +1244,61 @@ class AdminApi {
     return null;
   }
 
+  /// Find songs to handpick for a category (the patients' search is for patients only).
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] q (required):
+  Future<Response> adminSearchMusicWithHttpInfo(String q, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admin/music/search';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+      queryParams.addAll(_queryParams('', 'q', q));
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Find songs to handpick for a category (the patients' search is for patients only).
+  ///
+  /// Parameters:
+  ///
+  /// * [String] q (required):
+  Future<AdminSearchMusic200Response?> adminSearchMusic(String q, { Future<void>? abortTrigger, }) async {
+    final response = await adminSearchMusicWithHttpInfo(q, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'AdminSearchMusic200Response',) as AdminSearchMusic200Response;
+    
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'DELETE /admin/music/blocked/{ref}' operation and returns the [Response].
   /// Parameters:
   ///

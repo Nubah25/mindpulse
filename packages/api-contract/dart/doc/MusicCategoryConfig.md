@@ -11,6 +11,7 @@ Name | Type | Description | Notes
 **enabled** | **bool** |  | 
 **audius** | [**MusicCategoryConfigAudius**](MusicCategoryConfigAudius.md) |  | 
 **jamendo** | [**MusicCategoryConfigJamendo**](MusicCategoryConfigJamendo.md) |  | 
+**pinned** | **List<String>** | Songs the team picked by hand (\"audius:D7KyD\"), shown first, in this order | [optional] [default to const []]
 **excludeMoods** | **List<String>** |  | [default to const []]
 **noExplicit** | **bool** |  | 
 **preferInstrumental** | **bool** |  | 

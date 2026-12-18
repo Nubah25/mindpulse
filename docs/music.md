@@ -24,7 +24,7 @@ The page then says "Playing MindPulse's own calm tracks right now".
 |---|---|
 | `providers/audius.ts`, `providers/jamendo.ts`, `providers/local.ts` | One adapter per source, all returning the same song shape (`types.ts`) |
 | `catalog.ts` | Categories, trending and search across the sources; cursors; dedupe; 2 songs per artist per page; blocklist; saved-song lookups; playback links; the nightly prune |
-| `categories.ts` | The six categories as settings (Audius genres, moods and words; Jamendo tags; excluded moods), editable by admins; English, Bangla and Banglish words → categories |
+| `categories.ts` | The seven categories as settings (Audius genres, moods and words; Jamendo tags and words; excluded moods; handpicked songs), editable by admins; English, Bangla and Banglish words → categories |
 | `http.ts` | 5 s timeout, one retry, Retry-After on 429, a 60 s pause after 5 failures in a row |
 | `cache.ts` | Short shared page cache in Postgres (`music_cache`); identical requests share one call; no audio links stored |
 | `budget.ts` | Monthly request counts per provider (`music_provider_usage`); Jamendo's 80 % / 95 % rules |
@@ -33,6 +33,12 @@ The page then says "Playing MindPulse's own calm tracks right now".
   stream's place and the songs already sent, so pages never repeat a song (same title and artist, length
   within 2 s, counts as the same song).
 - Categories keep the same order through a day (seeded by the date) and change the next day.
+- **Bangla & South Asian.** Audius and Jamendo have little Bangla music, and the bare word "bangla" finds
+  mostly noise, so this category searches named styles and instruments (Rabindra Sangeet, sitar, bansuri, tabla;
+  on Jamendo the Bangla artist Khalid Sangeet). Admins handpick songs on *Admin → Music*; any category's
+  handpicked songs open its first page in their order, and the searches never repeat them. With both sources
+  down this row is empty: none of our own tracks is Bangla. Bangla search words (রবীন্দ্রসংগীত, নজরুল, বাউল,
+  সেতার, তবলা, লোকগীতি) are also searched in English.
 - **Song titles.** A title about suicide or self-harm is never offered, in any list or search. A heavy title
   (sad, lonely, broken, pain, death…) stays out of every list MindPulse picks (categories, Trending, mood
   mixes), but search finds it, so a song someone loves is never missing. Both word lists are in

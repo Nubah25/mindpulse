@@ -98,6 +98,7 @@ Class | Method | HTTP request | Description
 *AdminApi* | [**adminResetMusicCategory**](doc//AdminApi.md#adminresetmusiccategory) | **DELETE** /admin/music/categories/{id} | 
 *AdminApi* | [**adminResolveFlag**](doc//AdminApi.md#adminresolveflag) | **POST** /admin/moderation/{id}/resolve | 
 *AdminApi* | [**adminRevealFlag**](doc//AdminApi.md#adminrevealflag) | **POST** /admin/moderation/{id}/reveal | 
+*AdminApi* | [**adminSearchMusic**](doc//AdminApi.md#adminsearchmusic) | **GET** /admin/music/search | 
 *AdminApi* | [**adminUnblockMusic**](doc//AdminApi.md#adminunblockmusic) | **DELETE** /admin/music/blocked/{ref} | 
 *AdminApi* | [**adminUpdateCrisisKeyword**](doc//AdminApi.md#adminupdatecrisiskeyword) | **PUT** /admin/crisis-keywords/{id} | 
 *AdminApi* | [**adminUpdateGameConfig**](doc//AdminApi.md#adminupdategameconfig) | **PUT** /admin/games/{id}/config | 
@@ -250,6 +251,7 @@ Class | Method | HTTP request | Description
  - [AdminResolveFlagRequest](doc//AdminResolveFlagRequest.md)
  - [AdminRevealFlag200Response](doc//AdminRevealFlag200Response.md)
  - [AdminRevealFlagRequest](doc//AdminRevealFlagRequest.md)
+ - [AdminSearchMusic200Response](doc//AdminSearchMusic200Response.md)
  - [AdminUpdateGameConfigRequest](doc//AdminUpdateGameConfigRequest.md)
  - [AdminUpdateMoodCanvasDesignRequest](doc//AdminUpdateMoodCanvasDesignRequest.md)
  - [Analytics](doc//Analytics.md)
@@ -345,6 +347,7 @@ Class | Method | HTTP request | Description
  - [MusicCategoryConfigJamendo](doc//MusicCategoryConfigJamendo.md)
  - [MusicCategoryId](doc//MusicCategoryId.md)
  - [MusicCategorySetting](doc//MusicCategorySetting.md)
+ - [MusicCategorySettingPinnedTracksInner](doc//MusicCategorySettingPinnedTracksInner.md)
  - [MusicInsights](doc//MusicInsights.md)
  - [MusicInsightsInsight](doc//MusicInsightsInsight.md)
  - [MusicLicence](doc//MusicLicence.md)
@@ -353,6 +356,7 @@ Class | Method | HTTP request | Description
  - [MusicMood](doc//MusicMood.md)
  - [MusicMoods](doc//MusicMoods.md)
  - [MusicMoodsMoodsInner](doc//MusicMoodsMoodsInner.md)
+ - [MusicPickedTrack](doc//MusicPickedTrack.md)
  - [MusicPlayback](doc//MusicPlayback.md)
  - [MusicSearch](doc//MusicSearch.md)
  - [MusicTrack](doc//MusicTrack.md)

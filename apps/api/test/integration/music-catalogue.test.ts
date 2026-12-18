@@ -353,7 +353,7 @@ describe('categories and trending', () => {
   it('admins can change a category (validated) and reset it', async () => {
     const admin = await createStaff('admin');
     const list = await api().get('/api/v1/admin/music/categories').set(as(admin));
-    expect(list.body.categories).toHaveLength(6);
+    expect(list.body.categories).toHaveLength(7);
     const calm = list.body.categories.find((c: { id: string }) => c.id === 'calm').config;
     expect((await api().put('/api/v1/admin/music/categories/calm').set(as(admin)).send({ ...calm, enabled: 'yes' })).status).toBe(400);
     const put = await api().put('/api/v1/admin/music/categories/calm').set(as(admin)).send({ ...calm, enabled: false });
@@ -361,6 +361,52 @@ describe('categories and trending', () => {
     const p = await registerPatient();
     expect((await cat(p, 'calm')).body.items).toEqual([]);
     expect((await api().delete('/api/v1/admin/music/categories/calm').set(as(admin))).status).toBe(204);
+  });
+
+  it('Bangla: searches named styles on both sources (never "popular anything"); handpicked songs open the list', async () => {
+    process.env.JAMENDO_CLIENT_ID = 'test-id';
+    const calls = fakeProviders();
+    const p = await registerPatient();
+    const admin = await createStaff('admin');
+    const r = await cat(p, 'bangla', 'limit=20');
+    expect(r.status).toBe(200);
+    expect(r.body.items.length).toBeGreaterThan(5);
+    const audiusAsked = calls.audius.filter((u) => u.pathname === '/v1/tracks/search').map((u) => u.searchParams.get('query'));
+    expect(audiusAsked).toEqual(expect.arrayContaining(['rabindra sangeet', 'sitar', 'bansuri flute', 'tabla']));
+    expect(audiusAsked).not.toContain(null); // no search without words or filters
+    expect(calls.jamendo.map((u) => u.searchParams.get('search'))).toEqual(expect.arrayContaining(['Khalid Sangeet', 'sitar', 'bansuri']));
+
+    // The admin finds two songs (patients can't use this search), handpicks them, and they open the list in that order.
+    expect((await api().get('/api/v1/admin/music/search?q=piano').set(as(p))).status).toBe(403);
+    const found = await api().get('/api/v1/admin/music/search?q=piano').set(as(admin));
+    expect(found.status).toBe(200);
+    const picks = [found.body.items[5].ref, found.body.items[2].ref];
+    const list = await api().get('/api/v1/admin/music/categories').set(as(admin));
+    const bangla = list.body.categories.find((c: { id: string }) => c.id === 'bangla');
+    expect(bangla.config.pinned).toEqual([]);
+    expect((await api().put('/api/v1/admin/music/categories/bangla').set(as(admin)).send({ ...bangla.config, pinned: ['not a song'] })).status).toBe(400);
+    expect((await api().put('/api/v1/admin/music/categories/bangla').set(as(admin)).send({ ...bangla.config, pinned: picks })).status).toBe(200);
+    resetMusicMemory();
+    await prisma.musicCache.deleteMany();
+    const page1 = await cat(p, 'bangla', 'limit=20');
+    expect(page1.body.items.slice(0, 2).map((t: { ref: string }) => t.ref)).toEqual(picks);
+    // Never repeated further down or on the next page.
+    const page2 = await cat(p, 'bangla', `limit=20&cursor=${encodeURIComponent(page1.body.nextCursor)}`);
+    const all = [...page1.body.items, ...page2.body.items].map((t: { ref: string }) => t.ref);
+    for (const ref of picks) expect(all.filter((x) => x === ref)).toHaveLength(1);
+    // The admin list names them.
+    const named = (await api().get('/api/v1/admin/music/categories').set(as(admin))).body.categories.find((c: { id: string }) => c.id === 'bangla').pinnedTracks;
+    expect(named.map((t: { ref: string; available: boolean }) => [t.ref, t.available])).toEqual(picks.map((x) => [x, true]));
+    expect(named[0].title).toBe(found.body.items[5].title);
+    expect((await api().delete('/api/v1/admin/music/categories/bangla').set(as(admin))).status).toBe(204);
+  });
+
+  it('a Bangla search word reaches Audius in English too (রবীন্দ্রসংগীত → rabindra sangeet)', async () => {
+    const calls = fakeProviders();
+    const p = await registerPatient();
+    const r = await api().get(`/api/v1/music/search?q=${encodeURIComponent('রবীন্দ্রসংগীত')}&cursor=&limit=10`).set(as(p));
+    expect(r.status).toBe(200);
+    expect(calls.audius.map((u) => u.searchParams.get('query'))).toContain('rabindra sangeet');
   });
 
   it('cache: identical requests share one provider call; a lifetime of 0 turns the shared cache off', async () => {
