@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 
+import '../../core/support_button.dart';
 import '../../core/i18n.dart';
 import '../../core/realtime.dart';
 import '../../core/session.dart';
@@ -114,7 +115,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
     final uploadList = ref.watch(uploadsProvider);
     final uploads = uploadList.valueOrNull ?? const [];
     return Scaffold(
-      appBar: AppBar(title: Text(t('medicine.title'))),
+      appBar: AppBar(title: Text(t('medicine.title')), actions: const [supportAction]),
       floatingActionButton: FloatingActionButton.extended(heroTag: 'add-medicine', onPressed: () => _edit(), icon: const Icon(Icons.add), label: Text(t('medicine.addTitle'))),
       body: RefreshIndicator(
         onRefresh: () async => ref.read(dataVersionProvider.notifier).state++,

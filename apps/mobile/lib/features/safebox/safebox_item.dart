@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/i18n.dart';
+import '../../core/support_button.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../journal/voice_recorder.dart' show pauseMusicProvider;
@@ -85,11 +86,13 @@ Future<bool> removeSafeboxItem(BuildContext context, WidgetRef ref, SafeboxEntry
 
 /// Opens one item over whatever is showing, so Back returns there.
 Future<void> showSafeboxItem(BuildContext context, SafeboxEntry e) =>
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => SafeboxItemScreen(entry: e)));
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => SafeboxItemScreen(entry: e, showSupport: !supportIsOpen(context))));
 
 /// One item in full: the photo, the recording, the link or the whole note.
 class SafeboxItemScreen extends ConsumerStatefulWidget {
-  const SafeboxItemScreen({super.key, required this.entry});
+  const SafeboxItemScreen({super.key, required this.entry, this.showSupport = true});
+  /// Left out when the item was opened from the support screen itself.
+  final bool showSupport;
   final SafeboxEntry entry;
 
   @override
@@ -160,6 +163,7 @@ class _SafeboxItemScreenState extends ConsumerState<SafeboxItemScreen> {
         actions: [
           if (!e.locked) IconButton(tooltip: t('safebox.edit'), onPressed: _edit, icon: const Icon(Icons.edit_outlined)),
           IconButton(tooltip: t('safebox.remove'), onPressed: _remove, icon: const Icon(Icons.delete_outline)),
+          if (widget.showSupport) supportAction,
         ],
       ),
       body: SafeArea(
@@ -208,9 +212,19 @@ class _SafeboxPlayButtonState extends ConsumerState<SafeboxPlayButton> {
   SafeboxPlayer? _player;
   StreamSubscription<bool>? _sub;
   bool _playing = false, _loading = false;
+  late final void Function() _offSupport = SupportAudio.register(() async {
+    if (_playing) await _player?.pause();
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _offSupport; // registers the pause for the support button
+  }
 
   @override
   void dispose() {
+    _offSupport();
     _sub?.cancel();
     _player?.dispose();
     super.dispose();

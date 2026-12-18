@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mindpulse_api/api.dart';
 
+import '../../core/support_button.dart';
 import '../../core/i18n.dart';
 import '../../core/realtime.dart';
 import '../../core/session.dart';
@@ -290,7 +291,7 @@ class _VoiceEntryScreenState extends ConsumerState<VoiceEntryScreen> {
     final text = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis), actions: const [supportAction]),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 40), children: [
         Text(noteWhen(context, _e.recordedAt ?? _e.createdAt, lang), style: text.bodyMedium),
         const SizedBox(height: 16),
@@ -353,8 +354,6 @@ class _VoiceEntryScreenState extends ConsumerState<VoiceEntryScreen> {
             label: Text(t('journal.entry.delete')),
           ),
         ]),
-        const SizedBox(height: 24),
-        const Center(child: GetSupportNowButton()),
       ]),
     );
   }

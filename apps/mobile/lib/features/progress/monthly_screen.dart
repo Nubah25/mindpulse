@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 
+import '../../core/support_button.dart';
 import '../../core/i18n.dart';
 import '../../core/realtime.dart';
 import '../../core/session.dart';
@@ -70,7 +71,7 @@ class _MonthlyScreenState extends ConsumerState<MonthlyScreen> {
     final lang = ref.watch(localeProvider);
     final due = ref.watch(assessmentsDueProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(t('monthly.title'))),
+      appBar: AppBar(title: Text(t('monthly.title')), actions: const [supportAction]),
       body: due.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Padding(padding: const EdgeInsets.all(20), child: ErrorBanner(friendlyError(e, t), onRetry: () => ref.invalidate(assessmentsDueProvider))),
