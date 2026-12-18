@@ -49,7 +49,7 @@
   {
    "id": "nature-mushrooms",
    "title": "Mushroom family",
-   "category": "flowers",
+   "category": "landscapes",
    "difficulty": "simple",
    "regions": 17,
    "source": "MindPulse team",
@@ -58,7 +58,7 @@
   {
    "id": "nature-branch",
    "title": "Leafy branch",
-   "category": "flowers",
+   "category": "landscapes",
    "difficulty": "detailed",
    "regions": 39,
    "source": "MindPulse team",
@@ -67,9 +67,54 @@
   {
    "id": "nature-tree",
    "title": "Shady tree",
-   "category": "flowers",
+   "category": "landscapes",
    "difficulty": "medium",
    "regions": 13,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "flowers-lotus",
+   "title": "Water lily",
+   "category": "flowers",
+   "difficulty": "medium",
+   "regions": 18,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "flowers-roses",
+   "title": "Two roses",
+   "category": "flowers",
+   "difficulty": "simple",
+   "regions": 7,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "flowers-wreath",
+   "title": "Flower wreath",
+   "category": "flowers",
+   "difficulty": "detailed",
+   "regions": 90,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "flowers-pot",
+   "title": "Flower in a pot",
+   "category": "flowers",
+   "difficulty": "simple",
+   "regions": 14,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "flowers-meadow",
+   "title": "Wildflower meadow",
+   "category": "flowers",
+   "difficulty": "medium",
+   "regions": 69,
    "source": "MindPulse team",
    "licence": "CC0-1.0"
   },
@@ -218,6 +263,24 @@
    "licence": "CC0-1.0"
   },
   {
+   "id": "animal-elephant",
+   "title": "Little elephant",
+   "category": "animals",
+   "difficulty": "simple",
+   "regions": 11,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "animal-fox",
+   "title": "Sitting fox",
+   "category": "animals",
+   "difficulty": "medium",
+   "regions": 15,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
    "id": "space-planet",
    "title": "Ringed planet",
    "category": "space",
@@ -286,6 +349,24 @@
    "category": "space",
    "difficulty": "medium",
    "regions": 12,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "space-telescope",
+   "title": "Looking at the stars",
+   "category": "space",
+   "difficulty": "simple",
+   "regions": 11,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "space-planets",
+   "title": "Planet parade",
+   "category": "space",
+   "difficulty": "medium",
+   "regions": 15,
    "source": "MindPulse team",
    "licence": "CC0-1.0"
   },
@@ -362,6 +443,24 @@
    "licence": "CC0-1.0"
   },
   {
+   "id": "butterfly-on-flower",
+   "title": "Butterfly on a flower",
+   "category": "butterflies",
+   "difficulty": "medium",
+   "regions": 19,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "butterfly-trio",
+   "title": "Three little butterflies",
+   "category": "butterflies",
+   "difficulty": "simple",
+   "regions": 22,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
    "id": "cozy-tea",
    "title": "Cup of tea",
    "category": "cozy",
@@ -430,6 +529,24 @@
    "category": "cozy",
    "difficulty": "simple",
    "regions": 9,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "cozy-windowsill",
+   "title": "Plants on the windowsill",
+   "category": "cozy",
+   "difficulty": "medium",
+   "regions": 18,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "cozy-teapot",
+   "title": "Teapot and cups",
+   "category": "cozy",
+   "difficulty": "simple",
+   "regions": 12,
    "source": "MindPulse team",
    "licence": "CC0-1.0"
   },
@@ -506,6 +623,24 @@
    "licence": "CC0-1.0"
   },
   {
+   "id": "ocean-starfish",
+   "title": "Starfish on the sand",
+   "category": "ocean",
+   "difficulty": "simple",
+   "regions": 10,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "ocean-jellyfish",
+   "title": "Floating jellyfish",
+   "category": "ocean",
+   "difficulty": "medium",
+   "regions": 16,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
    "id": "happy-hearts",
    "title": "Lots of hearts",
    "category": "happy",
@@ -574,6 +709,24 @@
    "category": "happy",
    "difficulty": "simple",
    "regions": 6,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "happy-cloud",
+   "title": "Smiling cloud",
+   "category": "happy",
+   "difficulty": "simple",
+   "regions": 12,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "happy-donuts",
+   "title": "Sprinkle donuts",
+   "category": "happy",
+   "difficulty": "simple",
+   "regions": 10,
    "source": "MindPulse team",
    "licence": "CC0-1.0"
   },
@@ -736,6 +889,24 @@
    "category": "inspirational",
    "difficulty": "detailed",
    "regions": 44,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "words-keep-going",
+   "title": "Keep going",
+   "category": "inspirational",
+   "difficulty": "medium",
+   "regions": 11,
+   "source": "MindPulse team",
+   "licence": "CC0-1.0"
+  },
+  {
+   "id": "words-proud",
+   "title": "Proud of you",
+   "category": "inspirational",
+   "difficulty": "simple",
+   "regions": 9,
    "source": "MindPulse team",
    "licence": "CC0-1.0"
   }

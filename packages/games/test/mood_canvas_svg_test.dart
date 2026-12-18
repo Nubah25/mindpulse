@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mindpulse_games/src/games/mood_canvas/catalog.dart';
 import 'package:mindpulse_games/src/games/mood_canvas/svg.dart';
 
 void main() {
@@ -84,6 +85,20 @@ void main() {
       if (d.category == 'inspirational') expect(d.texts, isNotEmpty);
     }
     expect(perCategory.keys, hasLength(10));
-    expect(perCategory.values.every((n) => n >= 8), isTrue, reason: '$perCategory');
+    // At least ten in each category, all bundled (so they colour offline).
+    expect(perCategory.values.every((n) => n >= 10), isTrue, reason: '$perCategory');
+  });
+
+  test('each bundled design is its own artwork, in exactly one category', () {
+    final index = (jsonDecode(File('assets/mood_canvas/index.json').readAsStringSync()) as Map)['designs'] as List;
+    final ids = <String>{}, art = <String, String>{};
+    for (final e in index.cast<Map>()) {
+      expect(ids.add('${e['id']}'), isTrue, reason: 'repeated id ${e['id']}');
+      expect(designCategories.keys, contains(e['category']), reason: '${e['id']}');
+      // The drawing itself, without its title and category: the same artwork never appears twice.
+      final body = File('assets/mood_canvas/designs/${e['id']}.svg').readAsStringSync().replaceFirst(RegExp(r'<svg[^>]*>'), '');
+      expect(art[body], isNull, reason: '${e['id']} is the same picture as ${art[body]}');
+      art[body] = '${e['id']}';
+    }
   });
 }

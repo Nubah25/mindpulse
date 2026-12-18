@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { freshPatient } from './helpers';
 
@@ -476,7 +477,7 @@ test('admin: MoodCanvas designs — the built-in ones, an upload checked and pre
   await page.getByLabel('SVG file').setInputFiles({ name: 'hills.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
   await expect(page.getByRole('status').filter({ hasText: 'Ready: 2 areas to colour.' })).toBeVisible();
   await expect(page.getByLabel('Title')).toHaveValue(title);
-  await expect(page.getByLabel('Category')).toHaveValue('landscapes');
+  await expect(page.getByLabel('Category', { exact: true })).toHaveValue('landscapes');
   await page.getByRole('img', { name: `Preview of ${title}` }).locator('path').first().click();
   await expect(page.getByText('Tap an area to fill it (1 of 2 filled).')).toBeVisible();
   await page.getByLabel('Source').fill('Drawn for the e2e test');
@@ -487,9 +488,66 @@ test('admin: MoodCanvas designs — the built-in ones, an upload checked and pre
   await toggle.click();
   await expect(page.getByRole('checkbox', { name: `${title} is off — switch on` })).toBeVisible();
 
+  // Filed in the wrong category? Find it with the filter (each category shows its count) and move it.
+  await page.getByLabel('Show').selectOption('landscapes');
+  await expect(page.getByLabel('Show').locator('option:checked')).toHaveText(/^Landscapes \(\d+\)$/);
+  await page.getByLabel(`Category of ${title}`).selectOption('cozy');
+  await expect(page.getByLabel(`Category of ${title}`)).toHaveCount(0); // no longer in Landscapes
+  await page.getByLabel('Show').selectOption('cozy');
+  await expect(page.getByLabel(`Category of ${title}`)).toHaveValue('cozy');
+
+  // An upload with no category in its SVG can't be saved until one is chosen.
+  await page.getByLabel('SVG file').setInputFiles({ name: 'plain.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg.replace(' data-category="landscapes"', '')) });
+  await expect(page.getByRole('status').filter({ hasText: 'Ready: 2 areas to colour.' })).toBeVisible();
+  await expect(page.getByLabel('Category', { exact: true })).toHaveValue('');
+  await page.getByLabel('Source').fill('Drawn for the e2e test');
+  await expect(page.getByRole('button', { name: 'Save design' })).toBeDisabled();
+  await page.getByLabel('Category', { exact: true }).selectOption('ocean');
+  await expect(page.getByRole('button', { name: 'Save design' })).toBeEnabled();
+
   // A broken design names its problem.
   await page.getByLabel('SVG file').setInputFiles({ name: 'open.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg.replace('V200H0Z', 'V200H0')) });
   await expect(page.getByRole('alert')).toContainText('Area "hill" is not closed');
+});
+
+test('MoodCanvas categories: Flowers, Mandalas and Animals each show only their own pages and pictures, also after fast switching', async ({ page }) => {
+  test.setTimeout(180_000);
+  const index = JSON.parse(readFileSync(new URL('../../../packages/games/assets/mood_canvas/index.json', import.meta.url), 'utf8')) as { designs: { title: string; category: string }[] };
+  const titles = (c: string) => new Set(index.designs.filter((d) => d.category === c).map((d) => d.title));
+  await freshPatient(page, 'games');
+  await page.goto('/app/games?play=mood_canvas&mode=coloring');
+  const f = await enableSemantics(page);
+  await press(f, "Let's play");
+  await expect(f.getByRole('heading', { name: 'Mood Coloring' })).toBeVisible();
+  const tiles = f.getByRole('button', { name: /, (Simple|Medium|Detailed)$/ });
+  /** The first tile's picture (not its title), once the pictures have loaded. */
+  const picture = async () => {
+    await page.waitForTimeout(1500);
+    const b = (await tiles.first().boundingBox())!;
+    return (await page.screenshot({ clip: { x: b.x + 12, y: b.y + 12, width: b.width - 24, height: b.height - 64 } })).toString('base64');
+  };
+  const check = async (chip: string, category: string) => {
+    await expect(tiles.first()).toBeVisible();
+    const names = (await tiles.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent ?? ''))).map((l) => l.replace(/, (Simple|Medium|Detailed)$/, ''));
+    expect(names.length, chip).toBeGreaterThan(0);
+    for (const n of names) expect(titles(category), `${n} under ${chip}`).toContain(n);
+  };
+  const pictures: Record<string, string> = {};
+  for (const [chip, category] of [['Flowers', 'flowers'], ['Mandalas', 'mandala'], ['Animals', 'animals']]) {
+    await f.getByRole('button', { name: chip, exact: true }).or(f.getByRole('checkbox', { name: chip, exact: true })).or(f.getByRole('radio', { name: chip, exact: true })).first().dispatchEvent('click');
+    await check(chip, category);
+    pictures[category] = await picture();
+    await snap(page, `g-canvas-${category}`);
+  }
+  // Each category's first tile shows its own picture, not the one the grid showed before.
+  expect(new Set(Object.values(pictures)).size).toBe(3);
+
+  // Fast switching: Flowers → Animals → Flowers within a second ends on Flowers, with Flowers' pictures.
+  for (const chip of ['Flowers', 'Animals', 'Flowers']) {
+    await f.getByRole('button', { name: chip, exact: true }).or(f.getByRole('checkbox', { name: chip, exact: true })).or(f.getByRole('radio', { name: chip, exact: true })).first().dispatchEvent('click');
+  }
+  await check('Flowers', 'flowers');
+  expect(await picture()).toBe(pictures.flowers);
 });
 
 test('music playing: a game asks once to pause it, pauses it for the game and plays it again after', async ({ page }) => {

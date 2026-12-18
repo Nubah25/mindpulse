@@ -335,6 +335,8 @@
     "save": "নকশা রাখুন",
     "show": "দেখান",
     "allCategories": "সব ধরন",
+    "chooseCategory": "একটি ধরন বেছে নিন",
+    "categoryOf": "{{title}}-এর ধরন",
     "areas": "জায়গা",
     "on": "চালু",
     "builtIn": "নিজস্ব",

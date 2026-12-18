@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { nature, mandalas } from './designs/nature.mjs';
 import { landscapes, animals, space, butterflies } from './designs/scenes.mjs';
 import { cozy, ocean, happy, inspirational } from './designs/cozy.mjs';
+import { moreFlowers, moreAnimals, moreSpace, moreButterflies, moreCozy, moreOcean, moreHappy, moreWords } from './designs/more.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'assets', 'mood_canvas');
@@ -18,7 +19,10 @@ mkdirSync(dir, { recursive: true });
 for (const f of readdirSync(dir)) rmSync(join(dir, f));
 
 export const CATEGORIES = ['flowers', 'landscapes', 'animals', 'space', 'butterflies', 'cozy', 'ocean', 'happy', 'mandala', 'inspirational'];
-const designs = [...nature(), ...landscapes(), ...animals(), ...space(), ...butterflies(), ...cozy(), ...ocean(), ...happy(), ...mandalas(), ...inspirational()];
+const designs = [
+  ...nature(), ...moreFlowers(), ...landscapes(), ...animals(), ...moreAnimals(), ...space(), ...moreSpace(), ...butterflies(), ...moreButterflies(),
+  ...cozy(), ...moreCozy(), ...ocean(), ...moreOcean(), ...happy(), ...moreHappy(), ...mandalas(), ...inspirational(), ...moreWords(),
+];
 
 const ids = new Set();
 const index = [];
@@ -27,6 +31,7 @@ for (const d of designs) {
   if (ids.has(d.id)) throw new Error(`duplicate id ${d.id}`);
   ids.add(d.id);
   if (!CATEGORIES.includes(d.category)) throw new Error(`${d.id}: unknown category ${d.category}`);
+  // Each design sits in the category its id names (flowers-…, animal-…), except the nature scenes (Landscapes).
   const svg = d.svg();
   writeFileSync(join(dir, `${d.id}.svg`), svg);
   const entry = { id: d.id, title: d.title, category: d.category, difficulty: d.difficulty, regions: d.regions.length, source: 'MindPulse team', licence: 'CC0-1.0' };
@@ -38,6 +43,7 @@ writeFileSync(join(root, '..', '..', 'apps', 'api', 'prisma', 'mood-canvas-desig
 
 const counts = Object.fromEntries(CATEGORIES.map((c) => [c, designs.filter((d) => d.category === c).length]));
 console.log(`${designs.length} designs`, counts);
+for (const [c, n] of Object.entries(counts)) if (n < 10) throw new Error(`${c} has only ${n} designs (at least 10)`);
 
 const sheet = process.argv.indexOf('--sheet');
 if (sheet > 0) {

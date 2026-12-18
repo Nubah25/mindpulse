@@ -335,6 +335,8 @@
     "save": "Save design",
     "show": "Show",
     "allCategories": "All categories",
+    "chooseCategory": "Choose a category",
+    "categoryOf": "Category of {{title}}",
     "areas": "Areas",
     "on": "On",
     "builtIn": "Built-in",

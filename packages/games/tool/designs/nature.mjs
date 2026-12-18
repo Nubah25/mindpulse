@@ -1,4 +1,4 @@
-// Flowers & Nature, and Mandala & Patterns.
+// Flowers, a few nature scenes (filed under Landscapes), and Mandala & Patterns.
 import { Design, W, H, rect, circle, ellipse, petal, blob, curve, line, poly, band, arcBand, star, heart, rng } from './shapes.mjs';
 
 const TAU = Math.PI * 2;
@@ -88,7 +88,7 @@ export function nature() {
   }
   // 6 Mushrooms (simple)
   {
-    const d = bg(new Design('nature-mushrooms', 'Mushroom family', 'flowers', 'simple'));
+    const d = bg(new Design('nature-mushrooms', 'Mushroom family', 'landscapes', 'simple'));
     d.r(band((x) => 320 + 10 * Math.sin(x / 60), H));
     for (const [x, s] of [[130, 0.8], [220, 1.1], [305, 0.65]]) {
       d.r(rect(x - 22 * s, 250 - 40 * s, 44 * s, 80 * s + 40, 14 * s));
@@ -100,7 +100,7 @@ export function nature() {
   }
   // 7 Leafy branch (detailed)
   {
-    const d = bg(new Design('nature-branch', 'Leafy branch', 'flowers', 'detailed'));
+    const d = bg(new Design('nature-branch', 'Leafy branch', 'landscapes', 'detailed'));
     d.l(curve([[30, 360], [120, 280], [200, 210], [290, 120], [370, 40]]));
     const r = rng(7);
     for (let i = 0; i < 14; i++) {
@@ -114,7 +114,7 @@ export function nature() {
   }
   // 8 A tree (medium)
   {
-    const d = bg(new Design('nature-tree', 'Shady tree', 'flowers', 'medium'));
+    const d = bg(new Design('nature-tree', 'Shady tree', 'landscapes', 'medium'));
     d.r(band((x) => 330 + 12 * Math.sin(x / 70), H));
     d.r(poly([[185, 340], [192, 220], [170, 180], [185, 178], [200, 205], [215, 175], [230, 180], [208, 222], [215, 340]]));
     const r = rng(8);
