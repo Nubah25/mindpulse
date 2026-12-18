@@ -58,6 +58,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   }
 
 
+  var _live = AutovalidateMode.disabled; // after the first try, a message goes away as soon as its field is right
+
   Future<void> _pickFiles() async {
     final res = await FilePicker.pickFiles(allowMultiple: true, withData: true, type: FileType.custom, allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'pdf']);
     if (res == null) return;
@@ -77,6 +79,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     final t = ref.read(tProvider);
     final formOk = _form.currentState!.validate();
     setState(() {
+      _live = AutovalidateMode.onUserInteraction;
       _disclaimerError = _accept ? null : t('signup.errors.accept');
       _error = null;
     });
@@ -142,6 +145,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               constraints: const BoxConstraints(maxWidth: 520),
               child: Form(
                 key: _form,
+                autovalidateMode: _live,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   const CircleAvatar(radius: 30, backgroundColor: MpColors.sage, child: Icon(Icons.spa_outlined, color: Colors.white, size: 30)),
                   const SizedBox(height: 12),

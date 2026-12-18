@@ -21,6 +21,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _password = TextEditingController();
   bool _busy = false;
   String? _error;
+  var _live = AutovalidateMode.disabled; // after the first try, a message goes away as soon as its field is right
 
   @override
   void dispose() {
@@ -30,6 +31,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Future<void> _submit() async {
+    setState(() => _live = AutovalidateMode.onUserInteraction);
     if (!_form.currentState!.validate()) return;
     setState(() {
       _busy = true;
@@ -58,6 +60,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               constraints: const BoxConstraints(maxWidth: 440),
               child: Form(
                 key: _form,
+                autovalidateMode: _live,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   const CircleAvatar(radius: 30, backgroundColor: MpColors.sage, child: Icon(Icons.spa_outlined, color: Colors.white, size: 30)),
                   const SizedBox(height: 12),
