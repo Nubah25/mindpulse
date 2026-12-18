@@ -108,3 +108,56 @@ class ErrorBanner extends ConsumerWidget {
         ),
       );
 }
+
+/// A password box with an eye button that shows or hides what was typed.
+/// Hidden by default; the eye flips it each tap.
+class PasswordField extends ConsumerStatefulWidget {
+  const PasswordField({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.helperText,
+    this.autofillHints,
+    this.validator,
+    this.onFieldSubmitted,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final String? helperText;
+  final Iterable<String>? autofillHints;
+  final FormFieldValidator<String>? validator;
+  final ValueChanged<String>? onFieldSubmitted;
+
+  @override
+  ConsumerState<PasswordField> createState() => _PasswordFieldState();
+}
+
+class _PasswordFieldState extends ConsumerState<PasswordField> {
+  bool _shown = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    final label = _shown ? t('auth.hidePassword') : t('auth.showPassword');
+    return TextFormField(
+      controller: widget.controller,
+      obscureText: !_shown,
+      enableSuggestions: false,
+      autocorrect: false,
+      keyboardType: TextInputType.visiblePassword,
+      autofillHints: widget.autofillHints,
+      validator: widget.validator,
+      onFieldSubmitted: widget.onFieldSubmitted,
+      decoration: InputDecoration(
+        labelText: widget.label,
+        helperText: widget.helperText,
+        suffixIcon: IconButton(
+          tooltip: label,
+          icon: Icon(_shown ? Icons.visibility_off_outlined : Icons.visibility_outlined, semanticLabel: label),
+          onPressed: () => setState(() => _shown = !_shown),
+        ),
+      ),
+    );
+  }
+}

@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -39,6 +39,34 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
     )}
   />
 ));
+
+/** A password box with an eye button that shows or hides what was typed. Hidden by default. */
+export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>>(
+  ({ className, ...p }, ref) => {
+    const { t } = useTranslation();
+    const [shown, setShown] = useState(false);
+    const label = shown ? t('auth.hidePassword') : t('auth.showPassword');
+    return (
+      <div className="relative">
+        <Input ref={ref} {...p} type={shown ? 'text' : 'password'} className={cx('pr-14', className)} />
+        <button
+          type="button"
+          onClick={() => setShown((v) => !v)}
+          aria-label={label}
+          title={label}
+          aria-controls={p.id}
+          className="absolute inset-y-0 right-1 my-auto flex h-11 w-11 items-center justify-center rounded-lg text-ink-500 hover:text-ink-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-100 dark:text-sand-300 dark:hover:text-sand-100 dark:focus-visible:ring-sage-900"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+            {shown && <path d="M3 3l18 18" />}
+          </svg>
+        </button>
+      </div>
+    );
+  },
+);
 
 export function Field({ label, hint, error, children, htmlFor }: { label: ReactNode; hint?: ReactNode; error?: string; children: ReactNode; htmlFor?: string }) {
   return (

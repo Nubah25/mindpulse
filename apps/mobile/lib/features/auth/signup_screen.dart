@@ -177,7 +177,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   TextFormField(controller: _emailCtl, decoration: InputDecoration(labelText: t('auth.email')), keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], textInputAction: TextInputAction.next,
                       validator: (v) => _email.hasMatch((v ?? '').trim()) ? null : t('signup.errors.email')),
                   const SizedBox(height: 14),
-                  TextFormField(controller: _password, obscureText: true, decoration: InputDecoration(labelText: t('auth.password'), helperText: t('auth.passwordHint')), autofillHints: const [AutofillHints.newPassword],
+                  PasswordField(controller: _password, label: t('auth.password'), helperText: t('auth.passwordHint'), autofillHints: const [AutofillHints.newPassword],
                       validator: (v) => (v ?? '').length >= 8 ? null : t('auth.passwordHint')),
 
                   const SizedBox(height: 24),

@@ -16,7 +16,7 @@ test('delete my data: password + DELETE, then the account is gone', async ({ pag
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('status')).toHaveText('Your account and data have been deleted.');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('Passw0rd!x');
+  await page.getByLabel('Password', { exact: true }).fill('Passw0rd!x');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page).toHaveURL(/\/login/);

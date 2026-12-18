@@ -9,7 +9,7 @@ async function staffPage(browser: Browser, who: { email: string; password: strin
   const page = await (await browser.newContext()).newPage();
   await page.goto('/login');
   await page.getByLabel('Email').fill(who.email);
-  await page.getByLabel('Password').fill(who.password);
+  await page.getByLabel('Password', { exact: true }).fill(who.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/admin$/);
   return page;
@@ -96,7 +96,7 @@ test('progress: soft labels only, with a PDF to download; the monthly check says
 test('progress for a demo patient: latest week, trend and the earlier answers kept as history', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill('ayesha@demo.mindpulse.dev');
-  await page.getByLabel('Password').fill('MindPulse!2026');
+  await page.getByLabel('Password', { exact: true }).fill('MindPulse!2026');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/app/);
   await page.goto('/app/reports');

@@ -9,7 +9,7 @@ const snap = async (page: Page, name: string) => { if (shots) await page.screens
 async function login(page: Page, email: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('MindPulse!2026');
+  await page.getByLabel('Password', { exact: true }).fill('MindPulse!2026');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/app$/);
 }
@@ -330,7 +330,7 @@ test('Fresh Slash: old Release and Zen Orchard links open Frenzy, with no error'
 test('admin: the Candy Bloom level editor paints tiles, checks a garden with the game itself, and saves', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill('admin@mindpulse.dev');
-  await page.getByLabel('Password').fill('MindPulse!2026');
+  await page.getByLabel('Password', { exact: true }).fill('MindPulse!2026');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/admin$/);
   await page.goto('/admin/games');
@@ -472,7 +472,7 @@ test('MoodCanvas Free Painting: a brush stroke, the bucket, undo; leaving keeps 
 test('admin: MoodCanvas designs — the built-in ones, an upload checked and previewed, then switched off', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill('admin@mindpulse.dev');
-  await page.getByLabel('Password').fill('MindPulse!2026');
+  await page.getByLabel('Password', { exact: true }).fill('MindPulse!2026');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/admin$/);
   await page.goto('/admin/games');
@@ -649,7 +649,7 @@ test('across devices: words saved and mute set on the phone, and a picture colou
 async function login2(page: Page, email: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('Passw0rd!x');
+  await page.getByLabel('Password', { exact: true }).fill('Passw0rd!x');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/app$/);
 }
