@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:mindpulse/core/support_button.dart';
 import 'package:mindpulse/core/i18n.dart';
 import 'package:mindpulse/core/session.dart';
 import 'package:mindpulse/features/journal/journal_screen.dart';
@@ -149,8 +150,8 @@ void main() {
       return {'entry': saved.last, 'riskLevel': 'none', 'supportEvent': null, 'support': null};
     };
     final (store, rec, player) = await open(tester, fake);
-    expect(find.text("Voice notes are private and aren't checked by anyone. If you need help now, tap Get support now."), findsOneWidget);
-    expect(find.text('Get support now'), findsOneWidget);
+    expect(find.text("Voice notes are private and aren't checked by anyone. If you need help now, tap Get support at the top."), findsOneWidget);
+    expect(find.byType(GetSupportButton), findsNothing); // it lives in the top bar of the screen around the recorder now
 
     await recordFor(tester, rec, const Duration(seconds: 2));
     await tester.tap(find.byTooltip('Play'));
@@ -236,7 +237,7 @@ void main() {
     await tester.tap(find.text('Write instead'));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
-    expect(find.text("Voice notes are private and aren't checked by anyone. If you need help now, tap Get support now."), findsNothing);
+    expect(find.text("Voice notes are private and aren't checked by anyone. If you need help now, tap Get support at the top."), findsNothing);
   });
 
   testWidgets('cancelling after more than 3 seconds asks first', (tester) async {

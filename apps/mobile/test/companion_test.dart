@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
+import 'package:mindpulse/core/support_button.dart';
 import 'package:mindpulse/core/i18n.dart';
 import 'package:mindpulse/core/widgets.dart';
 import 'package:mindpulse/features/chat/chat_screen.dart';
@@ -46,21 +47,28 @@ void main() {
       expect(s.bottom + 10 - (h.top - 4), lessThanOrEqualTo(64));
     });
 
-    testWidgets('no game options anywhere on the Companion; the floating support button is hidden here', (tester) async {
+    testWidgets('no game options anywhere on the Companion; its own bar is the support entry, no top-bar button', (tester) async {
+      final semantics = tester.ensureSemantics();
       await pumpCompanion(tester, companionApi());
       expect(find.textContaining(RegExp(r'\bgames?\b|play a', caseSensitive: false)), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing); // nothing floats over the chat
+      expect(find.byType(GetSupportButton), findsNothing);
+      expect(find.bySemanticsLabel('Talk to a Helpline'), findsOneWidget);
+      expect(find.bySemanticsLabel('Open My Safe Box'), findsOneWidget);
+      semantics.dispose();
     });
 
-    testWidgets('the Games screen has no floating "Get support" button either', (tester) async {
+    testWidgets('the Games screen has no "Get support" button', (tester) async {
       await pumpCompanion(tester, companionApi(), location: '/games');
       expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(GetSupportButton), findsNothing);
       expect(find.text('Get support now'), findsNothing);
     });
 
-    testWidgets('other tabs keep the floating "Get support" button', (tester) async {
+    testWidgets('other tabs show "Get support" in the top bar, nothing floating', (tester) async {
       await pumpCompanion(tester, companionApi(), location: '/today');
-      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(GetSupportButton), findsOneWidget);
     });
 
     for (final (w, h) in [(360.0, 640.0), (393.0, 852.0)]) {

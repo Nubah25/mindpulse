@@ -66,13 +66,13 @@ http.Response sseReply(Map<String, dynamic> meta, String text) {
 
 /// The Companion tab inside the real shell (bottom bar, mini-player), with the background syncs stubbed.
 Future<void> pumpCompanion(WidgetTester tester, h.FakeApi api,
-    {Size size = const Size(393, 852), ThemeMode theme = ThemeMode.light, double textScale = 1, String lang = 'en', List<RouteBase> routes = const [], String location = '/chat'}) async {
+    {Size size = const Size(393, 852), ThemeMode theme = ThemeMode.light, double textScale = 1, String lang = 'en', List<RouteBase> routes = const [], String location = '/chat', Widget? child}) async {
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await h.pumpScreen(
     tester,
     api,
-    HomeShell(location: location, child: location == '/chat' ? const ChatScreen() : const SizedBox()),
+    HomeShell(location: location, child: child ?? (location == '/chat' ? const ChatScreen() : const SizedBox())),
     size: size,
     themeMode: theme,
     routes: [
