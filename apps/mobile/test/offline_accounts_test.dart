@@ -3,9 +3,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:mindpulse/core/realtime.dart' show dataVersionProvider;
 import 'package:mindpulse/core/session.dart';
 import 'package:mindpulse/features/games/artworks.dart';
 import 'package:mindpulse/features/games/games_api.dart';
@@ -126,6 +128,34 @@ void main() {
       expect(await online.send(), 0);
       expect(api.requests.where((r) => r.method == 'POST'), hasLength(1));
       expect(api.lastBody('POST', '/medicine/reminders/d1'), {'status': 'taken', 'source': 'mobile'});
+    });
+
+    testWidgets('waiting while the app stays open: sent soon after the connection is back, and only once', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final fake = FakeApi();
+      fake.routes['GET /medicine/today'] = (_) => {'date': '2026-12-18', 'doses': [dose()]};
+      fake.routes['POST /medicine/reminders/d1'] = (_) => dose();
+      var online = false;
+      final api = _api(MockClient((r) async {
+        if (!online) throw http.ClientException('offline');
+        final copy = http.Request(r.method, r.url)..headers.addAll(r.headers)..bodyBytes = r.bodyBytes; // r was already sent
+        return http.Response.fromStream(await fake.client.send(copy));
+      }));
+      final answers = DoseAnswers(api, prefs, userId: 'u1', timezone: 'Asia/Dhaka', now: () => now);
+      await answers.add('rx1', '08:00', 'taken');
+      final c = ProviderContainer(overrides: [doseAnswersProvider.overrideWithValue(answers)]);
+      c.listen(doseAnswersLoopProvider, (_, __) {});
+      await tester.pump(const Duration(seconds: 40));
+      expect(answers.waiting, hasLength(1));
+      online = true;
+      await tester.pump(const Duration(seconds: 16));
+      await tester.pump();
+      expect(answers.waiting, isEmpty);
+      expect(c.read(dataVersionProvider), 1); // the doses on screen load again
+      await tester.pump(const Duration(seconds: 40));
+      expect(fake.requests.where((r) => r.method == 'POST'), hasLength(1));
+      c.dispose();
     });
 
     test('yesterday’s tap, or one changed in the app since, is never sent for today’s dose', () async {

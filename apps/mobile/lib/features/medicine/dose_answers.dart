@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mindpulse_api/api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/i18n.dart' show prefsProvider;
+import '../../core/realtime.dart' show dataVersionProvider;
 import '../../core/session.dart';
 import 'dose_notifications.dart';
 
@@ -33,8 +36,13 @@ class DoseAnswers {
     ]);
   }
 
-  /// Sends what is waiting. Returns how many answers the server took.
-  Future<int> send() async {
+  Future<int>? _sending;
+
+  /// Sends what is waiting. Returns how many answers the server took. Asked again while it is busy, it doesn't
+  /// send anything twice.
+  Future<int> send() => _sending ??= _send().whenComplete(() => _sending = null);
+
+  Future<int> _send() async {
     if (waiting.isEmpty) return 0;
     var sent = 0;
     try {
@@ -63,4 +71,25 @@ final doseAnswersProvider = Provider<DoseAnswers?>((ref) {
   final me = ref.watch(sessionProvider).valueOrNull;
   if (me == null) return null;
   return DoseAnswers(ref.read(apiProvider), ref.read(prefsProvider), userId: me.id, timezone: me.profile?.timezone ?? 'Asia/Dhaka');
+});
+
+/// Sends the answers tapped without a connection while the app is open: every 15 seconds while some are waiting,
+/// and when the app comes back. Doses on screen are then loaded again.
+final doseAnswersLoopProvider = Provider.autoDispose<void>((ref) {
+  final answers = ref.watch(doseAnswersProvider);
+  if (answers == null) return;
+  var open = true;
+  Future<void> run() async {
+    if (answers.waiting.isEmpty) return;
+    if (await answers.send() > 0 && open) ref.read(dataVersionProvider.notifier).state++;
+  }
+
+  unawaited(run());
+  final timer = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(run()));
+  final life = AppLifecycleListener(onResume: () => unawaited(run()));
+  ref.onDispose(() {
+    open = false;
+    timer.cancel();
+    life.dispose();
+  });
 });

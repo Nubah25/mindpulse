@@ -45,11 +45,6 @@ final doseReminderSyncProvider = FutureProvider<void>((ref) async {
     await answers.add(prescriptionId, time, status);
     if (await answers.send() > 0) version.state++;
   });
-  // Answers tapped without a connection go up now.
-  if (await (ref.read(doseAnswersProvider)?.send() ?? Future.value(0)) > 0) {
-    ref.invalidate(todayDosesProvider);
-    ref.invalidate(adherenceProvider);
-  }
   final rx = await ref.watch(prescriptionsProvider.future);
   final t = ref.watch(tProvider); // the buttons follow the app's language
   await notifier.sync(rx, me.profile?.timezone ?? 'Asia/Dhaka', takenLabel: t('medicine.taken'), skipLabel: t('medicine.skip'));
