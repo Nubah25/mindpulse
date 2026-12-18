@@ -106,6 +106,7 @@ meRouter.delete(
 
     // Recordings kept on disk (the local storage driver) don't cascade with the database rows: remember them first.
     const recordings = await prisma.journalEntry.findMany({ where: { userId: user.id }, select: { audioKey: true, audioPlaybackKey: true } });
+    const safeboxFiles = await prisma.safeboxItem.findMany({ where: { userId: user.id, fileKey: { not: null } }, select: { fileKey: true } });
     const counts = await prisma.$transaction(async (tx) => {
       // Moderation flags store the user id without a foreign key, so they don't cascade.
       const flags = await tx.moderationFlag.deleteMany({ where: { userId: user.id } });
@@ -116,6 +117,7 @@ meRouter.delete(
       await deleteStored(r.audioKey);
       await deleteStored(r.audioPlaybackKey);
     }
+    for (const f of safeboxFiles) await deleteStored(f.fileKey);
     req.user = undefined; // the audit row must not point at the deleted account
     await audit(req, 'delete_account', 'user', null, { subject: `P-${sha256(user.id).slice(0, 6).toUpperCase()}`, ...counts });
     res.status(204).end();

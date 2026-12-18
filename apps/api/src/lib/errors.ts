@@ -20,6 +20,14 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   if (err instanceof HttpError) {
     return res.status(err.status).json({ error: { code: err.code, message: err.message } });
   }
+  // Request bodies over a route's limit (body-parser): a clear answer, not "something went wrong".
+  const type = (err as { type?: unknown } | null)?.type;
+  if (type === 'entity.too.large') {
+    return res.status(413).json({ error: { code: 'too_large', message: 'This file is too big. Please choose a smaller one.' } });
+  }
+  if (type === 'entity.parse.failed') {
+    return res.status(400).json({ error: { code: 'bad_body', message: 'The request could not be read.' } });
+  }
   console.error(err);
   return res.status(500).json({ error: { code: 'internal', message: 'Something went wrong on our side.' } });
 }

@@ -220,8 +220,13 @@ Class | Method | HTTP request | Description
 *RiskApi* | [**getRiskToday**](doc//RiskApi.md#getrisktoday) | **GET** /risk/today | 
 *RiskApi* | [**getWeeklyReport**](doc//RiskApi.md#getweeklyreport) | **GET** /reports/weekly | 
 *SafeboxApi* | [**createSafeboxMeta**](doc//SafeboxApi.md#createsafeboxmeta) | **POST** /safebox/meta | 
+*SafeboxApi* | [**deleteSafeboxItem**](doc//SafeboxApi.md#deletesafeboxitem) | **DELETE** /safebox/items/{itemId} | 
 *SafeboxApi* | [**deleteSafeboxMeta**](doc//SafeboxApi.md#deletesafeboxmeta) | **DELETE** /safebox/meta/{id} | 
+*SafeboxApi* | [**getSafeboxFile**](doc//SafeboxApi.md#getsafeboxfile) | **GET** /safebox/items/{itemId}/file | 
+*SafeboxApi* | [**listSafeboxItems**](doc//SafeboxApi.md#listsafeboxitems) | **GET** /safebox/items | 
 *SafeboxApi* | [**listSafeboxMeta**](doc//SafeboxApi.md#listsafeboxmeta) | **GET** /safebox/meta | 
+*SafeboxApi* | [**putSafeboxItem**](doc//SafeboxApi.md#putsafeboxitem) | **PUT** /safebox/items/{itemId} | 
+*SafeboxApi* | [**uploadSafeboxFile**](doc//SafeboxApi.md#uploadsafeboxfile) | **POST** /safebox/items/{itemId}/file | 
 *SupportApi* | [**ackSupportEvent**](doc//SupportApi.md#acksupportevent) | **POST** /support/events/{id}/ack | 
 *SupportApi* | [**getEmergencySupport**](doc//SupportApi.md#getemergencysupport) | **GET** /support/emergency | 
 *WeeklyProgressApi* | [**getWeeklyProgressHistory**](doc//WeeklyProgressApi.md#getweeklyprogresshistory) | **GET** /weekly-progress/history | 
@@ -408,6 +413,9 @@ Class | Method | HTTP request | Description
  - [RiskBandCounts](doc//RiskBandCounts.md)
  - [RiskDay](doc//RiskDay.md)
  - [RiskToday](doc//RiskToday.md)
+ - [SafeboxEntry](doc//SafeboxEntry.md)
+ - [SafeboxEntryInput](doc//SafeboxEntryInput.md)
+ - [SafeboxEntryPage](doc//SafeboxEntryPage.md)
  - [SafeboxItem](doc//SafeboxItem.md)
  - [SafeboxItemInput](doc//SafeboxItemInput.md)
  - [SafeboxSuggestion](doc//SafeboxSuggestion.md)

@@ -26,6 +26,7 @@ async function rowsAbout(userId: string) {
     risk: await prisma.dailyRiskIndex.count(w),
     support: await prisma.supportEvent.count(w),
     safebox: await prisma.safeboxItemMeta.count(w),
+    safeboxItems: await prisma.safeboxItem.count(w),
     prescriptions: await prisma.userPrescription.count(w),
     uploads: await prisma.prescriptionUpload.count(w),
     flags: await prisma.moderationFlag.count(w),
