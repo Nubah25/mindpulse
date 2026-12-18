@@ -4,9 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/i18n.dart';
 import '../../core/realtime.dart';
+import '../medicine/dose_answers.dart';
 import '../medicine/medicine_screen.dart';
 import '../journal/voice_pending.dart';
+import '../safebox/safebox_sync.dart';
 import '../music/player.dart';
+import '../weekly_progress/wp_api.dart' show wpPendingSyncProvider;
 import '../weekly_progress/wp_widgets.dart';
 import '../../core/session.dart';
 
@@ -35,10 +38,13 @@ class HomeShell extends ConsumerWidget {
         weeklyReminderSyncProvider); // and the weekly Weekly Progress reminder
     ref.watch(
         voiceUploadLoopProvider); // voice notes saved offline upload on their own
+    ref.watch(wpPendingSyncProvider); // so do Weekly Progress answers
+    ref.watch(doseAnswersLoopProvider); // and Taken / Skipped tapped in a reminder
+    ref.watch(safeboxSyncLoopProvider); // and so do the titles of Safe Box items
     final index = _tabs
         .indexWhere((tab) => location.startsWith(tab.$1))
         .clamp(0, _tabs.length - 1);
-    return Scaffold(
+    final home = Scaffold(
       body: SafeArea(child: child),
       // On the Companion the top bar's "Talk to a Helpline" takes this place, so nothing floats over the chat.
       // Games stay a calm space: no support button floats over the game cards either (support is on every other tab).
@@ -68,6 +74,14 @@ class HomeShell extends ConsumerWidget {
           ),
         ),
       ]),
+    );
+    // Back from a tab or a tile goes Home first; from Home it leaves the app.
+    return PopScope(
+      canPop: location == '/today',
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) context.go('/today');
+      },
+      child: home,
     );
   }
 }

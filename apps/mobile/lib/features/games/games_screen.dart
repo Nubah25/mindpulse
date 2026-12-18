@@ -11,8 +11,10 @@ import 'package:mindpulse_games/mindpulse_games.dart';
 
 import '../../core/i18n.dart';
 import '../../core/session.dart';
+import '../../core/widgets.dart';
 import '../music/player.dart' show musicPlayerProvider;
 import '../safebox/safebox_store.dart';
+import '../safebox/safebox_sync.dart';
 import 'artworks.dart';
 import 'device_sound.dart';
 import 'games_api.dart';
@@ -134,14 +136,11 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
   /// A MoodCanvas picture into the Safe Box (kept encrypted on this phone; only its title goes to the server).
   Future<bool> _addToSafeBox(Uint8List png, String title) async {
     try {
-      final id = SafeboxEntry.newId();
-      await ref.read(safeboxStoreProvider).put(SafeboxEntry(id: id, kind: 'photo', title: title, caption: 'MoodCanvas', bytes: png, mime: 'image/png', createdAt: DateTime.now()));
-      try {
-        await ref.read(apiProvider).safebox.createSafeboxMeta(SafeboxItemInput(localItemId: id, kind: SafeboxItemInputKindEnum.photo, title: title));
-      } catch (_) {}
+      await saveToSafebox(ref, SafeboxEntry(id: SafeboxEntry.newId(), kind: 'photo', title: title, caption: 'MoodCanvas', bytes: png, mime: 'image/png', createdAt: DateTime.now()));
       return true;
-    } catch (_) {
-      return false;
+    } catch (e) {
+      debugPrint('MindPulse: a picture could not be added to the Safe Box (${e.runtimeType})');
+      return false; // MoodCanvas says it wasn't saved
     }
   }
 
@@ -171,7 +170,7 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
           repo.saveProgress(widget.gameId, state);
         });
       },
-      artworks: _artworks ??= PhoneArtworkStore(ref.read(apiProvider).client, syncOn: () => _canvasSync),
+      artworks: _artworks ??= PhoneArtworkStore(ref.read(apiProvider).client, userId: ref.read(sessionProvider).valueOrNull?.id, syncOn: () => _canvasSync),
       onExportImage: sharePng,
       onAddToSafeBox: _addToSafeBox,
       onSetWallpaper: wallpaperSetter(),
@@ -188,7 +187,7 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
     return Scaffold(
       body: catalogue.when(
         loading: () => loading,
-        error: (_, __) => Center(child: Text(t('common.error'))),
+        error: (e, _) => GameLoadProblem(message: friendlyError(e, t), onRetry: () => ref.invalidate(gameCatalogueProvider), onClose: _exit),
         data: (list) {
           final g = list.where((x) => x.id == widget.gameId).firstOrNull;
           if (g == null || !gameIds.contains(g.id)) {
@@ -201,7 +200,7 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
           if (!_musicDecided) return loading;
           return start.when(
             loading: () => loading,
-            error: (_, __) => Center(child: Text(t('common.error'))),
+            error: (e, _) => GameLoadProblem(message: friendlyError(e, t), onRetry: () => ref.invalidate(_gameStartProvider(widget.gameId)), onClose: _exit),
             data: (s) => buildGame(g.id, config: Map<String, dynamic>.from(g.config), lang: lang, host: _host(s), mode: widget.mode)!,
           );
         },
@@ -231,6 +230,27 @@ void leaveGameScreen({TargetPlatform? platform}) {
   if ((platform ?? defaultTargetPlatform) != TargetPlatform.android) return;
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   unawaited(SystemChrome.setPreferredOrientations(const []));
+}
+
+/// A game that can't open: why, Try again, and a way back.
+class GameLoadProblem extends ConsumerWidget {
+  const GameLoadProblem({super.key, required this.message, required this.onRetry, required this.onClose});
+  final String message;
+  final VoidCallback onRetry, onClose;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ErrorBanner(message, onRetry: onRetry),
+              const SizedBox(height: 12),
+              OutlinedButton(onPressed: onClose, child: Text(ref.watch(tProvider)('common.back'))),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// While a game gets ready: its logo, breathing softly (a plain logo when Reduce motion is on).

@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mindpulse_api/api.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import '../medicine/dose_notifications.dart';
 import '../medicine/medicine_screen.dart';
 import 'wp_api.dart';
@@ -91,6 +93,7 @@ class ReminderPicker extends ConsumerWidget {
     final t = ref.watch(tProvider);
     return Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
       DropdownMenu<int>(
+        key: ValueKey(t('weeklyProgress.days.0')), // it keeps the text it first showed: start again when the language changes
         initialSelection: day,
         label: Text(t('weeklyProgress.reminder.day')),
         onSelected: (v) => v == null ? null : onDay(v),
@@ -111,6 +114,7 @@ class ReminderPicker extends ConsumerWidget {
 /// Existing users, once: "Check-ins are now Weekly Progress — just 5 questions once a week."
 Future<void> showWeeklyIntroSheet(BuildContext context, WidgetRef ref, WpStatus status) => showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true, // above the support button, which would cover its buttons
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _WeeklyIntroSheet(status: status),
@@ -127,22 +131,38 @@ class _WeeklyIntroSheetState extends ConsumerState<_WeeklyIntroSheet> {
   late int day = widget.status.reminder.day;
   late TimeOfDay time = parseHhmm(widget.status.reminder.time);
   bool busy = false;
+  String? error;
 
   Future<void> _close({required bool save}) async {
-    setState(() => busy = true);
-    final nav = Navigator.of(context);
+    final t = ref.read(tProvider);
+    setState(() {
+      busy = true;
+      error = null;
+    });
     try {
       await ref.read(wpRepoProvider).saveReminder(day: save ? day : null, time: save ? hhmm(time) : null, introSeen: true);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('MindPulse: the weekly reminder was not saved (${e is ApiException ? e.code : e.runtimeType})');
+      if (!mounted) return;
+      // "Later" may always close; a time that was not saved stays on screen to try again.
+      if (save) {
+        setState(() {
+          busy = false;
+          error = friendlyError(e, t);
+        });
+        return;
+      }
+    }
+    if (!mounted) return; // already closed by hand: popping now would close the page below
     ref.invalidate(wpStatusProvider);
-    nav.pop();
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + sheetBottomInset(context)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Icon(Icons.event_available_outlined, size: 40, color: MpColors.sage),
         const SizedBox(height: 8),
@@ -152,6 +172,7 @@ class _WeeklyIntroSheetState extends ConsumerState<_WeeklyIntroSheet> {
         const SizedBox(height: 16),
         ReminderPicker(day: day, time: time, onDay: (v) => setState(() => day = v), onTime: (v) => setState(() => time = v)),
         const SizedBox(height: 16),
+        if (error != null) ...[ErrorBanner(error!), const SizedBox(height: 12)],
         FilledButton(onPressed: busy ? null : () => _close(save: true), child: Text(t('weeklyProgress.intro_sheet.save'))),
         TextButton(onPressed: busy ? null : () => _close(save: false), child: Text(t('weeklyProgress.intro_sheet.later'))),
       ]),
@@ -198,7 +219,7 @@ class _WeeklyReminderSettingsState extends ConsumerState<WeeklyReminderSettings>
         });
       }
     } catch (e) {
-      if (mounted) setState(() => note = friendlyError(e, t('common.error')));
+      if (mounted) setState(() => note = friendlyError(e, t));
     }
   }
 

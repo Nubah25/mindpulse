@@ -9,6 +9,7 @@ import '../../core/i18n.dart';
 import '../../core/realtime.dart' show dataVersionProvider;
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import 'catalogue.dart';
 import 'music_api.dart';
 import 'player.dart';
@@ -259,7 +260,7 @@ class TrackRow extends ConsumerWidget {
           IconButton(
             tooltip: t('music.track.more', {'title': track.title}),
             icon: const Icon(Icons.more_vert_rounded),
-            onPressed: () => showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (_) => TrackMenu(track: track, mood: mood)),
+            onPressed: () => showModalBottomSheet<void>(context: context, useRootNavigator: true, showDragHandle: true, builder: (_) => TrackMenu(track: track, mood: mood)),
           ),
         ]),
       ),
@@ -337,22 +338,30 @@ class _TrackMenuState extends ConsumerState<TrackMenu> {
       if (name.isEmpty) return;
       try {
         await repo.createPlaylist(name, trackIds: [tr.id]);
+        if (!mounted) return;
         _name.clear();
         setState(() => msg = t('music.added', {'name': name}));
       } catch (e) {
-        setState(() => msg = friendlyError(e, t('common.error')));
+        if (!mounted) return;
+        setState(() => msg = friendlyError(e, t));
       }
       refreshMusic(ref);
     }
 
     Future<void> opinion(String o) async {
-      await repo.opinion(tr, tr.opinion == o ? null : o, mood: widget.mood).catchError((_) {});
+      try {
+        await repo.opinion(tr, tr.opinion == o ? null : o, mood: widget.mood);
+      } catch (e) {
+        if (mounted) setState(() => msg = friendlyError(e, t));
+        return;
+      }
+      if (!context.mounted) return;
       refreshMusic(ref);
-      if (context.mounted) Navigator.of(context).pop();
+      Navigator.of(context).pop();
     }
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + sheetBottomInset(context)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr.title, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
@@ -394,8 +403,15 @@ class _TrackMenuState extends ConsumerState<TrackMenu> {
                           setState(() => msg = t('music.alreadyThere', {'name': pl.name}));
                           return;
                         }
-                        final added = await repo.addToPlaylist(pl.id, tr.id).catchError((_) => false);
-                        setState(() => msg = added ? t('music.added', {'name': pl.name}) : t('music.alreadyThere', {'name': pl.name}));
+                        String result;
+                        try {
+                          final added = await repo.addToPlaylist(pl.id, tr.id);
+                          result = added ? t('music.added', {'name': pl.name}) : t('music.alreadyThere', {'name': pl.name});
+                        } catch (e) {
+                          result = friendlyError(e, t);
+                        }
+                        if (!mounted) return;
+                        setState(() => msg = result);
                         refreshMusic(ref);
                       },
                     ),
@@ -441,7 +457,7 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
     final moods = ref.watch(musicMoodsProvider);
     return moods.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(friendlyError(e, t('common.error')))),
+      error: (e, _) => Center(child: Text(friendlyError(e, t))),
       data: (info) {
         final chosen = mood ?? info.suggested ?? 'neutral';
         final instr = instrumental ?? info.instrumentalByMood[chosen] ?? false;
@@ -468,7 +484,7 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
             const ContinueListening(),
             mix.when(
               loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-              error: (e, _) => Text(friendlyError(e, t('common.error'))),
+              error: (e, _) => Text(friendlyError(e, t)),
               data: (m) {
                 if (m.supportEventId != null) return _SupportFirst(eventId: m.supportEventId!);
                 final p = ref.read(musicPlayerProvider.notifier);
@@ -913,7 +929,8 @@ class _AddYoutubeCardState extends ConsumerState<AddYoutubeCard> {
       refreshMusic(ref);
       if (mounted) _toast(context, t('music.youtube.added'));
     } catch (e) {
-      setState(() => linkError = friendlyError(e, t('music.youtube.invalid')).contains('YouTube') ? t('music.youtube.invalid') : friendlyError(e, t('common.error')));
+      final m = friendlyError(e, t);
+      if (mounted) setState(() => linkError = m.contains('YouTube') || m == t('common.error') ? t('music.youtube.invalid') : m);
     }
   }
 
@@ -968,9 +985,14 @@ class RecentView extends ConsumerWidget {
                     ],
                   ),
                 );
-                if (ok != true) return;
-                await ref.read(musicRepoProvider).clearRecent().catchError((_) {});
-                ref.invalidate(musicRecentProvider);
+                if (ok != true || !context.mounted) return;
+                try {
+                  await ref.read(musicRepoProvider).clearRecent();
+                } catch (e) {
+                  if (context.mounted) _toast(context, friendlyError(e, t));
+                  return;
+                }
+                if (context.mounted) ref.invalidate(musicRecentProvider);
               },
               child: Text(t('music.library.clearHistory')),
             ),
@@ -1102,7 +1124,7 @@ class _PlaylistsTabState extends ConsumerState<PlaylistsTab> {
     final repo = ref.read(musicRepoProvider);
     return lists.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(friendlyError(e, t('common.error')))),
+      error: (e, _) => Center(child: Text(friendlyError(e, t))),
       data: (l) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
         children: [
@@ -1118,7 +1140,7 @@ class _PlaylistsTabState extends ConsumerState<PlaylistsTab> {
                   await repo.createPlaylist(name);
                   _name.clear();
                 } catch (e) {
-                  if (context.mounted) _toast(context, friendlyError(e, t('common.error')));
+                  if (context.mounted) _toast(context, friendlyError(e, t));
                 }
                 refreshMusic(ref);
               },
@@ -1182,7 +1204,13 @@ class _PlaylistsTabState extends ConsumerState<PlaylistsTab> {
                   ),
                   TextButton(
                     onPressed: () async {
-                      await repo.createPlaylist(lang == 'bn' ? s.nameBn : s.name, fromStarter: s.key).catchError((_) => PlaylistInfo(id: '', name: '', trackCount: 0));
+                      try {
+                        await repo.createPlaylist(lang == 'bn' ? s.nameBn : s.name, fromStarter: s.key);
+                      } catch (e) {
+                        if (context.mounted) _toast(context, friendlyError(e, t));
+                        return;
+                      }
+                      if (!context.mounted) return;
                       refreshMusic(ref);
                       if (context.mounted) _toast(context, t('music.copied'));
                     },
@@ -1226,19 +1254,32 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     final t = ref.read(tProvider);
     final at = order!.indexWhere((x) => x.id == tr.id);
     final repo = ref.read(musicRepoProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final before = order;
     setState(() => order = order!.where((x) => x.id != tr.id).toList());
-    await repo.removeFromPlaylist(widget.id, tr.id).catchError((_) {});
-    ref.invalidate(musicPlaylistsProvider);
+    try {
+      await repo.removeFromPlaylist(widget.id, tr.id);
+    } catch (e) {
+      if (mounted) setState(() => order = before);
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t))));
+      return;
+    }
+    container.invalidate(musicPlaylistsProvider);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    messenger.showSnackBar(SnackBar(
       content: Text(t('music.playlist.removed', {'title': tr.title})),
       action: SnackBarAction(
         label: t('music.playlist.undo'),
         onPressed: () async {
-          await repo.addToPlaylist(widget.id, tr.id).catchError((_) => false);
-          await repo.moveItem(widget.id, tr.id, at).catchError((_) {});
-          ref.invalidate(musicPlaylistProvider(widget.id));
-          ref.invalidate(musicPlaylistsProvider);
+          try {
+            await repo.addToPlaylist(widget.id, tr.id);
+            await repo.moveItem(widget.id, tr.id, at);
+          } catch (e) {
+            messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t))));
+          }
+          container.invalidate(musicPlaylistProvider(widget.id));
+          container.invalidate(musicPlaylistsProvider);
         },
       ),
     ));
@@ -1258,8 +1299,14 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         ],
       ),
     );
-    if (name == null || name.isEmpty) return;
-    await ref.read(musicRepoProvider).renamePlaylist(widget.id, name).catchError((_) {});
+    if (name == null || name.isEmpty || !mounted) return;
+    try {
+      await ref.read(musicRepoProvider).renamePlaylist(widget.id, name);
+    } catch (e) {
+      if (mounted) _toast(context, friendlyError(e, t));
+      return;
+    }
+    if (!mounted) return;
     ref.invalidate(musicPlaylistProvider(widget.id));
     ref.invalidate(musicPlaylistsProvider);
   }
@@ -1283,7 +1330,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     try {
       await repo.deletePlaylist(widget.id);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t('common.error')))));
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t))));
       return;
     }
     container.invalidate(musicPlaylistsProvider);
@@ -1296,7 +1343,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           try {
             await repo.restorePlaylist(info.id);
           } catch (e) {
-            messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t('common.error')))));
+            messenger.showSnackBar(SnackBar(content: Text(friendlyError(e, t))));
           }
           container.invalidate(musicPlaylistsProvider);
         },
@@ -1314,7 +1361,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     });
     return detail.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(friendlyError(e, t('common.error')))),
+      error: (e, _) => Center(child: Text(friendlyError(e, t))),
       data: (d) {
         final list = order ?? d.tracks;
         final p = ref.read(musicPlayerProvider.notifier);

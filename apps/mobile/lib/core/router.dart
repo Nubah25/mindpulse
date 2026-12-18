@@ -73,7 +73,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           // Check-ins became Weekly Progress: old links land on the new page.
           GoRoute(path: '/checkin', redirect: (_, __) => '/weekly-progress'),
           GoRoute(path: '/journal', builder: (_, __) => const JournalScreen()),
-          GoRoute(path: '/safebox', builder: (_, __) => const SafeBoxScreen()),
+          GoRoute(path: '/safebox', builder: (_, state) => SafeBoxScreen(key: ValueKey(state.uri.query), initialTab: state.uri.queryParameters['tab'])),
           GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),
           GoRoute(path: '/games', builder: (_, state) => GamesScreen(key: ValueKey(state.uri.query), retired: state.uri.queryParameters['retired'] == '1')),
           GoRoute(path: '/music', builder: (_, state) => MusicScreen(key: ValueKey(state.uri.query), initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0, initialMood: state.uri.queryParameters['mood'])),

@@ -18,6 +18,7 @@ import 'phase4_test.dart' as h;
 class MemoryVoiceStore extends VoiceNoteStore {
   final files = <String, List<int>>{};
   final notes = <String, PendingVoiceNote>{};
+  bool full = false; // the phone's storage
   final _c = StreamController<void>.broadcast();
   @override
   Stream<void> get changes => _c.stream;
@@ -25,6 +26,7 @@ class MemoryVoiceStore extends VoiceNoteStore {
   Future<String> newRecordingPath(String id) async => '/mem/$id.m4a';
   @override
   Future<void> save(PendingVoiceNote n) async {
+    if (full) throw const FileSystemException('No space left on device');
     notes[n.clientEntryId] = n;
     _c.add(null);
   }
@@ -206,6 +208,24 @@ void main() {
     expect(uploads, 1);
     expect(find.text('Waiting to upload'), findsNothing);
     expect(store.notes, isEmpty);
+  });
+
+  testWidgets('the phone is out of space: says so, keeps the recording, and Save works again', (tester) async {
+    final fake = h.FakeApi();
+    fake.routes['POST /journal/voice'] = (r) => {'entry': _entry(fields(r)), 'riskLevel': 'none', 'supportEvent': null, 'support': null};
+    final (store, rec, _) = await open(tester, fake);
+    await recordFor(tester, rec, const Duration(seconds: 2));
+    store.full = true;
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('out of space'), findsOneWidget);
+    expect(find.text('Saved.'), findsNothing);
+    store.full = false;
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(fake.requests.where((r) => r.url.path.endsWith('/journal/voice')), hasLength(1));
+    expect(find.textContaining('out of space'), findsNothing);
   });
 
   testWidgets('microphone refused: explains how to allow it and offers Write instead', (tester) async {

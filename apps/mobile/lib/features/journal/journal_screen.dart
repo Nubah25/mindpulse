@@ -45,13 +45,14 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
       ref.invalidate(journalListProvider);
       final ev = res?.supportEvent;
       if (ev != null && ev.level.toJson() == 'emergency' && mounted) return context.go('/support?event=${ev.id}');
+      if (!mounted) return;
       setState(() {
         _saved = true;
         _text.clear();
         if (ev != null) _comfortEvent = ev.id;
       });
     } catch (e) {
-      setState(() => _error = friendlyError(e, t('common.error')));
+      if (mounted) setState(() => _error = friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -81,10 +82,43 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
       ),
     );
     if (ok != true) return;
-    await ref.read(apiProvider).journal.deleteJournal(e.id);
-    if (e.type.toJson() == 'voice') await ref.read(journalPlayerProvider.notifier).forget(e.id);
-    ref.invalidate(journalListProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(apiProvider).journal.deleteJournal(e.id);
+      if (!mounted) return;
+      if (e.type.toJson() == 'voice') await ref.read(journalPlayerProvider.notifier).forget(e.id);
+      ref.invalidate(journalListProvider);
+    } catch (err) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(err, t)), action: SnackBarAction(label: t('common.tryAgain'), onPressed: () => mounted ? _delete(e) : null)));
+    }
   }
+
+  Future<void> _more() async {
+    final t = ref.read(tProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(journalListProvider(_filter).notifier).more();
+    } catch (err) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(err, t))));
+    }
+  }
+
+  /// A written entry in full (the card shows its first two lines).
+  void _open(JournalEntry e, Translate t) => showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (c) => SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(24, 0, 24, 32 + sheetBottomInset(c)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('${MaterialLocalizations.of(c).formatFullDate(e.createdAt.toLocal())} · ${_time(e.createdAt)}', style: Theme.of(c).textTheme.bodySmall),
+            const SizedBox(height: 12),
+            SelectableText(e.text, style: Theme.of(c).textTheme.bodyLarge),
+          ]),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +174,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
       if (_filter != 'text') const PendingVoiceList(),
       ...entries.when(
         loading: () => const [Center(child: CircularProgressIndicator())],
-        error: (e, _) => [ErrorBanner(friendlyError(e, t('common.error')))],
+        error: (e, _) => [ErrorBanner(friendlyError(e, t), onRetry: () => ref.invalidate(journalListProvider(_filter)))],
         data: (page) => page.items.isEmpty
             ? [Text(_filter == 'voice' ? t('journal.voiceEmpty') : _filter == 'text' ? t('journal.writtenEmpty') : t('journal.empty'))]
             : [
@@ -155,7 +189,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                 if (page.hasMore)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: OutlinedButton(onPressed: () => ref.read(journalListProvider(_filter).notifier).more(), child: Text(t('journal.showMore'))),
+                    child: OutlinedButton(onPressed: _more, child: Text(t('journal.showMore'))),
                   ),
               ],
       ),
@@ -164,6 +198,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
 
   Widget _textCard(JournalEntry e, Translate t) => Card(
         child: ListTile(
+          onTap: () => _open(e, t),
           leading: const Icon(Icons.edit_note_rounded),
           title: Text(_time(e.createdAt)),
           subtitle: Text('“${e.text}”', maxLines: 2, overflow: TextOverflow.ellipsis),

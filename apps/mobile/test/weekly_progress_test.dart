@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:mindpulse/core/i18n.dart';
 import 'package:mindpulse/features/medicine/dose_notifications.dart';
+import 'package:mindpulse/core/widgets.dart';
 import 'package:mindpulse/features/weekly_progress/wp_api.dart';
 import 'package:mindpulse/features/weekly_progress/wp_flow.dart';
 import 'package:mindpulse/features/weekly_progress/wp_logic.dart';
@@ -491,6 +492,36 @@ void main() {
       expect(find.text('Check-ins are now Weekly Progress'), findsOneWidget);
       await tapText(tester, 'Save');
       expect(api.lastBody('PUT', '/me/reminders/weekly'), {'day': 0, 'time': '20:00', 'introSeen': true});
+    });
+
+    testWidgets('the intro sheet stays open, with the reason, when the reminder could not be saved', (tester) async {
+      var down = true;
+      final api = wpApi();
+      final save = api.routes['PUT /me/reminders/weekly']!;
+      api.routes['PUT /me/reminders/weekly'] = (req) => down ? throw Exception('server down') : save(req);
+      await h.pumpScreen(tester, api, Consumer(builder: (context, ref, _) {
+        return FilledButton(
+          onPressed: () async => showWeeklyIntroSheet(context, ref, WpStatus.fromJson(statusJson(showIntro: true))),
+          child: const Text('open'),
+        );
+      }));
+      await tapText(tester, 'open');
+      await tapText(tester, 'Save');
+      expect(find.text('Check-ins are now Weekly Progress'), findsOneWidget);
+      expect(find.byType(ErrorBanner), findsOneWidget);
+      down = false;
+      await tapText(tester, 'Save');
+      expect(find.text('Check-ins are now Weekly Progress'), findsNothing);
+    });
+
+    testWidgets('Settings: the reminder day follows a change of language', (tester) async {
+      final api = wpApi();
+      await h.pumpScreen(tester, api, const SingleChildScrollView(child: WeeklyReminderSettings()));
+      expect(tester.widget<TextField>(find.descendant(of: find.byType(DropdownMenu<int>), matching: find.byType(TextField))).controller!.text, 'Sunday');
+      final container = ProviderScope.containerOf(tester.element(find.byType(WeeklyReminderSettings)));
+      container.read(localeProvider.notifier).set('bn');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(find.descendant(of: find.byType(DropdownMenu<int>), matching: find.byType(TextField))).controller!.text, 'রবিবার');
     });
 
     testWidgets('Settings: turning the reminder push off is saved', (tester) async {

@@ -1,10 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -37,7 +35,7 @@ class FakeApi {
         final key = '${req.method} ${req.url.path.replaceFirst('/api/v1', '')}';
         final handler = routes[key];
         if (handler == null) return http.Response(jsonEncode({'error': {'code': 'not_found', 'message': key}}), 404);
-        final body = handler(req);
+        final body = await handler(req);
         if (body is http.Response) return body; // a custom status (e.g. 409)
         return http.Response.bytes(utf8.encode(jsonEncode(body)), key.startsWith('POST') ? 201 : 200, headers: {'content-type': 'application/json'});
       });
@@ -47,6 +45,10 @@ class FakeApi {
 }
 
 late I18n i18n;
+
+I18n loadI18n() => I18n.fromTables({
+      for (final l in ['en', 'bn']) l: jsonDecode(File('assets/i18n/$l.json').readAsStringSync()) as Map<String, dynamic>,
+    });
 
 /// [themeMode] renders with the app's real light/dark theme (the accessibility tests need it).
 Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {SafeboxStore? store, ThemeMode? themeMode, Size size = const Size(900, 2400), List<Override> overrides = const [], List<RouteBase> routes = const []}) async {
@@ -77,13 +79,7 @@ Future<void> pumpScreen(WidgetTester tester, FakeApi fake, Widget screen, {Safeb
 }
 
 void main() {
-  setUpAll(() {
-    final tables = <String, Map<String, dynamic>>{};
-    for (final l in ['en', 'bn']) {
-      tables[l] = jsonDecode(File('assets/i18n/$l.json').readAsStringSync()) as Map<String, dynamic>;
-    }
-    i18n = I18n.fromTables(tables);
-  });
+  setUpAll(() => i18n = loadI18n());
 
   // The daily / weekly check-in was replaced by Weekly Progress: see weekly_progress_test.dart.
 
@@ -109,6 +105,30 @@ void main() {
       expect(find.text('Saved.'), findsOneWidget);
       expect(find.text('“Had a good walk after class.”'), findsOneWidget);
       expect(find.text('Calm'), findsOneWidget);
+    });
+
+    testWidgets('a long entry opens in full; a delete that fails says so and keeps the entry', (tester) async {
+      final long = 'First line.\n${'More of the day. ' * 30}The very end.';
+      final fake = FakeApi();
+      fake.routes['GET /journal'] = (_) => [
+            {'id': 'j1', 'type': 'text', 'text': long, 'mood': 'calm', 'hasAudio': false, 'crisisFlag': false, 'createdAt': DateTime.now().toUtc().toIso8601String()},
+          ];
+      fake.routes['DELETE /journal/j1'] = (_) => throw http.ClientException('offline');
+      await pumpScreen(tester, fake, const JournalScreen());
+      await tester.tap(find.byIcon(Icons.edit_note_rounded));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectableText), findsOneWidget);
+      expect(tester.widget<SelectableText>(find.byType(SelectableText)).data, long);
+      Navigator.of(tester.element(find.byType(SelectableText))).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Delete entry'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining("You're offline"), findsOneWidget);
+      expect(find.byIcon(Icons.edit_note_rounded), findsOneWidget);
     });
   });
 
@@ -138,25 +158,6 @@ void main() {
       expect(jsonEncode(meta), isNot(contains('exam season')));
       expect(find.text('Note from a good day'), findsOneWidget);
     });
-
-    test('the on-device store is really encrypted, and reads back intact', () async {
-      FlutterSecureStorage.setMockInitialValues({});
-      final dir = await Directory.systemTemp.createTemp('mp-safebox-');
-      addTearDown(() => dir.delete(recursive: true));
-      final store = EncryptedFileStore(dir: dir);
-      final photo = List<int>.generate(256, (i) => i);
-      await store.put(SafeboxEntry(id: 'a1', kind: 'photo', title: 'Beach day, 2024', createdAt: DateTime(2026, 12, 8), bytes: Uint8List.fromList(photo), mime: 'image/jpeg'));
-
-      final raw = await File('${dir.path}/a1.mpbox').readAsBytes();
-      expect(utf8.decode(raw, allowMalformed: true), isNot(contains('Beach day')));
-
-      final back = (await store.list()).single;
-      expect(back.title, 'Beach day, 2024');
-      expect(back.bytes, photo);
-
-      // A different key (e.g. another install) can't read it.
-      FlutterSecureStorage.setMockInitialValues({});
-      expect(await EncryptedFileStore(dir: dir).list(), isEmpty);
-    });
+    // The on-device store itself: see safebox_test.dart.
   });
 }

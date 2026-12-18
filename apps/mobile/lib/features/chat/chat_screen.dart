@@ -4,8 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../safebox/safebox_item.dart' show SafeboxSuggestionCard;
+import '../../core/dial.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -69,7 +70,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     super.dispose();
   }
 
+  bool _loadFailed = false;
+
+  Future<void> _retryLoad() {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    return _loadLatest();
+  }
+
   Future<void> _loadLatest() async {
+    _loadFailed = false;
     try {
       final list = await _api.chat.listConversations() ?? const [];
       if (list.isNotEmpty) {
@@ -78,27 +90,49 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         _messages.addAll(conv?.messages ?? const []);
       }
     } catch (e) {
-      _error = friendlyError(e, ref.read(tProvider)('common.error'));
+      if (!mounted) return;
+      _loadFailed = true;
+      _error = friendlyError(e, ref.read(tProvider));
     }
     if (mounted) setState(() => _loading = false);
     _scrollToEnd();
   }
 
   Future<void> _newConversation() async {
-    final conv = await _api.chat.createConversation(
-      createConversationRequest: CreateConversationRequest(source_: CreateConversationRequestSource_Enum.fromJson('mobile')),
-    );
+    if (_sending || _messages.isEmpty) return; // an empty conversation is already a new one
+    final t = ref.read(tProvider);
     setState(() {
-      _convId = conv!.id;
-      _messages.clear();
-      _notices.clear();
+      _sending = true;
+      _error = null;
     });
+    try {
+      final conv = await _api.chat.createConversation(
+        createConversationRequest: CreateConversationRequest(source_: CreateConversationRequestSource_Enum.fromJson('mobile')),
+      );
+      _update(() {
+        _convId = conv!.id;
+        _messages.clear();
+        _notices.clear();
+        _musicCards.clear();
+      });
+    } catch (e) {
+      _update(() => _error = friendlyError(e, t));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
+
+  /// Changes what is shown; after the person has left the screen there is nothing left to redraw.
+  void _update(VoidCallback f) => mounted ? setState(f) : f();
 
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _sending) return;
     final t = ref.read(tProvider);
+    // The reply keeps arriving if the person leaves meanwhile, and a support event in it must still count:
+    // these outlive the screen.
+    final api = _api;
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _sending = true;
       _error = null;
@@ -106,7 +140,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     _input.clear();
     try {
       if (_convId == null) {
-        final conv = await _api.chat.createConversation(
+        final conv = await api.chat.createConversation(
           createConversationRequest: CreateConversationRequest(source_: CreateConversationRequestSource_Enum.fromJson('mobile')),
         );
         _convId = conv!.id;
@@ -118,12 +152,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       Map<String, dynamic> meta = const {};
       Map<String, dynamic>? done;
       var lastPaint = DateTime.fromMillisecondsSinceEpoch(0);
-      setState(() => _messages.add(ChatMessage(id: 'pending-user', role: ChatMessageRoleEnum.user, content: text, createdAt: DateTime.now(), crisisFlag: false)));
-      await for (final ev in _api.streamChat(_convId!, text)) {
+      _update(() => _messages.add(ChatMessage(id: 'pending-user', role: ChatMessageRoleEnum.user, content: text, createdAt: DateTime.now(), crisisFlag: false)));
+      await for (final ev in api.streamChat(_convId!, text)) {
         switch (ev.event) {
           case 'meta':
             meta = ev.data;
-            setState(() => _messages[_messages.length - 1] = ChatMessage.fromJson(ev.data['userMessage'])!);
+            _update(() => _messages[_messages.length - 1] = ChatMessage.fromJson(ev.data['userMessage'])!);
+            // Home may already be showing: it looks for support events again and opens Emergency Support itself.
+            if (!mounted && ev.data['supportEvent'] != null) container.invalidate(pendingSupportProvider);
           case 'delta':
             firstMs ??= watch.elapsedMilliseconds;
             if (!_messages.contains(bot)) _messages.add(bot);
@@ -131,12 +167,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             // Repaint at most every ~50 ms while text streams in.
             if (DateTime.now().difference(lastPaint).inMilliseconds >= 50) {
               lastPaint = DateTime.now();
-              setState(() {});
+              _update(() {});
               _scrollToEnd();
             }
           case 'reset':
             if (!_messages.contains(bot)) _messages.add(bot);
-            setState(() => bot.content = ev.data['text'] as String);
+            _update(() => bot.content = ev.data['text'] as String);
           case 'done':
             done = ev.data;
         }
@@ -149,7 +185,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       final fallback = d['fallback'] == true;
       final sbJson = meta['safeboxSuggestion'] as Map<String, dynamic>?;
       final eventJson = (d['supportEvent'] ?? meta['supportEvent']) as Map<String, dynamic>?;
-      setState(() {
+      _update(() {
         _messages.remove(bot);
         _messages.add(reply);
         if (crisis || fallback || sbJson != null) {
@@ -167,17 +203,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         final musicMood = d['musicMood'];
         if (musicMood is String && !crisis && !fallback) _musicCards[reply.id] = musicMood;
       });
-      if (eventJson != null) ref.invalidate(pendingSupportProvider);
+      if (eventJson != null) container.invalidate(pendingSupportProvider);
       // A crisis opens Emergency Support straight away (same as on the web).
       if (eventJson?['level'] == 'emergency' && mounted) context.push('/support?event=${eventJson!['id']}');
     } on ApiException catch (e) {
       _messages.removeWhere((m) => m.id.startsWith('pending'));
+      if (!mounted) return;
       _input.text = text; // keep what they wrote
-      setState(() => _error = e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t('common.error')));
+      setState(() => _error = e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t));
     } catch (e) {
       _messages.removeWhere((m) => m.id.startsWith('pending'));
+      if (!mounted) return;
       _input.text = text;
-      setState(() => _error = friendlyError(e, t('common.error')));
+      setState(() => _error = friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _sending = false);
       _scrollToEnd();
@@ -194,14 +232,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     });
     try {
       final r = (await _api.chat.retryChatReply(_convId!))!;
-      setState(() {
+      _update(() {
         final i = _messages.indexWhere((m) => m.id == failedId);
         if (i >= 0) _messages[i] = r.assistantMessage;
         _notices.remove(failedId);
         if (r.fallback) _notices[r.assistantMessage.id] = _Notice(crisis: false, fallback: true, support: r.support);
       });
     } catch (e) {
-      setState(() => _error = e is ApiException && e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t('common.error')));
+      _update(() => _error = e is ApiException && e.code == 429 ? t('chat.rateLimited') : friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _sending = false);
       _scrollToEnd();
@@ -260,7 +298,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                   ]),
                 ),
         ),
-        if (_error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: ErrorBanner(_error!)),
+        if (_error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: ErrorBanner(_error!, onRetry: _loadFailed && _messages.isEmpty ? _retryLoad : null)),
         _Composer(controller: _input, hint: t('chat.placeholder'), sendLabel: t('chat.send'), sending: _sending, onSend: _send),
       ]),
     );
@@ -505,7 +543,6 @@ class _NoticeCard extends StatelessWidget {
   final Translate t;
   final VoidCallback? onRetry;
 
-  Future<void> _call(String phone) => launchUrl(Uri(scheme: 'tel', path: phone.replaceAll(RegExp(r'[^+\d]'), '')));
 
   @override
   Widget build(BuildContext context) {
@@ -523,14 +560,7 @@ class _NoticeCard extends StatelessWidget {
             ]),
           ),
         if (n.hasSafebox && !n.crisis)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.lock_outline),
-              title: Text(t('chat.safeboxTitle')),
-              // Phase 4: open the matching local Safe Box item inline.
-              subtitle: Text(n.safeboxKind != null ? t('chat.safeboxBody', {'kind': t('chat.kinds.${n.safeboxKind}')}) : t('chat.safeboxEmpty')),
-            ),
-          ),
+          SafeboxSuggestionCard(kind: n.safeboxKind, emptyTitle: t('emergency.openSafebox'), emptyBody: t('chat.safeboxEmpty')),
         if ((n.crisis || (n.fallback && n.distress)) && s != null)
           Card(
             color: MpColors.roseLight,
@@ -541,7 +571,7 @@ class _NoticeCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 if (s.emergencyContacts.isNotEmpty)
                   FilledButton.icon(
-                    onPressed: () => _call(s.emergencyContacts.first.phone),
+                    onPressed: () => dial(context, s.emergencyContacts.first.phone),
                     icon: const Icon(Icons.call),
                     label: Text(t('emergency.callTrusted', {'name': s.emergencyContacts.first.name})),
                   ),
@@ -549,7 +579,7 @@ class _NoticeCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: MpColors.rose),
-                    onPressed: () => _call(s.emergencyNumber!),
+                    onPressed: () => dial(context, s.emergencyNumber!),
                     child: Text(t('emergency.callEmergency', {'number': s.emergencyNumber})),
                   ),
                 ],
@@ -589,7 +619,7 @@ class _MusicCardState extends ConsumerState<MusicCard> {
         ref.read(musicPlayerProvider.notifier).play(mix.tracks, mood: widget.mood, fallback: mix.fallback);
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, ref.read(tProvider)('common.error')))));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, ref.read(tProvider)))));
     } finally {
       if (mounted) setState(() => busy = false);
     }

@@ -26,6 +26,26 @@ void openFromNotification(String? payload) {
   if (route != null) onNotificationRoute?.call(route);
 }
 
+/// One notification response, the same whether the app was running or was opened by it.
+void handleNotification(NotificationResponse r, DoseAction onAction) {
+  if (routeForNotification(r.payload) != null) return openFromNotification(r.payload); // straight to question 1
+  final parts = (r.payload ?? '').split('|');
+  final status = r.actionId;
+  if (parts.length == 2 && (status == 'taken' || status == 'skipped')) onAction(parts[0], parts[1], status!);
+}
+
+/// The calendar day (yyyy-MM-dd) of [at] where the person is.
+String dayIn(String timezone, DateTime at) => tz.TZDateTime.from(at, locationFor(timezone)).toIso8601String().substring(0, 10);
+
+tz.Location locationFor(String name) {
+  if (!tz.timeZoneDatabase.isInitialized) tzdata.initializeTimeZones();
+  try {
+    return tz.getLocation(name);
+  } catch (_) {
+    return tz.getLocation('Asia/Dhaka');
+  }
+}
+
 /// One Weekly Progress notification to schedule on the phone.
 class WeeklyNote {
   WeeklyNote(this.at, this.title, this.body);
@@ -92,15 +112,11 @@ class LocalDoseNotifier implements DoseNotifier {
           ],
         ),
       ),
-      onDidReceiveNotificationResponse: (r) {
-        if (routeForNotification(r.payload) != null) return openFromNotification(r.payload); // straight to question 1
-        final parts = (r.payload ?? '').split('|');
-        final status = r.actionId;
-        if (parts.length == 2 && (status == 'taken' || status == 'skipped')) onAction(parts[0], parts[1], status!);
-      },
+      onDidReceiveNotificationResponse: (r) => handleNotification(r, onAction),
     );
     _ready = true;
-    // Opened by tapping a Weekly Progress notification while the app was closed.
+    // Opened by tapping a Weekly Progress notification while the app was closed. (Taken / Skipped that opened the
+    // app arrive above: the plugin hands them over when it starts.)
     final launch = await _plugin.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp == true) openFromNotification(launch?.notificationResponse?.payload);
   }
@@ -118,7 +134,7 @@ class LocalDoseNotifier implements DoseNotifier {
     for (final p in await _plugin.pendingNotificationRequests()) {
       if (p.id != wpReminderId && p.id != wpNudgeId) await _plugin.cancel(id: p.id);
     }
-    final location = _location(timezone);
+    final location = locationFor(timezone);
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         _channel, 'Medicine reminders',
@@ -187,14 +203,6 @@ class LocalDoseNotifier implements DoseNotifier {
     if (!_ready) return;
     await _plugin.cancel(id: wpReminderId);
     await _plugin.cancel(id: wpNudgeId);
-  }
-
-  tz.Location _location(String name) {
-    try {
-      return tz.getLocation(name);
-    } catch (_) {
-      return tz.getLocation('Asia/Dhaka');
-    }
   }
 }
 

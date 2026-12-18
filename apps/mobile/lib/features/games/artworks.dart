@@ -15,20 +15,34 @@ import 'package:share_plus/share_plus.dart';
 /// server (PUT /games/mood-canvas/artworks/{id}), and pictures saved on another device come down. Nothing ever
 /// looks at the pictures.
 class PhoneArtworkStore implements ArtworkStore {
-  PhoneArtworkStore(this._client, {required this.syncOn, Future<Directory> Function()? folder}) : _folderFn = folder;
+  PhoneArtworkStore(this._client, {required this.syncOn, this.userId, Future<Directory> Function()? folder}) : _folderFn = folder;
 
   final ApiClient _client;
+
+  /// Whose gallery this is (each account on the phone has its own folder).
+  final String? userId;
 
   /// Whether the person has sync on right now (it can change inside the game).
   final bool Function() syncOn;
   final Future<Directory> Function()? _folderFn;
-  bool _pulled = false;
+  bool _pulled = false, _adopted = false;
 
   Future<Directory> _folder() async {
     final base = _folderFn != null ? await _folderFn() : await getApplicationSupportDirectory();
-    final dir = Directory('${base.path}${Platform.pathSeparator}moodcanvas');
-    if (!await dir.exists()) await dir.create(recursive: true);
-    return dir;
+    final all = Directory('${base.path}${Platform.pathSeparator}moodcanvas');
+    if (userId == null) return all.create(recursive: true);
+    final mine = Directory('${all.path}${Platform.pathSeparator}u-$userId');
+    if (!_adopted) {
+      _adopted = true;
+      await mine.create(recursive: true);
+      // An earlier version kept one gallery for the whole phone: it goes to the first account that opens it. The
+      // picture moves before its meta, so a picture never shows before it can be opened.
+      final old = [await for (final f in all.list()) if (f is File && f.path.endsWith('.json')) f]..sort((a, b) => (a.path.endsWith('.meta.json') ? 1 : 0) - (b.path.endsWith('.meta.json') ? 1 : 0));
+      for (final f in old) {
+        await f.rename('${mine.path}${Platform.pathSeparator}${f.uri.pathSegments.last}');
+      }
+    }
+    return mine;
   }
 
   static final _safeId = RegExp(r'^[A-Za-z0-9_-]{1,64}$');

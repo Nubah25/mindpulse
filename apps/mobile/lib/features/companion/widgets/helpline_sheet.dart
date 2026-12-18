@@ -3,11 +3,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/dial.dart';
 import '../../../core/i18n.dart';
 import '../../../core/session.dart';
 import '../../../core/theme.dart';
+import '../../../core/widgets.dart';
 
 /// Where the last helpline list that loaded is kept, so the sheet is never empty offline.
 const helplinesCacheKey = 'mp.helplines';
@@ -55,6 +56,7 @@ final _helplineSheetProvider = FutureProvider.autoDispose<_SheetData>((ref) asyn
 /// with Call buttons, the trusted contact and a way to the full Emergency Support screen.
 Future<void> showHelplineSheet(BuildContext context) => showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true, // from the Journal the support button would cover its last button
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
@@ -65,8 +67,6 @@ Future<void> showHelplineSheet(BuildContext context) => showModalBottomSheet<voi
 class HelplineSheet extends ConsumerWidget {
   const HelplineSheet({super.key});
 
-  Future<void> _call(String phone) => launchUrl(Uri(scheme: 'tel', path: phone.replaceAll(RegExp(r'[^+\d]'), '')));
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
@@ -75,7 +75,7 @@ class HelplineSheet extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
-      child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
+      child: ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + sheetBottomInset(context)), children: [
         Row(children: [
           Expanded(child: Semantics(header: true, child: Text(t('chat.helplines.title'), style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600)))),
           IconButton(tooltip: t('chat.helplines.close'), onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
@@ -111,7 +111,7 @@ class HelplineSheet extends ConsumerWidget {
                         excludeSemantics: true,
                         child: FilledButton.icon(
                           style: FilledButton.styleFrom(minimumSize: const Size(48, 48), padding: const EdgeInsets.symmetric(horizontal: 16)),
-                          onPressed: () => _call(h.phone),
+                          onPressed: () => dial(context, h.phone),
                           icon: const Icon(Icons.call, size: 18),
                           label: Text(t('chat.helplines.call')),
                         ),
@@ -123,7 +123,7 @@ class HelplineSheet extends ConsumerWidget {
             const SizedBox(height: 8),
             if (d.contactPhone != null)
               FilledButton.icon(
-                onPressed: () => _call(d.contactPhone!),
+                onPressed: () => dial(context, d.contactPhone!),
                 icon: const Icon(Icons.favorite_border),
                 label: Text(t('emergency.callTrusted', {'name': d.contactName ?? ''}), textAlign: TextAlign.center),
               ),

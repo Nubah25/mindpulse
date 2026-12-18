@@ -58,7 +58,7 @@ class _MonthlyScreenState extends ConsumerState<MonthlyScreen> {
         _verdict = res.assessment.verdict;
       });
     } catch (e) {
-      setState(() => _error = friendlyError(e, t('common.error')));
+      if (mounted) setState(() => _error = friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -73,7 +73,7 @@ class _MonthlyScreenState extends ConsumerState<MonthlyScreen> {
       appBar: AppBar(title: Text(t('monthly.title'))),
       body: due.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Padding(padding: const EdgeInsets.all(20), child: ErrorBanner(friendlyError(e, t('common.error')))),
+        error: (e, _) => Padding(padding: const EdgeInsets.all(20), child: ErrorBanner(friendlyError(e, t), onRetry: () => ref.invalidate(assessmentsDueProvider))),
         data: (d) => ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: _content(context, d, t, lang)),
       ),
     );

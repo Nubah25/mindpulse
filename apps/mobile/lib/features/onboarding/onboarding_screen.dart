@@ -49,7 +49,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ref.read(sessionProvider.notifier).setMe(res.me);
       context.go(target);
     } catch (e) {
-      setState(() => _error = friendlyError(e, t('common.error')));
+      if (mounted) setState(() => _error = friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -64,7 +64,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       body: SafeArea(
         child: set.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: ErrorBanner(friendlyError(e, t('common.error')))),
+          error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(20), child: ErrorBanner(friendlyError(e, t), onRetry: () => ref.invalidate(baselineSetProvider)))),
           data: (qs) {
             final done = qs.questions.every((q) => _answers.containsKey(q.id));
             return ListView(padding: const EdgeInsets.all(20), children: [
@@ -126,10 +126,10 @@ class _BaselineStepState extends State<BaselineStep> {
           },
         ),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        TextButton(onPressed: _i == 0 ? null : () => setState(() => _i--), child: const Icon(Icons.chevron_left, semanticLabel: 'Previous question')),
+        TextButton(onPressed: _i == 0 ? null : () => setState(() => _i--), child: Icon(Icons.chevron_left, semanticLabel: widget.t('onboarding.previousQuestion'))),
         TextButton(
           onPressed: _i < qs.length - 1 && widget.answers.containsKey(q.id) ? () => setState(() => _i++) : null,
-          child: const Icon(Icons.chevron_right, semanticLabel: 'Next question'),
+          child: Icon(Icons.chevron_right, semanticLabel: widget.t('onboarding.nextQuestion')),
         ),
       ]),
     ]);

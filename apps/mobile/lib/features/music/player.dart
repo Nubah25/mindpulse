@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/i18n.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import 'media_session.dart';
 import 'music_api.dart';
 import 'music_screen.dart' show TrackMenu;
@@ -736,6 +737,7 @@ class FeelNowCard extends ConsumerWidget {
 
 Future<void> showFullPlayer(BuildContext context) => showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
@@ -769,7 +771,7 @@ class _FullPlayerState extends ConsumerState<FullPlayer> with SingleTickerProvid
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     final maxSec = max(1, s.duration.inSeconds).toDouble();
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + sheetBottomInset(context)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         LayoutBuilder(builder: (context, c) {
           final side = min(c.maxWidth, 280.0);
@@ -968,7 +970,7 @@ class UpNextSheet extends ConsumerWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text(t('music.player.upNext'), style: Theme.of(context).textTheme.titleMedium)),
         if (next.isEmpty)
-          Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), child: Text(t('music.player.queueEnd')))
+          Padding(padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + sheetBottomInset(context)), child: Text(t('music.player.queueEnd')))
         else
           Flexible(
             child: ListView.builder(

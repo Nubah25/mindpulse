@@ -21,6 +21,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _password = TextEditingController();
   bool _busy = false;
   String? _error;
+  var _live = AutovalidateMode.disabled; // after the first try, a message goes away as soon as its field is right
 
   @override
   void dispose() {
@@ -30,6 +31,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Future<void> _submit() async {
+    setState(() => _live = AutovalidateMode.onUserInteraction);
     if (!_form.currentState!.validate()) return;
     setState(() {
       _busy = true;
@@ -40,7 +42,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       await session.signIn(_email.text.trim(), _password.text);
       // The router redirects to onboarding or Today once the session updates.
     } catch (e) {
-      setState(() => _error = friendlyError(e, ref.read(tProvider)('common.error')));
+      if (mounted) setState(() => _error = friendlyError(e, ref.read(tProvider)));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -58,6 +60,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               constraints: const BoxConstraints(maxWidth: 440),
               child: Form(
                 key: _form,
+                autovalidateMode: _live,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   const CircleAvatar(radius: 30, backgroundColor: MpColors.sage, child: Icon(Icons.spa_outlined, color: Colors.white, size: 30)),
                   const SizedBox(height: 12),
@@ -72,7 +75,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
                     textInputAction: TextInputAction.next,
-                    validator: (v) => (v ?? '').contains('@') ? null : 'Enter a valid email',
+                    validator: (v) => (v ?? '').contains('@') ? null : t('signup.errors.email'),
                   ),
                   const SizedBox(height: 14),
                   TextFormField(

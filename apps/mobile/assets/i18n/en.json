@@ -18,7 +18,10 @@
     "error": "Something went wrong. Please try again.",
     "continue": "Continue",
     "cancel": "Cancel",
-    "delete": "Delete"
+    "delete": "Delete",
+    "tryAgain": "Try again",
+    "offline": "You're offline. Check your connection and try again.",
+    "callFailed": "The phone app couldn't be opened. Please call {{number}}."
   },
   "auth": {
     "signIn": "Sign in",
@@ -61,7 +64,9 @@
     "uploadBody": "Optional — helps a pharmacist confirm doses and reminders for the medicines above.",
     "removeFile": "Remove file",
     "uploadTooBig": "Please choose a photo or PDF under 5 MB.",
-    "baselinePrompt": "Over the last 2 weeks, how often have you been bothered by:"
+    "baselinePrompt": "Over the last 2 weeks, how often have you been bothered by:",
+    "previousQuestion": "Previous question",
+    "nextQuestion": "Next question"
   },
   "emergency": {
     "title": "You're not alone right now",
@@ -379,7 +384,8 @@
       "failed": "The microphone couldn't start. Please try again, or write instead.",
       "unsupported": "This browser can't record audio. You can write instead, or record in the MindPulse app.",
       "writeInstead": "Write instead",
-      "openSettings": "Open settings"
+      "openSettings": "Open settings",
+      "saveFailed": "This couldn't be saved on your phone. It may be out of space. Your recording is still here: free some space and tap Save again."
     },
     "review": {
       "heading": "Listen before you save",
@@ -486,7 +492,39 @@
     "pause": "Pause",
     "open": "Open",
     "unavailable": "This browser cannot store encrypted items. Try a recent Chrome, Edge, Firefox or Safari.",
-    "tooBig": "Please choose a file under 15 MB."
+    "tooBig": "Please choose a file under 15 MB.",
+    "saved": "Saved to your Safe Box",
+    "needTitle": "Give it a title first.",
+    "needPhoto": "Choose or take a photo first.",
+    "needVoice": "Record something or choose an audio file first.",
+    "needLink": "Add a link, like https://open.spotify.com/…",
+    "needNote": "Write your note first.",
+    "saveFailed": "This couldn't be saved on your phone. What you added is still here.",
+    "noSpace": "Your phone is out of space. Free up a little and try again. What you added is still here.",
+    "tryAgain": "Try again",
+    "locked": "This item can't be opened right now",
+    "lockedBody": "It is still kept safely on your phone.",
+    "lockedHint": "It may have been saved by an older version of the app.",
+    "loadFailed": "Your Safe Box can't be opened right now. Nothing has been lost.",
+    "discard": "Leave without saving?",
+    "discardYes": "Leave",
+    "keepEditing": "Keep editing",
+    "edit": "Edit",
+    "editTitle": "Edit",
+    "saveChanges": "Save changes",
+    "camera": "Take a photo",
+    "photoFailed": "The photo couldn't be opened. Please try again or choose another one.",
+    "cameraBlocked": "MindPulse can't use the camera. Allow it in your phone's settings, or choose a photo instead.",
+    "audioFailed": "That audio couldn't be opened. Please try again or choose another one.",
+    "recordFailed": "Recording couldn't start. Please try again.",
+    "playFailed": "This voice note can't be played right now.",
+    "openFailed": "This link can't be opened on your phone.",
+    "removeFailed": "This couldn't be removed. Please try again.",
+    "maxLength": "Up to 1 minute",
+    "olderTitle": "Older items on this phone",
+    "olderBody": "{{count}} saved before the last update aren't linked to an account. Did you save them?",
+    "olderYes": "Yes, add them",
+    "olderNo": "Not mine"
   },
   "medicine": {
     "title": "Medicines",
@@ -660,7 +698,20 @@
     "prescriptions": "Prescriptions",
     "addPrescription": "Add prescription (photo or PDF)",
     "create": "Create Account",
-    "prescriptionsHint": "Helps a pharmacist confirm doses and reminders for your medicines. You can add more than one."
+    "prescriptionsHint": "Helps a pharmacist confirm doses and reminders for your medicines. You can add more than one.",
+    "filesNotSent": "Your account is ready, but a prescription file wasn't sent. You can add it again in Medicines.",
+    "errors": {
+      "fullName": "Add your full name",
+      "ageNumber": "Enter your age as a whole number",
+      "agePositive": "Age must be a positive number",
+      "ageMin": "You must be at least 13",
+      "ageMax": "Enter a real age",
+      "email": "Enter a valid email address",
+      "contactName": "Add a name",
+      "relationship": "Add the relationship",
+      "phone": "Enter a valid phone number",
+      "accept": "Please read and accept this to continue"
+    }
   },
   "screening": {
     "step": "Last step · 5 quick questions",

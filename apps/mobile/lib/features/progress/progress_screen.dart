@@ -44,7 +44,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
       final name = 'mindpulse-report-${DateTime.now().toIso8601String().substring(0, 10)}.pdf';
       await SharePlus.instance.share(ShareParams(files: [XFile.fromData(Uint8List.fromList(bytes), mimeType: 'application/pdf', name: name)], fileNameOverrides: [name]));
     } catch (e) {
-      setState(() => _error = friendlyError(e, t('common.error')));
+      if (mounted) setState(() => _error = friendlyError(e, t));
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
@@ -70,7 +70,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
           const SizedBox(height: 16),
           ...report.when(
             loading: () => const [Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))],
-            error: (e, _) => [ErrorBanner(friendlyError(e, t('common.error')))],
+            error: (e, _) => [ErrorBanner(friendlyError(e, t), onRetry: () => ref.invalidate(reportProvider(_period)))],
             data: (r) => _body(context, r, t),
           ),
           // "Music helped you 4 of the last 5 times you felt stressed" — only after 3+ before/after answers.
