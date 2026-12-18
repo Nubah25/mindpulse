@@ -122,6 +122,16 @@ void main() {
       }
     }
 
+    testWidgets('TalkBack still finds it when the tab content is a navigator (as in the app)', (tester) async {
+      // A page route's barrier hides everything painted before it from screen readers unless the tab content is its
+      // own semantics container; the real shell shows tabs through such a navigator.
+      final semantics = tester.ensureSemantics();
+      await pumpCompanion(tester, companionApi(), location: '/today',
+          child: Navigator(onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => const Scaffold(body: _Form()))));
+      expect(find.bySemanticsLabel('Get Support. Opens help and helpline options.'), findsOneWidget);
+      semantics.dispose();
+    });
+
     testWidgets('under 360 dp wide it shows the heart only', (tester) async {
       await pumpCompanion(tester, companionApi(), location: '/today', size: const Size(320, 640));
       expect(tester.takeException(), isNull);

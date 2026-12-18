@@ -86,6 +86,7 @@ class _GetSupportButtonState extends ConsumerState<GetSupportButton> {
     );
     return Semantics(
       key: const ValueKey('get-support'),
+      container: true,
       button: true,
       label: t('nav.supportHint'),
       excludeSemantics: true,

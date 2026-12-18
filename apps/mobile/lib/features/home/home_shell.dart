@@ -50,7 +50,12 @@ class HomeShell extends ConsumerWidget {
     final showSupport = !location.startsWith('/chat') && !location.startsWith('/games');
     final home = Scaffold(
       body: SafeArea(
-        child: Column(children: [if (showSupport) const SupportTopRow(), Expanded(key: const ValueKey('shell-body'), child: child)]),
+        // The tab content is its own semantics container: a page route's barrier inside it would otherwise hide the
+        // top row (painted before it) from TalkBack.
+        child: Column(children: [
+          if (showSupport) const SupportTopRow(),
+          Expanded(key: const ValueKey('shell-body'), child: Semantics(container: true, child: child)),
+        ]),
       ),
       // The mini-player sits above the tabs, so music keeps playing (and stays in reach) on every screen.
       bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
