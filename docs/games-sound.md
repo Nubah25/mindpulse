@@ -1,7 +1,7 @@
 # Game sound
 
 The games have **no background music**, no ambient loops and no soundscapes. That covers every game, every mode
-(Zen Garden, Zen Orchard, MindWord Relax Mode, the Fresh Slash Release breathing screen), the Games hub and the
+(MindWord Relax Mode, the Fresh Slash breathing screen), the Games hub and the
 intro, pause and end sheets. This page sets the rules every game follows, including the four games still to be built.
 
 The separate **Music** feature (playlists and mood mixes) is not part of this. Game effects play over it. A game

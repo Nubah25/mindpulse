@@ -141,7 +141,7 @@ insightsRouter.get(
         players: k(n(g.players), n(g.players)),
         sessions: k(n(g.players), n(g.sessions)),
         completionRate: k(n(g.players), n(g.sessions) ? Math.round((n(g.completed) / n(g.sessions)) * 1000) / 1000 : 0),
-        // Fresh Slash Release: how much "how frustrated or tense" changed after a round (after − before, on 1–5).
+        // Fresh Slash: how much "how frustrated or tense" changed after a round (after − before, on 1–5).
         ...(g.game_id === 'fresh_slash' ? { avgFrustrationDelta: k(n(g.delta_users), g.delta_avg == null ? null : Math.round(g.delta_avg * 100) / 100) } : {}),
       })),
       chatbot: k(n(ch?.users), { messages: n(ch?.messages), conversations: n(ch?.conversations), users: n(ch?.users), flagged: n(ch?.flagged) }),

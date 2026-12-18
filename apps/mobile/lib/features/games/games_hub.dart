@@ -41,8 +41,10 @@ String? suggestedGame(String? mood, Iterable<String> available) {
 }
 
 /// Modes that are no longer offered, and where an old link (or a saved link in a notification) to one goes instead:
-/// MindWord's Daily Word opens MindWord's intro sheet; Candy Bloom's Zen Garden opens the Garden Levels map; Fresh
-/// Slash's Release and Zen Orchard open Frenzy. Null: the link is fine as it is.
+/// - MindWord's retired Daily Word: MindWord's intro sheet;
+/// - Candy Bloom's retired Zen Garden: the Garden Levels map;
+/// - Fresh Slash's retired Release and Zen Orchard: Frenzy.
+/// Null: the link is fine as it is.
 String? retiredModeRedirect(String gameId, String? mode) => switch ((gameId, mode)) {
       ('mindword', 'daily') => '/games?intro=mindword',
       ('candy_bloom', 'zen') => '/games/candy_bloom?mode=levels',

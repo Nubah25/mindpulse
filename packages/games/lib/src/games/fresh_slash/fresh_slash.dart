@@ -14,8 +14,8 @@ const breathSeconds = 8.0;
 
 /// Swipe to slice fruit tossed into the air: a juicy, physical way to let off steam. Frenzy is the only mode: an
 /// optional "how tense do you feel?", 60 lively seconds, the same question again, then three slow breaths.
-/// No bombs, no lives, nothing lost for missed fruit, and no music. Old links and saved state from the retired
-/// Release and Zen Orchard modes open Frenzy.
+/// No bombs, no lives, nothing lost for missed fruit, and no music. Old links and saved state from the two
+/// retired modes (Release and Zen Orchard) open Frenzy.
 class FreshSlashGame extends StatelessWidget {
   const FreshSlashGame(this.ctx, {super.key});
   final GameContext ctx;

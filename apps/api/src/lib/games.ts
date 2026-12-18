@@ -9,8 +9,9 @@ export const SECTION_GAMES = ['echoes_of_joy', 'mindword', 'candy_bloom', 'fresh
 export const isSectionGame = (id: string) => (SECTION_GAMES as readonly string[]).includes(id);
 
 /**
- * The modes a NEW session may use, per game. Retired modes (MindWord's Daily Word, Candy Bloom's Zen Garden, Fresh
- * Slash's Release and Zen Orchard) are refused for new sessions; old rows keep them and stay readable.
+ * The modes a NEW session may use, per game. Retired modes are refused for new sessions; old rows keep them and
+ * stay readable. Retired: MindWord's Daily Word, Candy Bloom's Zen Garden,
+ * and (retired) Fresh Slash's Release and Zen Orchard.
  */
 export const GAME_MODES: Record<string, readonly string[]> = {
   echoes_of_joy: ['classic'],

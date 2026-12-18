@@ -157,7 +157,7 @@ class _CandyBloomState extends State<_CandyBloom> with TickerProviderStateMixin 
     }
     screen = _Screen.path;
     // Continue (no mode picked): straight back into the garden left part-way. Play from the intro sheet
-    // (?mode=levels, or an old Zen Garden link) opens the path, with the next garden ready.
+    // (?mode=levels, or an old link to the retired Zen Garden) opens the path, with the next garden ready.
     final current = saved['current'];
     if (c.mode == null && current is Map) _resume(current);
   }

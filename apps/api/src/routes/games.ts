@@ -206,7 +206,7 @@ async function frustrationComfort(tx: Prisma.TransactionClient, userId: string, 
   let fives = fivesIn(m);
   if (fives > 0) {
     const earlier = await tx.gameSession.findMany({
-      // Any mode: today's answers from an old Release round still count, and only rounds that asked hold any.
+      // Any mode: today's answers from a round in the retired Release mode still count; only rounds that asked hold any.
       where: { userId, gameId: 'fresh_slash', id: { not: sessionId }, createdAt: { gte: new Date(Date.now() - 24 * 3600 * 1000) } },
       select: { metrics: true },
     });

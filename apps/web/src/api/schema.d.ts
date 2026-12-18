@@ -2065,7 +2065,7 @@ export interface components {
             players: components["schemas"]["NullableCount"];
             sessions: components["schemas"]["NullableCount"];
             completionRate: number | null;
-            /** @description Fresh Slash only. Average change in "how frustrated or tense" after a Release round (after − before, 1–5 scale; below zero is calmer). Null when fewer than 10 people answered both. */
+            /** @description Fresh Slash only. Average change in "how frustrated or tense" after a round (after − before, 1–5 scale; below zero is calmer). Null when fewer than 10 people answered both. */
             avgFrustrationDelta?: number | null;
         };
         ChatbotVolume: {
