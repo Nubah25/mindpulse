@@ -64,7 +64,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/monthly', builder: (_, __) => const MonthlyScreen()),
       // The Weekly Progress questions, full screen (a reminder notification opens straight here).
       GoRoute(path: '/weekly-progress/start', pageBuilder: (_, __) => const MaterialPage(fullscreenDialog: true, child: WpFlowScreen())),
-      GoRoute(path: '/games/:id', pageBuilder: (_, state) => MaterialPage(fullscreenDialog: true, child: PlayGameScreen(gameId: state.pathParameters['id']!, mode: state.uri.queryParameters['mode']))),
+      GoRoute(
+          path: '/games/:id',
+          redirect: (_, state) => retiredModeRedirect(state.pathParameters['id']!, state.uri.queryParameters['mode']),
+          pageBuilder: (_, state) => MaterialPage(fullscreenDialog: true, child: PlayGameScreen(gameId: state.pathParameters['id']!, mode: state.uri.queryParameters['mode']))),
       ShellRoute(
         builder: (_, state, child) => HomeShell(location: state.matchedLocation, child: child),
         routes: [
@@ -75,7 +78,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/journal', builder: (_, __) => const JournalScreen()),
           GoRoute(path: '/safebox', builder: (_, state) => SafeBoxScreen(key: ValueKey(state.uri.query), initialTab: state.uri.queryParameters['tab'])),
           GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),
-          GoRoute(path: '/games', builder: (_, state) => GamesScreen(key: ValueKey(state.uri.query), retired: state.uri.queryParameters['retired'] == '1')),
+          GoRoute(path: '/games', builder: (_, state) => GamesScreen(key: ValueKey(state.uri.query), retired: state.uri.queryParameters['retired'] == '1', intro: state.uri.queryParameters['intro'])),
           GoRoute(path: '/music', builder: (_, state) => MusicScreen(key: ValueKey(state.uri.query), initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0, initialMood: state.uri.queryParameters['mood'])),
           GoRoute(path: '/music/playlist/:id', builder: (_, state) => PlaylistScreen(id: state.pathParameters['id']!)),
           // "See all": a category or Trending, scrolling on and on.

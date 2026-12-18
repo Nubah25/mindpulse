@@ -51,7 +51,7 @@ void main() {
   });
 
   test('content files: each is read by its game and listed', () {
-    for (final (dir, used) in [('assets/mindword', ['words.json', 'guesses.txt']), ('assets/candy_bloom', ['levels.json']), ('assets/mood_canvas', ['index.json'])]) {
+    for (final (dir, used) in [('assets/mindword', ['words.json']), ('assets/candy_bloom', ['levels.json']), ('assets/mood_canvas', ['index.json'])]) {
       expect(_files(dir), used..sort(), reason: dir);
       for (final f in used) {
         expect(_code.contains(f), isTrue, reason: '$f is never read');

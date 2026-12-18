@@ -40,7 +40,17 @@ String? suggestedGame(String? mood, Iterable<String> available) {
   return moodSuggestions[mood]?.where(available.contains).firstOrNull;
 }
 
-/// "Continue: Candy Bloom, Level 14" — the most recent game left part-way (its progress has a `resume` label).
+/// Modes that are no longer offered, and where an old link (or a saved link in a notification) to one goes instead:
+/// MindWord's Daily Word opens MindWord's intro sheet; Candy Bloom's Zen Garden opens the Garden Levels map; Fresh
+/// Slash's Release and Zen Orchard open Frenzy. Null: the link is fine as it is.
+String? retiredModeRedirect(String gameId, String? mode) => switch ((gameId, mode)) {
+      ('mindword', 'daily') => '/games?intro=mindword',
+      ('candy_bloom', 'zen') => '/games/candy_bloom?mode=levels',
+      ('fresh_slash', 'release' || 'zen') => '/games/fresh_slash?mode=frenzy',
+      _ => null,
+    };
+
+/// "Continue: Candy Bloom — the most recent game left part-way (its progress has a `resume` label).
 ({String gameId, String label})? continueFrom(List<GameProgress> progress, Iterable<String> available, String lang) {
   final open = progress.where((p) => available.contains(p.gameId) && p.state['resume'] is Map).toList()
     ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
@@ -52,9 +62,11 @@ String? suggestedGame(String? mood, Iterable<String> available) {
 
 /// The Games hub: a calm header with the sound switch, "How are you feeling?" (which suggests a game), a Continue
 /// card for a game left part-way, and the game cards. [retired]: arrived from a link to a retired game.
+/// [intro]: a game whose intro sheet opens straight away (an old link to a mode that is no longer offered).
 class GamesScreen extends ConsumerStatefulWidget {
-  const GamesScreen({super.key, this.retired = false});
+  const GamesScreen({super.key, this.retired = false, this.intro});
   final bool retired;
+  final String? intro;
 
   @override
   ConsumerState<GamesScreen> createState() => _GamesScreenState();
@@ -62,6 +74,7 @@ class GamesScreen extends ConsumerStatefulWidget {
 
 class _GamesScreenState extends ConsumerState<GamesScreen> {
   String? mood;
+  bool _introOpened = false;
 
   @override
   void initState() {
@@ -92,6 +105,13 @@ class _GamesScreenState extends ConsumerState<GamesScreen> {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(20), child: ErrorBanner(friendlyError(e, t), onRetry: () => ref.invalidate(gameCatalogueProvider)))),
       data: (list) {
+        final introGame = widget.intro == null || _introOpened ? null : list.where((g) => g.id == widget.intro).firstOrNull;
+        if (introGame != null) {
+          _introOpened = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _open(introGame);
+          });
+        }
         final ids = list.map((g) => g.id);
         final suggestedId = suggestedGame(mood, ids);
         final suggested = list.where((g) => g.id == suggestedId).firstOrNull;

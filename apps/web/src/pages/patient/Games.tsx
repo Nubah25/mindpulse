@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { retiredModeRedirect } from '../../games/retiredModes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, call, type Schemas } from '../../api/client';
@@ -36,9 +37,20 @@ export function Games() {
   const progress = useQuery({ queryKey: ['games', 'progress'], queryFn: () => call(api.GET('/games/progress')) });
   const settings = useQuery({ queryKey: ['games', 'settings'], queryFn: () => call(api.GET('/games/settings')) });
   const bn = i18n.language === 'bn';
-  const playing = games.data?.find((g) => g.id === params.get('play')) ?? null;
+  // An old link to a mode that is no longer offered goes to the right place instead (never an error).
+  const modeRedirect = retiredModeRedirect(params.get('play'), params.get('mode'));
+  const playing = modeRedirect ? null : (games.data?.find((g) => g.id === params.get('play')) ?? null);
+  useEffect(() => {
+    if (!modeRedirect || !games.data) return;
+    if ('intro' in modeRedirect) {
+      setParams({}, { replace: true });
+      setIntro(games.data.find((g) => g.id === modeRedirect.intro) ?? null);
+    } else {
+      setParams({ play: modeRedirect.play, mode: modeRedirect.mode }, { replace: true });
+    }
+  }, [modeRedirect, games.data, setParams]);
   // An old link to a game that has been retired: back to the hub with a gentle note (never an error).
-  const retired = !!games.data && !!params.get('play') && !playing;
+  const retired = !!games.data && !!params.get('play') && !playing && !modeRedirect;
   useEffect(() => {
     if (!retired) return;
     setParams({}, { replace: true });

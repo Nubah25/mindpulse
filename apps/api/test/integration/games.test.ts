@@ -46,7 +46,7 @@ describe('catalogue and content', () => {
     expect(res.body.map((g: { id: string }) => g.id)).toEqual(['echoes_of_joy', 'mindword', 'candy_bloom', 'fresh_slash', 'mood_canvas']);
     expect(res.body[0]).toMatchObject({ sortOrder: 1, goodFor: 'memory', modes: ['classic'], colorTokens: { from: '#F9BE9E', to: '#EC8EA8' } });
 
-    expect(res.body[1]).toMatchObject({ sortOrder: 2, goodFor: 'focus', modes: ['clue', 'daily', 'relax'], colorTokens: { from: '#AEDABF', to: '#5DAA98' } });
+    expect(res.body[1]).toMatchObject({ sortOrder: 2, goodFor: 'focus', modes: ['clue', 'relax'], colorTokens: { from: '#AEDABF', to: '#5DAA98' } });
     expect(res.body[2]).toMatchObject({ sortOrder: 3, goodFor: 'concentration', modes: ['levels', 'zen'], colorTokens: { from: '#F7A9C4', to: '#B7A2EA' } });
     expect(res.body[3]).toMatchObject({ sortOrder: 4, goodFor: 'release', modes: ['release', 'zen', 'frenzy'], colorTokens: { from: '#FF9F80', to: '#FFD26C' } });
 
@@ -218,22 +218,37 @@ describe('MindWord', () => {
     wrongLettersMean: 1.5, timePerWordMsMean: 42_000, timePerWordMsStd: 9_000, wordsSaved: 1, sessionLengthS: 200,
   };
 
+  it('old Daily Word sessions stay in history and the data export with a readable label; new ones are refused', async () => {
+    const p = await patient();
+    await prisma.gameSession.create({
+      data: { userId: p.user.id, gameId: 'mindword', mode: 'daily', source: 'mobile', startedAt: new Date(), completed: true, localHour: 9, metrics: { mode: 'daily', dailyWordSolved: true, dailyWordTries: 3 } },
+    });
+    const history = await api().get('/api/v1/games/sessions').set(p.auth);
+    expect(history.status).toBe(200);
+    expect(history.body[0]).toMatchObject({ gameId: 'mindword', mode: 'daily', modeLabel: 'Daily Word (no longer offered)', metrics: { dailyWordTries: 3 } });
+    const exported = await api().get('/api/v1/me/export').set(p.auth);
+    expect(exported.body.games.sessions[0]).toMatchObject({ mode: 'daily', modeLabel: 'Daily Word (no longer offered)' });
+    const refused = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [{ ...mindword(good), mode: 'daily' }] });
+    expect(refused.body.results[0]).toMatchObject({ status: 'rejected', error: 'validation_error' });
+  });
+
   it('stores its metrics, and refuses unknown or impossible ones', async () => {
     const p = await patient();
-    const daily = { ...good, mode: 'daily', dailyWordSolved: true, dailyWordTries: 4 };
-    const ok = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [mindword(good), mindword(daily)] });
+    const relax = { ...good, mode: 'relax' };
+    const ok = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [mindword(good), mindword(relax)] });
     expect(ok.status).toBe(201);
     expect(ok.body.results.map((r: { status: string }) => r.status)).toEqual(['created', 'created']);
     const stored = await prisma.gameSession.findMany({ where: { userId: p.user.id, gameId: 'mindword' } });
     expect(stored).toHaveLength(2);
-    expect(stored.map((s) => (s.metrics as Record<string, unknown>).mode).sort()).toEqual(['clue', 'daily']);
+    expect(stored.map((s) => (s.metrics as Record<string, unknown>).mode).sort()).toEqual(['clue', 'relax']);
 
     for (const bad of [
       { ...good, secretWord: 'calm' }, // nothing beyond the listed metrics
       { ...good, wordsSolved: 9 }, // more solved than tried
       { ...good, mode: 'speed' },
       { ...good, category: 'sad' },
-      { ...good, dailyWordTries: 7 },
+      { ...good, mode: 'daily' }, // the retired Daily Word
+      { ...good, dailyWordSolved: true, dailyWordTries: 2 }, // its metrics are gone too
     ]) {
       const res = await api().post('/api/v1/games/sessions').set(p.auth).send({ sessions: [mindword(bad)] });
       expect(res.body.results[0], JSON.stringify(bad)).toMatchObject({ status: 'rejected', error: 'validation_error' });

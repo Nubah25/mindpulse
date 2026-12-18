@@ -28,6 +28,7 @@ import { isLateNight } from '../scoring';
 import { recomputeTodaySafe } from '../risk/engine';
 import { localParts } from '../lib/time';
 import { emergencyPayload } from './support';
+import { modeAllowed, modeLabel } from '../lib/games';
 import { CANDY_MODES } from '../lib/candyBloom';
 import { FRESH_MODES, fivesIn, needsComfort } from '../lib/freshSlash';
 import { MINDWORD_CATEGORIES, MINDWORD_DIFFICULTIES } from '../lib/mindword';
@@ -105,7 +106,7 @@ export const METRIC_SCHEMAS: Record<string, z.ZodTypeAny> = {
   mindword: z
     .object({
       ...shellMetrics,
-      mode: z.enum(['clue', 'daily', 'relax']),
+      mode: z.enum(['clue', 'relax', 'review']),
       category: z.enum(MINDWORD_CATEGORIES).optional(),
       difficulty: z.enum(MINDWORD_DIFFICULTIES).optional(),
       wordsAttempted: z.number().int().min(0).max(1000),
@@ -115,8 +116,6 @@ export const METRIC_SCHEMAS: Record<string, z.ZodTypeAny> = {
       wrongLettersMean: z.number().min(0).max(26),
       timePerWordMsMean: z.number().min(0).max(24 * 3600 * 1000),
       timePerWordMsStd: z.number().min(0).max(24 * 3600 * 1000),
-      dailyWordSolved: z.boolean().optional(),
-      dailyWordTries: z.number().int().min(0).max(6).optional(),
       wordsSaved: z.number().int().min(0).max(1000),
     })
     .strict()
@@ -220,6 +219,7 @@ async function frustrationComfort(tx: Prisma.TransactionClient, userId: string, 
 }
 
 async function storeSession(userId: string, game: Game, body: SessionInput) {
+  if (!modeAllowed(game.id, body.mode)) throw new HttpError(400, `${body.mode} is no longer offered in ${game.title}`, 'validation_error');
   const metrics = checkMetrics(game.id, body.metrics);
   const freeText = FREE_TEXT_GAMES.has(game.id) && body.freeText ? body.freeText : undefined;
   const assessment = freeText ? await assessText(freeText) : null;
@@ -315,7 +315,7 @@ gamesRouter.post(
 
 const sessionDto = (s: { id: string; gameId: string; startedAt: Date; endedAt: Date | null; completed: boolean; localHour: number; metrics: Prisma.JsonValue; freeText: string | null; source: string; mode: string | null; feelingAfter: number | null }) => ({
   id: s.id, gameId: s.gameId, startedAt: s.startedAt, endedAt: s.endedAt, completed: s.completed, localHour: s.localHour,
-  metrics: s.metrics, freeText: s.freeText ? decrypt(s.freeText) : null, source: s.source, mode: s.mode, feelingAfter: s.feelingAfter,
+  metrics: s.metrics, freeText: s.freeText ? decrypt(s.freeText) : null, source: s.source, mode: s.mode, modeLabel: modeLabel(s.gameId, s.mode), feelingAfter: s.feelingAfter,
 });
 
 /** History across every game — including retired ones, labelled, so nothing a person did disappears. */

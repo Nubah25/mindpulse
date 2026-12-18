@@ -5034,6 +5034,11 @@ components:
           type:
             - string
             - "null"
+        modeLabel:
+          description: The mode's readable name, including modes that are no longer offered (e.g. "Daily Word (no longer offered)").
+          type:
+            - string
+            - "null"
         feelingAfter:
           type:
             - integer

@@ -17,6 +17,7 @@ Name | Type | Description | Notes
 **freeText** | **String** |  | [optional] 
 **source_** | **String** |  | [optional] 
 **mode** | **String** |  | [optional] 
+**modeLabel** | **String** | The mode's readable name, including modes that are no longer offered (e.g. \"Daily Word (no longer offered)\"). | [optional] 
 **feelingAfter** | **int** |  | [optional] 
 **gameId** | **String** |  | 
 **title** | **String** |  | 

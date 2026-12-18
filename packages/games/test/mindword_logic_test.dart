@@ -3,17 +3,13 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindpulse_games/src/games/mindword/logic.dart';
 
-WordBank bank([Map<String, dynamic> config = const {}]) => WordBank.parse(
-      File('assets/mindword/words.json').readAsStringSync(),
-      File('assets/mindword/guesses.txt').readAsStringSync(),
-      config: config,
-    );
+WordBank bank([Map<String, dynamic> config = const {}]) => WordBank.parse(File('assets/mindword/words.json').readAsStringSync(), config: config);
 
 const _entry = WordEntry(word: 'breeze', category: 'relaxing', difficulty: 'easy', pos: 'noun', clue: 'A light, cool wind', definition: 'A gentle wind.', example: 'A soft breeze.', synonym: 'wind');
 
 void main() {
   group('word bank', () {
-    test('loads all five categories, 300 words, the Daily Word answers and the guesses', () {
+    test('loads all five categories and 300 words', () {
       final b = bank();
       expect(b.words.length, 300);
       for (final c in mindwordCategories) {
@@ -22,9 +18,6 @@ void main() {
           expect(b.inCategory(c, d).length, 20, reason: '$c $d');
         }
       }
-      expect(b.daily.length, greaterThan(365));
-      expect(b.isGuess('crane'), isTrue);
-      expect(b.isGuess('xqzvb'), isFalse);
       expect(b.lookup('serene')!.affirmation, isNotEmpty);
     });
 
@@ -40,12 +33,12 @@ void main() {
       expect(b.lookup('lantern')!.difficulty, 'medium');
       expect(b.lookup('breeze')!.clue, 'A new clue');
       expect(b.lookup('meadow'), isNull);
-      expect(b.daily, isNot(contains('cloud')));
+      expect(b.lookup('cloud'), isNull);
       expect(b.words.length, 300 + 1 - 2);
     });
   });
 
-  group('Daily Word answer', () {
+  group('seeded random numbers', () {
     test('mulberry32 matches the reference numbers (so phones and browsers agree)', () {
       List<int> four(int seed) {
         final r = Mulberry32(seed);
@@ -56,67 +49,12 @@ void main() {
       expect(four(20261), [2414899754, 349179620, 4185003846, 536376293]);
       expect(four(4294967295), [3850105811, 813802916, 3073704848, 4054706436]);
     });
-
-    test('is the same all day, changes the next day, and does not repeat until the list has gone round', () {
-      final b = bank();
-      final day = DateTime(2026, 12, 15);
-      expect(b.dailyAnswer(DateTime(2026, 12, 15, 0, 1)), b.dailyAnswer(DateTime(2026, 12, 15, 23, 59)));
-      final year = {for (var i = 0; i < b.daily.length; i++) b.dailyAnswer(day.add(Duration(days: i)))};
-      expect(year.length, b.daily.length);
-      expect(b.dailyAnswer(day), b.dailyAnswer(day.add(Duration(days: b.daily.length))));
-      expect(b.daily, contains(b.dailyAnswer(day)));
-    });
-
-    test('dayKey pads the date', () => expect(dayKey(DateTime(2027, 3, 4)), '2027-03-04'));
   });
 
-  group('scoring a guess', () {
-    String show(List<Mark> m) => m.map((x) => switch (x) { Mark.correct => 'G', Mark.present => 'Y', Mark.absent => '.' }).join();
-
-    test('greens, yellows and greys', () {
-      expect(show(scoreGuess('crane', 'cocoa')), 'G.Y..');
-      expect(show(scoreGuess('cocoa', 'cocoa')), 'GGGGG');
-    });
-
-    test('a repeated letter is marked only as often as the answer has it', () {
-      // sheep has two e's: one green (3rd), so only one more e is yellow; s is yellow once.
-      expect(show(scoreGuess('geese', 'sheep')), '.YGY.');
-      expect(show(scoreGuess('llama', 'lilac')), 'GYY..');
-      expect(show(scoreGuess('eerie', 'geese')), 'YG..G');
-      expect(show(scoreGuess('apple', 'paper')), 'YYG.Y');
-    });
-
-    test('the keyboard keeps the best mark for each letter', () {
-      final k = keyboardMarks(['crane', 'cocoa'], 'cocoa');
-      expect(k['c'], Mark.correct);
-      expect(k['a'], Mark.correct);
-      expect(k['r'], Mark.absent);
-    });
-
-    test('a guess that is not a word shakes and does not use a try; six tries at most', () {
-      final b = bank();
-      final g = DailyGame(answer: 'cocoa', date: '2026-12-15');
-      expect(g.submit('xqzvb', b), DailyEntry.notAWord);
-      expect(g.submit('cra', b), DailyEntry.tooShort);
-      expect(g.guesses, isEmpty);
-      expect(g.submit('crane', b), DailyEntry.added);
-      expect(g.submit('crane', b), DailyEntry.alreadyTried);
-      for (final w in ['bread', 'house', 'mango', 'tiger', 'plant']) {
-        expect(g.submit(w, b), DailyEntry.added);
-      }
-      expect(g.finished, isTrue);
-      expect(g.solved, isFalse);
-      expect(g.submit('cocoa', b), DailyEntry.finished);
-    });
-
-    test('days played only counts up, once per day', () {
-      var d = countDay(days: 0, last: null, today: '2026-12-15');
-      expect(d.days, 1);
-      d = countDay(days: d.days, last: d.last, today: '2026-12-15');
-      expect(d.days, 1);
-      d = countDay(days: d.days, last: d.last, today: '2026-12-20');
-      expect(d.days, 2);
-    });
+  test('the retired Daily Word left nothing behind in the word list', () {
+    final data = File('assets/mindword/words.json').readAsStringSync();
+    expect(data.contains('"daily"'), isFalse);
+    expect(File('assets/mindword/guesses.txt').existsSync(), isFalse);
   });
 
   group('Clue Mode', () {

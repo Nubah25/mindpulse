@@ -49,9 +49,13 @@ void main() {
 
   final routes = [
     // Inside a Scaffold, as in the app's tab shell (the note is a SnackBar).
-    GoRoute(path: '/games', builder: (_, s) => Scaffold(body: GamesScreen(key: ValueKey(s.uri.query), retired: s.uri.queryParameters['retired'] == '1'))),
+    GoRoute(path: '/games', builder: (_, s) => Scaffold(body: GamesScreen(key: ValueKey(s.uri.query), retired: s.uri.queryParameters['retired'] == '1', intro: s.uri.queryParameters['intro']))),
     // As in lib/core/router.dart: the intro sheet's mode comes as ?mode=.
-    GoRoute(path: '/games/:id', builder: (_, s) => PlayGameScreen(gameId: s.pathParameters['id']!, mode: s.uri.queryParameters['mode'])),
+    GoRoute(
+      path: '/games/:id',
+      redirect: (_, s) => retiredModeRedirect(s.pathParameters['id']!, s.uri.queryParameters['mode']),
+      builder: (_, s) => PlayGameScreen(gameId: s.pathParameters['id']!, mode: s.uri.queryParameters['mode']),
+    ),
     // Games never send the person here on their own (there's no support pop-up in games any more).
     GoRoute(path: '/chat', builder: (_, __) => const Scaffold(body: Text('The chat'))),
   ];
@@ -64,7 +68,7 @@ void main() {
           echoes,
           {
             'id': 'mindword', 'title': 'MindWord', 'titleBn': 'মাইন্ডওয়ার্ড', 'config': <String, dynamic>{'words': [], 'hide': []}, 'updatedAt': '2026-12-14T00:00:00.000Z', 'sortOrder': 2,
-            'colorTokens': {'from': '#AEDABF', 'to': '#5DAA98', 'ink': '#1F3C3A'}, 'thumbnailKey': 'mindword', 'modes': ['clue', 'daily', 'relax'], 'goodFor': 'focus',
+            'colorTokens': {'from': '#AEDABF', 'to': '#5DAA98', 'ink': '#1F3C3A'}, 'thumbnailKey': 'mindword', 'modes': ['clue', 'relax'], 'goodFor': 'focus',
           },
         ];
     return f;
@@ -163,7 +167,7 @@ void main() {
     expect(find.text("Let's play"), findsOneWidget);
   });
 
-  testWidgets('MindWord: its intro offers Clue Mode, Daily Word and Relax Mode; a word left part-way can be continued', (tester) async {
+  testWidgets('MindWord: its intro offers Clue Mode and Relax Mode only; a word left part-way can be continued', (tester) async {
     GameSound.enabled = false;
     final api = twoGames();
     api.routes['GET /games/progress'] = (_) => [
@@ -177,16 +181,36 @@ void main() {
     await tester.tap(find.bySemanticsLabel(RegExp('^MindWord')).last);
     await tester.pumpAndSettle();
     expect(find.text(h.i18n.lookup('en', 'games.intro.mindword.how')), findsOneWidget);
-    for (final m in ['Clue Mode', 'Daily Word', 'Relax Mode']) {
-      expect(find.text(m), findsOneWidget, reason: m);
-    }
-    await tester.tap(find.text('Daily Word'));
+    expect(find.text('Clue Mode'), findsOneWidget);
+    expect(find.text('Relax Mode'), findsOneWidget);
+    expect(find.textContaining('Daily'), findsNothing);
+    await tester.tap(find.text('Relax Mode'));
     await tester.pumpAndSettle();
     await tester.tap(find.text("Let's play"));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();
-    expect(find.text('Daily Word'), findsOneWidget); // the game, in the mode picked
-    expect(find.bySemanticsLabel(RegExp(r'^Guess 1, ')), findsOneWidget);
+    expect(find.text('Relax Mode'), findsOneWidget); // the game, in the mode picked
+  });
+
+  testWidgets('an old link to the retired word-of-the-day mode opens MindWord\'s intro sheet, with no error', (tester) async {
+    GameSound.enabled = false;
+    await h.pumpScreen(tester, twoGames(), const SizedBox(), size: const Size(420, 1200), routes: routes);
+    GoRouter.of(tester.element(find.byType(SizedBox).first)).go('/games/mindword?mode=daily');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text(h.i18n.lookup('en', 'games.intro.mindword.how')), findsOneWidget);
+    expect(find.text('Clue Mode'), findsOneWidget);
+    expect(find.text('Relax Mode'), findsOneWidget);
+  });
+
+  test('old links to retired modes go somewhere sensible', () {
+    expect(retiredModeRedirect('mindword', 'daily'), '/games?intro=mindword');
+    expect(retiredModeRedirect('candy_bloom', 'zen'), '/games/candy_bloom?mode=levels');
+    expect(retiredModeRedirect('fresh_slash', 'release'), '/games/fresh_slash?mode=frenzy');
+    expect(retiredModeRedirect('fresh_slash', 'zen'), '/games/fresh_slash?mode=frenzy');
+    expect(retiredModeRedirect('mindword', 'clue'), isNull);
+    expect(retiredModeRedirect('fresh_slash', 'frenzy'), isNull);
+    expect(retiredModeRedirect('echoes_of_joy', null), isNull);
   });
 
   testWidgets('Candy Bloom: its intro offers Garden Levels and Zen Garden; a garden left part-way can be continued', (tester) async {

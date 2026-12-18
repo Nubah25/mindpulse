@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,8 +9,7 @@ import 'package:mindpulse_games/src/games/mindword/mindword.dart' show plantStag
 
 import 'games_test.dart' show FakeHost;
 
-final _bank = WordBank.parse(File('assets/mindword/words.json').readAsStringSync(), File('assets/mindword/guesses.txt').readAsStringSync());
-final _day = DateTime(2026, 12, 15, 10);
+final _bank = WordBank.parse(File('assets/mindword/words.json').readAsStringSync());
 
 Future<void> pumpMindWord(WidgetTester tester, GameHost host, {String? mode, double width = 420, String lang = 'en'}) async {
   tester.view.physicalSize = Size(width, 900);
@@ -109,7 +107,7 @@ void main() {
     expect(m.keys, containsAll(['timePerWordMsMean', 'timePerWordMsStd', 'sessionLengthS']));
     expect(m.keys.toSet().difference({
       'mode', 'category', 'difficulty', 'wordsAttempted', 'wordsSolved', 'hintsUsed', 'revealsUsed', 'wrongLettersMean',
-      'timePerWordMsMean', 'timePerWordMsStd', 'dailyWordSolved', 'dailyWordTries', 'wordsSaved', 'sessionLengthS',
+      'timePerWordMsMean', 'timePerWordMsStd', 'wordsSaved', 'sessionLengthS',
     }), isEmpty);
   });
 
@@ -210,67 +208,30 @@ void main() {
     expect(find.text(word), findsOneWidget);
   });
 
-  testWidgets('Daily Word: the physical keyboard types; a non-word shakes and keeps the try; solving counts the day', (tester) async {
-    await withClock(Clock.fixed(_day), () async {
-      final answer = _bank.dailyAnswer(_day);
-      final f = FakeHost();
-      final played = <String>[];
-      GameSound.debugOnPlay = played.add;
-      addTearDown(() => GameSound.debugOnPlay = null);
-      await pumpMindWord(tester, f.host(), mode: 'daily');
-      expect(find.text('Daily Word'), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'^Guess \d, empty$')), findsNWidgets(5));
-
-      await type(tester, 'xqzvb');
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text("That word isn't in our list — try another. It didn't use a try."), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'^Guess 1, typing: XQZVB')), findsOneWidget);
-
-      for (var i = 0; i < 5; i++) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
-      }
-      final miss = ['crane', 'plant', 'house'].firstWhere((w) => w != answer);
-      await type(tester, miss);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      // A scored row reads its marks out (colour is never the only signal).
-      expect(find.bySemanticsLabel(RegExp('^Guess 1: ${miss.toUpperCase()}\\. ${miss[0].toUpperCase()} (right place|in the word, another place|not in the word)')), findsOneWidget);
-
-      await type(tester, answer);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      expect(played, contains('fx_solve'));
-      expect(find.text("Lovely — you found today's word."), findsOneWidget);
-      expect(f.progress.last['days'], 1);
-      expect(f.progress.last['daily'], {'date': '2026-12-15', 'guesses': [miss, answer]});
-
-      await tester.tap(find.text('See the word'));
-      await tester.pump();
-      expect(find.text("You found today's word!"), findsOneWidget);
-      await tester.tap(find.text('Done'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Back to games'));
-      await tester.pumpAndSettle();
-      final m = f.sessions.single.metrics;
-      expect(m, containsPair('mode', 'daily'));
-      expect(m, containsPair('dailyWordSolved', true));
-      expect(m, containsPair('dailyWordTries', 2));
-      expect(m, containsPair('wordsSolved', 1));
-      expect(m.containsKey('category'), isFalse);
-    });
+  testWidgets('an old link or saved state from the retired daily mode opens Clue Mode; its old history is dropped', (tester) async {
+    final f = FakeHost();
+    await pumpMindWord(tester, f.host(saved: {'daily': {'date': '2026-12-15', 'guesses': ['crane']}, 'days': 3, 'lastDay': '2026-12-14'}), mode: 'daily');
+    expect(tester.takeException(), isNull);
+    expect(find.text('Relaxing'), findsOneWidget); // the category picker of Clue Mode
+    expect(find.textContaining('days played'), findsNothing);
+    await tester.tap(find.text('Relaxing'));
+    await tester.pump(const Duration(milliseconds: 300));
+    final p = f.progress.last;
+    expect(p.keys, isNot(contains('daily')));
+    expect(p.keys, isNot(contains('days')));
+    expect(p.keys, isNot(contains('lastDay')));
+    expect((p['current'] as Map)['mode'], 'clue');
   });
 
-  testWidgets('Daily Word: today\'s finished word stays finished; six misses reveal it kindly', (tester) async {
-    await withClock(Clock.fixed(_day), () async {
-      final answer = _bank.dailyAnswer(_day);
-      final misses = ['crane', 'plant', 'house', 'tiger', 'bread', 'mango', 'river'].where((w) => w != answer).take(6).toList();
-      final f = FakeHost();
-      await pumpMindWord(tester, f.host(saved: {'daily': {'date': '2026-12-15', 'guesses': misses}, 'days': 3, 'lastDay': '2026-12-14'}), mode: 'daily');
-      expect(find.text("Today's word was ${answer.toUpperCase()}. A new one comes tomorrow."), findsOneWidget);
-      expect(find.text('3 days played'), findsOneWidget);
-      expect(find.bySemanticsLabel('Enter'), findsNothing); // no keyboard once it's done
-    });
+  testWidgets('the physical keyboard types letters in Clue Mode', (tester) async {
+    final f = FakeHost();
+    await pumpMindWord(tester, f.host(), mode: 'clue');
+    await tester.tap(find.text('Peaceful'));
+    await tester.pump(const Duration(milliseconds: 300));
+    final word = currentWord(f);
+    await type(tester, word.split('').toSet().join());
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('You found it!'), findsOneWidget);
   });
 
   testWidgets('Relax Mode: no counts anywhere, and nothing on the end sheet but a warm line', (tester) async {

@@ -1,10 +1,8 @@
-/// MindWord's rules, with no Flutter in them: the word bank, the seeded Daily Word, Clue Mode puzzles and hints,
-/// Daily Word scoring and the gentle adaptive difficulty. The screens in `mindword.dart` only draw this.
+/// MindWord's rules, with no Flutter in them: the word bank, Clue Mode puzzles and hints, and the gentle adaptive
+/// difficulty. The screens in `mindword.dart` only draw this.
 library;
 
 import 'dart:convert';
-
-import '../../common/rng.dart';
 
 export '../../common/rng.dart';
 
@@ -50,18 +48,14 @@ class WordEntry {
 
 /// All the words: the built-in list (assets/mindword/words.json), plus any the admin added, minus any hidden.
 class WordBank {
-  WordBank._(this.words, this.daily, this._guesses) : _byWord = {for (final w in words) w.word: w};
+  WordBank._(this.words) : _byWord = {for (final w in words) w.word: w};
 
   final List<WordEntry> words;
-
-  /// Daily Word answers (five letters), in file order.
-  final List<String> daily;
-  final Set<String> _guesses;
   final Map<String, WordEntry> _byWord;
 
-  /// [wordsJson]: the contents of words.json; [guessesTxt]: one five-letter word per line; [config]: the game's
-  /// admin config, `{words: [...], hide: [...]}` (both optional).
-  factory WordBank.parse(String wordsJson, String guessesTxt, {Map<String, dynamic> config = const {}}) {
+  /// [wordsJson]: the contents of words.json; [config]: the game's admin config, `{words: [...], hide: [...]}`
+  /// (both optional).
+  factory WordBank.parse(String wordsJson, {Map<String, dynamic> config = const {}}) {
     final data = jsonDecode(wordsJson) as Map<String, dynamic>;
     final hidden = {for (final h in (config['hide'] is List ? config['hide'] as List : const [])) '$h'.trim().toLowerCase()};
     final extra = [for (final j in (config['words'] is List ? config['words'] as List : const [])) ?WordEntry.fromConfig(j)];
@@ -79,31 +73,14 @@ class WordBank {
       }
     }
     words.addAll(extra.where((e) => !hidden.contains(e.word)));
-    final daily = [for (final w in (data['daily'] as List)) '$w'].where((w) => !hidden.contains(w)).toList();
-    final guesses = {for (final l in const LineSplitter().convert(guessesTxt)) if (l.trim().length == 5) l.trim().toLowerCase()};
-    return WordBank._(words, daily, guesses);
+    return WordBank._(words);
   }
 
   WordEntry? lookup(String word) => _byWord[word];
 
   List<WordEntry> inCategory(String category, [String? difficulty]) =>
       words.where((w) => w.category == category && (difficulty == null || w.difficulty == difficulty)).toList();
-
-  /// Whether the Daily Word accepts [w] as a guess (a real five-letter word).
-  bool isGuess(String w) => w.length == 5 && (_guesses.contains(w) || daily.contains(w) || _byWord.containsKey(w));
-
-  /// Today's answer: the same for everyone on the same calendar day. The answers are shuffled once with a fixed
-  /// seed and then taken in turn, one a day, so a word doesn't come back until the list has gone round.
-  String dailyAnswer(DateTime localDay) {
-    final order = [...daily];
-    seededShuffle(order, Mulberry32(20261));
-    final day = DateTime.utc(localDay.year, localDay.month, localDay.day).difference(DateTime.utc(2026, 1, 1)).inDays;
-    return order[day % order.length];
-  }
 }
-
-/// 'YYYY-MM-DD' for a local day.
-String dayKey(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 // ───────────── Clue Mode ─────────────
 
@@ -266,77 +243,3 @@ class Adaptive {
     );
   }
 }
-
-// ───────────── Daily Word ─────────────
-
-enum Mark { correct, present, absent }
-
-const dailyLength = 5;
-const dailyTries = 6;
-
-/// Marks for one Daily Word guess. A letter that appears once in the answer is marked at most once (green before
-/// yellow), so "geese" against "sheep" gives exactly the right number of hints.
-List<Mark> scoreGuess(String guess, String answer) {
-  final marks = List.filled(guess.length, Mark.absent);
-  final left = <String, int>{};
-  for (var i = 0; i < answer.length; i++) {
-    if (i < guess.length && guess[i] == answer[i]) {
-      marks[i] = Mark.correct;
-    } else {
-      left[answer[i]] = (left[answer[i]] ?? 0) + 1;
-    }
-  }
-  for (var i = 0; i < guess.length; i++) {
-    if (marks[i] == Mark.correct) continue;
-    final n = left[guess[i]] ?? 0;
-    if (n > 0) {
-      marks[i] = Mark.present;
-      left[guess[i]] = n - 1;
-    }
-  }
-  return marks;
-}
-
-/// The best thing known about each letter so far (for colouring the keyboard).
-Map<String, Mark> keyboardMarks(List<String> guesses, String answer) {
-  final out = <String, Mark>{};
-  for (final g in guesses) {
-    final marks = scoreGuess(g, answer);
-    for (var i = 0; i < g.length; i++) {
-      final had = out[g[i]];
-      if (had == null || marks[i].index < had.index) out[g[i]] = marks[i];
-    }
-  }
-  return out;
-}
-
-enum DailyEntry { added, notAWord, tooShort, alreadyTried, finished }
-
-/// Today's Daily Word: up to 6 guesses. A guess that isn't a word just shakes and doesn't use a try.
-class DailyGame {
-  DailyGame({required this.answer, required this.date, List<String>? guesses}) : guesses = guesses ?? [];
-
-  final String answer;
-  final String date;
-  final List<String> guesses;
-
-  bool get solved => guesses.contains(answer);
-  bool get finished => solved || guesses.length >= dailyTries;
-
-  DailyEntry submit(String guess, WordBank bank) {
-    final g = guess.toLowerCase();
-    if (finished) return DailyEntry.finished;
-    if (g.length < dailyLength) return DailyEntry.tooShort;
-    if (!bank.isGuess(g)) return DailyEntry.notAWord;
-    if (guesses.contains(g)) return DailyEntry.alreadyTried;
-    guesses.add(g);
-    return DailyEntry.added;
-  }
-
-  Map<String, dynamic> toJson() => {'date': date, 'guesses': guesses};
-}
-
-/// Days played for the gentle "days played" count: +1 the first time a Daily Word is finished on a new day.
-/// Never goes down (no streak to break).
-({int days, String? last}) countDay({required int days, required String? last, required String today}) =>
-    last == today ? (days: days, last: last) : (days: days + 1, last: today);

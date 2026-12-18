@@ -20,27 +20,17 @@ class MW {
   static const ink = Color(0xFF1F3C3A);
   static const tile = Colors.white;
   static const tileLine = Color(0xFFB9D9CB);
-
-  /// Daily Word marks: colour plus a ✓ or • so the colours are never the only signal.
-  static const correct = Color(0xFF2F6F6A);
-  static const present = Color(0xFFF2C14E);
-  static const absent = Color(0xFFDDE3E1);
-  static const absentInk = Color(0xFF55605E);
 }
 
-const _modes = ['clue', 'daily', 'relax'];
+const _modes = ['clue', 'relax'];
 
-/// The built-in words and guesses, loaded once per app run (as bytes, so a large file never needs a background
-/// isolate). After the first load, MindWord opens straight away.
-(String, String)? _loaded;
-Future<(String, String)> _loadAssets() async {
-  Future<String> text(String name) async =>
-      utf8.decode((await rootBundle.load('packages/mindpulse_games/assets/mindword/$name')).buffer.asUint8List());
-  return _loaded ??= (await text('words.json'), await text('guesses.txt'));
-}
+/// The built-in words, loaded once per app run (as bytes, so a large file never needs a background isolate).
+/// After the first load, MindWord opens straight away.
+String? _loaded;
+Future<String> _loadAssets() async =>
+    _loaded ??= utf8.decode((await rootBundle.load('packages/mindpulse_games/assets/mindword/words.json')).buffer.asUint8List());
 
-/// A calm word puzzle: guess a word from a clue (Clue Mode), today's five-letter word (Daily Word), or words
-/// without any counting (Relax Mode). Every word ends on a Word Card; hints are free and "Show me the word" is
+/// A calm word puzzle: guess a word from a clue (Clue Mode), or words without any counting (Relax Mode). Every word ends on a Word Card; hints are free and "Show me the word" is
 /// never a loss.
 class MindWordGame extends StatelessWidget {
   const MindWordGame(this.ctx, {super.key});
@@ -54,9 +44,6 @@ class MindWordGame extends StatelessWidget {
   }
 
   String _howTo(String mode) => switch (mode) {
-        'daily' => ctx.t(
-            "Guess today's five-letter word in six tries. After each guess, a ✓ means the letter is in the right place and a • means it's in the word somewhere else. Words that aren't in the list don't use a try. Everyone gets the same word each day.",
-            'ছয়বারের মধ্যে আজকের পাঁচ অক্ষরের শব্দটি অনুমান করুন। প্রতিবার অনুমানের পর ✓ মানে অক্ষরটি সঠিক জায়গায় আছে, আর • মানে অক্ষরটি শব্দে আছে কিন্তু অন্য জায়গায়। তালিকায় নেই এমন শব্দে কোনো চেষ্টা খরচ হয় না। প্রতিদিন সবার জন্য একই শব্দ।'),
         'relax' => ctx.t(
             'Guess words from short clues, one letter at a time, with nothing counted. Hints are free, and you can always see the word.',
             'ছোট সূত্র থেকে একটি একটি অক্ষর দিয়ে শব্দ অনুমান করুন — কিছুই গোনা হয় না। ইঙ্গিত বিনামূল্যে, আর যেকোনো সময় শব্দটি দেখে নিতে পারেন।'),
@@ -80,7 +67,7 @@ class MindWordGame extends StatelessWidget {
   }
 }
 
-enum _Screen { loading, picker, puzzle, card, daily, myWords, review }
+enum _Screen { loading, picker, puzzle, card, myWords, review }
 
 class _MindWordBoard extends StatefulWidget {
   const _MindWordBoard(this.ctx, this.shell, {required this.mode});
@@ -92,7 +79,7 @@ class _MindWordBoard extends StatefulWidget {
   State<_MindWordBoard> createState() => _MindWordBoardState();
 }
 
-class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProviderStateMixin {
+class _MindWordBoardState extends State<_MindWordBoard> {
   late final GameContext c = widget.ctx;
   ShellController get shell => widget.shell;
   String get mode => widget.mode;
@@ -108,16 +95,11 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
   final Map<String, List<String>> learned = {};
   final List<String> saved = [];
   final List<String> recent = [];
-  int daysPlayed = 0;
-  String? lastDay;
 
   // The word in play.
   String category = 'relaxing';
   CluePuzzle? puzzle;
   DateTime wordStarted = clock.now();
-  DailyGame? daily;
-  String typed = '';
-  String? note;
   WordEntry? card;
   String? myWordsFilter;
   int reviewAt = 0;
@@ -127,7 +109,6 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
   int attempted = 0, solved = 0, hints = 0, reveals = 0, savedNow = 0;
   final List<int> wrongs = [], times = [];
 
-  late final AnimationController shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
   FlutterTts? _tts;
 
   @override
@@ -147,7 +128,6 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
-    shake.dispose();
     _tts?.stop().catchError((_) => null);
     super.dispose();
   }
@@ -164,28 +144,18 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
     }
     if (p['saved'] is List) saved.addAll([for (final w in p['saved'] as List) '$w']);
     if (p['recent'] is List) recent.addAll([for (final w in p['recent'] as List) '$w']);
-    daysPlayed = (p['days'] as num?)?.toInt() ?? 0;
-    lastDay = p['lastDay'] as String?;
+    // Older progress may still hold the retired Daily Word's history ('daily', 'days', 'lastDay'): it is ignored.
   }
 
   Map<String, dynamic>? _saved() => shell.savedProgress;
 
-  void _use((String, String) assets) {
-    final b = bank = WordBank.parse(assets.$1, assets.$2, config: c.config);
+  void _use(String words) {
+    final b = bank = WordBank.parse(words, config: c.config);
     _start(b);
   }
 
   void _start(WordBank b) {
     final p = _saved() ?? const {};
-    if (mode == 'daily') {
-      final now = clock.now();
-      final today = dayKey(now);
-      final d = p['daily'];
-      final guesses = d is Map && d['date'] == today && d['guesses'] is List ? [for (final g in d['guesses'] as List) '$g'] : <String>[];
-      daily = DailyGame(answer: b.dailyAnswer(now), date: today, guesses: guesses);
-      screen = _Screen.daily;
-      return;
-    }
     final current = p['current'];
     if (current is Map && current['mode'] == mode) {
       final restored = CluePuzzle.fromJson(current['puzzle'], b);
@@ -203,8 +173,7 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
 
   void _save() {
     final p = puzzle;
-    final inPlay = mode != 'daily' && p != null && !p.done && screen == _Screen.puzzle;
-    final d = daily;
+    final inPlay = p != null && !p.done && screen == _Screen.puzzle;
     // The hub shows "Continue: MindWord, Peaceful word".
     final (label, labelBn) = mode == 'relax'
         ? ('Relax Mode', 'রিল্যাক্স মোড')
@@ -215,9 +184,6 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
       'learned': learned,
       'saved': saved,
       'recent': recent,
-      'days': daysPlayed,
-      'lastDay': ?lastDay,
-      if (d != null) 'daily': d.toJson() else if (_saved()?['daily'] != null) 'daily': _saved()!['daily'],
       if (inPlay) 'current': {'mode': mode, 'category': category, 'puzzle': p.toJson()},
       if (inPlay) 'resume': {'label': label, 'labelBn': labelBn},
     });
@@ -227,10 +193,9 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
 
   GameResult result(bool completed) {
     final w = stats(wrongs), t = stats(times);
-    final d = daily;
     return GameResult(completed: completed, mode: mode, metrics: {
       'mode': mode,
-      if (mode != 'daily' && attempted > 0) 'category': category,
+      if (attempted > 0) 'category': category,
       if (mode == 'clue') 'difficulty': adaptive.level,
       'wordsAttempted': attempted,
       'wordsSolved': solved,
@@ -239,8 +204,6 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
       'wrongLettersMean': round(w.mean, 2),
       'timePerWordMsMean': round(t.mean, 0),
       'timePerWordMsStd': round(t.std, 0),
-      if (d != null && d.guesses.isNotEmpty) 'dailyWordSolved': d.solved,
-      if (d != null && d.guesses.isNotEmpty) 'dailyWordTries': d.guesses.length,
       'wordsSaved': savedNow,
     });
   }
@@ -249,11 +212,6 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
   List<SoftStat> softStats() {
     if (mode == 'relax') return const [];
     final minutes = math.max(1, (clock.now().difference(_started).inSeconds / 60).round());
-    if (mode == 'daily') {
-      return [
-        if (daysPlayed > 0) (c.t(daysPlayed == 1 ? 'day played' : 'days played', 'দিন খেলেছেন'), '$daysPlayed'),
-      ];
-    }
     final met = solved + reveals;
     return [
       (c.t(met == 1 ? 'word met' : 'words met', 'টি শব্দ'), '$met'),
@@ -265,9 +223,7 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
     shell.finish(
       result(true),
       stats: softStats(),
-      message: mode == 'daily'
-          ? c.t('See you tomorrow for a new word.', 'নতুন শব্দের জন্য কাল আবার দেখা হবে।')
-          : c.t('Lovely — thanks for playing with words.', 'চমৎকার — শব্দ নিয়ে খেলার জন্য ধন্যবাদ।'),
+      message: c.t('Lovely — thanks for playing with words.', 'চমৎকার — শব্দ নিয়ে খেলার জন্য ধন্যবাদ।'),
     );
   }
 
@@ -286,7 +242,6 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
       puzzle = CluePuzzle(entry);
       attempted++;
       wordStarted = clock.now();
-      note = null;
       screen = _Screen.puzzle;
     });
     _save();
@@ -366,80 +321,14 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
     _save();
   }
 
-  // ───────────── Daily Word ─────────────
-
-  void _dailyKey(String key) {
-    final d = daily;
-    if (d == null || d.finished || shell.paused.value || screen != _Screen.daily) return;
-    if (key == 'enter') return _submit();
-    shell.haptics.tick();
-    shell.sound.play('fx_tap');
-    setState(() {
-      note = null;
-      if (key == 'back') {
-        if (typed.isNotEmpty) typed = typed.substring(0, typed.length - 1);
-      } else if (typed.length < dailyLength) {
-        typed += key;
-      }
-    });
-  }
-
-  void _submit() {
-    final d = daily!;
-    final r = d.submit(typed, bank!);
-    switch (r) {
-      case DailyEntry.added:
-        if (d.guesses.length == 1) attempted++;
-        typed = '';
-        note = null;
-        if (d.finished) {
-          times.add(clock.now().difference(_started).inMilliseconds);
-          if (d.solved) {
-            solved++;
-            shell.sound.play('fx_solve');
-            shell.haptics.bump();
-          }
-          final day = countDay(days: daysPlayed, last: lastDay, today: d.date);
-          daysPlayed = day.days;
-          lastDay = day.last;
-        } else {
-          shell.sound.play('fx_pop');
-        }
-      case DailyEntry.notAWord:
-        note = c.t("That word isn't in our list — try another. It didn't use a try.", 'এই শব্দটি আমাদের তালিকায় নেই — অন্য একটি চেষ্টা করুন। এতে কোনো চেষ্টা খরচ হয়নি।');
-        shake.forward(from: 0);
-        shell.sound.play('fx_soft');
-      case DailyEntry.tooShort:
-        note = c.t('Five letters, please.', 'পাঁচটি অক্ষর দিন।');
-        shake.forward(from: 0);
-      case DailyEntry.alreadyTried:
-        note = c.t("You've tried that one already.", 'এটি আগেই চেষ্টা করেছেন।');
-        shake.forward(from: 0);
-      case DailyEntry.finished:
-        break;
-    }
-    setState(() {});
-    _save();
-  }
-
   // ───────────── Keyboard (on screen and physical) ─────────────
 
   bool _onKey(KeyEvent e) {
     if (e is! KeyDownEvent || !mounted || shell.paused.value) return false;
-    final daily = screen == _Screen.daily;
-    if (!daily && screen != _Screen.puzzle) return false;
-    final k = e.logicalKey;
-    if (daily && (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter)) {
-      _dailyKey('enter');
-      return true;
-    }
-    if (daily && k == LogicalKeyboardKey.backspace) {
-      _dailyKey('back');
-      return true;
-    }
+    if (screen != _Screen.puzzle) return false;
     final ch = e.character;
     if (ch == null || !RegExp(r'^[a-zA-Z]$').hasMatch(ch)) return false;
-    daily ? _dailyKey(ch.toLowerCase()) : _letter(ch.toLowerCase());
+    _letter(ch.toLowerCase());
     return true;
   }
 
@@ -479,7 +368,6 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
       _Screen.picker => _picker(),
       _Screen.puzzle => _puzzle(),
       _Screen.card => _card(),
-      _Screen.daily => _daily(),
       _Screen.myWords => _myWords(),
       _Screen.review => _review(),
       _Screen.loading => const SizedBox(),
@@ -623,7 +511,7 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
       _tiles(p),
       const SizedBox(height: 14),
       if (p.shouldOfferHelp) _helpCard(p),
-      _keyboard(clue: p),
+      _keyboard(p),
       const SizedBox(height: 12),
       _hints(p),
     ]);
@@ -704,33 +592,23 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
 
   static const _rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
-  /// The on-screen keyboard. Clue Mode: tried letters fade (or turn green). Daily Word: keys carry the best mark.
-  Widget _keyboard({CluePuzzle? clue, Map<String, Mark>? marks}) {
+  /// The on-screen keyboard: tried letters fade (or turn green).
+  Widget _keyboard(CluePuzzle clue) {
     return LayoutBuilder(builder: (context, box) {
       final w = (box.maxWidth - 10 * 5) / 10; // each cell is w + 5 (its share of the gaps);
       Widget key(String k, {double flex = 1}) {
         final isLetter = k.length == 1;
         Color bg = Colors.white, fg = MW.ink;
-        String? badge;
-        var label = isLetter ? k.toUpperCase() : (k == 'enter' ? c.t('Enter', 'এন্টার') : '');
-        var spoken = isLetter ? k.toUpperCase() : (k == 'enter' ? c.t('Enter', 'এন্টার') : c.t('Delete letter', 'অক্ষর মুছুন'));
+        final label = k.toUpperCase();
+        var spoken = k.toUpperCase();
         var enabled = true;
-        void tap() => clue != null ? _letter(k) : _dailyKey(k);
-        if (clue != null && isLetter && clue.tried.contains(k)) {
+        void tap() => _letter(k);
+        if (isLetter && clue.tried.contains(k)) {
           final right = clue.word.contains(k);
           bg = right ? const Color(0xFFDDF0E6) : const Color(0xFFF1F3F2);
           fg = right ? MW.ink : MW.ink.withValues(alpha: 0.35);
           enabled = false;
           spoken = '$spoken, ${right ? c.t('in the word', 'শব্দে আছে') : c.t('not in the word', 'শব্দে নেই')}';
-        }
-        final m = marks?[k];
-        if (m != null) {
-          (bg, fg, badge) = switch (m) {
-            Mark.correct => (MW.correct, Colors.white, '✓'),
-            Mark.present => (MW.present, MW.ink, '•'),
-            Mark.absent => (MW.absent, MW.absentInk, null),
-          };
-          spoken = '$spoken, ${_markWord(m)}';
         }
         // The tap area takes in half the gap on each side, so there is no dead space between keys
         // (ten keys across a 360-wide phone can't each be 48 wide, as on the phone's own keyboard).
@@ -755,14 +633,7 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
                   child: InkWell(
                     borderRadius: BorderRadius.circular(10),
                     onTap: enabled ? tap : null,
-                    child: Stack(children: [
-                      Center(
-                        child: k == 'back'
-                            ? Icon(Icons.backspace_outlined, color: fg, size: 22)
-                            : Text(label, style: TextStyle(fontSize: isLetter ? 20 : 15, fontWeight: FontWeight.w700, color: fg)),
-                      ),
-                      if (badge != null) Positioned(right: 3, top: 1, child: Text(badge, style: TextStyle(fontSize: 11, color: fg, fontWeight: FontWeight.w700))),
-                    ]),
+                    child: Center(child: Text(label, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: fg))),
                   ),
                 ),
               ),
@@ -772,33 +643,22 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
       }
 
       return Column(children: [
-        for (final (i, row) in _rows.indexed)
+        for (final row in _rows)
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            if (clue == null && i == 2) key('enter', flex: 1.5),
             for (final l in row.split('')) key(l),
-            if (clue == null && i == 2) key('back', flex: 1.5),
           ]),
       ]);
     });
   }
-
-  String _markWord(Mark m) => switch (m) {
-        Mark.correct => c.t('right place', 'সঠিক জায়গায়'),
-        Mark.present => c.t('in the word, another place', 'শব্দে আছে, অন্য জায়গায়'),
-        Mark.absent => c.t('not in the word', 'শব্দে নেই'),
-      };
 
   Widget _card() {
     final e = card!;
     final inBank = bank!.lookup(e.word) != null && e.clue.isNotEmpty;
     final isSaved = saved.contains(e.word);
     final fromPuzzle = cardBack == _Screen.puzzle;
-    final fromDaily = cardBack == _Screen.daily;
-    final heading = fromDaily
-        ? (daily!.solved ? c.t("You found today's word!", 'আজকের শব্দটি খুঁজে পেয়েছেন!') : c.t("Today's word", 'আজকের শব্দ'))
-        : fromPuzzle
-            ? (puzzle?.revealed ?? false ? c.t('Learned a new word!', 'একটি নতুন শব্দ শিখলেন!') : c.t('You found it!', 'খুঁজে পেয়েছেন!'))
-            : c.t('Word Card', 'শব্দ কার্ড');
+    final heading = fromPuzzle
+        ? (puzzle?.revealed ?? false ? c.t('Learned a new word!', 'একটি নতুন শব্দ শিখলেন!') : c.t('You found it!', 'খুঁজে পেয়েছেন!'))
+        : c.t('Word Card', 'শব্দ কার্ড');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _title(heading),
       const SizedBox(height: 12),
@@ -858,107 +718,9 @@ class _MindWordBoardState extends State<_MindWordBoard> with SingleTickerProvide
         CalmButton(label: c.t('Next word', 'পরের শব্দ'), icon: Icons.arrow_forward_rounded, onPressed: _nextWord),
         const SizedBox(height: 8),
         CalmButton(secondary: true, label: c.t('Done for now', 'আপাতত এটুকুই'), icon: Icons.check_rounded, onPressed: _finishSession),
-      ] else if (fromDaily)
-        CalmButton(label: c.t('Done', 'শেষ'), icon: Icons.check_rounded, onPressed: _finishSession)
-      else
+      ] else
         CalmButton(secondary: true, label: c.t('Back to My Words', 'আমার শব্দে ফিরে যান'), icon: Icons.arrow_back_rounded, onPressed: () => setState(() => screen = cardBack)),
     ]);
-  }
-
-  Widget _daily() {
-    final d = daily!;
-    final rows = [...d.guesses, if (!d.finished) typed];
-    final marks = keyboardMarks(d.guesses, d.answer);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _title(c.t('Daily Word', 'আজকের শব্দ')),
-      if (daysPlayed > 0)
-        Text(
-          c.t(daysPlayed == 1 ? '1 day played' : '$daysPlayed days played', '$daysPlayed দিন খেলেছেন'),
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 14, color: MW.ink),
-        ),
-      const SizedBox(height: 12),
-      for (var r = 0; r < dailyTries; r++) ...[
-        if (r > 0) const SizedBox(height: 6),
-        _dailyRow(r < rows.length ? rows[r] : '', d, scored: r < d.guesses.length, current: r == d.guesses.length && !d.finished, index: r),
-      ],
-      const SizedBox(height: 10),
-      Semantics(
-        liveRegion: true,
-        child: SizedBox(
-          height: 44,
-          child: Text(
-            note ?? (d.finished ? (d.solved ? c.t("Lovely — you found today's word.", 'চমৎকার — আজকের শব্দটি পেয়ে গেছেন।') : c.t("Today's word was ${d.answer.toUpperCase()}. A new one comes tomorrow.", 'আজকের শব্দ ছিল ${d.answer.toUpperCase()}। কাল নতুন একটি আসবে।')) : ''),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 16, color: MW.ink, fontWeight: FontWeight.w600),
-          ),
-        ),
-      ),
-      if (d.finished)
-        CalmButton(
-          label: c.t('See the word', 'শব্দটি দেখুন'),
-          icon: Icons.style_outlined,
-          onPressed: () => setState(() {
-            card = bank!.lookup(d.answer) ?? WordEntry(word: d.answer, category: '', difficulty: 'easy', pos: '', clue: '', definition: '', example: '');
-            cardBack = _Screen.daily;
-            screen = _Screen.card;
-          }),
-        )
-      else
-        _keyboard(marks: marks),
-    ]);
-  }
-
-  Widget _dailyRow(String word, DailyGame d, {required bool scored, required bool current, required int index}) {
-    final marks = scored ? scoreGuess(word, d.answer) : null;
-    final spoken = scored
-        ? c.t('Guess ${index + 1}: ${word.toUpperCase()}. ', 'অনুমান ${index + 1}: ${word.toUpperCase()}। ') +
-            [for (var i = 0; i < word.length; i++) '${word[i].toUpperCase()} ${_markWord(marks![i])}'].join(', ')
-        : current
-            ? c.t('Guess ${index + 1}, typing: ${word.toUpperCase()}', 'অনুমান ${index + 1}, লেখা হচ্ছে: ${word.toUpperCase()}')
-            : c.t('Guess ${index + 1}, empty', 'অনুমান ${index + 1}, খালি');
-    final row = LayoutBuilder(builder: (context, box) {
-      final size = math.min(58.0, (box.maxWidth - 4 * 6) / 5);
-      return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        for (var i = 0; i < dailyLength; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
-          _dailyTile(i < word.length ? word[i] : '', marks?[i], size),
-        ],
-      ]);
-    });
-    final semantic = Semantics(label: spoken, excludeSemantics: true, child: row);
-    if (!current) return semantic;
-    return AnimatedBuilder(
-      animation: shake,
-      // Reduce motion: a short fade instead of the shake.
-      builder: (context, child) => MediaQuery.disableAnimationsOf(context)
-          ? Opacity(opacity: 1 - 0.5 * math.sin(shake.value * math.pi), child: child)
-          : Transform.translate(offset: Offset(math.sin(shake.value * math.pi * 6) * 10 * (1 - shake.value), 0), child: child),
-      child: semantic,
-    );
-  }
-
-  Widget _dailyTile(String letter, Mark? m, double size) {
-    final (bg, fg, badge) = switch (m) {
-      Mark.correct => (MW.correct, Colors.white, '✓'),
-      Mark.present => (MW.present, MW.ink, '•'),
-      Mark.absent => (MW.absent, MW.absentInk, ''),
-      null => (Colors.white, MW.ink, ''),
-    };
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 260),
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: m == null ? (letter.isEmpty ? MW.tileLine : MW.sea) : bg, width: 2),
-      ),
-      child: Stack(children: [
-        Center(child: Text(letter.toUpperCase(), style: TextStyle(fontSize: size * 0.5, fontWeight: FontWeight.w800, color: fg))),
-        if (badge.isNotEmpty) Positioned(right: 4, top: 1, child: Text(badge, style: TextStyle(fontSize: size * 0.24, fontWeight: FontWeight.w800, color: fg))),
-      ]),
-    );
   }
 
   Widget _myWords() {
