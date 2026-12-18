@@ -16,6 +16,7 @@ import '../medicine/dose_notifications.dart';
 import '../music/music_api.dart';
 import '../weekly_progress/wp_widgets.dart';
 import '../safebox/safebox_store.dart';
+import 'forget_account.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -254,11 +255,14 @@ class _DeleteAccountState extends ConsumerState<_DeleteAccount> {
     // Held on to now: once the account is gone these belong to nobody.
     final safebox = ref.read(safeboxStoreProvider);
     final doses = ref.read(doseNotifierProvider);
+    final prefs = ref.read(prefsProvider);
+    final me = ref.read(sessionProvider).valueOrNull?.id;
     try {
       await ref.read(sessionProvider.notifier).deleteAccount(_password.text);
       // Server data is gone; now this device's private copies.
       await safebox.clear();
       await doses.clear();
+      if (me != null) await forgetAccountOnPhone(prefs, me);
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e, t));
     } finally {
