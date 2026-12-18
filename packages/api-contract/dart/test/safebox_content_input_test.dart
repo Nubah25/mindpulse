@@ -11,11 +11,11 @@
 import 'package:mindpulse_api/api.dart';
 import 'package:test/test.dart';
 
-// tests for SafeboxEntryInput
+// tests for SafeboxContentInput
 void main() {
-  // final instance = SafeboxEntryInput();
+  // final instance = SafeboxContentInput();
 
-  group('test SafeboxEntryInput', () {
+  group('test SafeboxContentInput', () {
     // String kind
     test('to test the property `kind`', () async {
       // TODO

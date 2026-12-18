@@ -11,12 +11,12 @@
 import 'package:mindpulse_api/api.dart';
 import 'package:test/test.dart';
 
-// tests for SafeboxEntryPage
+// tests for SafeboxContentPage
 void main() {
-  // final instance = SafeboxEntryPage();
+  // final instance = SafeboxContentPage();
 
-  group('test SafeboxEntryPage', () {
-    // List<SafeboxEntry> items (default value: const [])
+  group('test SafeboxContentPage', () {
+    // List<SafeboxContent> items (default value: const [])
     test('to test the property `items`', () async {
       // TODO
     });

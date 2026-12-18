@@ -103,10 +103,10 @@ class _SafeboxItemScreenState extends ConsumerState<SafeboxItemScreen> {
   late SafeboxEntry e = widget.entry;
 
   Future<void> _edit() async {
-    final changed = await showSafeboxSheet<SafeboxEntry>(context, SafeboxSheet(initialKind: e.kind, edit: e));
-    if (changed == null || !mounted) return;
-    setState(() => e = changed);
-    safeboxMessage(context, ref.read(tProvider)('safebox.saved'));
+    final changed = await showSafeboxSheet<SafeboxSaved>(context, SafeboxSheet(initialKind: e.kind, edit: e));
+    if (changed?.entry == null || !mounted) return;
+    setState(() => e = changed!.entry!);
+    safeboxMessage(context, ref.read(tProvider)(changed!.message));
   }
 
   Future<void> _remove() async {

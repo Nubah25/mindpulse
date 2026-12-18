@@ -164,6 +164,27 @@ class Api {
     final res = await client.client.send(req);
     if (res.statusCode >= 300) throw ApiException(res.statusCode, await res.stream.bytesToString());
   }
+  /// A Safe Box photo or voice note (POST /safebox/items/{id}/file, raw body).
+  Future<void> uploadSafeboxFile(String id, List<int> bytes, String mimeType) async {
+    final req = http.Request('POST', Uri.parse('${client.basePath}/safebox/items/${Uri.encodeComponent(id)}/file'))
+      ..headers['content-type'] = mimeType
+      ..bodyBytes = bytes;
+    if (_accessToken != null) req.headers['authorization'] = 'Bearer $_accessToken';
+    final res = await client.client.send(req);
+    final body = await res.stream.bytesToString();
+    if (res.statusCode >= 300) throw ApiException(res.statusCode, body);
+  }
+
+  /// The file of a Safe Box item (only its owner gets it).
+  Future<Uint8List> safeboxFile(String id) async {
+    final req = http.Request('GET', Uri.parse('${client.basePath}/safebox/items/${Uri.encodeComponent(id)}/file'));
+    if (_accessToken != null) req.headers['authorization'] = 'Bearer $_accessToken';
+    final res = await client.client.send(req);
+    final bytes = await res.stream.toBytes();
+    if (res.statusCode >= 300) throw ApiException(res.statusCode, 'safebox file');
+    return bytes;
+  }
+
   void Function()? onSignedOut;
 
   Future<void> setTokens(String access, String refresh) async {

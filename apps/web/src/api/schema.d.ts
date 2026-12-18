@@ -2786,7 +2786,7 @@ export interface components {
             supportEvent: components["schemas"]["SupportEvent"] | null;
             support?: components["schemas"]["EmergencySupport"] | null;
         };
-        SafeboxEntry: {
+        SafeboxContent: {
             id: string;
             /** @enum {string} */
             kind: "photo" | "voice" | "playlist" | "note";
@@ -2804,7 +2804,7 @@ export interface components {
             updatedAt: string;
             deleted: boolean;
         };
-        SafeboxEntryInput: {
+        SafeboxContentInput: {
             /** @enum {string} */
             kind: "photo" | "voice" | "playlist" | "note";
             title: string;
@@ -2814,8 +2814,8 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
-        SafeboxEntryPage: {
-            items: components["schemas"]["SafeboxEntry"][];
+        SafeboxContentPage: {
+            items: components["schemas"]["SafeboxContent"][];
             /** Format: date-time */
             serverTime: string;
         };
@@ -4920,7 +4920,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SafeboxEntryPage"];
+                    "application/json": components["schemas"]["SafeboxContentPage"];
                 };
             };
         };
@@ -4936,7 +4936,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SafeboxEntryInput"];
+                "application/json": components["schemas"]["SafeboxContentInput"];
             };
         };
         responses: {
@@ -4946,7 +4946,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SafeboxEntry"];
+                    "application/json": components["schemas"]["SafeboxContent"];
                 };
             };
             /** @description Created */
@@ -4955,7 +4955,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SafeboxEntry"];
+                    "application/json": components["schemas"]["SafeboxContent"];
                 };
             };
             404: components["responses"]["Error"];
@@ -5026,7 +5026,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SafeboxEntry"];
+                    "application/json": components["schemas"]["SafeboxContent"];
                 };
             };
             404: components["responses"]["Error"];

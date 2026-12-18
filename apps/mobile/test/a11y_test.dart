@@ -54,6 +54,7 @@ h.FakeApi fakeApi() {
         {'id': 'j1', 'type': 'text', 'text': 'A calm walk after class.', 'transcript': null, 'mood': 'calm', 'crisisFlag': false, 'hasAudio': false, 'createdAt': '2026-12-08T10:00:00.000Z'},
       ];
   f.routes['GET /safebox/meta'] = (_) => [];
+  f.routes['GET /safebox/items'] = (_) => {'items': [], 'serverTime': '2026-12-18T10:00:00.000Z'};
   f.routes['GET /assessments/due'] = (_) => {
         'due': true, 'nextDueAt': '2026-12-09T00:00:00.000Z', 'lastAt': null,
         'phq9': _set('monthly_phq9', [for (var i = 1; i <= 9; i++) _q('p$i', 'phq9_$i', 'likert_0_3', i, options: _likert, safety: i == 9)]),

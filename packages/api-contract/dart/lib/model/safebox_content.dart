@@ -10,9 +10,9 @@
 
 part of openapi.api;
 
-class SafeboxEntry {
-  /// Returns a new [SafeboxEntry] instance.
-  SafeboxEntry({
+class SafeboxContent {
+  /// Returns a new [SafeboxContent] instance.
+  SafeboxContent({
     required this.id,
     required this.kind,
     required this.title,
@@ -29,7 +29,7 @@ class SafeboxEntry {
 
   String id;
 
-  SafeboxEntryKindEnum kind;
+  SafeboxContentKindEnum kind;
 
   String title;
 
@@ -83,7 +83,7 @@ class SafeboxEntry {
   bool deleted;
 
   @override
-  bool operator ==(Object other) => identical(this, other) || other is SafeboxEntry &&
+  bool operator ==(Object other) => identical(this, other) || other is SafeboxContent &&
     other.id == id &&
     other.kind == kind &&
     other.title == title &&
@@ -114,7 +114,7 @@ class SafeboxEntry {
     (deleted.hashCode);
 
   @override
-  String toString() => 'SafeboxEntry[id=$id, kind=$kind, title=$title, text=$text, caption=$caption, durationSec=$durationSec, hasFile=$hasFile, fileMime=$fileMime, fileSize=$fileSize, createdAt=$createdAt, updatedAt=$updatedAt, deleted=$deleted]';
+  String toString() => 'SafeboxContent[id=$id, kind=$kind, title=$title, text=$text, caption=$caption, durationSec=$durationSec, hasFile=$hasFile, fileMime=$fileMime, fileSize=$fileSize, createdAt=$createdAt, updatedAt=$updatedAt, deleted=$deleted]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -153,10 +153,10 @@ class SafeboxEntry {
     return json;
   }
 
-  /// Returns a new [SafeboxEntry] instance and imports its values from
+  /// Returns a new [SafeboxContent] instance and imports its values from
   /// [value] if it's a [Map], null otherwise.
   // ignore: prefer_constructors_over_static_methods
-  static SafeboxEntry? fromJson(dynamic value) {
+  static SafeboxContent? fromJson(dynamic value) {
     if (value is Map) {
       final json = value.cast<String, dynamic>();
 
@@ -164,26 +164,26 @@ class SafeboxEntry {
       // Note 1: the values aren't checked for validity beyond being non-null.
       // Note 2: this code is stripped in release mode!
       assert(() {
-        assert(json.containsKey(r'id'), 'Required key "SafeboxEntry[id]" is missing from JSON.');
-        assert(json[r'id'] != null, 'Required key "SafeboxEntry[id]" has a null value in JSON.');
-        assert(json.containsKey(r'kind'), 'Required key "SafeboxEntry[kind]" is missing from JSON.');
-        assert(json[r'kind'] != null, 'Required key "SafeboxEntry[kind]" has a null value in JSON.');
-        assert(json.containsKey(r'title'), 'Required key "SafeboxEntry[title]" is missing from JSON.');
-        assert(json[r'title'] != null, 'Required key "SafeboxEntry[title]" has a null value in JSON.');
-        assert(json.containsKey(r'hasFile'), 'Required key "SafeboxEntry[hasFile]" is missing from JSON.');
-        assert(json[r'hasFile'] != null, 'Required key "SafeboxEntry[hasFile]" has a null value in JSON.');
-        assert(json.containsKey(r'createdAt'), 'Required key "SafeboxEntry[createdAt]" is missing from JSON.');
-        assert(json[r'createdAt'] != null, 'Required key "SafeboxEntry[createdAt]" has a null value in JSON.');
-        assert(json.containsKey(r'updatedAt'), 'Required key "SafeboxEntry[updatedAt]" is missing from JSON.');
-        assert(json[r'updatedAt'] != null, 'Required key "SafeboxEntry[updatedAt]" has a null value in JSON.');
-        assert(json.containsKey(r'deleted'), 'Required key "SafeboxEntry[deleted]" is missing from JSON.');
-        assert(json[r'deleted'] != null, 'Required key "SafeboxEntry[deleted]" has a null value in JSON.');
+        assert(json.containsKey(r'id'), 'Required key "SafeboxContent[id]" is missing from JSON.');
+        assert(json[r'id'] != null, 'Required key "SafeboxContent[id]" has a null value in JSON.');
+        assert(json.containsKey(r'kind'), 'Required key "SafeboxContent[kind]" is missing from JSON.');
+        assert(json[r'kind'] != null, 'Required key "SafeboxContent[kind]" has a null value in JSON.');
+        assert(json.containsKey(r'title'), 'Required key "SafeboxContent[title]" is missing from JSON.');
+        assert(json[r'title'] != null, 'Required key "SafeboxContent[title]" has a null value in JSON.');
+        assert(json.containsKey(r'hasFile'), 'Required key "SafeboxContent[hasFile]" is missing from JSON.');
+        assert(json[r'hasFile'] != null, 'Required key "SafeboxContent[hasFile]" has a null value in JSON.');
+        assert(json.containsKey(r'createdAt'), 'Required key "SafeboxContent[createdAt]" is missing from JSON.');
+        assert(json[r'createdAt'] != null, 'Required key "SafeboxContent[createdAt]" has a null value in JSON.');
+        assert(json.containsKey(r'updatedAt'), 'Required key "SafeboxContent[updatedAt]" is missing from JSON.');
+        assert(json[r'updatedAt'] != null, 'Required key "SafeboxContent[updatedAt]" has a null value in JSON.');
+        assert(json.containsKey(r'deleted'), 'Required key "SafeboxContent[deleted]" is missing from JSON.');
+        assert(json[r'deleted'] != null, 'Required key "SafeboxContent[deleted]" has a null value in JSON.');
         return true;
       }());
 
-      return SafeboxEntry(
+      return SafeboxContent(
         id: mapValueOfType<String>(json, r'id')!,
-        kind: SafeboxEntryKindEnum.fromJson(json[r'kind'])!,
+        kind: SafeboxContentKindEnum.fromJson(json[r'kind'])!,
         title: mapValueOfType<String>(json, r'title')!,
         text: mapValueOfType<String>(json, r'text'),
         caption: mapValueOfType<String>(json, r'caption'),
@@ -199,11 +199,11 @@ class SafeboxEntry {
     return null;
   }
 
-  static List<SafeboxEntry> listFromJson(dynamic json, {bool growable = false,}) {
-    final result = <SafeboxEntry>[];
+  static List<SafeboxContent> listFromJson(dynamic json, {bool growable = false,}) {
+    final result = <SafeboxContent>[];
     if (json is List && json.isNotEmpty) {
       for (final row in json) {
-        final value = SafeboxEntry.fromJson(row);
+        final value = SafeboxContent.fromJson(row);
         if (value != null) {
           result.add(value);
         }
@@ -212,12 +212,12 @@ class SafeboxEntry {
     return result.toList(growable: growable);
   }
 
-  static Map<String, SafeboxEntry> mapFromJson(dynamic json) {
-    final map = <String, SafeboxEntry>{};
+  static Map<String, SafeboxContent> mapFromJson(dynamic json) {
+    final map = <String, SafeboxContent>{};
     if (json is Map && json.isNotEmpty) {
       json = json.cast<String, dynamic>(); // ignore: parameter_assignments
       for (final entry in json.entries) {
-        final value = SafeboxEntry.fromJson(entry.value);
+        final value = SafeboxContent.fromJson(entry.value);
         if (value != null) {
           map[entry.key] = value;
         }
@@ -226,14 +226,14 @@ class SafeboxEntry {
     return map;
   }
 
-  // maps a json object with a list of SafeboxEntry-objects as value to a dart map
-  static Map<String, List<SafeboxEntry>> mapListFromJson(dynamic json, {bool growable = false,}) {
-    final map = <String, List<SafeboxEntry>>{};
+  // maps a json object with a list of SafeboxContent-objects as value to a dart map
+  static Map<String, List<SafeboxContent>> mapListFromJson(dynamic json, {bool growable = false,}) {
+    final map = <String, List<SafeboxContent>>{};
     if (json is Map && json.isNotEmpty) {
       // ignore: parameter_assignments
       json = json.cast<String, dynamic>();
       for (final entry in json.entries) {
-        map[entry.key] = SafeboxEntry.listFromJson(entry.value, growable: growable,);
+        map[entry.key] = SafeboxContent.listFromJson(entry.value, growable: growable,);
       }
     }
     return map;
@@ -252,7 +252,7 @@ class SafeboxEntry {
 }
 
 
-enum SafeboxEntryKindEnum {
+enum SafeboxContentKindEnum {
   photo._(r'photo'),
   voice._(r'voice'),
   playlist._(r'playlist'),
@@ -260,7 +260,7 @@ enum SafeboxEntryKindEnum {
   ;
 
   /// Instantiate a new enum with the provided value.
-  const SafeboxEntryKindEnum._(this._value);
+  const SafeboxContentKindEnum._(this._value);
 
   /// The underlying value of this enum member.
   final String _value;
@@ -271,17 +271,17 @@ enum SafeboxEntryKindEnum {
   /// Encodes this enum as a value suitable for JSON.
   String toJson() => _value;
 
-  /// Returns the instance of [SafeboxEntryKindEnum] that was successfully decoded
+  /// Returns the instance of [SafeboxContentKindEnum] that was successfully decoded
   /// from the passed [value] on success, null otherwise.
-  static SafeboxEntryKindEnum? fromJson(dynamic value) => SafeboxEntryKindEnumTypeTransformer().decode(value);
+  static SafeboxContentKindEnum? fromJson(dynamic value) => SafeboxContentKindEnumTypeTransformer().decode(value);
 
-  /// Returns a [List] containing instances of [SafeboxEntryKindEnum]
+  /// Returns a [List] containing instances of [SafeboxContentKindEnum]
   /// that were successfully decoded from the passed [JSON][json].
-  static List<SafeboxEntryKindEnum> listFromJson(dynamic json, {bool growable = false,}) {
-    final result = <SafeboxEntryKindEnum>[];
+  static List<SafeboxContentKindEnum> listFromJson(dynamic json, {bool growable = false,}) {
+    final result = <SafeboxContentKindEnum>[];
     if (json is List && json.isNotEmpty) {
       for (final row in json) {
-        final value = SafeboxEntryKindEnum.fromJson(row);
+        final value = SafeboxContentKindEnum.fromJson(row);
         if (value != null) {
           result.add(value);
         }
@@ -291,16 +291,16 @@ enum SafeboxEntryKindEnum {
   }
 }
 
-/// Transformation class that can [encode] an instance of [SafeboxEntryKindEnum] to String,
-/// and [decode] dynamic data back to [SafeboxEntryKindEnum].
-class SafeboxEntryKindEnumTypeTransformer {
-  factory SafeboxEntryKindEnumTypeTransformer() => _instance ??= const SafeboxEntryKindEnumTypeTransformer._();
+/// Transformation class that can [encode] an instance of [SafeboxContentKindEnum] to String,
+/// and [decode] dynamic data back to [SafeboxContentKindEnum].
+class SafeboxContentKindEnumTypeTransformer {
+  factory SafeboxContentKindEnumTypeTransformer() => _instance ??= const SafeboxContentKindEnumTypeTransformer._();
 
-  const SafeboxEntryKindEnumTypeTransformer._();
+  const SafeboxContentKindEnumTypeTransformer._();
 
-  String encode(SafeboxEntryKindEnum data) => data._value;
+  String encode(SafeboxContentKindEnum data) => data._value;
 
-  /// Returns the instance of [SafeboxEntryKindEnum] that was successfully decoded
+  /// Returns the instance of [SafeboxContentKindEnum] that was successfully decoded
   /// from the passed [data] value on success, null otherwise.
   ///
   /// If [allowNull] is true and the [dynamic value][data] cannot be decoded successfully,
@@ -309,16 +309,16 @@ class SafeboxEntryKindEnumTypeTransformer {
   ///
   /// The [allowNull] is very handy when an API changes and a new enum value is added or removed,
   /// and users are still using an old app with the old code.
-  SafeboxEntryKindEnum? decode(dynamic data, {bool allowNull = true}) {
-    if (data is SafeboxEntryKindEnum) {
+  SafeboxContentKindEnum? decode(dynamic data, {bool allowNull = true}) {
+    if (data is SafeboxContentKindEnum) {
       return data;
     }
     if (data != null) {
       switch (data) {
-        case r'photo': return SafeboxEntryKindEnum.photo;
-        case r'voice': return SafeboxEntryKindEnum.voice;
-        case r'playlist': return SafeboxEntryKindEnum.playlist;
-        case r'note': return SafeboxEntryKindEnum.note;
+        case r'photo': return SafeboxContentKindEnum.photo;
+        case r'voice': return SafeboxContentKindEnum.voice;
+        case r'playlist': return SafeboxContentKindEnum.playlist;
+        case r'note': return SafeboxContentKindEnum.note;
         default:
           if (!allowNull) {
             throw ArgumentError('Unknown enum value to decode: $data');
@@ -329,7 +329,7 @@ class SafeboxEntryKindEnumTypeTransformer {
   }
 
   /// The singleton instance of this transformer.
-  static SafeboxEntryKindEnumTypeTransformer? _instance;
+  static SafeboxContentKindEnumTypeTransformer? _instance;
 }
 
 

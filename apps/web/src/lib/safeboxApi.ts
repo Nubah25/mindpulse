@@ -6,7 +6,7 @@
 import { ApiError, api, authFetch, call, type Schemas } from '../api/client';
 import { deleteItem as deleteLocal, listItems as listLocal, safeboxSupported, type SafeboxKind } from './safebox';
 
-export type SafeboxEntry = Schemas['SafeboxEntry'];
+export type SafeboxEntry = Schemas['SafeboxContent'];
 
 /** Vercel accepts request bodies up to about 4.5 MB. */
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;

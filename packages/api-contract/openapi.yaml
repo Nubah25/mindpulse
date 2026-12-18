@@ -1323,7 +1323,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SafeboxEntryPage"
+                $ref: "#/components/schemas/SafeboxContentPage"
   /safebox/items/{itemId}:
     put:
       tags:
@@ -1337,20 +1337,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SafeboxEntryInput"
+              $ref: "#/components/schemas/SafeboxContentInput"
       responses:
         "200":
           description: Updated (or already deleted)
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SafeboxEntry"
+                $ref: "#/components/schemas/SafeboxContent"
         "201":
           description: Created
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SafeboxEntry"
+                $ref: "#/components/schemas/SafeboxContent"
         "404":
           $ref: "#/components/responses/Error"
         "409":
@@ -1386,7 +1386,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SafeboxEntry"
+                $ref: "#/components/schemas/SafeboxContent"
         "404":
           $ref: "#/components/responses/Error"
         "413":
@@ -5451,7 +5451,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/EmergencySupport"
             - type: "null"
-    SafeboxEntry:
+    SafeboxContent:
       type: object
       required:
         - id
@@ -5499,7 +5499,7 @@ components:
           format: date-time
         deleted:
           type: boolean
-    SafeboxEntryInput:
+    SafeboxContentInput:
       type: object
       required:
         - kind
@@ -5529,7 +5529,7 @@ components:
         createdAt:
           type: string
           format: date-time
-    SafeboxEntryPage:
+    SafeboxContentPage:
       type: object
       required:
         - items
@@ -5538,7 +5538,7 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/SafeboxEntry"
+            $ref: "#/components/schemas/SafeboxContent"
         serverTime:
           type: string
           format: date-time

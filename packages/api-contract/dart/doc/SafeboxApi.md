@@ -210,7 +210,7 @@ Name | Type | Description  | Notes
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **listSafeboxItems**
-> SafeboxEntryPage listSafeboxItems(updatedSince)
+> SafeboxContentPage listSafeboxItems(updatedSince)
 
 
 
@@ -245,7 +245,7 @@ Name | Type | Description  | Notes
 
 ### Return type
 
-[**SafeboxEntryPage**](SafeboxEntryPage.md)
+[**SafeboxContentPage**](SafeboxContentPage.md)
 
 ### Authorization
 
@@ -302,7 +302,7 @@ This endpoint does not need any parameter.
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **putSafeboxItem**
-> SafeboxEntry putSafeboxItem(itemId, safeboxEntryInput)
+> SafeboxContent putSafeboxItem(itemId, safeboxContentInput)
 
 
 
@@ -320,10 +320,10 @@ import 'package:mindpulse_api/api.dart';
 
 final api_instance = SafeboxApi();
 final itemId = itemId_example; // String | 
-final safeboxEntryInput = SafeboxEntryInput(); // SafeboxEntryInput | 
+final safeboxContentInput = SafeboxContentInput(); // SafeboxContentInput | 
 
 try {
-    final result = api_instance.putSafeboxItem(itemId, safeboxEntryInput);
+    final result = api_instance.putSafeboxItem(itemId, safeboxContentInput);
     print(result);
 } catch (e) {
     print('Exception when calling SafeboxApi->putSafeboxItem: $e\n');
@@ -335,11 +335,11 @@ try {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **itemId** | **String**|  | 
- **safeboxEntryInput** | [**SafeboxEntryInput**](SafeboxEntryInput.md)|  | 
+ **safeboxContentInput** | [**SafeboxContentInput**](SafeboxContentInput.md)|  | 
 
 ### Return type
 
-[**SafeboxEntry**](SafeboxEntry.md)
+[**SafeboxContent**](SafeboxContent.md)
 
 ### Authorization
 
@@ -353,7 +353,7 @@ Name | Type | Description  | Notes
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **uploadSafeboxFile**
-> SafeboxEntry uploadSafeboxFile(itemId, body)
+> SafeboxContent uploadSafeboxFile(itemId, body)
 
 
 
@@ -390,7 +390,7 @@ Name | Type | Description  | Notes
 
 ### Return type
 
-[**SafeboxEntry**](SafeboxEntry.md)
+[**SafeboxContent**](SafeboxContent.md)
 
 ### Authorization
 

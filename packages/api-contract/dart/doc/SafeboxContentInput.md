@@ -1,4 +1,4 @@
-# mindpulse_api.model.SafeboxEntryInput
+# mindpulse_api.model.SafeboxContentInput
 
 ## Load the model package
 ```dart

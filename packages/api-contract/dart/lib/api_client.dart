@@ -531,12 +531,12 @@ class ApiClient {
           return RiskDay.fromJson(value);
         case 'RiskToday':
           return RiskToday.fromJson(value);
-        case 'SafeboxEntry':
-          return SafeboxEntry.fromJson(value);
-        case 'SafeboxEntryInput':
-          return SafeboxEntryInput.fromJson(value);
-        case 'SafeboxEntryPage':
-          return SafeboxEntryPage.fromJson(value);
+        case 'SafeboxContent':
+          return SafeboxContent.fromJson(value);
+        case 'SafeboxContentInput':
+          return SafeboxContentInput.fromJson(value);
+        case 'SafeboxContentPage':
+          return SafeboxContentPage.fromJson(value);
         case 'SafeboxItem':
           return SafeboxItem.fromJson(value);
         case 'SafeboxItemInput':

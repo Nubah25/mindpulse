@@ -69,10 +69,10 @@ class _SafeBoxScreenState extends ConsumerState<SafeBoxScreen> {
   }
 
   Future<void> _add({Uint8List? photo}) async {
-    final saved = await showSafeboxSheet<String>(context, SafeboxSheet(initialKind: photo != null ? 'photo' : _tab, photo: photo));
+    final saved = await showSafeboxSheet<SafeboxSaved>(context, SafeboxSheet(initialKind: photo != null ? 'photo' : _tab, photo: photo));
     if (saved == null || !mounted) return;
-    setState(() => _tab = saved);
-    safeboxMessage(context, ref.read(tProvider)('safebox.saved'));
+    setState(() => _tab = saved.kind);
+    safeboxMessage(context, ref.read(tProvider)(saved.message));
   }
 
   @override
@@ -100,6 +100,7 @@ class _SafeBoxScreenState extends ConsumerState<SafeBoxScreen> {
           ]),
         ),
         const SizedBox(height: 16),
+        const SafeboxSendingNote(),
         const _OlderItems(),
         ...items.when(
           loading: () => const [Center(child: CircularProgressIndicator())],
@@ -225,6 +226,10 @@ class _PhotoTile extends ConsumerWidget {
         ),
         Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: () => showSafeboxItem(context, entry)))),
         Positioned(
+          left: 6, top: 6, right: 52,
+          child: Align(alignment: Alignment.topLeft, child: SafeboxSyncMark(id: entry.id, light: true)),
+        ),
+        Positioned(
           right: 4, top: 4,
           child: IconButton.filledTonal(tooltip: MaterialLocalizations.of(context).deleteButtonTooltip, onPressed: () => removeSafeboxItem(context, ref, entry), icon: const Icon(Icons.close, size: 18)),
         ),
@@ -258,6 +263,7 @@ class _ItemRow extends ConsumerWidget {
         subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (sub.isNotEmpty) Text(sub, maxLines: e.locked ? 2 : e.kind == 'note' ? 6 : 1, overflow: TextOverflow.ellipsis),
           Text(safeboxDate(context, e.createdAt), style: Theme.of(context).textTheme.bodySmall),
+          SafeboxSyncMark(id: e.id),
         ]),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
           if (e.kind == 'voice' && e.hasContent && !e.locked) SafeboxPlayButton(entry: e),

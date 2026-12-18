@@ -14,8 +14,8 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/secure_storage.dart';
 import '../../core/session.dart';
 
-/// One comforting item. The item itself never leaves the device (spec §7.5); only its
-/// title and kind are sent to the server so Companion and Emergency Support can point to it.
+/// One comforting item. It is kept encrypted on this phone (so the Safe Box opens offline and in Emergency Support)
+/// and, encrypted, with the account on the server, so the same items are on every device (see safebox_sync.dart).
 class SafeboxEntry {
   SafeboxEntry({
     required this.id, required this.kind, required this.title, required this.createdAt,
@@ -86,6 +86,16 @@ abstract class SafeboxStore {
   Future<void> sent(String id, String rev);
   Future<List<String>> deletedIds();
   Future<void> deletionSent(String id);
+
+  // ── Changes that came from the server (another device): never sent back ──
+  /// Saves an item from the server on this phone.
+  Future<void> putSynced(SafeboxEntry e, {Uint8List? thumbnail});
+
+  /// A new title, text or caption from the server. An edit made here and not sent yet wins.
+  Future<void> updateSynced(SafeboxEntry e);
+
+  /// Deleted on another device: removed here too, without telling the server again.
+  Future<void> removeSynced(String id);
 
   // ── Items saved by versions up to build 44, which didn't say whose they were ──
   /// How many of them don't belong to an account yet.
@@ -444,6 +454,34 @@ class EncryptedFileStore implements SafeboxStore {
   @override
   Future<void> deletionSent(String id) async => _remove(File('${(await _folder()).path}/$id.gone'));
 
+  // ── Changes that came from the server ──
+
+  @override
+  Future<void> putSynced(SafeboxEntry e, {Uint8List? thumbnail}) => _inTurn(() async {
+        final d = await _folder();
+        await _write(d, e, thumbnail: thumbnail, waiting: false);
+        _changes.add(null);
+      });
+
+  @override
+  Future<void> updateSynced(SafeboxEntry e) => _inTurn(() async {
+        final d = await _folder();
+        if (await File('${d.path}/${e.id}.wait').exists()) return;
+        await _writeSealed(d, e.id, 'mpi', e.kind, _details(e));
+        await _readEntry(d, e.id);
+        _changes.add(null);
+      });
+
+  @override
+  Future<void> removeSynced(String id) => _inTurn(() async {
+        final d = await _folder();
+        // The file with the details goes first: without it nothing is listed.
+        for (final part in const ['mpi', 'mpbox', 'mpc', 'mpt', 'wait', 'gone']) {
+          await _remove(File('${d.path}/$id.$part'));
+        }
+        _changes.add(null);
+      });
+
   // ── Items saved by versions up to build 44 ──
 
   @override
@@ -571,6 +609,26 @@ class MemorySafeboxStore implements SafeboxStore {
   Future<List<String>> deletedIds() async => _gone.toList();
   @override
   Future<void> deletionSent(String id) async => _gone.remove(id);
+
+  @override
+  Future<void> putSynced(SafeboxEntry e, {Uint8List? thumbnail}) async {
+    _items[e.id] = e;
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> updateSynced(SafeboxEntry e) async {
+    if (_wait.containsKey(e.id)) return;
+    _items[e.id] = e;
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> removeSynced(String id) async {
+    _items.remove(id);
+    _wait.remove(id);
+    _changes.add(null);
+  }
   @override
   Future<int> unclaimed() async => 0;
   @override

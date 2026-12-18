@@ -52,6 +52,7 @@ h.FakeApi companionApi({List<Map<String, dynamic>>? messages}) {
   f.routes['GET /chat/conversations/conv1'] = (_) => {'id': 'conv1', 'startedAt': '2026-12-14T09:00:00.000Z', 'source': 'mobile', 'messages': msgs};
   f.routes['GET /support/emergency'] = (_) => supportJson();
   f.routes['GET /safebox/meta'] = (_) => [];
+  f.routes['GET /safebox/items'] = (_) => {'items': [], 'serverTime': '2026-12-18T10:00:00.000Z'};
   return f;
 }
 

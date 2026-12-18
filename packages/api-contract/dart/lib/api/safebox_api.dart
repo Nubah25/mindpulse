@@ -247,7 +247,7 @@ class SafeboxApi {
   /// Parameters:
   ///
   /// * [DateTime] updatedSince:
-  Future<SafeboxEntryPage?> listSafeboxItems({ DateTime? updatedSince, Future<void>? abortTrigger, }) async {
+  Future<SafeboxContentPage?> listSafeboxItems({ DateTime? updatedSince, Future<void>? abortTrigger, }) async {
     final response = await listSafeboxItemsWithHttpInfo(updatedSince: updatedSince, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
@@ -256,7 +256,7 @@ class SafeboxApi {
     // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
     // FormatException when trying to decode an empty string.
     if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
-      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'SafeboxEntryPage',) as SafeboxEntryPage;
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'SafeboxContentPage',) as SafeboxContentPage;
     
     }
     return null;
@@ -315,14 +315,14 @@ class SafeboxApi {
   ///
   /// * [String] itemId (required):
   ///
-  /// * [SafeboxEntryInput] safeboxEntryInput (required):
-  Future<Response> putSafeboxItemWithHttpInfo(String itemId, SafeboxEntryInput safeboxEntryInput, { Future<void>? abortTrigger, }) async {
+  /// * [SafeboxContentInput] safeboxContentInput (required):
+  Future<Response> putSafeboxItemWithHttpInfo(String itemId, SafeboxContentInput safeboxContentInput, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/safebox/items/{itemId}'
       .replaceAll('{itemId}', itemId);
 
     // ignore: prefer_final_locals
-    Object? postBody = safeboxEntryInput;
+    Object? postBody = safeboxContentInput;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
@@ -349,9 +349,9 @@ class SafeboxApi {
   ///
   /// * [String] itemId (required):
   ///
-  /// * [SafeboxEntryInput] safeboxEntryInput (required):
-  Future<SafeboxEntry?> putSafeboxItem(String itemId, SafeboxEntryInput safeboxEntryInput, { Future<void>? abortTrigger, }) async {
-    final response = await putSafeboxItemWithHttpInfo(itemId, safeboxEntryInput, abortTrigger: abortTrigger,);
+  /// * [SafeboxContentInput] safeboxContentInput (required):
+  Future<SafeboxContent?> putSafeboxItem(String itemId, SafeboxContentInput safeboxContentInput, { Future<void>? abortTrigger, }) async {
+    final response = await putSafeboxItemWithHttpInfo(itemId, safeboxContentInput, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
@@ -359,7 +359,7 @@ class SafeboxApi {
     // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
     // FormatException when trying to decode an empty string.
     if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
-      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'SafeboxEntry',) as SafeboxEntry;
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'SafeboxContent',) as SafeboxContent;
     
     }
     return null;
@@ -408,7 +408,7 @@ class SafeboxApi {
   /// * [String] itemId (required):
   ///
   /// * [MultipartFile] body (required):
-  Future<SafeboxEntry?> uploadSafeboxFile(String itemId, MultipartFile body, { Future<void>? abortTrigger, }) async {
+  Future<SafeboxContent?> uploadSafeboxFile(String itemId, MultipartFile body, { Future<void>? abortTrigger, }) async {
     final response = await uploadSafeboxFileWithHttpInfo(itemId, body, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
@@ -417,7 +417,7 @@ class SafeboxApi {
     // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
     // FormatException when trying to decode an empty string.
     if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
-      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'SafeboxEntry',) as SafeboxEntry;
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'SafeboxContent',) as SafeboxContent;
     
     }
     return null;
