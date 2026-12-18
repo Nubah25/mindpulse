@@ -74,6 +74,13 @@ class ChoiceTile extends StatelessWidget {
   }
 }
 
+/// The space a bottom sheet must leave free below its last button: the keyboard, or the phone's own navigation bar
+/// (the app draws behind it, and Flutter's `useSafeArea` leaves the bottom of a sheet to the sheet).
+double sheetBottomInset(BuildContext context) {
+  final m = MediaQuery.of(context);
+  return m.viewInsets.bottom + m.padding.bottom;
+}
+
 class ErrorBanner extends ConsumerWidget {
   const ErrorBanner(this.message, {super.key, this.onRetry});
   final String message;

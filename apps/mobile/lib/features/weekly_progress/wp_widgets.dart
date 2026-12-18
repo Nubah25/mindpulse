@@ -161,7 +161,7 @@ class _WeeklyIntroSheetState extends ConsumerState<_WeeklyIntroSheet> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + sheetBottomInset(context)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Icon(Icons.event_available_outlined, size: 40, color: MpColors.sage),
         const SizedBox(height: 8),

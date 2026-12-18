@@ -378,7 +378,7 @@ class _PrescriptionFormState extends ConsumerState<_PrescriptionForm> {
     final api = ref.read(apiProvider).medicine;
     final input = PrescriptionInput(name: _name.text.trim(), doseText: widget.initial?.doseText ?? '', times: _times.toSet().toList()..sort(), note: _note.text.trim().isEmpty ? null : _note.text.trim());
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + sheetBottomInset(context)),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(widget.initial == null ? t('medicine.addTitle') : widget.initial!.name, style: Theme.of(context).textTheme.titleLarge),

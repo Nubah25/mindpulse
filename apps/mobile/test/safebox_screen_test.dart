@@ -71,6 +71,17 @@ void main() {
     expect(find.textContaining('The end.'), findsOneWidget);
   });
 
+  testWidgets("with the phone's navigation bar, the sheet's last button stays above it", (tester) async {
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    await open(tester);
+    await add(tester);
+    final cancel = tester.getRect(find.text('Cancel'));
+    expect(cancel.bottom, lessThanOrEqualTo(852 - 48));
+  });
+
   testWidgets('a save that fails says so, keeps what was typed, and Try again works', (tester) async {
     final store = await open(tester, store: _Moody()..saveError = const FileSystemException('full', null, OSError('No space left', 28)));
     await add(tester);

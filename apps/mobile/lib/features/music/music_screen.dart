@@ -9,6 +9,7 @@ import '../../core/i18n.dart';
 import '../../core/realtime.dart' show dataVersionProvider;
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import 'catalogue.dart';
 import 'music_api.dart';
 import 'player.dart';
@@ -360,7 +361,7 @@ class _TrackMenuState extends ConsumerState<TrackMenu> {
     }
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + sheetBottomInset(context)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr.title, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),

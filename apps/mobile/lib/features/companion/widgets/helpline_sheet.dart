@@ -8,6 +8,7 @@ import '../../../core/dial.dart';
 import '../../../core/i18n.dart';
 import '../../../core/session.dart';
 import '../../../core/theme.dart';
+import '../../../core/widgets.dart';
 
 /// Where the last helpline list that loaded is kept, so the sheet is never empty offline.
 const helplinesCacheKey = 'mp.helplines';
@@ -74,7 +75,7 @@ class HelplineSheet extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
-      child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
+      child: ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + sheetBottomInset(context)), children: [
         Row(children: [
           Expanded(child: Semantics(header: true, child: Text(t('chat.helplines.title'), style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600)))),
           IconButton(tooltip: t('chat.helplines.close'), onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),

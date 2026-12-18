@@ -111,7 +111,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
         useSafeArea: true,
         showDragHandle: true,
         builder: (c) => SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+          padding: EdgeInsets.fromLTRB(24, 0, 24, 32 + sheetBottomInset(c)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('${MaterialLocalizations.of(c).formatFullDate(e.createdAt.toLocal())} · ${_time(e.createdAt)}', style: Theme.of(c).textTheme.bodySmall),
             const SizedBox(height: 12),

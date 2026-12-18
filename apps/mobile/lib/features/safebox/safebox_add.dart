@@ -318,7 +318,7 @@ class _SafeboxSheetState extends ConsumerState<SafeboxSheet> {
         if (!didPop) unawaited(_leave());
       },
       child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + sheetBottomInset(context)),
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(t(_editing ? 'safebox.editTitle' : 'safebox.addTitle'), style: Theme.of(context).textTheme.titleLarge),
