@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { freshPatient } from './helpers';
 
@@ -164,7 +165,7 @@ test('offline: a session waits in the browser and goes up when Games opens again
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mp.games.pending') ?? '[]').length)).toBe(0);
 });
 
-test('MindWord: its card and intro; Daily Word takes the physical keyboard, a non-word keeps the try, and the session is logged', async ({ page }) => {
+test('MindWord: its card and intro offer Clue Mode and Relax Mode only; an old word-of-the-day link opens the intro', async ({ page }) => {
   await freshPatient(page, 'games');
   await page.goto('/app/games');
   const card = page.getByRole('button', { name: /MindWord/ });
@@ -172,39 +173,17 @@ test('MindWord: its card and intro; Daily Word takes the physical keyboard, a no
   await expect(card.locator('img')).toHaveAttribute('src', '/game-logos/mindword.svg');
   await card.click();
   const intro = page.getByRole('dialog');
-  for (const m of ['Clue Mode', 'Daily Word', 'Relax Mode']) await expect(intro.getByRole('button', { name: new RegExp(m) })).toBeVisible();
-  await intro.getByRole('button', { name: /Daily Word/ }).click();
-  await expect(page).toHaveURL(/play=mindword&mode=daily/);
-  const f = await enableSemantics(page);
-  await press(f, "Let's play");
-  await expect(f.getByText('Daily Word', { exact: true })).toBeVisible();
+  for (const m of ['Clue Mode', 'Relax Mode']) await expect(intro.getByRole('button', { name: new RegExp(m) })).toBeVisible();
+  await expect(intro.getByText(/Daily/)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(intro).toBeHidden();
 
-  // Typing on the computer's keyboard; Enter submits, Backspace deletes. A click into the game first, as a person
-  // would (it lands on empty space beside the board).
-  await page.mouse.click(1100, 300);
-  await page.keyboard.type('xqzvb');
-  await page.keyboard.press('Enter');
-  await expect(f.getByText("That word isn't in our list — try another. It didn't use a try.").first()).toBeVisible();
-  await expect(f.getByText(/^Guess 1, typing: XQZVB$/)).toBeVisible(); // the try wasn't used
-  for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace');
-  await page.keyboard.type('crane');
-  await page.keyboard.press('Enter');
-  // The scored row reads out each letter's mark (Flutter web exposes it as text): colour is never the only signal.
-  await expect(f.getByText(/^Guess 1: CRANE\. C (right place|in the word, another place|not in the word)/)).toBeVisible();
-  await snap(page, 'g-mindword-daily');
-
-  let body = '';
-  await page.route('**/api/v1/games/sessions', async (route) => {
-    body = route.request().postData() ?? '';
-    await route.continue();
-  });
-  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
-  await leave(f);
-  const res = await saved;
-  expect((await res.json()).results[0].status).toBe('created');
-  const sent = JSON.parse(body) as { sessions: { gameId: string; mode: string; metrics: Record<string, unknown> }[] };
-  expect(sent.sessions[0]).toMatchObject({ gameId: 'mindword', mode: 'daily' });
-  expect(sent.sessions[0].metrics).toMatchObject({ mode: 'daily', wordsAttempted: 1, dailyWordTries: 1 });
+  // A bookmark or old notification pointing at the retired mode lands on MindWord's intro, with no error.
+  await page.goto('/app/games?play=mindword&mode=daily');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('button', { name: /Clue Mode/ })).toBeVisible();
+  await expect(page).not.toHaveURL(/mode=daily/);
+  await snap(page, 'g-mindword-intro');
 });
 
 test('MindWord Clue Mode: pick a category, "Show me the word", and the Word Card', async ({ page }) => {
@@ -235,15 +214,16 @@ test('MindWord Clue Mode: pick a category, "Show me the word", and the Word Card
   await expect(page).toHaveURL(/\/app\/games$/);
 });
 
-test('Candy Bloom: its card and intro; a garden on the path, the hint shows a move, and the attempt is logged', async ({ page }) => {
+test('Candy Bloom: its card and intro (a single Play opens the path); a garden, the hint shows a move, and the attempt is logged', async ({ page }) => {
   await freshPatient(page, 'games');
   await page.goto('/app/games');
   const card = page.getByRole('button', { name: /Candy Bloom/ });
   await expect(card.locator('img')).toHaveAttribute('src', '/game-logos/candy-bloom.svg');
   await card.click();
   const intro = page.getByRole('dialog');
-  for (const m of ['Garden Levels', 'Zen Garden']) await expect(intro.getByRole('button', { name: new RegExp(m) })).toBeVisible();
-  await intro.getByRole('button', { name: /Garden Levels/ }).click();
+  await expect(intro.getByRole('button', { name: /▶/ })).toHaveText([/Play/]); // one Play, no mode to pick
+  await expect(intro.getByText(/Zen/)).toHaveCount(0);
+  await intro.getByRole('button', { name: /Play/ }).click();
   await expect(page).toHaveURL(/play=candy_bloom&mode=levels/);
   const f = await enableSemantics(page);
   await press(f, "Let's play");
@@ -274,28 +254,17 @@ test('Candy Bloom: its card and intro; a garden on the path, the hint shows a mo
   expect(sent.sessions[0].metrics).toMatchObject({ mode: 'levels', levelId: 1, movesUsed: 1, hintsShown: 1, stars: 0 });
 });
 
-test('Candy Bloom Zen Garden: no moves or score; leaving logs blooms grown', async ({ page }) => {
+test('Candy Bloom: an old Zen Garden link opens the path of gardens, with no error', async ({ page }) => {
   await freshPatient(page, 'games');
   await page.goto('/app/games?play=candy_bloom&mode=zen');
+  await expect(page).toHaveURL(/play=candy_bloom&mode=levels/);
   const f = await enableSemantics(page);
   await press(f, "Let's play");
-  await expect(f.getByRole('button', { name: /, row 8, column 8$/ })).toBeVisible();
-  await expect(f.getByText(/moves left/)).toHaveCount(0);
-  await snap(page, 'g-candy-zen');
-  let body = '';
-  await page.route('**/api/v1/games/sessions', async (route) => {
-    body = route.request().postData() ?? '';
-    await route.continue();
-  });
-  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
-  await leave(f);
-  expect((await (await saved).json()).results[0].status).toBe('created');
-  const sent = JSON.parse(body) as { sessions: { mode: string; metrics: Record<string, unknown> }[] };
-  expect(sent.sessions[0].metrics).toMatchObject({ mode: 'zen', bloomsGrown: 0 });
-  expect(sent.sessions[0].metrics).not.toHaveProperty('score');
+  await expect(f.getByRole('button', { name: 'Garden 1, ready to play' })).toBeVisible();
+  await expect(f.getByText(/Zen/)).toHaveCount(0);
 });
 
-test('Fresh Slash: Angry suggests it, Release first; tense before and after, no support pop-up, straight on to breathing', async ({ page }) => {
+test('Fresh Slash: Angry suggests it, a single Play starts Frenzy; tense before and after, no support pop-up, straight on to breathing', async ({ page }) => {
   test.setTimeout(240_000);
   await freshPatient(page, 'games');
   await page.goto('/app/games');
@@ -305,21 +274,22 @@ test('Fresh Slash: Angry suggests it, Release first; tense before and after, no 
   await expect(suggested.locator('img')).toHaveAttribute('src', '/game-logos/fresh-slash.svg');
   await suggested.click();
   const intro = page.getByRole('dialog');
-  await expect(intro.getByRole('button')).toContainText(['Release', 'Zen Orchard', 'Frenzy']);
-  await intro.getByRole('button', { name: /Release/ }).click();
-  await expect(page).toHaveURL(/play=fresh_slash&mode=release/);
+  await expect(intro.getByRole('button', { name: /▶/ })).toHaveText([/Play/]); // Frenzy only: no mode to pick
+  await expect(intro.getByText(/Release|Zen/)).toHaveCount(0);
+  await intro.getByRole('button', { name: /Play/ }).click();
+  await expect(page).toHaveURL(/play=fresh_slash&mode=frenzy/);
   const f = await enableSemantics(page);
   await press(f, "Let's play");
   await expect(f.getByText('How frustrated or tense do you feel?')).toBeVisible();
   await press(f, '2');
   await expect(f.getByText(/^\d+ seconds left$/)).toBeVisible();
-  await snap(page, 'g-slash-release');
+  await snap(page, 'g-slash-frenzy');
 
-  // The 90-second round plays out; then the same question again.
+  // The 60-second round plays out; then the same question again.
   await expect(f.getByText('And now — how frustrated or tense do you feel?')).toBeVisible({ timeout: 120_000 });
   await press(f, '5, a lot');
   // Even a very tense answer goes straight on to the breaths: nothing pops up over the game.
-  await expect(f.getByText('Breathe in…')).toBeVisible();
+  await expect(f.getByText('Breathe in…').first()).toBeVisible(); // (also announced to screen readers)
   await expect(f.getByText(/Still feeling a lot/)).toHaveCount(0);
   await expect(f.getByRole('button', { name: 'Get support now', exact: true })).toHaveCount(0);
   await snap(page, 'g-slash-breathe');
@@ -336,39 +306,19 @@ test('Fresh Slash: Angry suggests it, Release first; tense before and after, no 
   const res = await (await saved).json();
   expect(res.results[0]).toMatchObject({ status: 'created', supportEvent: { level: 'comfort', trigger: 'game_frustration' } });
   const sent = JSON.parse(body) as { sessions: { gameId: string; mode: string; metrics: Record<string, unknown> }[] };
-  expect(sent.sessions[0]).toMatchObject({ gameId: 'fresh_slash', mode: 'release' });
-  expect(sent.sessions[0].metrics).toMatchObject({ mode: 'release', frustrationBefore: 2, frustrationAfter: 5, frustrationDelta: 3 });
+  expect(sent.sessions[0]).toMatchObject({ gameId: 'fresh_slash', mode: 'frenzy' });
+  expect(sent.sessions[0].metrics).toMatchObject({ mode: 'frenzy', frustrationBefore: 2, frustrationAfter: 5, frustrationDelta: 3 });
 });
 
-test('Fresh Slash Zen Orchard: no timer or points, a swipe slices, leaving logs the visit', async ({ page }) => {
+test('Fresh Slash: old Release and Zen Orchard links open Frenzy, with no error', async ({ page }) => {
   await freshPatient(page, 'games');
-  await page.goto('/app/games?play=fresh_slash&mode=zen');
-  const f = await enableSemantics(page);
-  await press(f, "Let's play");
-  await expect(f.getByText(/seconds left|points/)).toHaveCount(0);
-  // Swipe across the orchard a few times, as a person would.
-  const box = (await page.locator('iframe').boundingBox())!;
-  for (let i = 0; i < 12; i++) {
-    await page.waitForTimeout(500);
-    const y = box.y + box.height * (0.3 + (i % 3) * 0.1);
-    await page.mouse.move(box.x + 10, y);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width - 10, y, { steps: 8 });
-    await page.mouse.up();
+  for (const old of ['release', 'zen']) {
+    await page.goto(`/app/games?play=fresh_slash&mode=${old}`);
+    await expect(page).toHaveURL(/play=fresh_slash&mode=frenzy/);
+    const f = await enableSemantics(page);
+    if (old === 'release') await press(f, "Let's play"); // the how-to card, the first time only
+    await expect(f.getByText('How frustrated or tense do you feel?')).toBeVisible();
   }
-  await snap(page, 'g-slash-zen');
-  let body = '';
-  await page.route('**/api/v1/games/sessions', async (route) => {
-    body = route.request().postData() ?? '';
-    await route.continue();
-  });
-  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/games/sessions') && r.request().method() === 'POST');
-  await leave(f);
-  expect((await (await saved).json()).results[0].status).toBe('created');
-  const m = (JSON.parse(body) as { sessions: { metrics: Record<string, unknown> }[] }).sessions[0].metrics;
-  expect(m).toMatchObject({ mode: 'zen' });
-  expect(m.swipes as number).toBeGreaterThan(5);
-  expect(m).not.toHaveProperty('frustrationBefore');
 });
 
 test('admin: the Candy Bloom level editor paints tiles, checks a garden with the game itself, and saves', async ({ page }) => {
@@ -527,7 +477,7 @@ test('admin: MoodCanvas designs — the built-in ones, an upload checked and pre
   await page.getByLabel('SVG file').setInputFiles({ name: 'hills.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
   await expect(page.getByRole('status').filter({ hasText: 'Ready: 2 areas to colour.' })).toBeVisible();
   await expect(page.getByLabel('Title')).toHaveValue(title);
-  await expect(page.getByLabel('Category')).toHaveValue('landscapes');
+  await expect(page.getByLabel('Category', { exact: true })).toHaveValue('landscapes');
   await page.getByRole('img', { name: `Preview of ${title}` }).locator('path').first().click();
   await expect(page.getByText('Tap an area to fill it (1 of 2 filled).')).toBeVisible();
   await page.getByLabel('Source').fill('Drawn for the e2e test');
@@ -538,9 +488,66 @@ test('admin: MoodCanvas designs — the built-in ones, an upload checked and pre
   await toggle.click();
   await expect(page.getByRole('checkbox', { name: `${title} is off — switch on` })).toBeVisible();
 
+  // Filed in the wrong category? Find it with the filter (each category shows its count) and move it.
+  await page.getByLabel('Show').selectOption('landscapes');
+  await expect(page.getByLabel('Show').locator('option:checked')).toHaveText(/^Landscapes \(\d+\)$/);
+  await page.getByLabel(`Category of ${title}`).selectOption('cozy');
+  await expect(page.getByLabel(`Category of ${title}`)).toHaveCount(0); // no longer in Landscapes
+  await page.getByLabel('Show').selectOption('cozy');
+  await expect(page.getByLabel(`Category of ${title}`)).toHaveValue('cozy');
+
+  // An upload with no category in its SVG can't be saved until one is chosen.
+  await page.getByLabel('SVG file').setInputFiles({ name: 'plain.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg.replace(' data-category="landscapes"', '')) });
+  await expect(page.getByRole('status').filter({ hasText: 'Ready: 2 areas to colour.' })).toBeVisible();
+  await expect(page.getByLabel('Category', { exact: true })).toHaveValue('');
+  await page.getByLabel('Source').fill('Drawn for the e2e test');
+  await expect(page.getByRole('button', { name: 'Save design' })).toBeDisabled();
+  await page.getByLabel('Category', { exact: true }).selectOption('ocean');
+  await expect(page.getByRole('button', { name: 'Save design' })).toBeEnabled();
+
   // A broken design names its problem.
   await page.getByLabel('SVG file').setInputFiles({ name: 'open.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg.replace('V200H0Z', 'V200H0')) });
   await expect(page.getByRole('alert')).toContainText('Area "hill" is not closed');
+});
+
+test('MoodCanvas categories: Flowers, Mandalas and Animals each show only their own pages and pictures, also after fast switching', async ({ page }) => {
+  test.setTimeout(180_000);
+  const index = JSON.parse(readFileSync(new URL('../../../packages/games/assets/mood_canvas/index.json', import.meta.url), 'utf8')) as { designs: { title: string; category: string }[] };
+  const titles = (c: string) => new Set(index.designs.filter((d) => d.category === c).map((d) => d.title));
+  await freshPatient(page, 'games');
+  await page.goto('/app/games?play=mood_canvas&mode=coloring');
+  const f = await enableSemantics(page);
+  await press(f, "Let's play");
+  await expect(f.getByRole('heading', { name: 'Mood Coloring' })).toBeVisible();
+  const tiles = f.getByRole('button', { name: /, (Simple|Medium|Detailed)$/ });
+  /** The first tile's picture (not its title), once the pictures have loaded. */
+  const picture = async () => {
+    await page.waitForTimeout(1500);
+    const b = (await tiles.first().boundingBox())!;
+    return (await page.screenshot({ clip: { x: b.x + 12, y: b.y + 12, width: b.width - 24, height: b.height - 64 } })).toString('base64');
+  };
+  const check = async (chip: string, category: string) => {
+    await expect(tiles.first()).toBeVisible();
+    const names = (await tiles.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent ?? ''))).map((l) => l.replace(/, (Simple|Medium|Detailed)$/, ''));
+    expect(names.length, chip).toBeGreaterThan(0);
+    for (const n of names) expect(titles(category), `${n} under ${chip}`).toContain(n);
+  };
+  const pictures: Record<string, string> = {};
+  for (const [chip, category] of [['Flowers', 'flowers'], ['Mandalas', 'mandala'], ['Animals', 'animals']]) {
+    await f.getByRole('button', { name: chip, exact: true }).or(f.getByRole('checkbox', { name: chip, exact: true })).or(f.getByRole('radio', { name: chip, exact: true })).first().dispatchEvent('click');
+    await check(chip, category);
+    pictures[category] = await picture();
+    await snap(page, `g-canvas-${category}`);
+  }
+  // Each category's first tile shows its own picture, not the one the grid showed before.
+  expect(new Set(Object.values(pictures)).size).toBe(3);
+
+  // Fast switching: Flowers → Animals → Flowers within a second ends on Flowers, with Flowers' pictures.
+  for (const chip of ['Flowers', 'Animals', 'Flowers']) {
+    await f.getByRole('button', { name: chip, exact: true }).or(f.getByRole('checkbox', { name: chip, exact: true })).or(f.getByRole('radio', { name: chip, exact: true })).first().dispatchEvent('click');
+  }
+  await check('Flowers', 'flowers');
+  expect(await picture()).toBe(pictures.flowers);
 });
 
 test('music playing: a game asks once to pause it, pauses it for the game and plays it again after', async ({ page }) => {

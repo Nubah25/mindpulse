@@ -88,7 +88,8 @@ function Upload({ onDone }: { onDone(): void }) {
   const [svg, setSvg] = useState('');
   const [check, setCheck] = useState<Check | null>(null);
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<Category>('flowers');
+  // No category until one is chosen (or read from the SVG): a design is never filed under a default by mistake.
+  const [category, setCategory] = useState<Category | ''>('');
   const [difficulty, setDifficulty] = useState<Difficulty>('simple');
   const [source, setSource] = useState('');
   const [licence, setLicence] = useState('CC0-1.0');
@@ -103,11 +104,12 @@ function Upload({ onDone }: { onDone(): void }) {
     },
   });
   const save = useMutation({
-    mutationFn: () => call(api.POST('/admin/mood-canvas/designs', { body: { svg, title: title.trim(), category, difficulty, source: source.trim(), licence: licence.trim() } })),
+    mutationFn: () => call(api.POST('/admin/mood-canvas/designs', { body: { svg, title: title.trim(), category: category as Category, difficulty, source: source.trim(), licence: licence.trim() } })),
     onSuccess: () => {
       setSvg('');
       setCheck(null);
       setTitle('');
+      setCategory('');
       setSource('');
       onDone();
     },
@@ -151,7 +153,8 @@ function Upload({ onDone }: { onDone(): void }) {
         >
           <Field label={t('adminCanvas.title')} htmlFor="mc-title"><Input id="mc-title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={80} /></Field>
           <Field label={t('adminCanvas.category')} htmlFor="mc-cat">
-            <select id="mc-cat" className={select} value={category} onChange={(e) => setCategory(e.target.value as Category)}>
+            <select id="mc-cat" className={select} value={category} required onChange={(e) => setCategory(e.target.value as Category)}>
+              <option value="" disabled>{t('adminCanvas.chooseCategory')}</option>
               {CATEGORIES.map((c) => <option key={c} value={c}>{t(`adminCanvas.categories.${c}`)}</option>)}
             </select>
           </Field>
@@ -165,7 +168,7 @@ function Upload({ onDone }: { onDone(): void }) {
             <Field label={t('adminCanvas.source')} htmlFor="mc-source" hint={t('adminCanvas.sourceHint')}><Input id="mc-source" value={source} onChange={(e) => setSource(e.target.value)} required maxLength={200} /></Field>
           </div>
           <div className="flex items-center gap-3 sm:col-span-2">
-            <Button type="submit" disabled={save.isPending || !title.trim() || !source.trim() || !licence.trim()}>{t('adminCanvas.save')}</Button>
+            <Button type="submit" disabled={save.isPending || !category || !title.trim() || !source.trim() || !licence.trim()}>{t('adminCanvas.save')}</Button>
             <ErrorText error={save.error} />
           </div>
         </form>
@@ -174,7 +177,10 @@ function Upload({ onDone }: { onDone(): void }) {
   );
 }
 
-/** MoodCanvas's coloring designs: the 82 built-in ones and any uploaded; switch each on or off. */
+/**
+ * MoodCanvas's coloring designs: the built-in ones and any uploaded; switch each on or off, and move one that is in
+ * the wrong category (filter by category to spot it, with each category's count).
+ */
 export function MoodCanvasDesigns() {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -189,6 +195,10 @@ export function MoodCanvasDesigns() {
   const refresh = () => void qc.invalidateQueries({ queryKey: ['admin', 'mood-canvas'] });
   const toggle = useMutation({
     mutationFn: (d: { id: string; isActive: boolean }) => call(api.PATCH('/admin/mood-canvas/designs/{id}', { params: { path: { id: d.id } }, body: { isActive: d.isActive } })),
+    onSuccess: refresh,
+  });
+  const move = useMutation({
+    mutationFn: (d: { id: string; category: Category }) => call(api.PATCH('/admin/mood-canvas/designs/{id}', { params: { path: { id: d.id } }, body: { category: d.category } })),
     onSuccess: refresh,
   });
   const remove = useMutation({
@@ -210,11 +220,15 @@ export function MoodCanvasDesigns() {
         <Field label={t('adminCanvas.show')} htmlFor="mc-filter">
           <select id="mc-filter" className={select} value={category} onChange={(e) => setCategory(e.target.value as Category | 'all')}>
             <option value="all">{t('adminCanvas.allCategories')}</option>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{t(`adminCanvas.categories.${c}`)}</option>)}
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {t(`adminCanvas.categories.${c}`)} ({(designs.data ?? []).filter((d) => d.category === c).length})
+              </option>
+            ))}
           </select>
         </Field>
       </div>
-      <ErrorText error={designs.error ?? toggle.error ?? remove.error} />
+      <ErrorText error={designs.error ?? toggle.error ?? move.error ?? remove.error} />
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="text-ink-500">
@@ -235,7 +249,16 @@ export function MoodCanvasDesigns() {
                   <span className="font-medium">{d.title}</span>
                   <span className="block text-xs text-ink-500">{d.builtIn ? t('adminCanvas.builtIn') : t('adminCanvas.uploaded')} · {d.source}</span>
                 </td>
-                <td className="py-2 pr-3">{t(`adminCanvas.categories.${d.category}`)}</td>
+                <td className="py-2 pr-3">
+                  <select
+                    className={select}
+                    value={d.category}
+                    aria-label={t('adminCanvas.categoryOf', { title: d.title })}
+                    onChange={(e) => move.mutate({ id: d.id, category: e.target.value as Category })}
+                  >
+                    {CATEGORIES.map((c) => <option key={c} value={c}>{t(`adminCanvas.categories.${c}`)}</option>)}
+                  </select>
+                </td>
                 <td className="py-2 pr-3">{t(`adminCanvas.difficulties.${d.difficulty}`)}</td>
                 <td className="py-2 pr-3">{d.regions}</td>
                 <td className="py-2 pr-3">{d.licence}</td>

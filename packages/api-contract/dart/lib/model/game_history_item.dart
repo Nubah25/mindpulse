@@ -22,6 +22,7 @@ class GameHistoryItem {
     this.freeText,
     this.source_,
     this.mode,
+    this.modeLabel,
     this.feelingAfter,
     required this.gameId,
     required this.title,
@@ -77,6 +78,9 @@ class GameHistoryItem {
 
   String? mode;
 
+  /// The mode's readable name, including modes that are no longer offered (e.g. \"Daily Word (no longer offered)\").
+  String? modeLabel;
+
   int? feelingAfter;
 
   String gameId;
@@ -99,6 +103,7 @@ class GameHistoryItem {
     other.freeText == freeText &&
     other.source_ == source_ &&
     other.mode == mode &&
+    other.modeLabel == modeLabel &&
     other.feelingAfter == feelingAfter &&
     other.gameId == gameId &&
     other.title == title &&
@@ -117,6 +122,7 @@ class GameHistoryItem {
     (freeText == null ? 0 : freeText!.hashCode) +
     (source_ == null ? 0 : source_!.hashCode) +
     (mode == null ? 0 : mode!.hashCode) +
+    (modeLabel == null ? 0 : modeLabel!.hashCode) +
     (feelingAfter == null ? 0 : feelingAfter!.hashCode) +
     (gameId.hashCode) +
     (title.hashCode) +
@@ -124,7 +130,7 @@ class GameHistoryItem {
     (retired.hashCode);
 
   @override
-  String toString() => 'GameHistoryItem[id=$id, startedAt=$startedAt, endedAt=$endedAt, completed=$completed, localHour=$localHour, metrics=$metrics, freeText=$freeText, source_=$source_, mode=$mode, feelingAfter=$feelingAfter, gameId=$gameId, title=$title, titleBn=$titleBn, retired=$retired]';
+  String toString() => 'GameHistoryItem[id=$id, startedAt=$startedAt, endedAt=$endedAt, completed=$completed, localHour=$localHour, metrics=$metrics, freeText=$freeText, source_=$source_, mode=$mode, modeLabel=$modeLabel, feelingAfter=$feelingAfter, gameId=$gameId, title=$title, titleBn=$titleBn, retired=$retired]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -168,6 +174,11 @@ class GameHistoryItem {
       json[r'mode'] = this.mode;
     } else {
       json[r'mode'] = null;
+    }
+    if (this.modeLabel != null) {
+      json[r'modeLabel'] = this.modeLabel;
+    } else {
+      json[r'modeLabel'] = null;
     }
     if (this.feelingAfter != null) {
       json[r'feelingAfter'] = this.feelingAfter;
@@ -215,6 +226,7 @@ class GameHistoryItem {
         freeText: mapValueOfType<String>(json, r'freeText'),
         source_: mapValueOfType<String>(json, r'source'),
         mode: mapValueOfType<String>(json, r'mode'),
+        modeLabel: mapValueOfType<String>(json, r'modeLabel'),
         feelingAfter: mapValueOfType<int>(json, r'feelingAfter'),
         gameId: mapValueOfType<String>(json, r'gameId')!,
         title: mapValueOfType<String>(json, r'title')!,

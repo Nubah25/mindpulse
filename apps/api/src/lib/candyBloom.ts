@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { HttpError } from './errors';
 
 export const CANDY_PIECES = ['rose', 'lemon', 'mint', 'berry', 'sky', 'peach'] as const;
-export const CANDY_MODES = ['levels', 'zen'] as const;
+export const CANDY_MODES = ['levels'] as const;
 
 const int = (min: number, max: number) => z.number().int().min(min).max(max);
 

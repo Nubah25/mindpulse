@@ -2065,7 +2065,7 @@ export interface components {
             players: components["schemas"]["NullableCount"];
             sessions: components["schemas"]["NullableCount"];
             completionRate: number | null;
-            /** @description Fresh Slash only. Average change in "how frustrated or tense" after a Release round (after − before, 1–5 scale; below zero is calmer). Null when fewer than 10 people answered both. */
+            /** @description Fresh Slash only. Average change in "how frustrated or tense" after a round (after − before, 1–5 scale; below zero is calmer). Null when fewer than 10 people answered both. */
             avgFrustrationDelta?: number | null;
         };
         ChatbotVolume: {
@@ -2625,6 +2625,8 @@ export interface components {
             freeText?: string | null;
             source?: string;
             mode?: string | null;
+            /** @description The mode's readable name, including modes that are no longer offered (e.g. "Daily Word (no longer offered)"). */
+            modeLabel?: string | null;
             feelingAfter?: number | null;
         };
         CrisisKeyword: {

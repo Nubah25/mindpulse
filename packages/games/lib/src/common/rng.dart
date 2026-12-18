@@ -1,4 +1,4 @@
-/// Seeded random numbers shared by the games (MindWord's Daily Word, Candy Bloom's boards, Fresh Slash's fruit). Same seed, same
+/// Seeded random numbers shared by the games (MindWord's word picks, Candy Bloom's boards, Fresh Slash's fruit). Same seed, same
 /// numbers, on the phone and in the browser.
 library;
 

@@ -18,7 +18,7 @@ void main() {
     });
 
     test('one fast swipe across three fruit slices all three: a combo', () {
-      final o = Orchard(SlashMode.release, seed: 1);
+      final o = Orchard(SlashMode.frenzy, seed: 1);
       final t = 0.0;
       for (final x in [200.0, 500.0, 800.0]) {
         o.fruit.add(Fruit(id: x.toInt(), kind: 1, golden: false, r: 58, x0: x, vx: 0, vy: 0, t0: t, g: 0.0001));
@@ -36,7 +36,7 @@ void main() {
     });
 
     test('a slow movement over fruit does not slice it', () {
-      final o = Orchard(SlashMode.release, seed: 1);
+      final o = Orchard(SlashMode.frenzy, seed: 1);
       o.fruit.add(Fruit(id: 1, kind: 0, golden: false, r: 80, x0: 500, vx: 0, vy: 0, t0: 0, g: 0.0001));
       final y = o.fruit.first.y(0, o.height);
       o.swipeStart(400, y, 0);
@@ -65,7 +65,7 @@ void main() {
     });
 
     test('tap to slice: the fruit under the finger', () {
-      final o = Orchard(SlashMode.release, seed: 1);
+      final o = Orchard(SlashMode.frenzy, seed: 1);
       o.fruit.add(Fruit(id: 1, kind: 3, golden: false, r: 50, x0: 500, vx: 0, vy: 0, t0: 0, g: 0.0001));
       final y = o.fruit.first.y(0, o.height);
       expect(o.tap(100, y, 0), isNull);
@@ -77,7 +77,7 @@ void main() {
 
   group('tossing fruit', () {
     test('fruit rises from below the bottom to the planned height and falls back off; missed fruit is only counted', () {
-      final o = Orchard(SlashMode.release, seed: 7);
+      final o = Orchard(SlashMode.frenzy, seed: 7);
       var highest = double.infinity;
       for (var f = 1; f <= 600; f++) {
         o.advance(f / 60);
@@ -92,27 +92,18 @@ void main() {
       expect(o.score, 0); // missing never costs anything
     });
 
-    test('rounds: Release lasts 90 s and gets busier; Frenzy 60 s and busy; Zen Orchard has no end and is calmer', () {
-      int tossedIn(SlashMode m, double from, double to) {
-        final o = Orchard(m, seed: 3);
-        var before = 0;
-        for (var f = 1; f <= to * 60; f++) {
-          o.advance(f / 60);
-          if (f == (from * 60).round()) before = o.tossed;
-        }
-        return o.tossed - before;
-      }
-
-      final release = Orchard(SlashMode.release, seed: 1)..advance(90);
-      expect(release.over, isTrue);
-      expect(Orchard(SlashMode.release, seed: 1).duration, 90);
-      expect(Orchard(SlashMode.frenzy, seed: 1).duration, 60);
-      final zen = Orchard(SlashMode.zen, seed: 1)..advance(600);
-      expect(zen.over, isFalse);
-      expect(zen.timeLeft, isNull);
-      expect(tossedIn(SlashMode.release, 60, 85), greaterThan(tossedIn(SlashMode.release, 0, 25)));
-      expect(tossedIn(SlashMode.frenzy, 0, 25), greaterThan(tossedIn(SlashMode.release, 0, 25)));
-      expect(tossedIn(SlashMode.zen, 0, 60), lessThan(tossedIn(SlashMode.release, 0, 60)));
+    test('a Frenzy round lasts 60 s and then ends; fruit keeps coming until the last moment', () {
+      final o = Orchard(SlashMode.frenzy, seed: 1);
+      expect(o.duration, 60);
+      o.advance(30);
+      expect(o.over, isFalse);
+      expect(o.timeLeft, 30);
+      final mid = o.tossed;
+      o.advance(60);
+      expect(o.over, isTrue);
+      expect(o.timeLeft, 0);
+      expect(o.tossed, greaterThan(mid));
+      expect(SlashMode.values, [SlashMode.frenzy]); // Release and Zen Orchard are retired
     });
 
     test('golden fruit appears now and then', () {
@@ -129,7 +120,7 @@ void main() {
     });
 
     test('fruit flies the same way on any screen shape (a share of the height, in the same time)', () {
-      final tall = Orchard(SlashMode.release, seed: 9, height: 2000), wide = Orchard(SlashMode.release, seed: 9, height: 600);
+      final tall = Orchard(SlashMode.frenzy, seed: 9, height: 2000), wide = Orchard(SlashMode.frenzy, seed: 9, height: 600);
       tall.advance(3);
       wide.advance(3);
       expect(tall.fruit.map((f) => f.kind), wide.fruit.map((f) => f.kind));
@@ -152,7 +143,7 @@ void main() {
 
   test('shared vectors: the same mode and seed always toss the same fruit and slice the same way', () {
     final vectors = <Map<String, Object>>[];
-    for (final (mode, seed) in [(SlashMode.release, 1), (SlashMode.release, 42), (SlashMode.zen, 7), (SlashMode.frenzy, 3), (SlashMode.frenzy, 99)]) {
+    for (final (mode, seed) in [(SlashMode.frenzy, 1), (SlashMode.frenzy, 42), (SlashMode.frenzy, 7), (SlashMode.frenzy, 3), (SlashMode.frenzy, 99)]) {
       final o = Orchard(mode, seed: seed, height: 1600);
       final counts = sweep(o, seconds: 20);
       vectors.add(freshSlashVector(o, mode, seed, counts));

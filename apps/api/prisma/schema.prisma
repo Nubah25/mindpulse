@@ -106,7 +106,7 @@ enum SupportTrigger {
   late_night_distress
   weekly_progress_safety // the Weekly Progress safety follow-up (yes / I'd rather not say)
   weekly_progress_pattern // high band, or a possible depression-related pattern over several weeks
-  game_frustration // Fresh Slash: still very frustrated or tense after a Release round
+  game_frustration // Fresh Slash: still very frustrated or tense after a round (Frenzy; older rows: Release)
   voice_low_mood // a voice note saved with the lowest mood face (voice notes are never transcribed or checked)
 }
 
@@ -601,7 +601,8 @@ model MoodCanvasDesign {
   /// e.g. "flowers-sunflower"; uploads get "custom-…".
   id         String   @id
   title      String
-  /// flowers, landscapes, animals, space, butterflies, cozy, ocean, happy, mandala, inspirational
+  /// Exactly one of: flowers, landscapes, animals, space, butterflies, cozy, ocean, happy, mandala, inspirational
+  /// (a CHECK constraint in the database; see migration 20261222130000_mood_canvas_categories).
   category   String
   /// simple, medium, detailed
   difficulty String

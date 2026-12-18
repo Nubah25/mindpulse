@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" data-title="Keep going" data-category="inspirational" data-difficulty="medium">
+  <g id="regions" fill="#FFFFFF" stroke="#3B3A4A" stroke-width="2.5" stroke-linejoin="round">
+    <path id="r1" d="M0 0 L400 0 L400 400 L0 400 Z"/>
+    <path id="r2" d="M40 200 C40 173 56 128 80 110 C104 92 164 80 200 80 C236 80 296 92 320 110 C344 128 360 173 360 200 C360 227 344 272 320 290 C296 308 236 320 200 320 C164 320 104 308 80 290 C56 272 40 227 40 200 Z"/>
+    <path id="r3" d="M352 264.3 C358.2 272.7 345.1 296.1 338 297.4 C333.9 291.4 341.6 265.7 352 264.3 Z"/>
+    <path id="r4" d="M262 352.9 C260.4 363.3 234.6 370.6 228.7 366.4 C230 359.3 253.6 346.6 262 352.9 Z"/>
+    <path id="r5" d="M135.7 352 C127.3 358.2 103.9 345.1 102.6 338 C108.6 333.9 134.3 341.6 135.7 352 Z"/>
+    <path id="r6" d="M47.1 262 C36.7 260.4 29.4 234.6 33.6 228.7 C40.7 230 53.4 253.6 47.1 262 Z"/>
+    <path id="r7" d="M48 135.7 C41.8 127.3 54.9 103.9 62 102.6 C66.1 108.6 58.4 134.3 48 135.7 Z"/>
+    <path id="r8" d="M138 47.1 C139.6 36.7 165.4 29.4 171.3 33.6 C170 40.7 146.4 53.4 138 47.1 Z"/>
+    <path id="r9" d="M264.3 48 C272.7 41.8 296.1 54.9 297.4 62 C291.4 66.1 265.7 58.4 264.3 48 Z"/>
+    <path id="r10" d="M352.9 138 C363.3 139.6 370.6 165.4 366.4 171.3 C359.3 170 346.6 146.4 352.9 138 Z"/>
+    <path id="r11" d="M103 150 L297 150 C306.9 150 315 158.1 315 168 L315 232 C315 241.9 306.9 250 297 250 L103 250 C93.1 250 85 241.9 85 232 L85 168 C85 158.1 93.1 150 103 150 Z"/>
+  </g>
+  <g id="lines" fill="none" stroke="#3B3A4A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+
+    <text x="200" y="192" font-size="34" text-anchor="middle" font-weight="700" fill="#3B3A4A" stroke="none">Keep</text>
+    <text x="200" y="232" font-size="34" text-anchor="middle" font-weight="700" fill="#3B3A4A" stroke="none">going</text>
+  </g>
+</svg>

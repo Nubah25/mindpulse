@@ -47,8 +47,7 @@ MoodCanvas reuses `fx_pop`, `fx_shimmer`, `fx_sparkle` and `fx_tap` and adds no 
 
 | File | What | Source | Licence |
 | --- | --- | --- | --- |
-| `words.json` | MindWord's 300 built-in words (60 per category) with clues, definitions, examples, synonyms and affirmations, and the 513 Daily Word answers | written by the MindPulse team for this project; built by `python tool/build_mindword.py <enable1.txt>` from `tool/mindword_words_a.py` and `tool/mindword_words_b.py` | CC0 1.0 |
-| `guesses.txt` | the 8,636 five-letter words the Daily Word accepts as guesses | the five-letter words of the **ENABLE** word list (Enhanced North American Benchmark Lexicon) | public domain |
+| `words.json` | MindWord's 300 built-in words (60 per category) with clues, definitions, examples, synonyms and affirmations | written by the MindPulse team for this project; built by `python tool/build_mindword.py` from `tool/mindword_words_a.py` and `tool/mindword_words_b.py` | CC0 1.0 |
 
 The words themselves are ordinary English words. The clues, definitions, example sentences and affirmations are
 the team's own writing. `apps/api/test/unit/mindword.test.ts` checks every one for crisis keywords and heavy

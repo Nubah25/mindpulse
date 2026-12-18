@@ -8,16 +8,14 @@ import '../../core.dart';
 import 'engine.dart';
 import 'fruits.dart';
 
-const _modes = ['release', 'zen', 'frenzy'];
-
-/// Breathing cycles after a Release round (skippable), and how long each one is.
+/// Breathing cycles after a round (skippable), and how long each one is.
 const breathCycles = 3;
 const breathSeconds = 8.0;
 
-/// Swipe to slice fruit tossed into the air: a juicy, physical way to let off steam. Release (the default when
-/// someone feels angry): an optional "how tense do you feel?", a 90-second round, the same question again, then
-/// three slow breaths. Zen Orchard: endless and slow, no timer, no score. Frenzy: 60 lively seconds.
-/// No bombs, no lives, nothing lost for missed fruit, and no music.
+/// Swipe to slice fruit tossed into the air: a juicy, physical way to let off steam. Frenzy is the only mode: an
+/// optional "how tense do you feel?", 60 lively seconds, the same question again, then three slow breaths.
+/// No bombs, no lives, nothing lost for missed fruit, and no music. Old links and saved state from the two
+/// retired modes (Release and Zen Orchard) open Frenzy.
 class FreshSlashGame extends StatelessWidget {
   const FreshSlashGame(this.ctx, {super.key});
   final GameContext ctx;
@@ -26,35 +24,23 @@ class FreshSlashGame extends StatelessWidget {
   @visibleForTesting
   static int? debugSeed;
 
-  String get mode {
-    final m = ctx.mode ?? ctx.host.progress?['mode'];
-    return _modes.contains(m) ? m as String : 'release';
-  }
+  static const mode = 'frenzy';
 
-  String _howTo(String mode) => switch (mode) {
-        'zen' => ctx.t(
-            'Swipe across the fruit to slice it. In the Zen Orchard fruit floats up slowly, there is no timer and no score: slice as much or as little as you like, for as long as you like. Missed fruit just falls away.',
-            'ফল কাটতে আঙুল দিয়ে ফলের ওপর দিয়ে টানুন। জেন বাগানে ফল ধীরে ধীরে ওপরে ভাসে, কোনো টাইমার বা স্কোর নেই: যতটা ইচ্ছা, যতক্ষণ ইচ্ছা কাটুন। যে ফল কাটা হয়নি তা শুধু নিচে পড়ে যায়।'),
-        'frenzy' => ctx.t(
-            'Swipe across the fruit to slice it: 60 lively seconds with lots of fruit. Slice three or more in one swipe for a juicy combo. A golden fruit needs a few swipes and bursts into a fruit shower. Nothing is lost for missed fruit.',
-            'ফল কাটতে আঙুল দিয়ে ফলের ওপর দিয়ে টানুন: অনেক ফল নিয়ে ৬০ সেকেন্ডের প্রাণবন্ত খেলা। এক টানে তিন বা তার বেশি ফল কাটলে রসালো কম্বো। সোনালি ফল কয়েকবার কাটতে হয়, তারপর তা ফলের বৃষ্টিতে ফেটে পড়ে। ফল ফসকালে কিছু হারাবেন না।'),
-        _ => ctx.t(
-            'First, if you like, say how frustrated or tense you feel (or skip). Then swipe across the fruit to slice it for 90 seconds: let it out. Three or more in one swipe is a juicy combo; a golden fruit needs a few swipes. Nothing is lost for missed fruit. Afterwards, three slow breaths (you can skip them).',
-            'প্রথমে, চাইলে বলুন আপনি কতটা বিরক্ত বা চাপে আছেন (অথবা বাদ দিন)। তারপর ৯০ সেকেন্ড ধরে আঙুল টেনে ফল কাটুন: ভেতরের চাপ বের করে দিন। এক টানে তিন বা তার বেশি ফল কাটলে রসালো কম্বো; সোনালি ফল কয়েকবার কাটতে হয়। ফল ফসকালে কিছু হারাবেন না। শেষে তিনটি ধীর শ্বাস (চাইলে বাদ দিতে পারেন)।'),
-      };
+  String get _howTo => ctx.t(
+      'First, if you like, say how frustrated or tense you feel (or skip). Then swipe across the fruit to slice it: 60 lively seconds to let some of it out. Three or more in one swipe is a juicy combo; a golden fruit needs a few swipes and bursts into a fruit shower. Nothing is lost for missed fruit. Afterwards, three slow breaths (you can skip them).',
+      'প্রথমে, চাইলে বলুন আপনি কতটা বিরক্ত বা চাপে আছেন (অথবা বাদ দিন)। তারপর আঙুল টেনে ফল কাটুন: ভেতরের কিছুটা চাপ বের করে দেওয়ার জন্য ৬০ সেকেন্ডের প্রাণবন্ত খেলা। এক টানে তিন বা তার বেশি ফল কাটলে রসালো কম্বো; সোনালি ফল কয়েকবার কাটতে হয়, তারপর তা ফলের বৃষ্টিতে ফেটে পড়ে। ফল ফসকালে কিছু হারাবেন না। শেষে তিনটি ধীর শ্বাস (চাইলে বাদ দিতে পারেন)।');
 
   @override
   Widget build(BuildContext context) {
-    final m = mode;
     return GameShell(
       ctx: ctx,
       gameId: 'fresh_slash',
       title: ctx.t('Fresh Slash', 'ফ্রেশ স্ল্যাশ'),
-      mode: m,
+      mode: mode,
       background: FS.skyTop,
-      howToPlay: _howTo(m),
+      howToPlay: _howTo,
       toggles: {'tapToSlice': ctx.t('Tap to slice (instead of swiping)', 'ট্যাপ করে কাটুন (টানার বদলে)')},
-      builder: (_, shell) => _FreshSlash(ctx, shell, mode: m),
+      builder: (_, shell) => _FreshSlash(ctx, shell),
     );
   }
 }
@@ -113,10 +99,9 @@ class _TrailPoint {
 }
 
 class _FreshSlash extends StatefulWidget {
-  const _FreshSlash(this.ctx, this.shell, {required this.mode});
+  const _FreshSlash(this.ctx, this.shell);
   final GameContext ctx;
   final ShellController shell;
-  final String mode;
 
   @override
   State<_FreshSlash> createState() => _FreshSlashState();
@@ -125,12 +110,10 @@ class _FreshSlash extends StatefulWidget {
 class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderStateMixin {
   late final GameContext c = widget.ctx;
   ShellController get shell => widget.shell;
-  late final SlashMode mode = slashModeNamed(widget.mode) ?? SlashMode.release;
-  bool get release => mode == SlashMode.release;
-  bool get zen => mode == SlashMode.zen;
+  static const mode = SlashMode.frenzy;
 
   late final Orchard orchard = Orchard(mode, seed: FreshSlashGame.debugSeed ?? math.Random().nextInt(1 << 31));
-  late _Phase phase = release ? _Phase.before : _Phase.play;
+  _Phase phase = _Phase.before;
   late final Ticker _ticker = createTicker(_tick);
   final _rng = math.Random();
 
@@ -176,7 +159,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
   double _comboUntil = 0;
   String? goldenText;
 
-  // Release: how tense, before and after.
+  // How tense, before and after (both optional).
   int? before, after;
   bool _logged = false;
 
@@ -461,7 +444,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
     }
   }
 
-  // ───────────── The Release flow ─────────────
+  // ───────────── Before and after the round ─────────────
 
   void _answerBefore(int? v) {
     setState(() {
@@ -477,15 +460,11 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
       _pointer = null;
       orchard.swipeEnd();
     }
-    if (release) {
-      setState(() {
-        comboText = null;
-        goldenText = null;
-        phase = _Phase.after;
-      });
-    } else {
-      _finish();
-    }
+    setState(() {
+      comboText = null;
+      goldenText = null;
+      phase = _Phase.after;
+    });
   }
 
   /// After the round: the same question, then three slow breaths. (No pop-up in between: games stay a quiet
@@ -509,18 +488,14 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
     shell.finish(r, stats: _softStats(), message: _message());
   }
 
-  String _message() => switch (mode) {
-        SlashMode.release => c.t('Feeling lighter? You let some of that out.', 'একটু হালকা লাগছে? ভেতরের কিছুটা চাপ বের করে দিয়েছেন।'),
-        SlashMode.frenzy => c.t('What a burst of energy!', 'কী দারুণ উদ্যম!'),
-        SlashMode.zen => c.t('A calm visit to the orchard.', 'বাগানে একটু শান্ত সময়।'),
-      };
+  String _message() => c.t('Feeling lighter? You let some of that out.', 'একটু হালকা লাগছে? ভেতরের কিছুটা চাপ বের করে দিয়েছেন।');
 
   // ───────────── The session log ─────────────
 
   GameResult _result({required bool completed}) {
     final (mean, std) = orchard.swipeSpeedStats;
-    return GameResult(completed: completed, mode: widget.mode, metrics: {
-      'mode': widget.mode,
+    return GameResult(completed: completed, mode: FreshSlashGame.mode, metrics: {
+      'mode': FreshSlashGame.mode,
       'frustrationBefore': ?before,
       'frustrationAfter': ?after,
       if (before != null && after != null) 'frustrationDelta': after! - before!,
@@ -534,17 +509,17 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
     });
   }
 
-  /// Leaving part-way: Zen Orchard counts as a visit if anything was sliced; a round left early is unfinished.
+  /// Leaving part-way: a round left early is unfinished.
   GameResult? _partial() {
     if (_logged) return null;
-    if (phase == _Phase.before) return GameResult(completed: false, mode: widget.mode, metrics: {'mode': widget.mode, 'fruitsSliced': 0, 'fruitsMissed': 0, 'combos': 0, 'maxCombo': 0, 'swipes': 0, 'meanSwipeSpeedPxS': 0, 'swipeSpeedStd': 0});
-    return _result(completed: zen ? orchard.fruitsSliced > 0 : phase.index > _Phase.play.index);
+    if (phase == _Phase.before) return GameResult(completed: false, mode: FreshSlashGame.mode, metrics: {'mode': FreshSlashGame.mode, 'fruitsSliced': 0, 'fruitsMissed': 0, 'combos': 0, 'maxCombo': 0, 'swipes': 0, 'meanSwipeSpeedPxS': 0, 'swipeSpeedStd': 0});
+    return _result(completed: phase.index > _Phase.play.index);
   }
 
   List<SoftStat> _softStats() => [
         (c.t('fruit sliced', 'ফল কাটা হয়েছে'), '${orchard.fruitsSliced}'),
         if (orchard.maxCombo >= 3) (c.t('best combo', 'সেরা কম্বো'), '×${orchard.maxCombo}'),
-        if (!zen) (c.t('points', 'পয়েন্ট'), '${orchard.score}'),
+        (c.t('points', 'পয়েন্ট'), '${orchard.score}'),
       ];
 
   // ───────────── Screen ─────────────
@@ -572,7 +547,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
             ),
           ),
         ),
-        if (phase == _Phase.play && !zen) Positioned(top: 8, left: 16, right: 16, child: _hudRow()),
+        if (phase == _Phase.play) Positioned(top: 8, left: 16, right: 16, child: _hudRow()),
         if (phase == _Phase.play) Positioned(left: 16, right: 16, top: 64, child: _banner()),
         if (phase == _Phase.before) Center(child: _scale(before: true)),
         if (phase == _Phase.after) Center(child: _scale(before: false)),
@@ -581,9 +556,7 @@ class _FreshSlashState extends State<_FreshSlash> with SingleTickerProviderState
     });
   }
 
-  String _fieldLabel() => zen
-      ? c.t('Orchard. Swipe across the fruit to slice it.', 'বাগান। ফল কাটতে আঙুল দিয়ে ফলের ওপর দিয়ে টানুন।')
-      : c.t('Orchard. Swipe across the fruit to slice it.${tapToSlice ? ' Tap to slice is on.' : ''}', 'বাগান। ফল কাটতে আঙুল দিয়ে ফলের ওপর দিয়ে টানুন।${tapToSlice ? ' ট্যাপ করে কাটা চালু আছে।' : ''}');
+  String _fieldLabel() => c.t('Orchard. Swipe across the fruit to slice it.${tapToSlice ? ' Tap to slice is on.' : ''}', 'বাগান। ফল কাটতে আঙুল দিয়ে ফলের ওপর দিয়ে টানুন।${tapToSlice ? ' ট্যাপ করে কাটা চালু আছে।' : ''}');
 
   Widget _hudRow() => ValueListenableBuilder(
         valueListenable: _hud,

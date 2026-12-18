@@ -128,25 +128,23 @@ void main() {
     testWidgets('play screens ($lang, text ×$scale) on a small phone: fit, big enough to tap, labelled, readable', (tester) async {
       textScale = scale;
       addTearDown(() => textScale = 1);
-      // MindWord: a clue puzzle, then the Daily Word.
+      // MindWord: Clue Mode, then Relax Mode.
       await pumpSmall(tester, 'mindword', lang: lang);
       await checkGuidelines(tester, 'mindword clue $lang');
-      await pumpSmall(tester, 'mindword', lang: lang, mode: 'daily');
-      await checkGuidelines(tester, 'mindword daily $lang');
+      await pumpSmall(tester, 'mindword', lang: lang, mode: 'relax');
+      await checkGuidelines(tester, 'mindword relax $lang');
 
-      // Candy Bloom: the first garden, and Zen Garden.
+      // Candy Bloom: the path, then the first garden.
       await pumpSmall(tester, 'candy_bloom', lang: lang);
+      await checkGuidelines(tester, 'candy path $lang');
       await tapLabel(tester, RegExp(bn ? r'^বাগান (1|১),' : r'^Garden 1, ready to play'));
       await checkGuidelines(tester, 'candy garden $lang');
-      await pumpSmall(tester, 'candy_bloom', lang: lang, mode: 'zen');
-      await checkGuidelines(tester, 'candy zen $lang');
 
-      // Fresh Slash: Release (after the first answer) and Zen Orchard.
-      await pumpSmall(tester, 'fresh_slash', lang: lang, mode: 'release');
+      // Fresh Slash: the first question, then a Frenzy round (after the first answer).
+      await pumpSmall(tester, 'fresh_slash', lang: lang);
+      await checkGuidelines(tester, 'slash question $lang');
       await tapLabel(tester, bn ? '২' : '2');
-      await checkGuidelines(tester, 'slash release $lang');
-      await pumpSmall(tester, 'fresh_slash', lang: lang, mode: 'zen');
-      await checkGuidelines(tester, 'slash zen $lang');
+      await checkGuidelines(tester, 'slash frenzy $lang');
 
       // The shared pause sheet.
       await tester.tap(find.byTooltip(bn ? 'বিরতি' : 'Pause'));

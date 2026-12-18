@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../src/lib/prisma';
 import { invalidateKeywordCache } from '../../src/lib/crisisPipeline';
-import { BUILT_IN_DESIGNS } from '../../src/lib/moodCanvas';
+import { BUILT_IN_DESIGNS, MOOD_CANVAS_CATEGORIES } from '../../src/lib/moodCanvas';
 import { CRISIS_KEYWORDS, GAMES } from '../../prisma/seed-data';
 import { api, createStaff, registerPatient, resetDb } from '../helpers';
 
@@ -62,6 +62,52 @@ describe('MoodCanvas', () => {
     expect(String(one.body ?? one.text)).toContain('<svg');
     expect((await api().get('/api/v1/games/mood-canvas/designs/nope').set(p.auth)).status).toBe(404);
     expect((await api().get('/api/v1/games/mood-canvas/designs')).status).toBe(401);
+  });
+
+  it('categories: each returns only its own designs, at least ten; together they are every design, none in two', async () => {
+    const p = await patient();
+    const all = await api().get('/api/v1/games/mood-canvas/designs').set(p.auth);
+    const seen = new Map<string, string>();
+    for (const category of MOOD_CANVAS_CATEGORIES) {
+      const res = await api().get(`/api/v1/games/mood-canvas/designs?category=${category}`).set(p.auth);
+      expect(res.status).toBe(200);
+      expect(res.body.length, category).toBeGreaterThanOrEqual(10);
+      for (const d of res.body as { id: string; category: string }[]) {
+        expect(d.category, d.id).toBe(category);
+        expect(seen.get(d.id), `${d.id} is in ${seen.get(d.id)} and ${category}`).toBeUndefined();
+        seen.set(d.id, category);
+      }
+    }
+    expect(seen.size).toBe(all.body.length);
+    expect(all.body.every((d: { category: string }) => (MOOD_CANVAS_CATEGORIES as readonly string[]).includes(d.category))).toBe(true);
+    // Flowers, Mandala and Animals: three different lists.
+    const ids = async (c: string) => new Set((await api().get(`/api/v1/games/mood-canvas/designs?category=${c}`).set(p.auth)).body.map((d: { id: string }) => d.id));
+    const [flowers, mandala, animals] = [await ids('flowers'), await ids('mandala'), await ids('animals')];
+    for (const [a, b] of [[flowers, mandala], [mandala, animals], [flowers, animals]]) expect([...a].filter((x) => b.has(x))).toEqual([]);
+    // The nature scenes are Landscapes now, not Flowers.
+    expect(seen.get('nature-tree')).toBe('landscapes');
+    for (const bad of ['nope', '', 'Flowers']) {
+      expect((await api().get(`/api/v1/games/mood-canvas/designs?category=${bad}`).set(p.auth)).status, bad).toBe(400);
+    }
+  });
+
+  it('categories: a design without one, or with an unknown one, is refused (by the API and by the database)', async () => {
+    const auth = await admin();
+    const fields = { title: 'Calm hills', difficulty: 'simple', source: 'Drawn by the MindPulse team', licence: 'CC0-1.0', svg: UPLOAD };
+    expect((await api().post('/api/v1/admin/mood-canvas/designs').set(auth).send(fields)).status).toBe(400);
+    expect((await api().post('/api/v1/admin/mood-canvas/designs').set(auth).send({ ...fields, category: 'robots' })).status).toBe(400);
+    expect((await api().patch('/api/v1/admin/mood-canvas/designs/flowers-daisy').set(auth).send({ category: 'robots' })).status).toBe(400);
+    await expect(
+      prisma.moodCanvasDesign.create({ data: { id: 'custom-bad', title: 'x', category: 'robots', difficulty: 'simple', regions: 1, svg: UPLOAD, source: 'x', licence: 'x' } }),
+    ).rejects.toThrow(/mood_canvas_designs_category_check|check constraint/i);
+    // Moving a design to another category moves it: it shows there and nowhere else.
+    expect((await api().patch('/api/v1/admin/mood-canvas/designs/flowers-daisy').set(auth).send({ category: 'happy' })).status).toBe(200);
+    const p = await patient();
+    const happy = await api().get('/api/v1/games/mood-canvas/designs?category=happy').set(p.auth);
+    const flowers = await api().get('/api/v1/games/mood-canvas/designs?category=flowers').set(p.auth);
+    expect(happy.body.some((d: { id: string }) => d.id === 'flowers-daisy')).toBe(true);
+    expect(flowers.body.some((d: { id: string }) => d.id === 'flowers-daisy')).toBe(false);
+    await api().patch('/api/v1/admin/mood-canvas/designs/flowers-daisy').set(auth).send({ category: 'flowers' });
   });
 
   it('sessions: the metrics the game logs are accepted; anything about colours or mood is refused', async () => {

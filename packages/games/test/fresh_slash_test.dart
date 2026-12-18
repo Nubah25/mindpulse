@@ -70,6 +70,8 @@ void main() {
     GameSound.debugOnPlay = played.add;
     addTearDown(() => GameSound.debugOnPlay = null);
     await pumpSlash(tester, h.host(), mode: 'frenzy');
+    await tester.tap(find.text('Skip')); // the optional "how tense?" first
+    await tester.pump();
     expect(find.bySemanticsLabel('60 seconds left'), findsOneWidget);
     expect(find.bySemanticsLabel('0 points'), findsOneWidget);
 
@@ -79,9 +81,15 @@ void main() {
     expect(find.bySemanticsLabel('0 points'), findsNothing);
     expect(h.sessions, isEmpty);
 
-    await swipeFor(tester, 31);
-    expect(find.text('What a burst of energy!'), findsOneWidget);
+    await swipeFor(tester, 29);
+    await wait(tester, 2);
     expect(played, contains('fx_round'));
+    expect(find.text('And now — how frustrated or tense do you feel?'), findsOneWidget);
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    await tester.tap(find.text('Skip')); // the breaths
+    await tester.pump();
+    expect(find.text('Feeling lighter? You let some of that out.'), findsOneWidget);
     await tester.tap(find.text('Back to games'));
     await tester.pump();
     final s = h.sessions.single;
@@ -96,15 +104,15 @@ void main() {
     expect(h.exits, 1);
   });
 
-  testWidgets('Release: how tense before, a 90-second round, how tense after, breathing, a kind message (no support pop-up)', (tester) async {
+  testWidgets('Frenzy: how tense before, a 60-second round, how tense after, breathing, a kind message (no support pop-up)', (tester) async {
     final h = SlashHost();
     await pumpSlash(tester, h.host());
     expect(find.text('How frustrated or tense do you feel?'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('2'));
     await tester.pump();
-    expect(find.bySemanticsLabel('90 seconds left'), findsOneWidget);
+    expect(find.bySemanticsLabel('60 seconds left'), findsOneWidget);
 
-    await wait(tester, 91);
+    await wait(tester, 61);
     expect(find.text('And now — how frustrated or tense do you feel?'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('5, a lot'));
     await tester.pump();
@@ -124,7 +132,7 @@ void main() {
     await tester.tap(find.text('Back to games'));
     await tester.pump();
     final s = h.sessions.single;
-    expect(s.mode, 'release');
+    expect(s.mode, 'frenzy');
     expect(s.completed, isTrue);
     expect(s.metrics['frustrationBefore'], 2);
     expect(s.metrics['frustrationAfter'], 5);
@@ -137,7 +145,7 @@ void main() {
     for (var round = 0; round < 2; round++) {
       await tester.tap(find.bySemanticsLabel('5, a lot'));
       await tester.pump();
-      await wait(tester, 91);
+      await wait(tester, 61);
       await tester.tap(find.bySemanticsLabel('5, a lot'));
       await tester.pump();
       expect(find.textContaining('Still feeling a lot'), findsNothing);
@@ -152,12 +160,12 @@ void main() {
     expect(h.sessions.every((s) => s.metrics['frustrationAfter'] == 5), isTrue);
   });
 
-  testWidgets('Release with the questions skipped: the breaths finish by themselves', (tester) async {
+  testWidgets('with the questions skipped: the breaths finish by themselves', (tester) async {
     final h = SlashHost();
     await pumpSlash(tester, h.host());
     await tester.tap(find.text('Skip'));
     await tester.pump();
-    await wait(tester, 91);
+    await wait(tester, 61);
     await tester.tap(find.text('Skip'));
     await tester.pump();
     expect(find.text('Breathe in…'), findsOneWidget);
@@ -171,27 +179,28 @@ void main() {
     expect(m.containsKey('frustrationDelta'), isFalse);
   });
 
-  testWidgets('Zen Orchard: no timer and no points; leaving logs the visit', (tester) async {
-    final h = SlashHost();
-    await pumpSlash(tester, h.host(), mode: 'zen');
-    expect(find.text('How frustrated or tense do you feel?'), findsNothing);
-    expect(find.bySemanticsLabel(RegExp('seconds left')), findsNothing);
-    expect(find.bySemanticsLabel(RegExp('points')), findsNothing);
-    await swipeFor(tester, 20);
-    await tester.tap(find.byTooltip('Pause'));
-    await tester.pump();
-    await tester.tap(find.text('Exit'));
-    await tester.pump();
-    // Under 30 s: it closes straight away and logs the visit.
-    final s = h.sessions.single;
-    expect(s.mode, 'zen');
-    expect(s.completed, s.metrics['fruitsSliced'] as int > 0);
-    expect(h.exits, 1);
-  });
+  for (final old in ['release', 'zen']) {
+    testWidgets('an old $old link or saved state opens Frenzy, with no error', (tester) async {
+      final h = SlashHost();
+      await pumpSlash(tester, h.host(saved: {'mode': old}), mode: old);
+      expect(tester.takeException(), isNull);
+      expect(find.text('How frustrated or tense do you feel?'), findsOneWidget);
+      await tester.tap(find.text('Skip'));
+      await tester.pump();
+      expect(find.bySemanticsLabel('60 seconds left'), findsOneWidget);
+      await tester.tap(find.byTooltip('Pause'));
+      await tester.pump();
+      await tester.tap(find.text('Exit'));
+      await tester.pump();
+      expect(h.sessions.single.mode, 'frenzy');
+    });
+  }
 
   testWidgets('"Tap to slice" is a switch in the pause sheet, saved with the settings', (tester) async {
     final h = SlashHost();
     await pumpSlash(tester, h.host(), mode: 'frenzy');
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
     await tester.tap(find.byTooltip('Pause'));
     await tester.pump();
     await tester.tap(find.text('Tap to slice (instead of swiping)'));
@@ -219,7 +228,7 @@ void main() {
     await pumpSlash(tester, h.host());
     tester.semantics.tap(find.semantics.byLabel('3'));
     await tester.pump();
-    expect(find.bySemanticsLabel('90 seconds left'), findsOneWidget);
+    expect(find.bySemanticsLabel('60 seconds left'), findsOneWidget);
     semantics.dispose();
   });
 

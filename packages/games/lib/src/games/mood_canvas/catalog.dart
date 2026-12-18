@@ -1,6 +1,6 @@
 // The coloring designs: which exist, which are switched on, and their pictures.
 //
-// The 82 built-in designs ship inside the app (assets/mood_canvas), so coloring
+// The 101 built-in designs ship inside the app (assets/mood_canvas), so coloring
 // works offline. The game's config from GET /games lists the designs that are
 // switched on; designs an admin uploaded come with their SVG in that list.
 
@@ -32,7 +32,7 @@ class DesignEntry {
   factory DesignEntry.fromJson(Map<String, dynamic> j) => DesignEntry(
         id: '${j['id']}',
         title: '${j['title'] ?? j['id']}',
-        category: '${j['category'] ?? 'happy'}',
+        category: '${j['category'] ?? ''}',
         difficulty: _difficulty(j['difficulty']),
         regions: (j['regions'] as num?)?.toInt() ?? 0,
         svg: j['svg'] is String && (j['svg'] as String).isNotEmpty ? j['svg'] as String : null,
@@ -78,10 +78,17 @@ class DesignCatalog {
     final b = bundle ?? rootBundle;
     final fromConfig = config['designs'];
     if (fromConfig is List) {
-      return DesignCatalog([for (final e in fromConfig) if (e is Map) DesignEntry.fromJson(Map<String, dynamic>.from(e))], bundle: b);
+      return DesignCatalog(_known([for (final e in fromConfig) if (e is Map) DesignEntry.fromJson(Map<String, dynamic>.from(e))]), bundle: b);
     }
     final index = jsonDecode(await b.loadString('$_assetRoot/index.json', cache: false)) as Map;
-    return DesignCatalog([for (final e in index['designs'] as List) DesignEntry.fromJson(Map<String, dynamic>.from(e as Map))], bundle: b);
+    return DesignCatalog(_known([for (final e in index['designs'] as List) DesignEntry.fromJson(Map<String, dynamic>.from(e as Map))]), bundle: b);
+  }
+
+  /// Each design shows in its own category only: one with no category or an unknown one is left out (never
+  /// shown somewhere it doesn't belong), and a repeated id keeps its first entry.
+  static List<DesignEntry> _known(List<DesignEntry> all) {
+    final seen = <String>{};
+    return [for (final e in all) if (designCategories.containsKey(e.category) && seen.add(e.id)) e];
   }
 
   DesignEntry? byId(String id) {

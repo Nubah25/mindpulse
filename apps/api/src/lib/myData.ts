@@ -9,6 +9,7 @@
  * table can't be left out by accident.
  */
 import { decrypt } from './crypto';
+import { modeLabel } from './games';
 import { prisma } from './prisma';
 import { softLabelFor } from '../risk/rules';
 import { signAudioToken } from './audioUrl';
@@ -126,7 +127,7 @@ export async function exportMyData(userId: string, opts: { baseUrl?: string } = 
     })),
     companionMemories: memories.map((m) => ({ ...noIds(m), fact: plain(m.fact) })),
     games: {
-      sessions: sessions.map(({ game, userId: _u, ...s }) => ({ game: game.title, ...s, freeText: plain(s.freeText) })),
+      sessions: sessions.map(({ game, userId: _u, ...s }) => ({ game: game.title, ...s, modeLabel: modeLabel(s.gameId, s.mode), freeText: plain(s.freeText) })),
       progress: progress.map((p) => ({ gameId: p.gameId, state: p.state, platform: p.platform, updatedAt: p.clientUpdatedAt })),
       settings: settings && noIds(settings),
       moodCanvasPictures: pictures.map((a) => ({ ...noIds(a), title: plain(a.title) })),

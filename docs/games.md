@@ -11,6 +11,35 @@ checks in one place on each platform.
 Related docs: [games-sound.md](games-sound.md) (the sounds and how loud they are), and
 [game-asset-licences.md](game-asset-licences.md) (where every picture, sound and word list came from).
 
+## Modes
+
+| Game | Modes | How it opens |
+| --- | --- | --- |
+| Echoes of Joy | one | The card's intro sheet has a single **Play**. |
+| MindWord | **Clue Mode**, **Relax Mode** (plus My Words, with Review) | The intro sheet offers the two modes. |
+| Candy Bloom | **Garden Levels** only | A single **Play** opens the path of gardens, the next one ready; the hub's Continue card opens the garden left part-way. |
+| Fresh Slash | **Frenzy** only | A single **Play** starts a 60-second round, with the optional "How frustrated or tense?" before and after, then three slow breaths. |
+| MoodCanvas | **Mood Coloring**, **Free Painting** | The intro sheet offers the two modes. |
+
+Retired modes: MindWord's Daily Word, Candy Bloom's Zen Garden, and Fresh Slash's Release and Zen Orchard.
+
+- **Old links:** a link, bookmark or saved state that names one still works. Daily Word opens MindWord's intro sheet, Zen Garden opens the Garden Levels path, and Release and Zen Orchard open Frenzy (`retiredModeRedirect` on the phone and the web).
+- **Old sessions:** they stay in the person's history and in "Download my data", with a label such as "Zen Garden (no longer offered)".
+- **New sessions:** the API refuses a new session in a retired mode.
+- **Check:** `npm run check:retired-modes -w apps/api` (also run in CI as a unit test) fails if code, a route, an asset or a translation for a retired mode comes back.
+
+## MoodCanvas categories
+
+The coloring pages come in ten categories:
+
+- **The categories:** Mandalas, Flowers, Landscapes, Animals, Ocean, Space, Butterflies, Cozy, Happy things and Kind words.
+- **Each design belongs to exactly one.** The database allows only these ten, and the game leaves out a design with no category or an unknown one.
+- **Offline:** every category has at least ten designs, all bundled with the game, so they colour offline.
+- **Where they're made:** the built-in designs are drawn from simple shapes by `node packages/games/tool/make_designs.mjs`, which writes the game's copy and the server's.
+- **Check:** `npm run check:designs -w apps/api` (also run in CI as a unit test) fails on any design with no category or an unknown one, a repeated id or artwork, a missing or unreadable picture (the picker draws each thumbnail from it), a category with fewer than ten designs, or a difference between the game's copy and the server's.
+
+Admins can upload designs. The upload needs a category (there is no default), the list can be filtered by category (with each category's count), and a design in the wrong category can be moved.
+
 ## Phone and web stay in step
 
 | What | How it carries over |

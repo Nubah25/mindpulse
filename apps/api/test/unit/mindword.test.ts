@@ -2,7 +2,7 @@
  * MindWord's built-in words ship inside the game (packages/games/assets/mindword). Every one must be calm, well
  * formed and playable: this checks the whole list on each run, so a careless edit can't ship.
  */
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import { matchCrisisKeywords } from '../../src/lib/crisis';
@@ -14,9 +14,7 @@ type Row = [string, string, string, string, string, string, string, string];
 const data = JSON.parse(readFileSync(join(ASSETS, 'words.json'), 'utf8')) as {
   columns: string[];
   categories: Record<string, Row[]>;
-  daily: string[];
 };
-const guesses = new Set(readFileSync(join(ASSETS, 'guesses.txt'), 'utf8').split('\n').filter(Boolean));
 const entries = Object.entries(data.categories).flatMap(([category, rows]) =>
   rows.map(([word, difficulty, pos, clue, definition, example, synonym, affirmation]) => ({
     word, category, difficulty, pos, clue, definition, example,
@@ -62,17 +60,9 @@ describe('MindWord built-in words', () => {
     }
   });
 
-  it('Daily Word answers are calm five-letter words that the game also accepts as guesses', () => {
-    expect(data.daily.length).toBeGreaterThanOrEqual(365);
-    expect(new Set(data.daily).size).toBe(data.daily.length);
-    for (const w of data.daily) {
-      expect(w).toMatch(/^[a-z]{5}$/);
-      expect(guesses.has(w), w).toBe(true);
-      expect(matchCrisisKeywords(w, keywords).level, w).toBe('none');
-      expect(BANNED_THEMES.test(w), w).toBe(false);
-    }
-    expect(guesses.size).toBeGreaterThan(8000);
-    for (const g of guesses) expect(g).toMatch(/^[a-z]{5}$/);
+  it('holds only the built-in words (the retired Daily Word answers and guess list are gone)', () => {
+    expect(Object.keys(data).sort()).toEqual(['categories', 'columns', 'version']);
+    expect(existsSync(join(ASSETS, 'guesses.txt'))).toBe(false);
   });
 
   it('the theme filter catches heavy words but not innocent ones that contain them', () => {

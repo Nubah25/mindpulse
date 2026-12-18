@@ -414,10 +414,13 @@ class _MoodCanvasAppState extends State<_MoodCanvasApp> {
         child: designs.isEmpty
             ? Center(child: Text(c.t('No pages here yet — try another level.', 'এখানে এখনও ছবি নেই — অন্য স্তর দেখুন।')))
             : GridView.builder(
+                // A new grid for each category and level (back at the top), and each tile tied to its design: a
+                // tile is never reused for another design with the old one's picture still in it.
+                key: ValueKey('designs/$category/$difficulty'),
                 padding: const EdgeInsets.all(12),
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 200, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.82),
                 itemCount: designs.length,
-                itemBuilder: (_, i) => _designTile(designs[i], progressFor[designs[i].id]),
+                itemBuilder: (_, i) => KeyedSubtree(key: ValueKey(designs[i].id), child: _designTile(designs[i], progressFor[designs[i].id])),
               ),
       ),
     ]);
@@ -447,7 +450,7 @@ class _MoodCanvasAppState extends State<_MoodCanvasApp> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(
               child: Stack(children: [
-                Positioned.fill(child: saved?.thumb != null ? Image.memory(saved!.thumb!, fit: BoxFit.contain, gaplessPlayback: true) : _DesignThumb(catalog: catalog!, id: e.id)),
+                Positioned.fill(child: saved?.thumb != null ? Image.memory(saved!.thumb!, fit: BoxFit.contain, gaplessPlayback: true) : DesignThumb(catalog: catalog!, id: e.id)),
                 if (saved != null) Positioned(right: 0, bottom: 0, child: _ring(saved.progress, 28)),
               ]),
             ),
@@ -572,24 +575,49 @@ class _MoodCanvasAppState extends State<_MoodCanvasApp> {
   }
 }
 
-/// A design's line art, small (the picker grid).
-class _DesignThumb extends StatefulWidget {
-  const _DesignThumb({required this.catalog, required this.id});
+/// A design's line art, small (the picker grid). Always the picture of [id]: if the tile is given another design,
+/// it loads that one, and a picture that arrives late for a design it no longer shows is dropped.
+class DesignThumb extends StatefulWidget {
+  const DesignThumb({super.key, required this.catalog, required this.id});
   final DesignCatalog catalog;
   final String id;
 
   @override
-  State<_DesignThumb> createState() => _DesignThumbState();
+  State<DesignThumb> createState() => DesignThumbState();
 }
 
-class _DesignThumbState extends State<_DesignThumb> {
+@visibleForTesting
+class DesignThumbState extends State<DesignThumb> {
   Design? d;
+
+  /// The design whose picture is showing (null while it loads).
+  String? shownId;
 
   @override
   void initState() {
     super.initState();
-    widget.catalog.design(widget.id).then((v) {
-      if (mounted) setState(() => d = v);
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(DesignThumb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.id != widget.id || oldWidget.catalog != widget.catalog) {
+      d = null;
+      shownId = null;
+      _load();
+    }
+  }
+
+  void _load() {
+    final id = widget.id;
+    widget.catalog.design(id).then((v) {
+      if (mounted && widget.id == id) {
+        setState(() {
+          d = v;
+          shownId = id;
+        });
+      }
     }, onError: (_) {});
   }
 

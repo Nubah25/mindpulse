@@ -8,6 +8,37 @@ import { HttpError } from './errors';
 export const SECTION_GAMES = ['echoes_of_joy', 'mindword', 'candy_bloom', 'fresh_slash', 'mood_canvas'] as const;
 export const isSectionGame = (id: string) => (SECTION_GAMES as readonly string[]).includes(id);
 
+/**
+ * The modes a NEW session may use, per game. Retired modes are refused for new sessions; old rows keep them and
+ * stay readable. Retired: MindWord's Daily Word, Candy Bloom's Zen Garden,
+ * and (retired) Fresh Slash's Release and Zen Orchard.
+ */
+export const GAME_MODES: Record<string, readonly string[]> = {
+  echoes_of_joy: ['classic'],
+  mindword: ['clue', 'relax', 'review'],
+  candy_bloom: ['levels'],
+  fresh_slash: ['frenzy'],
+  mood_canvas: ['coloring', 'free'],
+};
+
+export function modeAllowed(gameId: string, mode: string | null | undefined): boolean {
+  if (mode == null) return true;
+  const allowed = GAME_MODES[gameId];
+  return !allowed || allowed.includes(mode);
+}
+
+/** Readable names for every mode a session may have, including retired ones, for history and "Download my data". */
+const MODE_LABELS: Record<string, Record<string, string>> = {
+  echoes_of_joy: { classic: 'Play' },
+  mindword: { clue: 'Clue Mode', relax: 'Relax Mode', review: 'Review', daily: 'Daily Word (no longer offered)' },
+  candy_bloom: { levels: 'Garden Levels', zen: 'Zen Garden (no longer offered)' },
+  fresh_slash: { frenzy: 'Frenzy', release: 'Release (no longer offered)', zen: 'Zen Orchard (no longer offered)' },
+  mood_canvas: { coloring: 'Mood Coloring', free: 'Free Painting' },
+};
+
+export const modeLabel = (gameId: string, mode: string | null | undefined): string | null =>
+  mode == null ? null : (MODE_LABELS[gameId]?.[mode] ?? mode);
+
 /** Every string anywhere inside a value (for checking admin-editable game content). */
 export function stringsIn(v: unknown, out: string[] = []): string[] {
   if (typeof v === 'string') out.push(v);

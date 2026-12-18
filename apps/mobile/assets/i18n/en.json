@@ -335,6 +335,8 @@
     "save": "Save design",
     "show": "Show",
     "allCategories": "All categories",
+    "chooseCategory": "Choose a category",
+    "categoryOf": "Category of {{title}}",
     "areas": "Areas",
     "on": "On",
     "builtIn": "Built-in",
@@ -633,7 +635,7 @@
       "memory": "Memory",
       "focus": "Focus",
       "concentration": "Concentration",
-      "release": "Release",
+      "release": "Letting off steam",
       "calm": "Calm"
     },
     "intro": {
@@ -664,16 +666,12 @@
       },
       "mindword": {
         "clue": "Clue Mode",
-        "daily": "Daily Word",
         "relax": "Relax Mode"
       },
       "candy_bloom": {
-        "levels": "Garden Levels",
-        "zen": "Zen Garden"
+        "levels": "Garden Levels"
       },
       "fresh_slash": {
-        "release": "Release",
-        "zen": "Zen Orchard",
         "frenzy": "Frenzy"
       },
       "mood_canvas": {

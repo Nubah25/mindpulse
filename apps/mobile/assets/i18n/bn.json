@@ -335,6 +335,8 @@
     "save": "নকশা রাখুন",
     "show": "দেখান",
     "allCategories": "সব ধরন",
+    "chooseCategory": "একটি ধরন বেছে নিন",
+    "categoryOf": "{{title}}-এর ধরন",
     "areas": "জায়গা",
     "on": "চালু",
     "builtIn": "নিজস্ব",
@@ -633,7 +635,7 @@
       "memory": "স্মৃতি",
       "focus": "মনোযোগ",
       "concentration": "একাগ্রতা",
-      "release": "চাপমুক্তি",
+      "release": "চাপ হালকা করা",
       "calm": "শান্তি"
     },
     "intro": {
@@ -664,16 +666,12 @@
       },
       "mindword": {
         "clue": "সূত্র মোড",
-        "daily": "আজকের শব্দ",
         "relax": "আরাম মোড"
       },
       "candy_bloom": {
-        "levels": "বাগানের লেভেল",
-        "zen": "জেন বাগান"
+        "levels": "বাগানের লেভেল"
       },
       "fresh_slash": {
-        "release": "চাপমুক্তি",
-        "zen": "জেন বাগিচা",
         "frenzy": "হইচই"
       },
       "mood_canvas": {

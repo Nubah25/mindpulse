@@ -3706,7 +3706,7 @@ components:
           type:
             - number
             - "null"
-          description: Fresh Slash only. Average change in "how frustrated or tense" after a Release round (after − before, 1–5 scale; below zero is calmer). Null when fewer than 10 people answered both.
+          description: Fresh Slash only. Average change in "how frustrated or tense" after a round (after − before, 1–5 scale; below zero is calmer). Null when fewer than 10 people answered both.
     ChatbotVolume:
       type: object
       required:
@@ -5031,6 +5031,11 @@ components:
         source:
           type: string
         mode:
+          type:
+            - string
+            - "null"
+        modeLabel:
+          description: The mode's readable name, including modes that are no longer offered (e.g. "Daily Word (no longer offered)").
           type:
             - string
             - "null"

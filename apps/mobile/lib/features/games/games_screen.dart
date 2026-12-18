@@ -20,7 +20,7 @@ import 'device_sound.dart';
 import 'games_api.dart';
 import 'games_hub.dart';
 
-export 'games_hub.dart' show GamesScreen, gameCatalogueProvider, gamesSoundProvider, moodSuggestions, suggestedGame, continueFrom;
+export 'games_hub.dart' show GamesScreen, gameCatalogueProvider, gamesSoundProvider, moodSuggestions, suggestedGame, continueFrom, retiredModeRedirect;
 
 /// What a game needs before it starts: the person's settings, its saved progress, and whether the phone is silent.
 final _gameStartProvider = FutureProvider.autoDispose.family<({GameSettingsData settings, int feelingPromptsLeft, Map<String, dynamic>? progress, bool silent}), String>((ref, gameId) async {
