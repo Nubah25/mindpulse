@@ -41,6 +41,8 @@
     "reports": "Progress",
     "settings": "Settings",
     "support": "Get support now",
+    "supportShort": "Get support",
+    "supportHint": "Get Support. Opens help and helpline options.",
     "safebox": "Safe Box",
     "home": "Home",
     "profile": "Profile",
@@ -388,7 +390,7 @@
     },
     "rec": {
       "why": "Tap the microphone to record. MindPulse needs the microphone to save your voice note, so you can listen to it again.",
-      "privacy": "Voice notes are private and aren't checked by anyone. If you need help now, tap Get support now.",
+      "privacy": "Voice notes are private and aren't checked by anyone. If you need help now, tap Get support at the top.",
       "start": "Start recording",
       "pause": "Pause",
       "resume": "Resume",
