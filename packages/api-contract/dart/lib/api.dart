@@ -125,6 +125,7 @@ part 'model/inline_object_error.dart';
 part 'model/journal_entry.dart';
 part 'model/journal_result.dart';
 part 'model/list_music_library200_response.dart';
+part 'model/list_music_library_refs200_response.dart';
 part 'model/list_recently_played200_response.dart';
 part 'model/list_recently_played200_response_items_inner.dart';
 part 'model/login_request.dart';

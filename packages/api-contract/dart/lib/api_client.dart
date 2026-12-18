@@ -345,6 +345,8 @@ class ApiClient {
           return JournalResult.fromJson(value);
         case 'ListMusicLibrary200Response':
           return ListMusicLibrary200Response.fromJson(value);
+        case 'ListMusicLibraryRefs200Response':
+          return ListMusicLibraryRefs200Response.fromJson(value);
         case 'ListRecentlyPlayed200Response':
           return ListRecentlyPlayed200Response.fromJson(value);
         case 'ListRecentlyPlayed200ResponseItemsInner':

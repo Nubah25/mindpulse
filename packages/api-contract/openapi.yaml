@@ -2980,6 +2980,25 @@ paths:
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/Error"
+  /music/library/refs:
+    get:
+      tags:
+        - music
+      operationId: listMusicLibraryRefs
+      description: Which songs are in My Library (refs only), so lists already on screen can show the right hearts after a change on another device.
+      responses:
+        "200":
+          description: The refs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refs]
+                properties:
+                  refs:
+                    type: array
+                    items:
+                      type: string
   /music/library/{ref}:
     put:
       tags:

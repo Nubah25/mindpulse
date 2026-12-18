@@ -190,6 +190,7 @@ Class | Method | HTTP request | Description
 *MusicApi* | [**getPlaylist**](doc//MusicApi.md#getplaylist) | **GET** /music/playlists/{id} | 
 *MusicApi* | [**listMusicFavorites**](doc//MusicApi.md#listmusicfavorites) | **GET** /music/favorites | 
 *MusicApi* | [**listMusicLibrary**](doc//MusicApi.md#listmusiclibrary) | **GET** /music/library | 
+*MusicApi* | [**listMusicLibraryRefs**](doc//MusicApi.md#listmusiclibraryrefs) | **GET** /music/library/refs | 
 *MusicApi* | [**listMusicMoods**](doc//MusicApi.md#listmusicmoods) | **GET** /music/moods | 
 *MusicApi* | [**listPlaylists**](doc//MusicApi.md#listplaylists) | **GET** /music/playlists | 
 *MusicApi* | [**listRecentlyPlayed**](doc//MusicApi.md#listrecentlyplayed) | **GET** /music/recent | 
@@ -320,6 +321,7 @@ Class | Method | HTTP request | Description
  - [JournalEntry](doc//JournalEntry.md)
  - [JournalResult](doc//JournalResult.md)
  - [ListMusicLibrary200Response](doc//ListMusicLibrary200Response.md)
+ - [ListMusicLibraryRefs200Response](doc//ListMusicLibraryRefs200Response.md)
  - [ListRecentlyPlayed200Response](doc//ListRecentlyPlayed200Response.md)
  - [ListRecentlyPlayed200ResponseItemsInner](doc//ListRecentlyPlayed200ResponseItemsInner.md)
  - [LoginRequest](doc//LoginRequest.md)

@@ -542,6 +542,23 @@ musicRouter.get(
   }),
 );
 
+/**
+ * Just which songs are in My Library (at most LIMITS.favourites): lets a phone or browser put the right
+ * hearts on lists it already shows after the library changed on another device.
+ */
+musicRouter.get(
+  '/music/library/refs',
+  asyncHandler(async (req, res) => {
+    const rows = await prisma.favoriteTrack.findMany({
+      where: { userId: req.user!.id },
+      select: { track: { select: { source: true, externalId: true } } },
+      take: LIMITS.favourites,
+    });
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ refs: rows.map((r) => refOf(r.track.source, r.track.externalId)) });
+  }),
+);
+
 musicRouter.delete(
   '/music/library/:ref',
   asyncHandler(async (req, res) => {

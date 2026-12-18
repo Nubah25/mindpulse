@@ -156,4 +156,36 @@ void main() {
     expect(find.text('No songs found for “zzzz”. Try another word or pick a mood.'), findsOneWidget);
     expect(find.widgetWithText(ActionChip, 'Sleep'), findsOneWidget);
   });
+  testWidgets('a song saved or removed on another device: the heart on a search result follows, and lists reload only then', (tester) async {
+    final api = catalogueApi();
+    var library = <String>[];
+    api.routes['GET /music/library/refs'] = (_) => {'refs': library};
+    await pumpCatalogue(tester, api);
+    await tester.enterText(find.byType(TextField).first, 'rain piano');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(find.byTooltip('Add Rain Piano to My Library'), findsOneWidget);
+    final playlistsBefore = calls(api, '/music/playlists').length;
+
+    // Nothing changed: the check costs two small requests and reloads nothing.
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pump();
+    expect(calls(api, '/music/playlists').length, playlistsBefore + 1, reason: 'only the check itself');
+
+    // Saved on the web.
+    library = ['audius:s1'];
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byTooltip('Rain Piano is in My Library. Remove it'), findsOneWidget);
+    expect(find.byTooltip('Add Piano in the Rain to My Library'), findsOneWidget);
+    // (The hearts change only through the reload: the check itself never touches them.)
+
+    // Removed on the web again.
+    library = [];
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byTooltip('Add Rain Piano to My Library'), findsOneWidget);
+  });
 }

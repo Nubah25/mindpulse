@@ -26,6 +26,7 @@ Method | HTTP request | Description
 [**getPlaylist**](MusicApi.md#getplaylist) | **GET** /music/playlists/{id} | 
 [**listMusicFavorites**](MusicApi.md#listmusicfavorites) | **GET** /music/favorites | 
 [**listMusicLibrary**](MusicApi.md#listmusiclibrary) | **GET** /music/library | 
+[**listMusicLibraryRefs**](MusicApi.md#listmusiclibraryrefs) | **GET** /music/library/refs | 
 [**listMusicMoods**](MusicApi.md#listmusicmoods) | **GET** /music/moods | 
 [**listPlaylists**](MusicApi.md#listplaylists) | **GET** /music/playlists | 
 [**listRecentlyPlayed**](MusicApi.md#listrecentlyplayed) | **GET** /music/recent | 
@@ -836,6 +837,51 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**ListMusicLibrary200Response**](ListMusicLibrary200Response.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **listMusicLibraryRefs**
+> ListMusicLibraryRefs200Response listMusicLibraryRefs()
+
+
+
+Which songs are in My Library (refs only), so lists already on screen can show the right hearts after a change on another device.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = MusicApi();
+
+try {
+    final result = api_instance.listMusicLibraryRefs();
+    print(result);
+} catch (e) {
+    print('Exception when calling MusicApi->listMusicLibraryRefs: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ListMusicLibraryRefs200Response**](ListMusicLibraryRefs200Response.md)
 
 ### Authorization
 

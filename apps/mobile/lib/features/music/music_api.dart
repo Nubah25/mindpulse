@@ -227,6 +227,17 @@ class MusicRepo {
   /// ♡ / remove by ref (PUT is safe to repeat).
   Future<void> setInLibrary(String ref, bool on) => _call(on ? 'PUT' : 'DELETE', '/music/library/${Uri.encodeComponent(ref)}');
 
+  /// Just which songs are in My Library: the hearts on lists already on screen.
+  Future<Set<String>> libraryRefs() async => {...(((await _call('GET', '/music/library/refs')) as Map)['refs'] as List).cast<String>()};
+
+  /// A short summary of My Library and the playlists: when it changes, something was saved on another device.
+  Future<String> changeMark() async {
+    final both = await Future.wait([libraryRefs(), playlists()]);
+    final refs = (both[0] as Set<String>).toList()..sort();
+    final lists = [for (final p in (both[1] as Playlists).mine) '${p.id}|${p.name}|${p.trackCount}'];
+    return jsonEncode([refs, lists]);
+  }
+
   /// My Library: newest first or A–Z ("az"), with an optional filter.
   Future<LibraryPage> library({String sort = 'newest', String? q, String? cursor, int limit = 50}) async {
     final j = await _call('GET', '/music/library', query: {
@@ -307,6 +318,8 @@ final musicPlaylistsProvider = FutureProvider.autoDispose<Playlists>((ref) => re
 final musicPlaylistProvider = FutureProvider.autoDispose.family<PlaylistDetail, String>((ref, id) => ref.read(musicRepoProvider).playlist(id));
 final musicInsightProvider = FutureProvider.autoDispose<Insight?>((ref) => ref.read(musicRepoProvider).insight());
 final musicRecentProvider = FutureProvider.autoDispose<List<Track>>((ref) => ref.read(musicRepoProvider).recent());
+/// Which songs are in My Library (refs), for the hearts on search, category and home lists.
+final musicLibraryRefsProvider = FutureProvider.autoDispose<Set<String>>((ref) => ref.read(musicRepoProvider).libraryRefs());
 /// My Library's song count (the home shortcut).
 final musicLibraryCountProvider = FutureProvider.autoDispose<int>((ref) async => (await ref.read(musicRepoProvider).library(limit: 1)).total);
 /// The person's playlists, each marked if it already has this song.
@@ -334,6 +347,7 @@ void syncMusic(WidgetRef ref) {
   ref.invalidate(musicPlaylistsForProvider);
   ref.invalidate(musicRecentProvider);
   ref.invalidate(musicLibraryCountProvider);
+  ref.invalidate(musicLibraryRefsProvider);
   ref.read(musicLibraryVersionProvider.notifier).state++;
 }
 

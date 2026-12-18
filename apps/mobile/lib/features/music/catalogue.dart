@@ -103,31 +103,40 @@ class LibraryHeart extends ConsumerStatefulWidget {
 }
 
 class _LibraryHeartState extends ConsumerState<LibraryHeart> {
-  late bool on = widget.item.inLibrary;
+  /// Tapped here and not yet confirmed by a fresh read of My Library.
+  bool? _mine;
 
   @override
   void didUpdateWidget(LibraryHeart old) {
     super.didUpdateWidget(old);
-    if (old.item.inLibrary != widget.item.inLibrary) on = widget.item.inLibrary;
+    if (old.item.ref != widget.item.ref) _mine = null;
   }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final title = widget.item.title;
+    // My Library as the server has it now (a change on another device shows here); until it is read,
+    // what the list said when it loaded.
+    final refs = ref.watch(musicLibraryRefsProvider).valueOrNull;
+    ref.listen(musicLibraryRefsProvider, (_, next) {
+      if (next.hasValue && !next.isLoading && _mine != null && mounted) setState(() => _mine = null);
+    });
+    final on = _mine ?? refs?.contains(widget.item.ref) ?? widget.item.inLibrary;
     return IconButton(
       tooltip: on ? t('music.home.inLibrary', {'title': title}) : t('music.home.addLibrary', {'title': title}),
       isSelected: on,
       icon: Icon(on ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: on ? MpColors.roseText(context) : null),
       onPressed: () async {
         final next = !on;
-        setState(() => on = next);
+        setState(() => _mine = next);
         try {
           await ref.read(musicRepoProvider).setInLibrary(widget.item.ref, next);
           ref.invalidate(musicFavouritesProvider);
+          ref.invalidate(musicLibraryRefsProvider);
         } catch (_) {
           if (!mounted) return;
-          setState(() => on = !next);
+          setState(() => _mine = !next);
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(t('music.home.unavailable'))));
         }
       },

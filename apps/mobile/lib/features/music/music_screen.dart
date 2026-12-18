@@ -37,7 +37,8 @@ class _MusicScreenState extends ConsumerState<MusicScreen> with WidgetsBindingOb
   final _q = TextEditingController();
   BuildContext? _tabs;
   final _focus = FocusNode();
-  Timer? _typing, _pause;
+  Timer? _typing, _pause, _check;
+  String? _mark;
   /// Search starts at 2 characters, 350 ms after typing stops; "settled" after Enter or a 1 s pause.
   String term = '';
   bool settled = false;
@@ -47,6 +48,9 @@ class _MusicScreenState extends ConsumerState<MusicScreen> with WidgetsBindingOb
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Both devices open at once: a light check every 20 s; the lists reload only when something changed.
+    _check = Timer.periodic(const Duration(seconds: 20), (_) => _checkOtherDevices());
+    unawaited(_checkOtherDevices());
     _focus.addListener(() async {
       if (_focus.hasFocus) {
         final r = await readRecentSearches();
@@ -63,6 +67,18 @@ class _MusicScreenState extends ConsumerState<MusicScreen> with WidgetsBindingOb
     if (state == AppLifecycleState.resumed && mounted) syncMusic(ref);
   }
 
+  Future<void> _checkOtherDevices() async {
+    if (WidgetsBinding.instance.lifecycleState case final s? when s != AppLifecycleState.resumed) return;
+    try {
+      final mark = await ref.read(musicRepoProvider).changeMark();
+      if (!mounted) return;
+      if (_mark != null && mark != _mark) syncMusic(ref);
+      _mark = mark;
+    } catch (_) {
+      // Offline or the server is busy: the next check, or coming back to the app, catches up.
+    }
+  }
+
   /// "Find music": back to Home with the search box ready.
   void _findMusic() {
     final c = _tabs;
@@ -73,6 +89,7 @@ class _MusicScreenState extends ConsumerState<MusicScreen> with WidgetsBindingOb
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _check?.cancel();
     _typing?.cancel();
     _pause?.cancel();
     _q.dispose();

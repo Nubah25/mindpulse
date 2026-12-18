@@ -1712,6 +1712,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/music/library/refs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Which songs are in My Library (refs only), so lists already on screen can show the right hearts after a change on another device. */
+        get: operations["listMusicLibraryRefs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/music/library/{ref}": {
         parameters: {
             query?: never;
@@ -6724,6 +6741,28 @@ export interface operations {
             409: components["responses"]["Error"];
             410: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    listMusicLibraryRefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The refs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        refs: string[];
+                    };
+                };
+            };
         };
     };
     putMusicLibrary: {

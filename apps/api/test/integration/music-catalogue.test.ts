@@ -588,9 +588,13 @@ describe('home lists → player and library (by ref)', () => {
     // Another person doesn't see it.
     const other = await registerPatient();
     expect((await api().get(`/api/v1/music/tracks/${ref}`).set(as(other))).body.inLibrary).toBe(false);
+    // The hearts another device puts on lists it already shows: only this person's songs.
+    expect((await api().get('/api/v1/music/library/refs').set(as(p))).body).toEqual({ refs: [ref] });
+    expect((await api().get('/api/v1/music/library/refs').set(as(other))).body).toEqual({ refs: [] });
 
     expect((await api().delete(`/api/v1/music/library/${ref}`).set(as(p))).status).toBe(204);
     expect(await prisma.favoriteTrack.count({ where: { userId: p.user.id } })).toBe(0);
+    expect((await api().get('/api/v1/music/library/refs').set(as(p))).body).toEqual({ refs: [] });
     expect((await api().delete(`/api/v1/music/library/${ref}`).set(as(p))).status).toBe(204);
   });
 
