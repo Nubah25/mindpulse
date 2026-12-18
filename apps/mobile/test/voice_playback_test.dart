@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:mindpulse/core/support_button.dart';
 import 'package:mindpulse/core/i18n.dart';
 import 'package:mindpulse/features/journal/journal_audio.dart';
 import 'package:mindpulse/features/journal/journal_screen.dart';
@@ -201,7 +202,7 @@ void main() {
     await tester.tap(find.text('Morning walk'));
     await tester.pumpAndSettle();
     expect(find.byType(Slider), findsOneWidget);
-    expect(find.text('Get support now'), findsOneWidget);
+    expect(find.descendant(of: find.byType(AppBar), matching: find.byType(GetSupportButton)), findsOneWidget);
     await tester.tap(find.byTooltip('Play Morning walk'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1.5×'));

@@ -12,6 +12,7 @@ import '../music/player.dart';
 import '../weekly_progress/wp_api.dart' show wpPendingSyncProvider;
 import '../weekly_progress/wp_widgets.dart';
 import '../../core/session.dart';
+import '../../core/support_button.dart';
 
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.location, required this.child});
@@ -44,20 +45,18 @@ class HomeShell extends ConsumerWidget {
     final index = _tabs
         .indexWhere((tab) => location.startsWith(tab.$1))
         .clamp(0, _tabs.length - 1);
+    // "Get Support" sits in a fixed row at the top right, part of the layout, so it never covers a button, a field or
+    // the tabs. On the Companion the top bar's "Talk to a Helpline" is the support entry, and Games stay a calm space.
+    final showSupport = !location.startsWith('/chat') && !location.startsWith('/games');
     final home = Scaffold(
-      body: SafeArea(child: child),
-      // On the Companion the top bar's "Talk to a Helpline" takes this place, so nothing floats over the chat.
-      // Games stay a calm space: no support button floats over the game cards either (support is on every other tab).
-      floatingActionButton: location.startsWith('/chat') || location.startsWith('/games')
-          ? null
-          : FloatingActionButton.extended(
-              heroTag: 'support',
-              backgroundColor: Theme.of(context).colorScheme.errorContainer,
-              foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
-              onPressed: () => context.push('/support'),
-              icon: const Icon(Icons.favorite_border),
-              label: Text(t('nav.support')),
-            ),
+      body: SafeArea(
+        // The tab content is its own semantics container: a page route's barrier inside it would otherwise hide the
+        // top row (painted before it) from TalkBack.
+        child: Column(children: [
+          if (showSupport) const SupportTopRow(),
+          Expanded(key: const ValueKey('shell-body'), child: Semantics(container: true, child: child)),
+        ]),
+      ),
       // The mini-player sits above the tabs, so music keeps playing (and stays in reach) on every screen.
       bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
         const MiniPlayer(),

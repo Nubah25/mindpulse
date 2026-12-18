@@ -11,6 +11,7 @@ import 'package:mindpulse_api/api.dart' show ApiException;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/i18n.dart';
+import '../../core/support_button.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'media_session.dart';
@@ -234,6 +235,10 @@ class MusicPlayer extends Notifier<PlayerState> implements MusicControls {
   @override
   PlayerState build() {
     _audio = ref.watch(audioBackendProvider);
+    // Quiet before the support screen opens; it stays paused on return.
+    ref.onDispose(SupportAudio.register(() async {
+      if (state.playing) await pause();
+    }));
     _subs
       ..add(_audio.position.listen(_onPosition))
       ..add(_audio.duration.listen((d) => state = state.copy(duration: d)))
@@ -770,7 +775,10 @@ class _FullPlayerState extends ConsumerState<FullPlayer> with SingleTickerProvid
     final q = s.queue!;
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     final maxSec = max(1, s.duration.inSeconds).toDouble();
-    return SingleChildScrollView(
+    // Get Support stays fixed at the top right while the player scrolls underneath.
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      const SupportTopRow(),
+      Flexible(child: SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + sheetBottomInset(context)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         LayoutBuilder(builder: (context, c) {
@@ -893,7 +901,8 @@ class _FullPlayerState extends ConsumerState<FullPlayer> with SingleTickerProvid
           Navigator.of(context).pop();
         }, child: Text(t('music.player.stop'))),
       ]),
-    );
+    )),
+    ]);
   }
 }
 

@@ -22,10 +22,10 @@ const safeboxKinds = ['photo', 'voice', 'playlist', 'note'];
 const _maxFile = 15 * 1024 * 1024;
 const _maxRecording = 60;
 
-/// On top of the tabs and the support button, which would otherwise cover its Cancel button.
+/// Opens in the nearest navigator: on the tabs it sits below the top bar, so Get Support stays visible and tappable.
 /// Dragging it down would close it without asking, so only Cancel, Back and a tap outside close it.
 Future<T?> showSafeboxSheet<T>(BuildContext context, Widget sheet) =>
-    showModalBottomSheet<T>(context: context, useRootNavigator: true, isScrollControlled: true, useSafeArea: true, enableDrag: false, builder: (_) => sheet);
+    showModalBottomSheet<T>(context: context, isScrollControlled: true, useSafeArea: true, enableDrag: false, builder: (_) => sheet);
 
 /// Removes the app's own temporary copy of a picked file. The person's original is elsewhere and is never touched.
 Future<void> removeTempCopy(String? path) async {

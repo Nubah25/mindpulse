@@ -93,6 +93,17 @@ Future<void> answerFive(WidgetTester tester, List<String> labels) async {
   }
 }
 
+/// Only the page itself, not the app bar (which always holds the Get Support button).
+Finder _inPage(Finder f) => find.byElementPredicate((e) {
+      if (!f.evaluate().contains(e)) return false;
+      var inBar = false;
+      e.visitAncestorElements((a) {
+        inBar = a.widget is AppBar;
+        return !inBar;
+      });
+      return !inBar;
+    });
+
 void main() {
   setUpAll(() {
     final tables = <String, Map<String, dynamic>>{};
@@ -325,7 +336,7 @@ void main() {
       final lowTitles = ['Thank you for checking in 🌼', 'You showed up for yourself 💛', 'Lovely to see you 🌱'];
       expect(lowTitles.where((x) => find.descendant(of: card, matching: find.text(x)).evaluate().isNotEmpty), hasLength(1));
       expect(find.text("You're doing a little better than last week — that's worth celebrating 🌟"), findsOneWidget);
-      expect(find.text('Get support'), findsNothing);
+      expect(_inPage(find.text('Get support')), findsNothing); // the top bar's Get Support is separate
       expect(find.textContaining('SUPPORT'), findsNothing);
       await tester.tap(find.text('See my progress'));
       await tester.pumpAndSettle();
@@ -352,7 +363,7 @@ void main() {
       expect(find.text("If you'd like to talk to someone, support is here anytime."), findsOneWidget);
       // The card counts as shown, so Today won't open Emergency Support by itself.
       expect(api.requests.any((r) => r.url.path.endsWith('/support/emergency') && r.url.queryParameters['eventId'] == 'ev-7'), isTrue);
-      await tester.tap(find.text('Get support'));
+      await tester.tap(_inPage(find.text('Get support')));
       await tester.pumpAndSettle();
       expect(find.text('SUPPORT ev-7'), findsOneWidget);
     });

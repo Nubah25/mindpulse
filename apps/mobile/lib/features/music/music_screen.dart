@@ -260,7 +260,7 @@ class TrackRow extends ConsumerWidget {
           IconButton(
             tooltip: t('music.track.more', {'title': track.title}),
             icon: const Icon(Icons.more_vert_rounded),
-            onPressed: () => showModalBottomSheet<void>(context: context, useRootNavigator: true, showDragHandle: true, builder: (_) => TrackMenu(track: track, mood: mood)),
+            onPressed: () => showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (_) => TrackMenu(track: track, mood: mood)),
           ),
         ]),
       ),

@@ -5,11 +5,11 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:record/record.dart';
 
 import '../../core/i18n.dart';
 import '../../core/session.dart';
+import '../../core/support_button.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../games/games_api.dart' show newClientId;
@@ -170,18 +170,6 @@ class MoodFaces extends ConsumerWidget {
   }
 }
 
-/// "Get support now": always in reach on the recording and review screens.
-class GetSupportNowButton extends ConsumerWidget {
-  const GetSupportNowButton({super.key});
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(foregroundColor: MpColors.roseText(context), minimumSize: const Size(48, 48)),
-        onPressed: () => context.push('/support'),
-        icon: const Icon(Icons.favorite_border),
-        label: Text(ref.watch(tProvider)('nav.support')),
-      );
-}
-
 enum _Stage { idle, recording, paused, review }
 
 enum _Save { idle, saving, saved, local }
@@ -222,10 +210,17 @@ class _VoiceRecorderPanelState extends ConsumerState<VoiceRecorderPanel> {
 
   int get _maxMs => (ref.read(journalMaxSecondsProvider).valueOrNull ?? 60) * 1000;
 
+  late final void Function() _offSupport;
+
   @override
   void initState() {
     super.initState();
     _store; // read now: dispose() may need it after ref is gone
+    // Before support opens: playback pauses and a recording pauses (kept, so it can be resumed or saved on return).
+    _offSupport = SupportAudio.register(() async {
+      if (_playing) await _player.pause();
+      if (_stage == _Stage.recording) await _pause();
+    });
     _playerSubs
       ..add(_player.playing.listen((p) => mounted ? setState(() => _playing = p) : null))
       ..add(_player.position.listen((p) => mounted ? setState(() => _pos = p) : null));
@@ -233,6 +228,7 @@ class _VoiceRecorderPanelState extends ConsumerState<VoiceRecorderPanel> {
 
   @override
   void dispose() {
+    _offSupport();
     _tick?.cancel();
     _levelSub?.cancel();
     for (final s in _playerSubs) {
@@ -579,8 +575,6 @@ class _VoiceRecorderPanelState extends ConsumerState<VoiceRecorderPanel> {
         ),
       if (_save == _Save.local)
         Semantics(liveRegion: true, child: Padding(padding: const EdgeInsets.only(top: 12), child: Text(t('journal.saveState.local'), textAlign: TextAlign.center))),
-      const SizedBox(height: 16),
-      const Center(child: GetSupportNowButton()),
     ]);
   }
 }

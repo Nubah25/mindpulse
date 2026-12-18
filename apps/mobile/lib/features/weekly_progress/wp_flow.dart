@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 
+import '../../core/support_button.dart';
 import '../../core/i18n.dart';
 import '../../core/realtime.dart';
 import '../../core/session.dart';
@@ -116,6 +117,7 @@ class _WpFlowScreenState extends ConsumerState<WpFlowScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(t('weeklyProgress.title')),
+        actions: const [supportAction],
         leading: IconButton(icon: const Icon(Icons.close), tooltip: t('common.close'), onPressed: () => context.canPop() ? context.pop() : context.go('/weekly-progress')),
       ),
       body: SafeArea(

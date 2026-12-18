@@ -10,6 +10,7 @@ import 'package:mindpulse_api/api.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/session.dart';
+import '../../core/support_button.dart';
 import 'voice_recorder.dart' show pauseMusicProvider;
 
 /// Plays saved voice notes. Uses the app's existing audio package (audioplayers, as Music and Safe Box do) rather
@@ -189,6 +190,9 @@ class JournalPlayer extends AutoDisposeNotifier<JournalPlayback> {
 
   @override
   JournalPlayback build() {
+    ref.onDispose(SupportAudio.register(() async {
+      if (state.playing) await pause();
+    }));
     ref.onDispose(() {
       for (final s in _subs) {
         s.cancel();

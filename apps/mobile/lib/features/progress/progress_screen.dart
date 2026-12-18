@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/support_button.dart';
 import '../../core/i18n.dart';
 import '../../core/realtime.dart';
 import '../../core/session.dart';
@@ -55,7 +56,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     final t = ref.watch(tProvider);
     final report = ref.watch(reportProvider(_period));
     return Scaffold(
-      appBar: AppBar(title: Text(t('progress.title'))),
+      appBar: AppBar(title: Text(t('progress.title')), actions: const [supportAction]),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(reportProvider),
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [

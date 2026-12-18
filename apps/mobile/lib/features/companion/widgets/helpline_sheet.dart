@@ -56,7 +56,7 @@ final _helplineSheetProvider = FutureProvider.autoDispose<_SheetData>((ref) asyn
 /// with Call buttons, the trusted contact and a way to the full Emergency Support screen.
 Future<void> showHelplineSheet(BuildContext context) => showModalBottomSheet<void>(
       context: context,
-      useRootNavigator: true, // from the Journal the support button would cover its last button
+      useRootNavigator: true, // this sheet is itself a support surface, so it may sit over the top bar
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
