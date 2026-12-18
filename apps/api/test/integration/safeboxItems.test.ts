@@ -87,6 +87,13 @@ describe('Safe Box items', () => {
     await api().post(`/api/v1/safebox/items/${photo}/file`).set(as(a)).set('Content-Type', 'audio/mpeg').send(Buffer.from('x')).expect(415);
     await api().post(`/api/v1/safebox/items/${note}/file`).set(as(a)).set('Content-Type', 'image/png').send(PNG).expect(400);
     await api().post(`/api/v1/safebox/items/${photo}/file`).set(as(a)).set('Content-Type', 'image/png').send(Buffer.alloc(4 * 1024 * 1024 + 10)).expect(413);
+    // What the phone's file picker names a voice file it was given: 'audio/<extension>'.
+    const voice = hexId();
+    await api().put(`/api/v1/safebox/items/${voice}`).set(as(a)).send({ kind: 'voice', title: 'V' }).expect(201);
+    for (const type of ['audio/flac', 'audio/3gp', 'audio/m4a', 'audio/webm']) {
+      await api().post(`/api/v1/safebox/items/${voice}/file`).set(as(a)).set('Content-Type', type).send(Buffer.from('voice')).expect(201);
+    }
+    await api().post(`/api/v1/safebox/items/${voice}/file`).set(as(a)).set('Content-Type', 'video/mp4').send(Buffer.from('x')).expect(415);
   });
 
   it('checks the content: a note needs text, a playlist a web link, titles have a limit, ids have a shape', async () => {

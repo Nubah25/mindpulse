@@ -81,7 +81,7 @@ export const SAFEBOX_LIMITS = {
 } as const;
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic'];
-const AUDIO_TYPES = ['audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/aac', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/webm', 'audio/ogg', 'audio/opus', 'audio/3gpp', 'audio/amr'];
+const AUDIO_TYPES = ['audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/aac', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/webm', 'audio/ogg', 'audio/opus', 'audio/3gpp', 'audio/3gp', 'audio/amr', 'audio/flac', 'audio/x-flac'];
 
 const itemId = z.string().regex(/^[A-Za-z0-9-]{8,64}$/, 'Not a Safe Box item id');
 const notFound = () => new HttpError(404, 'Not found', 'not_found');
