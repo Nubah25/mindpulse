@@ -29,6 +29,21 @@ interface StoredItem {
 const STORE = 'items';
 const KEYS = 'keys';
 
+/** "open.spotify.com/…" is a link too, as on the phone. */
+export function safeboxLink(s: string) {
+  const v = s.trim();
+  return !v || v.includes('://') ? v : `https://${v}`;
+}
+
+export function isSafeboxLink(s: string) {
+  try {
+    const u = new URL(s);
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.includes('.');
+  } catch {
+    return false;
+  }
+}
+
 export const safeboxSupported = () => typeof indexedDB !== 'undefined' && !!globalThis.crypto?.subtle;
 
 function open(userId: string): Promise<IDBDatabase> {

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api, call } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { Button, Card, ErrorText, Field, Input, cx } from '../../components/ui';
-import { deleteItem, listItems, putItem, safeboxSupported, type SafeboxItem, type SafeboxKind } from '../../lib/safebox';
+import { deleteItem, isSafeboxLink, listItems, putItem, safeboxLink, safeboxSupported, type SafeboxItem, type SafeboxKind } from '../../lib/safebox';
 import { mmss } from '../../lib/speech';
 
 const KINDS: SafeboxKind[] = ['photo', 'voice', 'playlist', 'note'];
@@ -160,16 +160,29 @@ function AddDialog({ userId, initialKind, onClose, onSaved }: { userId: string; 
   const [file, setFile] = useState<Blob | null>(null);
   const [duration, setDuration] = useState<number | undefined>();
   const [error, setError] = useState<string | null>(null);
+  /** Save was pressed: from now on, say next to each field what is still missing. */
+  const [tried, setTried] = useState(false);
+  /** Save was pressed while recording: save as soon as the recording is ready. */
+  const [saveWhenRecorded, setSaveWhenRecorded] = useState(false);
   const rec = useVoiceRecorder();
 
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => { if (rec.blob) { setFile(rec.blob); setDuration(rec.seconds); } }, [rec.blob, rec.seconds]);
 
+  const link = safeboxLink(text);
+  const titleProblem = title.trim() ? null : t('safebox.needTitle');
+  const contentProblem =
+    kind === 'photo' ? (file ? null : t('safebox.needPhoto'))
+    : kind === 'voice' ? (file || rec.recording ? null : t('safebox.needVoice'))
+    : kind === 'playlist' ? (isSafeboxLink(link) ? null : t('safebox.needLink'))
+    : text.trim() ? null : t('safebox.needNote');
+
   const save = useMutation({
     networkMode: 'always',
     mutationFn: async () => {
       const id = crypto.randomUUID();
-      await putItem(userId, { id, kind, title: title.trim(), caption: caption.trim() || undefined, text: text.trim() || undefined, blob: file ?? undefined, durationSec: duration, createdAt: new Date().toISOString() });
+      const body = kind === 'playlist' ? link : text.trim() || undefined;
+      await putItem(userId, { id, kind, title: title.trim(), caption: caption.trim() || undefined, text: body, blob: file ?? undefined, durationSec: duration, createdAt: new Date().toISOString() });
       // Only the title and kind go to the server — never the item itself. Offline is fine.
       await call(api.POST('/safebox/meta', { body: { localItemId: id, kind, title: title.trim() } })).catch(() => undefined);
     },
@@ -179,8 +192,25 @@ function AddDialog({ userId, initialKind, onClose, onSaved }: { userId: string; 
     },
   });
 
-  const needsFile = kind === 'photo' || kind === 'voice';
-  const ready = title.trim() && (needsFile ? !!file : !!text.trim()) && !rec.recording;
+  // Like the phone: Save can always be pressed; if something is missing, it says what next to that field.
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (save.isPending) return;
+    setTried(true);
+    if (titleProblem || contentProblem) return;
+    if (rec.recording) {
+      setSaveWhenRecorded(true);
+      rec.stop();
+      return;
+    }
+    save.mutate();
+  };
+  useEffect(() => {
+    if (saveWhenRecorded && file && !rec.recording) {
+      setSaveWhenRecorded(false);
+      save.mutate();
+    }
+  }, [saveWhenRecorded, file, rec.recording, save]);
   const pick = (f?: File) => {
     setError(null);
     if (!f) return;
@@ -191,29 +221,29 @@ function AddDialog({ userId, initialKind, onClose, onSaved }: { userId: string; 
       a.onloadedmetadata = () => setDuration(Number.isFinite(a.duration) ? a.duration : undefined);
     }
   };
-  const submit = (e: FormEvent) => { e.preventDefault(); if (ready) save.mutate(); };
+  const show = (problem: string | null) => (tried ? problem ?? undefined : undefined);
 
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby="sb-add" className="w-[min(32rem,calc(100vw-2rem))] rounded-3xl bg-white p-0 text-ink-900 backdrop:bg-ink-900/40 dark:bg-ink-900 dark:text-sand-50">
-      <form onSubmit={submit} className="space-y-4 p-6">
+      <form onSubmit={submit} noValidate className="space-y-4 p-6">
         <h2 id="sb-add" className="text-xl font-semibold">{t('safebox.addTitle')}</h2>
         <fieldset>
           <legend className="mb-2 text-sm font-medium">{t('safebox.kind')}</legend>
           <div className="flex flex-wrap gap-2">
             {KINDS.map((k) => (
               <button
-                key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setFile(null); setText(''); setDuration(undefined); }}
+                key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setFile(null); setText(''); setDuration(undefined); setError(null); }}
                 className={cx('min-h-10 rounded-full border-2 px-4 text-sm font-medium', kind === k ? 'border-sage-600 bg-sage-50 text-sage-900 dark:bg-sage-900 dark:text-sage-50' : 'border-sand-200 dark:border-ink-700')}
               >{t(`safebox.kinds.${k}`)}</button>
             ))}
           </div>
         </fieldset>
-        <Field label={t('safebox.itemTitle')} htmlFor="sb-title">
-          <Input id="sb-title" required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('safebox.titlePlaceholder')} />
+        <Field label={t('safebox.itemTitle')} htmlFor="sb-title" error={show(titleProblem)}>
+          <Input id="sb-title" required aria-invalid={!!show(titleProblem)} maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('safebox.titlePlaceholder')} />
         </Field>
 
         {kind === 'photo' && (
-          <Field label={t('safebox.photo')} htmlFor="sb-photo">
+          <Field label={t('safebox.photo')} htmlFor="sb-photo" error={show(contentProblem)}>
             <input id="sb-photo" type="file" accept="image/*" onChange={(e) => pick(e.target.files?.[0])} className="block w-full text-sm file:mr-3 file:min-h-11 file:rounded-xl file:border-0 file:bg-sage-100 file:px-4 file:font-medium file:text-sage-900" />
           </Field>
         )}
@@ -226,6 +256,7 @@ function AddDialog({ userId, initialKind, onClose, onSaved }: { userId: string; 
               </Button>
               <span className="tabular-nums text-ink-500">{rec.recording || file ? mmss(Math.round(rec.recording ? rec.seconds : duration ?? 0)) : ''}</span>
             </div>
+            {show(contentProblem) && <p role="alert" className="text-sm text-rose-600">{show(contentProblem)}</p>}
             <label className="block text-sm text-ink-500">
               {t('safebox.orUpload')}
               <input type="file" accept="audio/*" onChange={(e) => pick(e.target.files?.[0])} className="mt-1 block w-full text-sm file:mr-3 file:min-h-10 file:rounded-xl file:border-0 file:bg-sand-100 file:px-3" />
@@ -236,12 +267,12 @@ function AddDialog({ userId, initialKind, onClose, onSaved }: { userId: string; 
           </div>
         )}
         {kind === 'playlist' && (
-          <Field label={t('safebox.link')} htmlFor="sb-link">
-            <Input id="sb-link" type="url" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('safebox.linkPlaceholder')} />
+          <Field label={t('safebox.link')} htmlFor="sb-link" error={show(contentProblem)}>
+            <Input id="sb-link" type="text" inputMode="url" autoComplete="off" aria-invalid={!!show(contentProblem)} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('safebox.linkPlaceholder')} />
           </Field>
         )}
         {kind === 'note' && (
-          <Field label={t('safebox.note')} htmlFor="sb-note">
+          <Field label={t('safebox.note')} htmlFor="sb-note" error={show(contentProblem)}>
             <textarea id="sb-note" rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('safebox.notePlaceholder')}
               className="w-full rounded-xl border border-sand-300 bg-white p-3 text-base focus:border-sage-500 focus:outline-none focus:ring-4 focus:ring-sage-100 dark:border-ink-700 dark:bg-ink-950" />
           </Field>
@@ -251,7 +282,7 @@ function AddDialog({ userId, initialKind, onClose, onSaved }: { userId: string; 
         <ErrorText error={save.error} />
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={() => dialog.current?.close()}>{t('common.cancel')}</Button>
-          <Button type="submit" disabled={!ready || save.isPending}>{save.isPending ? t('common.saving') : t('safebox.save')}</Button>
+          <Button type="submit" disabled={save.isPending}>{save.isPending || saveWhenRecorded ? t('common.saving') : t('safebox.save')}</Button>
         </div>
       </form>
     </dialog>
