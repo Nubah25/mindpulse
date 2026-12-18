@@ -106,7 +106,7 @@ describe('Audius adapter (real records)', () => {
     expect(s.artworkUrlLarge).toBeNull();
   });
 
-  it('never offers gated, deleted, hidden, removed-artist, non-music or dark-titled songs', () => {
+  it('never offers gated, deleted, hidden, removed-artist, non-music or harmful-titled songs', () => {
     expect(playable(t)).toBe(true);
     expect(playable({ ...t, is_stream_gated: true })).toBe(false);
     expect(playable({ ...t, access: { stream: false } })).toBe(false);
@@ -116,7 +116,14 @@ describe('Audius adapter (real records)', () => {
     expect(playable({ ...t, is_streamable: false })).toBe(false);
     expect(playable({ ...t, user: { ...t.user, is_deactivated: true } })).toBe(false);
     expect(playable({ ...t, genre: 'Podcasts' })).toBe(false);
-    expect(playable({ ...t, title: 'Songs to cry to' })).toBe(false);
+    expect(playable({ ...t, title: 'Suicide song' })).toBe(false);
+    expect(playable({ ...t, title: 'Killing myself slowly' })).toBe(false);
+  });
+
+  it('a heavy title can still be found, and is marked so the lists MindPulse picks leave it out', () => {
+    expect(playable({ ...t, title: 'Songs to cry to' })).toBe(true);
+    expect(toTrack({ ...t, title: 'Songs to cry to' }).heavy).toBe(true);
+    expect(toTrack(t).heavy).toBe(false);
   });
 
   it('marks explicit songs', () => {
@@ -275,6 +282,39 @@ describe('categories and trending', () => {
     for (const t of r.body.items) byArtist.set(t.artist, (byArtist.get(t.artist) ?? 0) + 1);
     expect(Math.max(...byArtist.values())).toBeLessThanOrEqual(2);
     for (const t of r.body.items) expect(['Energizing', 'Fiery', 'Upbeat', 'Aggressive', 'Excited']).not.toContain(t.mood);
+  });
+
+  it('a heavy title stays out of categories and trending, but search finds it', async () => {
+    const song = POOL[0];
+    const was = { title: song.title, user: song.user };
+    const refs = async (p: { accessToken: string }) => {
+      resetMusicMemory();
+      await prisma.musicCache.deleteMany();
+      const calm = (await cat(p, 'calm', 'limit=50')).body.items.map((x: { ref: string }) => x.ref);
+      const trending = (await api().get('/api/v1/music/trending?limit=50').set(as(p))).body.items.map((x: { ref: string }) => x.ref);
+      const search = (await api().get('/api/v1/music/search?q=harbour&settled=true&cursor=&limit=50').set(as(p))).body.items.map((x: { ref: string }) => x.ref);
+      return { calm, trending, search };
+    };
+    try {
+      fakeProviders();
+      const p = await registerPatient();
+      (song as Rec).user = { ...was.user, id: 'heavy-test-artist', name: 'Harbour Artist', handle: 'harbour' };
+      song.title = 'Quiet Harbour';
+      const before = await refs(p);
+      const ref = `audius:${song.id}`;
+      // The same song with a neutral title is in all three (so the next check is not passing by chance).
+      expect(before.calm).toContain(ref);
+      expect(before.trending).toContain(ref);
+      expect(before.search).toContain(ref);
+      song.title = 'Lonely Harbour';
+      const after = await refs(p);
+      expect(after.calm).not.toContain(ref);
+      expect(after.trending).not.toContain(ref);
+      expect(after.search).toContain(ref);
+    } finally {
+      song.title = was.title;
+      (song as Rec).user = was.user;
+    }
   });
 
   it('an unknown category is 404; both sources down gives our own calm tracks', async () => {

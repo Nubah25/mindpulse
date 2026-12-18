@@ -132,6 +132,8 @@ export interface ListResult {
 interface Rules {
   excludeMoods?: string[];
   noExplicit?: boolean;
+  /** Leave out heavy titles (every list MindPulse picks; not search). */
+  noHeavy?: boolean;
   minDurationSec?: number;
   instrumentalOnly?: boolean;
   /** Most songs by one artist on a page. */
@@ -226,6 +228,7 @@ async function page(listKey: string, streams: Stream[], rawCursor: string | unde
       if (blocked.has(t.ref) || isDup(t)) continue;
       if (rules.excludeMoods?.includes(t.mood ?? '')) continue;
       if (rules.noExplicit && t.explicit) continue;
+      if (rules.noHeavy && t.heavy) continue;
       if (rules.minDurationSec && t.durationSec && t.durationSec < rules.minDurationSec) continue;
       if (rules.instrumentalOnly && t.instrumental === false) continue;
       const a = perArtist.get(t.artistKey) ?? 0;
@@ -262,7 +265,7 @@ export async function categoryPage(id: CategoryId, cursor: string | undefined, l
   if (!c.enabled) return { items: [], nextCursor: null, partial: false };
   try {
     return await page(`cat:${id}`, categoryStreams(c), cursor, limit, {
-      order: 'interleave', excludeMoods: c.excludeMoods, noExplicit: c.noExplicit, minDurationSec: c.minDurationSec, perArtist: 2, lateOk: true,
+      order: 'interleave', excludeMoods: c.excludeMoods, noExplicit: c.noExplicit, noHeavy: true, minDurationSec: c.minDurationSec, perArtist: 2, lateOk: true,
     }, musicConfig.browseCacheSeconds());
   } catch (e) {
     // Both providers down: our own calm tracks, so the row is never empty.
@@ -273,7 +276,7 @@ export async function categoryPage(id: CategoryId, cursor: string | undefined, l
 
 export async function trendingPage(cursor: string | undefined, limit = DEFAULT_PAGE): Promise<ListResult> {
   const streams = TRENDING.genres.map((g): Stream => ({ provider: 'audius', kind: 'trending', q: { text: '' }, genre: g, purpose: 'browse' }));
-  return page('trending', streams, cursor, limit, { order: 'interleave', excludeMoods: TRENDING.excludeMoods, noExplicit: true, perArtist: 2, lateOk: true }, musicConfig.browseCacheSeconds());
+  return page('trending', streams, cursor, limit, { order: 'interleave', excludeMoods: TRENDING.excludeMoods, noExplicit: true, noHeavy: true, perArtist: 2, lateOk: true }, musicConfig.browseCacheSeconds());
 }
 
 export interface SearchInput {

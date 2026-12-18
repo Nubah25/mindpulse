@@ -48,11 +48,19 @@ export function decodeEntities(s: string): string {
 }
 
 /**
- * A mental-health app shouldn't recommend songs whose titles dwell on sadness, death or self-harm, whatever
- * the mood (the iso principle lifts low moods; it never deepens them).
+ * Titles about suicide or self-harm: never offered anywhere, searched for or not.
  */
-const DARK_TITLE = /\b(sad|sadness|sorrow|cry|crying|tears?|grief|grieving|mourn\w*|funeral|death|dead|die|dying|suicid\w*|kill\w*|murder\w*|blood|bloody|pain|painful|hurt\w*|depress\w*|hopeless\w*|lonel\w*|despair|misery|miserable|hate|hell|broken|self[- ]?harm|cutting|overdose|bad intentions)\b/i;
-export const darkTitle = (title: string) => DARK_TITLE.test(title);
+const HARMFUL_TITLE = /\b(suicid\w*|self[- ]?harm\w*|kill(?:ing)? (?:my|your|him|her|them)sel(?:f|ves)|end(?:ing)? (?:my life|it all)|want(?:ing)? to die|overdos\w*|cut(?:ting)? (?:my|your)sel(?:f|ves))\b|আত্মহত্যা/iu;
+/**
+ * Heavy titles (sadness, death, pain…). A mental-health app shouldn't recommend them, whatever the mood (the iso
+ * principle lifts low moods; it never deepens them), so they stay out of every list MindPulse picks: categories,
+ * trending and mood mixes. Someone who searches for such a song by name still finds it.
+ */
+const HEAVY_TITLE = /\b(sad|sadness|sorrow|cry|crying|tears?|grief|grieving|mourn\w*|funeral|death|dead|die|dying|kill\w*|murder\w*|blood|bloody|pain|painful|hurt\w*|depress\w*|hopeless\w*|lonel\w*|despair|misery|miserable|hate|hell|broken|cutting|bad intentions)\b/i;
+export const harmfulTitle = (title: string) => HARMFUL_TITLE.test(title);
+export const heavyTitle = (title: string) => HEAVY_TITLE.test(title);
+/** Not for a list MindPulse picks: harmful or heavy. */
+export const darkTitle = (title: string) => harmfulTitle(title) || heavyTitle(title);
 
 /** Only plain web links are kept (never javascript:, data: or other schemes). */
 const httpUrl = (u: string | undefined | null) => (u && /^https?:\/\/[^\s]+$/i.test(u) ? u.slice(0, 1000) : null);

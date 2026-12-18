@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MusicMood } from '@prisma/client';
 import { BUNDLED, MOODS, MOOD_CONFIG, STARTERS, buildMix, bundledFor, energyDirection, improved, moodFromEmotions, moodFromText, wantsMusic } from '../../src/lib/music';
-import { darkTitle, decodeEntities, licenceName } from '../../src/lib/jamendo';
+import { darkTitle, decodeEntities, harmfulTitle, heavyTitle, licenceName } from '../../src/lib/jamendo';
 import { youtubeId } from '../../src/routes/music';
 
 type T = { id: string; energy: number; instrumental: boolean; moodTags: MusicMood[] };
@@ -125,6 +125,18 @@ describe('links and licences', () => {
   it('never recommends songs whose titles dwell on sadness, death or self-harm', () => {
     for (const t of ['I Carry Your Heart With Me- Sad Romantic Piano', 'Tears in Rain', 'Dying Light', 'Bad Intentions', 'Lonely Nights', 'Kill the Lights']) expect(darkTitle(t)).toBe(true);
     for (const t of ['Soft Morning', 'Cosmic Inspiration', 'Lofi Chillout Hip Hop Beat', 'Ambient Future', 'Painting the Sky', 'Hello', 'Diesel']) expect(darkTitle(t)).toBe(false);
+  });
+
+  it('titles about suicide or self-harm are harmful (never offered); sad ones are only heavy (found by search)', () => {
+    for (const t of ['Suicide Note', 'self-harm', 'Killing Myself Slowly', 'End It All', 'Want to Die', 'Overdose', 'Cut Myself', 'আত্মহত্যা']) {
+      expect(harmfulTitle(t)).toBe(true);
+      expect(darkTitle(t)).toBe(true);
+    }
+    for (const t of ['Sad Piano', 'Lonely Nights', 'Broken', 'Tears in Rain', 'Cutting Edge']) {
+      expect(harmfulTitle(t)).toBe(false);
+      expect(heavyTitle(t)).toBe(true);
+    }
+    for (const t of ['The End My Friend', 'Endless Summer', 'Shono Shono Jatri']) expect(darkTitle(t)).toBe(false);
   });
 
   it('names Creative Commons licences', () => {

@@ -35,6 +35,8 @@ export interface ProviderTrack extends Omit<Track, 'inLibrary'> {
   /** null = the provider doesn't say. */
   instrumental: boolean | null;
   explicit: boolean;
+  /** A heavy title (sadness, death, pain…): kept out of the lists MindPulse picks, found by search. */
+  heavy: boolean;
   /**
    * Jamendo's direct audio link, kept in memory only for the old app contract (never stored, never cached
    * beyond the short page cache). Audius audio always goes through resolvePlayback.

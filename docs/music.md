@@ -33,6 +33,10 @@ The page then says "Playing MindPulse's own calm tracks right now".
   stream's place and the songs already sent, so pages never repeat a song (same title and artist, length
   within 2 s, counts as the same song).
 - Categories keep the same order through a day (seeded by the date) and change the next day.
+- **Song titles.** A title about suicide or self-harm is never offered, in any list or search. A heavy title
+  (sad, lonely, broken, pain, death…) stays out of every list MindPulse picks (categories, Trending, mood
+  mixes), but search finds it, so a song someone loves is never missing. Both word lists are in
+  `apps/api/src/lib/jamendo.ts`. A search with a crisis phrase gets the support card instead of songs.
 - If one source fails the answer is `partial: true`. If all fail, categories and search use the bundled tracks,
   and an empty search answers `PROVIDER_DOWN`.
 - A page that is at least three quarters full after filtering goes out as it is, so a page usually costs one

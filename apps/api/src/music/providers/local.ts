@@ -36,6 +36,7 @@ export function toTrack(b: CatalogueTrack): ProviderTrack {
     popularity: 0,
     instrumental: true,
     explicit: false,
+    heavy: false,
   };
 }
 

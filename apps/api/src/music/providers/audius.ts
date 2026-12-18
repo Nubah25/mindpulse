@@ -3,7 +3,7 @@
  * Read-only calls need no credentials; AUDIUS_API_KEY (public by design) raises the rate limit. Play counting
  * stays on, so artists get credit for plays.
  */
-import { darkTitle } from '../../lib/jamendo';
+import { harmfulTitle, heavyTitle } from '../../lib/jamendo';
 import { musicConfig } from '../config';
 import { providerGet } from '../http';
 import { ProviderDownError, TrackUnavailableError, type MusicProvider, type Page, type ProviderPage, type ProviderTrack, type SearchQuery } from '../types';
@@ -37,13 +37,13 @@ interface AudiusTrack {
 const httpUrl = (u: unknown) => (typeof u === 'string' && /^https:\/\/[^\s]+$/i.test(u) ? u.slice(0, 1000) : null);
 const INSTRUMENTAL_GENRES = new Set(['ambient', 'classical', 'lo-fi', 'soundtrack']);
 
-/** Can this be offered to listeners at all? (gated, deleted, hidden or not music → no). */
+/** Can this be offered to listeners at all? (gated, deleted, hidden, not music or a harmful title → no). */
 export function playable(t: AudiusTrack): boolean {
   return (
     !!t?.id && !!t.title && t.is_streamable !== false && t.is_stream_gated !== true && t.access?.stream !== false &&
     t.is_delete !== true && t.is_available !== false && t.is_unlisted !== true &&
     t.user?.is_deactivated !== true && t.user?.is_available !== false &&
-    !NOT_MUSIC.has((t.genre ?? '').toLowerCase()) && !darkTitle(t.title)
+    !NOT_MUSIC.has((t.genre ?? '').toLowerCase()) && !harmfulTitle(t.title)
   );
 }
 
@@ -68,6 +68,7 @@ export function toTrack(t: AudiusTrack): ProviderTrack {
     popularity: t.play_count ?? 0,
     instrumental: /\binstrumental\b/.test(tags) ? true : INSTRUMENTAL_GENRES.has((t.genre ?? '').toLowerCase()) ? true : null,
     explicit: !!t.parental_warning_type,
+    heavy: heavyTitle(t.title),
   };
 }
 
