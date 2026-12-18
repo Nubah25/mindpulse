@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mindpulse_api/api.dart';
 
 import '../safebox/safebox_item.dart' show SafeboxSuggestionCard;
+import '../../core/brand.dart';
 import '../../core/dial.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
@@ -320,14 +321,7 @@ class _CompanionHeader extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
         child: Row(children: [
-          ExcludeSemantics(
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF3E8A84), MpColors.sage], begin: Alignment.topLeft, end: Alignment.bottomRight)),
-              child: const Icon(Icons.spa_rounded, color: Colors.white, size: 22),
-            ),
-          ),
+          const ExcludeSemantics(child: MindPulseLogo(size: 40)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

@@ -1,0 +1,12 @@
+{
+  "$comment": "MindPulse brand tokens, shared by the web (Tailwind) and the phone (MpColors). Icons are made from the SVGs in this folder by `npm run brand:icons`.",
+  "logoBackground": "#f3f7f5",
+  "logoGradientStart": "#c3e7cb",
+  "logoGradientEnd": "#6fb4af",
+  "wordmarkMind": "#2f5d58",
+  "wordmarkPulse": "#5fa89e",
+  "wordmarkMindOnDark": "#ffffff",
+  "wordmarkPulseOnDark": "#bde5d2",
+  "primary": "#2f6f6a",
+  "darkBackground": "#12161a"
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- MindPulse mark: lotus over a pulse line, white on transparent. Redrawn from the supplied logo
+       (assets/brand/mindpulse-logo-supplied.png). Sits on the icon tile or on brand.logoBackground. -->
+  <g fill="#fff">
+    <path d="M100 46C112 60 118 72 118 85C118 101 110 114 100 124C90 114 82 101 82 85C82 72 88 60 100 46Z"/>
+    <path d="M40 85C58 84 73 88 78 96C81 104 85 115 93 123C77 125 63 121 54 113C47 106 42 96 40 85Z"/>
+    <path d="M160 85C142 84 127 88 122 96C119 104 115 115 107 123C123 125 137 121 146 113C153 106 158 96 160 85Z"/>
+  </g>
+  <path d="M41 150H76L84 138L95 161L104 136L113 150H159" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

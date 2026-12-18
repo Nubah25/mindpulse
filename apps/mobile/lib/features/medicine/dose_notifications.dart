@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,10 @@ typedef DoseAction = Future<void> Function(String prescriptionId, String time, S
 void Function(String route)? onNotificationRoute;
 
 /// Weekly Progress notifications use fixed ids (one reminder + one nudge per cycle, never stacking).
+/// Notification accent: the brand colour (assets/brand/brand.json "primary"). The small icon is
+/// res/drawable*/ic_stat_mindpulse, the white MindPulse mark.
+const _brand = Color(0xFF2F6F6A);
+
 const wpReminderId = 7700001;
 const wpNudgeId = 7700002;
 const wpPayload = 'weekly_progress';
@@ -99,7 +105,7 @@ class LocalDoseNotifier implements DoseNotifier {
     tzdata.initializeTimeZones();
     await _plugin.initialize(
       settings: InitializationSettings(
-        android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: const AndroidInitializationSettings('@drawable/ic_stat_mindpulse'),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -141,6 +147,8 @@ class LocalDoseNotifier implements DoseNotifier {
         channelDescription: 'Reminders for the medicines you added',
         importance: Importance.high,
         priority: Priority.high,
+        icon: 'ic_stat_mindpulse',
+        color: _brand,
         actions: [
           AndroidNotificationAction('taken', takenLabel, showsUserInterface: true),
           AndroidNotificationAction('skipped', skipLabel, showsUserInterface: true),
@@ -181,7 +189,7 @@ class LocalDoseNotifier implements DoseNotifier {
     await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
     await _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(alert: true, sound: true);
     const details = NotificationDetails(
-      android: AndroidNotificationDetails('weekly_progress', 'Weekly Progress', channelDescription: 'Your weekly 5-question reminder'),
+      android: AndroidNotificationDetails('weekly_progress', 'Weekly Progress', channelDescription: 'Your weekly 5-question reminder', icon: 'ic_stat_mindpulse', color: _brand),
       iOS: DarwinNotificationDetails(),
     );
     for (final (id, note) in [(wpReminderId, reminder), (wpNudgeId, nudge)]) {

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mindpulse_games/mindpulse_games.dart' show GameLogo;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/brand.dart';
 import 'core/i18n.dart';
 import 'core/router.dart';
 import 'core/session.dart';
@@ -34,6 +35,7 @@ Future<void> main() async {
       final prefs = await SharedPreferences.getInstance();
       unawaited(startMusicMedia()); // lock-screen controls and playing with the screen off
       unawaited(GameLogo.precache()); // the five game logos, so the Games hub never shows empty boxes
+      await MindPulseLogo.precache(); // the loading and sign-in screens show it from their first frame
       runApp(ProviderScope(
         overrides: [i18nProvider.overrideWithValue(i18n), prefsProvider.overrideWithValue(prefs)],
         child: const MindPulseApp(),

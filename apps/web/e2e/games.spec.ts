@@ -88,12 +88,18 @@ test('a card opens the intro (how to play, why it helps); Play starts the game w
   await expect(page).toHaveURL(/play=echoes_of_joy/);
   let f = await enableSemantics(page);
   await expect(f.getByRole('button', { name: "Let's play", exact: true })).toBeVisible();
-  // While the game is open, the tab shows its logo.
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/game-logos/echoes-of-joy.svg');
+  // While the game is open, the tab shows its logo (every icon link, so the browser can't pick MindPulse's).
+  const icons = page.locator('link[rel="icon"]');
+  await expect(icons).toHaveCount(2);
+  for (const i of [0, 1]) await expect(icons.nth(i)).toHaveAttribute('href', '/game-logos/echoes-of-joy.svg');
   await snap(page, 'g-first-launch');
   await press(f, "Let's play");
   await leave(f);
   await expect(page).toHaveURL(/\/app\/games$/);
+  // Back in MindPulse: its own icons again.
+  await expect(icons.nth(0)).toHaveAttribute('href', /^\/favicon\.ico/);
+  await expect(icons.nth(1)).toHaveAttribute('href', /^\/favicon\.svg/);
+  await expect(icons.nth(0)).not.toHaveAttribute('type', /./);
   // Second time: straight into the game.
   await page.goto('/app/games?play=echoes_of_joy');
   f = await enableSemantics(page);

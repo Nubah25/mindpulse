@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- The icon's background: soft green to teal, with the pale circle in the top-right corner. Full bleed
+       (the Android adaptive icon background; launchers apply their own shape). -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c3e7cb"/>
+      <stop offset="1" stop-color="#6fb4af"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="200" fill="url(#g)"/>
+  <circle cx="166" cy="20" r="72" fill="#fff" fill-opacity="0.13"/>
+</svg>

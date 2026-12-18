@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../components/ui';
+import logo from '../assets/brand/mindpulse-icon.svg';
 
 /** Written next to the APK by the android-release workflow. */
 interface AppInfo {
@@ -45,7 +46,7 @@ export function Download() {
   return (
     <main id="main" className="mx-auto max-w-xl space-y-6 p-6 py-10">
       <header className="space-y-2 text-center">
-        <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-sage-600 text-2xl text-white">◍</span>
+        <img src={logo} alt="" width={56} height={56} className="mx-auto h-14 w-14" />
         <h1 className="text-3xl font-semibold text-sage-800 dark:text-sage-100">{t('download.title')}</h1>
         <p className="text-ink-500 dark:text-sand-200">{t('download.subtitle')}</p>
       </header>
