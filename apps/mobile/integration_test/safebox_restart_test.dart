@@ -16,7 +16,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:mindpulse/core/i18n.dart';
-import 'package:mindpulse/core/session.dart';
 import 'package:mindpulse/features/safebox/safebox_screen.dart';
 import 'package:mindpulse/features/safebox/safebox_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
