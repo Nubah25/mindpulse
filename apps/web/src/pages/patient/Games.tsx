@@ -11,7 +11,7 @@ import { MOOD_SUGGESTIONS, continueFrom, lookOf, logoUrl, suggestedGame, tint, i
 import { GameLogo } from '../../games/GameLogo';
 import { useAuth } from '../../auth/AuthContext';
 import { artworksSupported, deleteArtwork, downloadPng, listLocal, loadLocal, pngBlob, saveArtwork, syncAll, type Artwork } from '../../lib/artworks';
-import { putItem, safeboxSupported } from '../../lib/safebox';
+import { saveSafebox } from '../../lib/safeboxApi';
 import { usePlayer } from '../../music/player';
 
 /** The answer to "Pause your music while playing?" ('pause' or 'keep'), asked once in this browser. */
@@ -343,12 +343,9 @@ function Player({ game, mode, lang, onClose }: { game: Game; mode?: string; lang
           downloadPng(String(a.png), String(a.name || 'moodcanvas'));
           return true;
         case 'safebox.add': {
-          if (!safeboxSupported()) throw new Error('unsupported');
-          const id = crypto.randomUUID();
           const title = String(a.title || 'MoodCanvas');
-          await putItem(userId, { id, kind: 'photo', title, caption: 'MoodCanvas', blob: pngBlob(String(a.png)), createdAt: new Date().toISOString() });
-          // As with every Safe Box item, only the title and kind go to the server.
-          await call(api.POST('/safebox/meta', { body: { localItemId: id, kind: 'photo', title } })).catch(() => undefined);
+          // Kept with the account, so the picture is in the Safe Box on the phone too.
+          await saveSafebox({ id: crypto.randomUUID(), kind: 'photo', title, caption: 'MoodCanvas', createdAt: new Date().toISOString() }, pngBlob(String(a.png)));
           void qc.invalidateQueries({ queryKey: ['safebox'] });
           return true;
         }

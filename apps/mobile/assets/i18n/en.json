@@ -484,7 +484,7 @@
   },
   "safebox": {
     "title": "Your Safe Box",
-    "subtitle": "Private · stored encrypted on this device, works offline",
+    "subtitle": "Private · encrypted, and with you on every device you sign in to",
     "tabs": {
       "photo": "Photos",
       "voice": "Voice notes",
@@ -520,7 +520,7 @@
     "pause": "Pause",
     "open": "Open",
     "unavailable": "This browser cannot store encrypted items. Try a recent Chrome, Edge, Firefox or Safari.",
-    "tooBig": "Please choose a file under 15 MB.",
+    "tooBig": "Please choose a file under 4 MB.",
     "saved": "Saved to your Safe Box",
     "needTitle": "Give it a title first.",
     "needPhoto": "Choose or take a photo first.",
@@ -552,7 +552,13 @@
     "olderTitle": "Older items on this phone",
     "olderBody": "{{count}} saved before the last update aren't linked to an account. Did you save them?",
     "olderYes": "Yes, add them",
-    "olderNo": "Not mine"
+    "olderNo": "Not mine",
+    "moving": "Moving {{count}} item(s) from this browser to your Safe Box…",
+    "notSynced": "Not synced yet",
+    "couldntSave": "Couldn't save. Try again.",
+    "wrongType": "This file type can't be used. Choose a photo (JPG, PNG, WebP) or an audio file (M4A, MP3, WAV, WebM).",
+    "savedOffline": "Saved on this phone, will sync when you're online.",
+    "syncing": "Adding your Safe Box items to your account…"
   },
   "medicine": {
     "title": "Medicines",

@@ -869,6 +869,51 @@ class MusicApi {
     return null;
   }
 
+  /// Which songs are in My Library (refs only), so lists already on screen can show the right hearts after a change on another device.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  Future<Response> listMusicLibraryRefsWithHttpInfo({ Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/music/library/refs';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Which songs are in My Library (refs only), so lists already on screen can show the right hearts after a change on another device.
+  Future<ListMusicLibraryRefs200Response?> listMusicLibraryRefs({ Future<void>? abortTrigger, }) async {
+    final response = await listMusicLibraryRefsWithHttpInfo(abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'ListMusicLibraryRefs200Response',) as ListMusicLibraryRefs200Response;
+    
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /music/moods' operation and returns the [Response].
   Future<Response> listMusicMoodsWithHttpInfo({ Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations

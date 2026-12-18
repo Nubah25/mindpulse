@@ -29,12 +29,41 @@ const keys = {
 const ROW_IDS = new Set<string>(ROWS);
 
 /**
+ * Changes made on another device while this page is open: a light check every 20 s (and on focus) of which
+ * songs are in My Library and what the playlists hold. Only when that changed do the lists reload — never
+ * the mix, which would reshuffle under the person.
+ */
+function useMusicFromOtherDevices() {
+  const qc = useQueryClient();
+  const seen = useRef<string | null>(null);
+  const check = useQuery({
+    queryKey: ['music-sync'],
+    queryFn: async () => {
+      const [lib, lists] = await Promise.all([call(api.GET('/music/library/refs')), call(api.GET('/music/playlists'))]);
+      return JSON.stringify([[...lib.refs].sort(), lists.playlists.map((p) => [p.id, p.name, p.trackCount])]);
+    },
+    refetchInterval: 20_000,
+    staleTime: 0,
+  });
+  useEffect(() => {
+    if (!check.data) return;
+    if (seen.current !== null && seen.current !== check.data) {
+      for (const k of ['favourites', 'library', 'recent', 'row', 'list', 'search', 'playlists', 'playlist']) {
+        void qc.invalidateQueries({ queryKey: ['music', k] });
+      }
+    }
+    seen.current = check.data;
+  }, [check.data, qc]);
+}
+
+/**
  * Music: the search bar (always there), then Home (mood picker, Continue listening, Recommended, categories,
  * rows, Recently Played, My Library) · My Library (Songs · Playlists · Recently Played). "See all" opens an
  * endless category page (?category=). Old links (?tab=favourites / playlists) open the matching library tab.
  */
 export function Music() {
   const { t } = useTranslation();
+  useMusicFromOtherDevices();
   const [params, setParams] = useSearchParams();
   const rawTab = params.get('tab');
   const tab: Tab = rawTab === 'library' || rawTab === 'favourites' || rawTab === 'playlists' ? 'library' : 'for-you';

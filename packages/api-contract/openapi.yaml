@@ -1305,6 +1305,111 @@ paths:
           description: Deleted
         "404":
           $ref: "#/components/responses/Error"
+  /safebox/items:
+    get:
+      tags:
+        - safebox
+      operationId: listSafeboxItems
+      description: This account's Safe Box items with their text, newest first. With updatedSince, only what changed after it, deletions included (deleted true).
+      parameters:
+        - name: updatedSince
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SafeboxContentPage"
+  /safebox/items/{itemId}:
+    put:
+      tags:
+        - safebox
+      operationId: putSafeboxItem
+      description: Create or update; safe to repeat. The id is made by the device. An item deleted on another device stays deleted (200 with deleted true).
+      parameters:
+        - $ref: "#/components/parameters/SafeboxItemId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SafeboxContentInput"
+      responses:
+        "200":
+          description: Updated (or already deleted)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SafeboxContent"
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SafeboxContent"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - safebox
+      operationId: deleteSafeboxItem
+      description: Safe to repeat.
+      parameters:
+        - $ref: "#/components/parameters/SafeboxItemId"
+      responses:
+        "204":
+          description: Deleted
+  /safebox/items/{itemId}/file:
+    post:
+      tags:
+        - safebox
+      operationId: uploadSafeboxFile
+      description: The photo or voice note as the raw body, with its own Content-Type (image/* or audio/*, up to 4 MB). Replaces an earlier file.
+      parameters:
+        - $ref: "#/components/parameters/SafeboxItemId"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SafeboxContent"
+        "404":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "415":
+          $ref: "#/components/responses/Error"
+    get:
+      tags:
+        - safebox
+      operationId: getSafeboxFile
+      description: The file, only to its owner.
+      parameters:
+        - $ref: "#/components/parameters/SafeboxItemId"
+      responses:
+        "200":
+          description: The file
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/Error"
   /medicine/suggestions:
     get:
       tags:
@@ -2875,6 +2980,25 @@ paths:
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/Error"
+  /music/library/refs:
+    get:
+      tags:
+        - music
+      operationId: listMusicLibraryRefs
+      description: Which songs are in My Library (refs only), so lists already on screen can show the right hearts after a change on another device.
+      responses:
+        "200":
+          description: The refs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refs]
+                properties:
+                  refs:
+                    type: array
+                    items:
+                      type: string
   /music/library/{ref}:
     put:
       tags:
@@ -3544,6 +3668,13 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    SafeboxItemId:
+      name: itemId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9-]{8,64}$"
     Id:
       name: id
       in: path
@@ -5339,6 +5470,97 @@ components:
           oneOf:
             - $ref: "#/components/schemas/EmergencySupport"
             - type: "null"
+    SafeboxContent:
+      type: object
+      required:
+        - id
+        - kind
+        - title
+        - hasFile
+        - createdAt
+        - updatedAt
+        - deleted
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - photo
+            - voice
+            - playlist
+            - note
+        title:
+          type: string
+        text:
+          type: string
+          nullable: true
+          description: The note, or the playlist link.
+        caption:
+          type: string
+          nullable: true
+        durationSec:
+          type: integer
+          nullable: true
+        hasFile:
+          type: boolean
+        fileMime:
+          type: string
+          nullable: true
+        fileSize:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        deleted:
+          type: boolean
+    SafeboxContentInput:
+      type: object
+      required:
+        - kind
+        - title
+      properties:
+        kind:
+          type: string
+          enum:
+            - photo
+            - voice
+            - playlist
+            - note
+        title:
+          type: string
+          maxLength: 120
+        text:
+          type: string
+          nullable: true
+          maxLength: 2000
+        caption:
+          type: string
+          nullable: true
+          maxLength: 140
+        durationSec:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    SafeboxContentPage:
+      type: object
+      required:
+        - items
+        - serverTime
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SafeboxContent"
+        serverTime:
+          type: string
+          format: date-time
     SafeboxItem:
       type: object
       required:

@@ -33,7 +33,8 @@ class FakeApi {
   MockClient get client => MockClient((req) async {
         requests.add(req);
         final key = '${req.method} ${req.url.path.replaceFirst('/api/v1', '')}';
-        final handler = routes[key];
+        // A key ending in * matches any path that starts with it (for ids made on the phone).
+        final handler = routes[key] ?? [for (final r in routes.entries) if (r.key.endsWith('*') && key.startsWith(r.key.substring(0, r.key.length - 1))) r.value].firstOrNull;
         if (handler == null) return http.Response(jsonEncode({'error': {'code': 'not_found', 'message': key}}), 404);
         final body = await handler(req);
         if (body is http.Response) return body; // a custom status (e.g. 409)
@@ -133,11 +134,19 @@ void main() {
   });
 
   group('Safe Box', () {
-    testWidgets('a note stays on the device; only its title and kind go to the server', (tester) async {
+    testWidgets('a note is saved to the account, and "Saved" shows only once the server has it', (tester) async {
       final store = MemorySafeboxStore();
       final fake = FakeApi();
-      fake.routes['POST /safebox/meta'] = (r) => {...(jsonDecode(r.body) as Map<String, dynamic>), 'id': 'm1', 'createdAt': '2026-12-08T10:00:00.000Z'};
+      final server = <String, Map<String, dynamic>>{};
       fake.routes['GET /safebox/meta'] = (_) => [];
+      fake.routes['GET /safebox/items'] = (_) => {'items': server.values.toList(), 'serverTime': '2026-12-08T10:00:00.000Z'};
+      fake.routes['PUT /safebox/items/*'] = (r) {
+        final id = r.url.pathSegments.last;
+        return server[id] = {
+          ...(jsonDecode(r.body) as Map<String, dynamic>), 'id': id, 'hasFile': false, 'deleted': false,
+          'createdAt': '2026-12-08T10:00:00.000Z', 'updatedAt': '2026-12-08T10:00:00.000Z',
+        };
+      };
       await pumpScreen(tester, fake, const SafeBoxScreen(), store: store);
 
       await tester.tap(find.text('Notes'));
@@ -152,11 +161,14 @@ void main() {
       await tester.pumpAndSettle();
 
       final items = await store.list();
-      expect(items.single.text, 'You got through exam season. You can do this too.');
-      final meta = fake.lastBody('POST', '/safebox/meta');
-      expect(meta, {'localItemId': items.single.id, 'kind': 'note', 'title': 'Note from a good day'});
-      expect(jsonEncode(meta), isNot(contains('exam season')));
+      expect(items.single.text, 'You got through exam season. You can do this too.', reason: 'kept on the phone too, for offline and Emergency Support');
+      final sent = fake.lastBody('PUT', '/safebox/items/${items.single.id}');
+      expect(sent['kind'], 'note');
+      expect(sent['title'], 'Note from a good day');
+      expect(sent['text'], 'You got through exam season. You can do this too.');
+      expect(find.text('Saved to your Safe Box'), findsOneWidget);
       expect(find.text('Note from a good day'), findsOneWidget);
+      expect(find.text('Not synced yet'), findsNothing);
     });
     // The on-device store itself: see safebox_test.dart.
   });

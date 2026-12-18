@@ -345,6 +345,8 @@ class ApiClient {
           return JournalResult.fromJson(value);
         case 'ListMusicLibrary200Response':
           return ListMusicLibrary200Response.fromJson(value);
+        case 'ListMusicLibraryRefs200Response':
+          return ListMusicLibraryRefs200Response.fromJson(value);
         case 'ListRecentlyPlayed200Response':
           return ListRecentlyPlayed200Response.fromJson(value);
         case 'ListRecentlyPlayed200ResponseItemsInner':
@@ -531,6 +533,12 @@ class ApiClient {
           return RiskDay.fromJson(value);
         case 'RiskToday':
           return RiskToday.fromJson(value);
+        case 'SafeboxContent':
+          return SafeboxContent.fromJson(value);
+        case 'SafeboxContentInput':
+          return SafeboxContentInput.fromJson(value);
+        case 'SafeboxContentPage':
+          return SafeboxContentPage.fromJson(value);
         case 'SafeboxItem':
           return SafeboxItem.fromJson(value);
         case 'SafeboxItemInput':

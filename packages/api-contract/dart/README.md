@@ -190,6 +190,7 @@ Class | Method | HTTP request | Description
 *MusicApi* | [**getPlaylist**](doc//MusicApi.md#getplaylist) | **GET** /music/playlists/{id} | 
 *MusicApi* | [**listMusicFavorites**](doc//MusicApi.md#listmusicfavorites) | **GET** /music/favorites | 
 *MusicApi* | [**listMusicLibrary**](doc//MusicApi.md#listmusiclibrary) | **GET** /music/library | 
+*MusicApi* | [**listMusicLibraryRefs**](doc//MusicApi.md#listmusiclibraryrefs) | **GET** /music/library/refs | 
 *MusicApi* | [**listMusicMoods**](doc//MusicApi.md#listmusicmoods) | **GET** /music/moods | 
 *MusicApi* | [**listPlaylists**](doc//MusicApi.md#listplaylists) | **GET** /music/playlists | 
 *MusicApi* | [**listRecentlyPlayed**](doc//MusicApi.md#listrecentlyplayed) | **GET** /music/recent | 
@@ -220,8 +221,13 @@ Class | Method | HTTP request | Description
 *RiskApi* | [**getRiskToday**](doc//RiskApi.md#getrisktoday) | **GET** /risk/today | 
 *RiskApi* | [**getWeeklyReport**](doc//RiskApi.md#getweeklyreport) | **GET** /reports/weekly | 
 *SafeboxApi* | [**createSafeboxMeta**](doc//SafeboxApi.md#createsafeboxmeta) | **POST** /safebox/meta | 
+*SafeboxApi* | [**deleteSafeboxItem**](doc//SafeboxApi.md#deletesafeboxitem) | **DELETE** /safebox/items/{itemId} | 
 *SafeboxApi* | [**deleteSafeboxMeta**](doc//SafeboxApi.md#deletesafeboxmeta) | **DELETE** /safebox/meta/{id} | 
+*SafeboxApi* | [**getSafeboxFile**](doc//SafeboxApi.md#getsafeboxfile) | **GET** /safebox/items/{itemId}/file | 
+*SafeboxApi* | [**listSafeboxItems**](doc//SafeboxApi.md#listsafeboxitems) | **GET** /safebox/items | 
 *SafeboxApi* | [**listSafeboxMeta**](doc//SafeboxApi.md#listsafeboxmeta) | **GET** /safebox/meta | 
+*SafeboxApi* | [**putSafeboxItem**](doc//SafeboxApi.md#putsafeboxitem) | **PUT** /safebox/items/{itemId} | 
+*SafeboxApi* | [**uploadSafeboxFile**](doc//SafeboxApi.md#uploadsafeboxfile) | **POST** /safebox/items/{itemId}/file | 
 *SupportApi* | [**ackSupportEvent**](doc//SupportApi.md#acksupportevent) | **POST** /support/events/{id}/ack | 
 *SupportApi* | [**getEmergencySupport**](doc//SupportApi.md#getemergencysupport) | **GET** /support/emergency | 
 *WeeklyProgressApi* | [**getWeeklyProgressHistory**](doc//WeeklyProgressApi.md#getweeklyprogresshistory) | **GET** /weekly-progress/history | 
@@ -315,6 +321,7 @@ Class | Method | HTTP request | Description
  - [JournalEntry](doc//JournalEntry.md)
  - [JournalResult](doc//JournalResult.md)
  - [ListMusicLibrary200Response](doc//ListMusicLibrary200Response.md)
+ - [ListMusicLibraryRefs200Response](doc//ListMusicLibraryRefs200Response.md)
  - [ListRecentlyPlayed200Response](doc//ListRecentlyPlayed200Response.md)
  - [ListRecentlyPlayed200ResponseItemsInner](doc//ListRecentlyPlayed200ResponseItemsInner.md)
  - [LoginRequest](doc//LoginRequest.md)
@@ -408,6 +415,9 @@ Class | Method | HTTP request | Description
  - [RiskBandCounts](doc//RiskBandCounts.md)
  - [RiskDay](doc//RiskDay.md)
  - [RiskToday](doc//RiskToday.md)
+ - [SafeboxContent](doc//SafeboxContent.md)
+ - [SafeboxContentInput](doc//SafeboxContentInput.md)
+ - [SafeboxContentPage](doc//SafeboxContentPage.md)
  - [SafeboxItem](doc//SafeboxItem.md)
  - [SafeboxItemInput](doc//SafeboxItemInput.md)
  - [SafeboxSuggestion](doc//SafeboxSuggestion.md)

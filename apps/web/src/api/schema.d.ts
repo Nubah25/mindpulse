@@ -751,6 +751,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/safebox/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description This account's Safe Box items with their text, newest first. With updatedSince, only what changed after it, deletions included (deleted true). */
+        get: operations["listSafeboxItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/safebox/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Create or update; safe to repeat. The id is made by the device. An item deleted on another device stays deleted (200 with deleted true). */
+        put: operations["putSafeboxItem"];
+        post?: never;
+        /** @description Safe to repeat. */
+        delete: operations["deleteSafeboxItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/safebox/items/{itemId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The file, only to its owner. */
+        get: operations["getSafeboxFile"];
+        put?: never;
+        /** @description The photo or voice note as the raw body, with its own Content-Type (image/* or audio/*, up to 4 MB). Replaces an earlier file. */
+        post: operations["uploadSafeboxFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/medicine/suggestions": {
         parameters: {
             query?: never;
@@ -1653,6 +1706,23 @@ export interface paths {
         put?: never;
         /** @description Save a song (by `ref`) to My Library, the same list as Favourites. Saving twice keeps one. */
         post: operations["addToMusicLibrary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/library/refs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Which songs are in My Library (refs only), so lists already on screen can show the right hearts after a change on another device. */
+        get: operations["listMusicLibraryRefs"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2733,6 +2803,39 @@ export interface components {
             supportEvent: components["schemas"]["SupportEvent"] | null;
             support?: components["schemas"]["EmergencySupport"] | null;
         };
+        SafeboxContent: {
+            id: string;
+            /** @enum {string} */
+            kind: "photo" | "voice" | "playlist" | "note";
+            title: string;
+            /** @description The note, or the playlist link. */
+            text?: string | null;
+            caption?: string | null;
+            durationSec?: number | null;
+            hasFile: boolean;
+            fileMime?: string | null;
+            fileSize?: number | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            deleted: boolean;
+        };
+        SafeboxContentInput: {
+            /** @enum {string} */
+            kind: "photo" | "voice" | "playlist" | "note";
+            title: string;
+            text?: string | null;
+            caption?: string | null;
+            durationSec?: number | null;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        SafeboxContentPage: {
+            items: components["schemas"]["SafeboxContent"][];
+            /** Format: date-time */
+            serverTime: string;
+        };
         SafeboxItem: {
             /** Format: uuid */
             id: string;
@@ -3359,6 +3462,7 @@ export interface components {
         };
     };
     parameters: {
+        SafeboxItemId: string;
         Id: string;
         /** @description The picture's id from the device (letters, digits, _ and -). */
         ArtworkId: string;
@@ -4814,6 +4918,137 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
+        };
+    };
+    listSafeboxItems: {
+        parameters: {
+            query?: {
+                updatedSince?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeboxContentPage"];
+                };
+            };
+        };
+    };
+    putSafeboxItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["SafeboxItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafeboxContentInput"];
+            };
+        };
+        responses: {
+            /** @description Updated (or already deleted) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeboxContent"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeboxContent"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteSafeboxItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["SafeboxItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSafeboxFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["SafeboxItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    uploadSafeboxFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["SafeboxItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeboxContent"];
+                };
+            };
+            404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
         };
     };
     listMedicineSuggestions: {
@@ -6506,6 +6741,28 @@ export interface operations {
             409: components["responses"]["Error"];
             410: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    listMusicLibraryRefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The refs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        refs: string[];
+                    };
+                };
+            };
         };
     };
     putMusicLibrary: {

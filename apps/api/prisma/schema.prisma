@@ -204,6 +204,7 @@ model User {
   dailyRisk          DailyRiskIndex[]
   supportEvents      SupportEvent[]
   safeboxItems       SafeboxItemMeta[]
+  safeboxContent     SafeboxItem[]
   medSuggestions     MedicineSuggestion[]
   companionMemories  CompanionMemory[]
   favoriteTracks     FavoriteTrack[]
@@ -775,6 +776,29 @@ model SafeboxItemMeta {
   @@unique([userId, localItemId])
   @@index([userId, createdAt])
   @@map("safebox_items_meta")
+}
+
+/// A Safe Box item with its content, so the same account sees it on every device. The id is made by the device that
+/// created the item, so sending it again never makes a copy. Note text, links, captions and files are encrypted with
+/// SAFEBOX_ENCRYPTION_KEY. A deleted item keeps its row (deleted_at) so the deletion reaches the other devices.
+model SafeboxItem {
+  id        String      @id
+  userId    String      @map("user_id") @db.Uuid
+  kind      SafeBoxKind
+  title     String
+  /// Encrypted JSON: { text, caption, durationSec }.
+  body      String?
+  fileKey   String?     @map("file_key")
+  fileMime  String?     @map("file_mime")
+  fileSize  Int?        @map("file_size")
+  createdAt DateTime    @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+  deletedAt DateTime?   @map("deleted_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+  @@map("safebox_items")
 }
 
 // ───────────────────────── Medicine ─────────────────────────

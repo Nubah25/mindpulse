@@ -19,11 +19,22 @@ import 'safebox_store.dart';
 import 'safebox_sync.dart';
 
 const safeboxKinds = ['photo', 'voice', 'playlist', 'note'];
-const _maxFile = 15 * 1024 * 1024;
+/// The server takes files up to 4 MB; photos are made smaller when they are picked.
+const _maxFile = safeboxMaxUpload;
 const _maxRecording = 60;
 
 /// Opens in the nearest navigator: on the tabs it sits below the top bar, so Get Support stays visible and tappable.
 /// Dragging it down would close it without asking, so only Cancel, Back and a tap outside close it.
+/// What the add / edit sheet returns. [synced]: the server has it too ("Saved to your Safe Box"); otherwise it is safely
+/// on this phone and will be sent when the phone is online.
+class SafeboxSaved {
+  const SafeboxSaved(this.kind, this.synced, {this.entry});
+  final String kind;
+  final bool synced;
+  final SafeboxEntry? entry;
+  String get message => synced ? 'safebox.saved' : 'safebox.savedOffline';
+}
+
 Future<T?> showSafeboxSheet<T>(BuildContext context, Widget sheet) =>
     showModalBottomSheet<T>(context: context, isScrollControlled: true, useSafeArea: true, enableDrag: false, builder: (_) => sheet);
 
@@ -256,17 +267,16 @@ class _SafeboxSheetState extends ConsumerState<SafeboxSheet> {
         );
         final sync = ref.read(safeboxSyncProvider);
         await ref.read(safeboxStoreProvider).update(changed);
-        unawaited(sync.run(force: true));
-        done = changed;
+        done = SafeboxSaved(changed.kind, await sync.confirm(changed.id), entry: changed);
       } else {
-        await saveToSafebox(
+        final synced = await saveToSafebox(
           ref,
           SafeboxEntry(
             id: SafeboxEntry.newId(), kind: _kind, title: _title.text.trim(), createdAt: DateTime.now(),
             caption: orNull(_caption), text: text, bytes: _bytes, mime: _mime, durationSec: _duration,
           ),
         );
-        done = _kind;
+        done = SafeboxSaved(_kind, synced);
       }
     } catch (e) {
       debugPrint('MindPulse: a Safe Box item could not be saved (${e is FileSystemException ? 'file error ${e.osError?.errorCode}' : e.runtimeType})');

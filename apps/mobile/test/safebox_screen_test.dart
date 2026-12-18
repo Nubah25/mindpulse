@@ -57,13 +57,15 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('add a note with the server down: "Saved", it is in the list, and it opens in full', (tester) async {
+  testWidgets('add a note with the server down: saved on the phone, marked not synced, and it opens in full', (tester) async {
     await open(tester);
     await add(tester, text: 'You did it.\n${'A long note. ' * 40}The end.');
     await tester.tap(find.text('Save to Safe Box'));
     await tester.pumpAndSettle();
-    expect(find.text('Saved to your Safe Box'), findsOneWidget);
+    expect(find.text("Saved on this phone, will sync when you're online."), findsOneWidget);
+    expect(find.text('Saved to your Safe Box'), findsNothing, reason: 'only once the server has it');
     expect(find.text('Good day'), findsOneWidget);
+    expect(find.text('Not synced yet'), findsOneWidget);
 
     await tester.tap(find.text('Good day'));
     await tester.pumpAndSettle();
@@ -94,7 +96,7 @@ void main() {
     store.saveError = null;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(find.text('Saved to your Safe Box'), findsOneWidget);
+    expect(find.text("Saved on this phone, will sync when you're online."), findsOneWidget);
   });
 
   testWidgets('what is missing is said next to the field, and nothing is saved', (tester) async {

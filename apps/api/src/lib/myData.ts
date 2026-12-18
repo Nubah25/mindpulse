@@ -13,6 +13,7 @@ import { modeLabel } from './games';
 import { prisma } from './prisma';
 import { softLabelFor } from '../risk/rules';
 import { signAudioToken } from './audioUrl';
+import { safeboxItemDto } from '../routes/safebox';
 
 /** How long the download link for each voice recording in the file works. */
 export const EXPORT_LINK_SECONDS = 24 * 60 * 60;
@@ -21,7 +22,7 @@ export const EXPORT_LINK_SECONDS = 24 * 60 * 60;
 export const EXPORTED_TABLES = [
   'PatientProfile', 'CurrentMedicine', 'EmergencyContact', 'Device', 'Checkin', 'Assessment', 'JournalEntry',
   'GameSession', 'GameProgress', 'GameSettings', 'MoodCanvasArtwork', 'ChatConversation', 'CompanionMemory',
-  'DailyRiskIndex', 'SupportEvent', 'SafeboxItemMeta', 'MedicineSuggestion', 'UserPrescription', 'PrescriptionUpload',
+  'DailyRiskIndex', 'SupportEvent', 'SafeboxItemMeta', 'SafeboxItem', 'MedicineSuggestion', 'UserPrescription', 'PrescriptionUpload',
   'FavoriteTrack', 'Playlist', 'TrackOpinion', 'ListenSession', 'MusicRecent',
 ] as const;
 
@@ -38,7 +39,7 @@ const NOT_INCLUDED = [
   ...Object.values(NOT_EXPORTED),
   'The numbers behind each day label (the app shows only the label). Ask the MindPulse team if you would like them.',
   'MoodCanvas pictures and prescription files themselves: they are listed here, and each picture can be exported as a PNG from MoodCanvas.',
-  'Safe Box photos, voice notes and anything else kept only on your device: only their titles are on our server.',
+  'Safe Box photos and voice notes themselves: they are listed here, and each can be opened from your Safe Box.',
 ];
 
 const plain = (s: string | null | undefined) => (s == null ? null : decrypt(s));
@@ -50,7 +51,7 @@ export async function exportMyData(userId: string, opts: { baseUrl?: string } = 
   const old = { orderBy: { createdAt: 'asc' as const } };
   const [
     user, profile, medicines, contacts, devices, checkins, assessments, journal, sessions, progress, settings, pictures,
-    chats, memories, risk, support, safebox, suggestions, prescriptions, uploads, favourites, playlists, opinions, listens, recent,
+    chats, memories, risk, support, safebox, safeboxItems, suggestions, prescriptions, uploads, favourites, playlists, opinions, listens, recent,
   ] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, role: true, status: true, createdAt: true, lastLoginAt: true } }),
     prisma.patientProfile.findUnique(w),
@@ -69,6 +70,7 @@ export async function exportMyData(userId: string, opts: { baseUrl?: string } = 
     prisma.dailyRiskIndex.findMany({ ...w, orderBy: { date: 'asc' } }),
     prisma.supportEvent.findMany({ ...w, ...old }),
     prisma.safeboxItemMeta.findMany({ ...w, ...old }),
+    prisma.safeboxItem.findMany({ where: { userId, deletedAt: null }, ...old }),
     prisma.medicineSuggestion.findMany({ ...w, ...old, include: { medicine: { select: { name: true } } } }),
     prisma.userPrescription.findMany({ ...w, ...old, include: { reminders: { orderBy: { scheduledFor: 'asc' } } } }),
     prisma.prescriptionUpload.findMany({ ...w, ...old, omit: { data: true } }),
@@ -135,6 +137,10 @@ export async function exportMyData(userId: string, opts: { baseUrl?: string } = 
     dayLabels: risk.map((r) => ({ date: r.date, label: softLabelFor(r.band) })),
     supportShown: support.map(noIds),
     safeBoxTitles: safebox.map(noIds),
+    safeBox: safeboxItems.map((row) => {
+      const { kind, title, text, caption, durationSec, hasFile, fileMime, createdAt, updatedAt } = safeboxItemDto(row);
+      return { kind, title, text, caption, durationSec, file: hasFile ? fileMime : null, createdAt, updatedAt };
+    }),
     medicine: {
       suggestionsShown: suggestions.map(({ medicine, userId: _u, ...s }) => ({ medicine: medicine.name, ...s })),
       prescriptions: prescriptions.map(noIds),

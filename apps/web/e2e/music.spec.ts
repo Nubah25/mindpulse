@@ -215,3 +215,35 @@ test('player: up next, heart, the last song waits paused after a reload, and sig
   await expect(page).toHaveURL(/\/login/);
   expect(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('mindpulse.music.last.')))).toBe(false);
 });
+
+/** Both open at once, with live push off (as on the hosted site): what the phone saves shows on the web by itself. */
+test('a song and a playlist saved on the phone appear on the open web page within half a minute', async ({ page }) => {
+  test.setTimeout(150_000);
+  const email = await freshPatient(page, 'music-sync');
+  await page.route('**/api/v1/realtime', (r) => r.fulfill({ json: { enabled: false } }));
+  await page.route('**/socket.io/**', (r) => r.abort());
+  const login = await (await page.request.post('/api/v1/auth/login', { data: { email, password: 'Passw0rd!x' } })).json();
+  const headers = { Authorization: `Bearer ${login.accessToken}` };
+
+  await page.goto('/app/music');
+  const search = page.getByLabel('Search music');
+  await search.fill('still water');
+  await search.press('Enter');
+  const row = page.getByRole('list', { name: 'Results for still water' }).getByRole('listitem')
+    .filter({ has: page.getByText('Still Water', { exact: true }) }).first();
+  await expect(row.getByRole('button', { name: 'Add Still Water to My Library' })).toBeVisible({ timeout: 20_000 });
+
+  // "The phone": the same account saves the song and makes a playlist.
+  const found = await (await page.request.get('/api/v1/music/search?q=still%20water&settled=true&cursor=&limit=20', { headers })).json();
+  const ref = (found.items as { ref: string; title: string }[]).find((i) => i.title === 'Still Water')!.ref;
+  expect((await page.request.put(`/api/v1/music/library/${encodeURIComponent(ref)}`, { headers })).status()).toBe(200);
+  expect((await page.request.post('/api/v1/music/playlists', { headers, data: { name: 'From my phone' } })).status()).toBe(201);
+
+  // No reload, no focus change: the heart on the search result follows.
+  await expect(row.getByRole('button', { name: 'Still Water is in My Library. Remove it' })).toBeVisible({ timeout: 30_000 });
+  await search.fill('');
+  await page.getByRole('tab', { name: 'My Library' }).click();
+  await expect(page.getByRole('list', { name: 'Songs' }).getByText('Still Water')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('tab', { name: 'Playlists' }).click();
+  await expect(page.getByRole('button', { name: /^From my phone/ })).toBeVisible({ timeout: 30_000 });
+});

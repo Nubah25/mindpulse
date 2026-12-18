@@ -133,7 +133,7 @@ class _PlayGameScreenState extends ConsumerState<PlayGameScreen> {
     }
   }
 
-  /// A MoodCanvas picture into the Safe Box (kept encrypted on this phone; only its title goes to the server).
+  /// A MoodCanvas picture into the Safe Box (kept on this phone and, encrypted, with the account).
   Future<bool> _addToSafeBox(Uint8List png, String title) async {
     try {
       await saveToSafebox(ref, SafeboxEntry(id: SafeboxEntry.newId(), kind: 'photo', title: title, caption: 'MoodCanvas', bytes: png, mime: 'image/png', createdAt: DateTime.now()));
