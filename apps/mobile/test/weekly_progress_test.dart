@@ -514,6 +514,16 @@ void main() {
       expect(find.text('Check-ins are now Weekly Progress'), findsNothing);
     });
 
+    testWidgets('Settings: the reminder day follows a change of language', (tester) async {
+      final api = wpApi();
+      await h.pumpScreen(tester, api, const SingleChildScrollView(child: WeeklyReminderSettings()));
+      expect(tester.widget<TextField>(find.descendant(of: find.byType(DropdownMenu<int>), matching: find.byType(TextField))).controller!.text, 'Sunday');
+      final container = ProviderScope.containerOf(tester.element(find.byType(WeeklyReminderSettings)));
+      container.read(localeProvider.notifier).set('bn');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(find.descendant(of: find.byType(DropdownMenu<int>), matching: find.byType(TextField))).controller!.text, 'রবিবার');
+    });
+
     testWidgets('Settings: turning the reminder push off is saved', (tester) async {
       final api = wpApi();
       await h.pumpScreen(tester, api, const SingleChildScrollView(child: WeeklyReminderSettings()));

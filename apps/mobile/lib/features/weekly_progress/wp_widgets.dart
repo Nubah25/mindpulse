@@ -93,6 +93,7 @@ class ReminderPicker extends ConsumerWidget {
     final t = ref.watch(tProvider);
     return Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
       DropdownMenu<int>(
+        key: ValueKey(t('weeklyProgress.days.0')), // it keeps the text it first showed: start again when the language changes
         initialSelection: day,
         label: Text(t('weeklyProgress.reminder.day')),
         onSelected: (v) => v == null ? null : onDay(v),
