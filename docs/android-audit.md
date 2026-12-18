@@ -42,10 +42,21 @@ How it was checked: the released build 44 and release builds of the fixes, on an
 
 ## Looked at and not a bug
 
+- **Blank white app after changing the screen size on the emulator.** Right after `adb shell wm size 720x1280` the app drew nothing, while Android's own Settings drew normally. The log shows Flutter's Impeller renderer failing to link shaders on the emulator's software GPU (`Could not link shader program`); the same errors appear at the normal size, where everything draws. A cold restart at the small size drew normally. It looks like an emulator effect, but it should be checked once on a real phone.
 - **"The weekly reminder was not saved (400)" in the log.** The generated API client reports a lost connection as code 400 with the network error inside (`packages/api-contract/dart/lib/api_client.dart:109`). `isOffline` sees through it, so the person gets the offline message. It came from the offline check of row 27.
 - **Games: no "Get Support" in the top bar.** The brief asks for it, but it never existed there. The floating button was removed on request earlier (commit `4f9aaa1`). Not added, because it is a safety decision for the team.
 - **Taken / Skipped tapped while the app is closed** is recorded (checked on the phone; the notification plugin hands the tap over at start).
 - **Emergency Support after a weekly answer.** The safety question ends on the Thank You card, which offers support; Emergency Support opens when the person taps it. This is the recorded decision in the code, so it was left as it is, although the brief describes it as opening by itself.
+
+## Release build 45d (`53f81d5`), final checks
+
+- 15-minute walk on the Android 10 emulator as Ayesha: four rounds through Journal, Music, Safe Box, Medicines, Progress, Monthly check, the games list and all five tabs. 916 seconds, no crash, no ANR, no error from the app in the log.
+- Companion Safe Box suggestion: "I feel hopeless today" shows "Something from your Safe Box | Beach day", and tapping it opens the photo. A sad message without risk words gets no card, as the server decides.
+- Emergency Support from the Home banner shows a Safe Box item; "I've seen this" clears the waiting event on the server.
+- Settings in Bangla: the weekly reminder day shows রবিবার (row 33).
+- Updating from 45c to 45d kept the person signed in.
+- 360×640 with 130% text: Home, Weekly Progress, Companion, Safe Box and Settings fit. Long texts wrap, and nothing is cut off except where the floating "Get support now" button covers content until you scroll.
+- Automated: 330 tests pass, 3 skipped (they need a local server; skipped before this work too). `flutter analyze`: no errors or warnings.
 
 ## Suggestions (not built)
 
@@ -62,3 +73,4 @@ How it was checked: the released build 44 and release builds of the fixes, on an
 - TalkBack can still reach the cards behind the game summary.
 - In Settings, the "Get support now" button partly covers "Delete my data" at the end of the list (it can still be tapped).
 - Right after adding a medicine, Home says "No doses today" until the next refresh.
+- At 130% text on a small screen, "+ Add something comforting" in the Safe Box wraps to two lines that touch the button's edges (buttons have no top and bottom padding).
