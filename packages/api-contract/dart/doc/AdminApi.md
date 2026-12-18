@@ -34,6 +34,7 @@ Method | HTTP request | Description
 [**adminResetMusicCategory**](AdminApi.md#adminresetmusiccategory) | **DELETE** /admin/music/categories/{id} | 
 [**adminResolveFlag**](AdminApi.md#adminresolveflag) | **POST** /admin/moderation/{id}/resolve | 
 [**adminRevealFlag**](AdminApi.md#adminrevealflag) | **POST** /admin/moderation/{id}/reveal | 
+[**adminSearchMusic**](AdminApi.md#adminsearchmusic) | **GET** /admin/music/search | 
 [**adminUnblockMusic**](AdminApi.md#adminunblockmusic) | **DELETE** /admin/music/blocked/{ref} | 
 [**adminUpdateCrisisKeyword**](AdminApi.md#adminupdatecrisiskeyword) | **PUT** /admin/crisis-keywords/{id} | 
 [**adminUpdateGameConfig**](AdminApi.md#adminupdategameconfig) | **PUT** /admin/games/{id}/config | 
@@ -1214,6 +1215,55 @@ Name | Type | Description  | Notes
 ### HTTP request headers
 
  - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **adminSearchMusic**
+> AdminSearchMusic200Response adminSearchMusic(q)
+
+
+
+Find songs to handpick for a category (the patients' search is for patients only).
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = AdminApi();
+final q = q_example; // String | 
+
+try {
+    final result = api_instance.adminSearchMusic(q);
+    print(result);
+} catch (e) {
+    print('Exception when calling AdminApi->adminSearchMusic: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **q** | **String**|  | 
+
+### Return type
+
+[**AdminSearchMusic200Response**](AdminSearchMusic200Response.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
  - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)

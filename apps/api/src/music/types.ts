@@ -4,7 +4,7 @@
  */
 
 export type ProviderId = 'audius' | 'jamendo' | 'local';
-export const CATEGORY_IDS = ['calm', 'sleep', 'focus', 'happy', 'meditation', 'stress'] as const;
+export const CATEGORY_IDS = ['calm', 'sleep', 'focus', 'happy', 'meditation', 'stress', 'bangla'] as const;
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
 /** A song as clients see it. `ref` ("audius:D7KyD") is its id in URLs, the API and saved data. */
@@ -35,6 +35,8 @@ export interface ProviderTrack extends Omit<Track, 'inLibrary'> {
   /** null = the provider doesn't say. */
   instrumental: boolean | null;
   explicit: boolean;
+  /** A heavy title (sadness, death, pain…): kept out of the lists MindPulse picks, found by search. */
+  heavy: boolean;
   /**
    * Jamendo's direct audio link, kept in memory only for the old app contract (never stored, never cached
    * beyond the short page cache). Audius audio always goes through resolvePlayback.

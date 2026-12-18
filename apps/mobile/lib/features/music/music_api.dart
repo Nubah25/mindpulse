@@ -67,7 +67,7 @@ class Track {
 }
 
 /// The six categories (home rows, chips, See all), in home order; Trending is a seventh row.
-const musicCategories = ['calm', 'sleep', 'focus', 'happy', 'meditation', 'stress'];
+const musicCategories = ['calm', 'sleep', 'focus', 'happy', 'meditation', 'stress', 'bangla'];
 const musicRows = [...musicCategories, 'trending'];
 
 /// A song in the large catalogue (home rows, category pages, search). `ref` ("audius:D7KyD") is its id;

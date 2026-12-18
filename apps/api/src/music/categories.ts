@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
-import { CATEGORY_IDS, type CategoryId } from './types';
+import { CATEGORY_IDS, parseRef, type CategoryId } from './types';
 
 const LOUD = ['Aggressive', 'Fiery', 'Rowdy', 'Defiant', 'Gritty'];
 
@@ -19,7 +19,13 @@ export const categoryConfigSchema = z.object({
     /** Search words; each one is its own stream of results, interleaved so the list stays varied. */
     words: z.array(z.string().min(1).max(60)).max(8),
   }),
-  jamendo: z.object({ tags: z.array(z.string().min(1).max(40)).max(8) }),
+  jamendo: z.object({
+    tags: z.array(z.string().min(1).max(40)).max(8),
+    /** Search words (each its own stream), for music Jamendo's tags don't describe. */
+    words: z.array(z.string().min(1).max(60)).max(4).default([]),
+  }),
+  /** Songs the team picked by hand ("audius:D7KyD"), shown first, in this order. */
+  pinned: z.array(z.string().max(80).refine((r) => !!parseRef(r), 'Use a song reference such as audius:D7KyD.')).max(50).default([]),
   /** Audius moods never shown in this category. */
   excludeMoods: z.array(z.string().min(1).max(40)).max(20).default([]),
   noExplicit: z.boolean().default(true),
@@ -28,7 +34,7 @@ export const categoryConfigSchema = z.object({
 });
 export type CategoryConfig = z.infer<typeof categoryConfigSchema>;
 
-export const DEFAULT_CATEGORIES: Record<CategoryId, CategoryConfig> = {
+const DEFAULTS: Record<CategoryId, z.input<typeof categoryConfigSchema>> = {
   calm: {
     enabled: true,
     audius: { genres: ['Ambient', 'Acoustic', 'Lo-Fi'], moods: ['Peaceful', 'Easygoing', 'Tender'], words: ['calm', 'relaxing', 'soft piano'] },
@@ -65,7 +71,18 @@ export const DEFAULT_CATEGORIES: Record<CategoryId, CategoryConfig> = {
     jamendo: { tags: ['relaxing', 'nature'] },
     excludeMoods: LOUD, noExplicit: true, preferInstrumental: false, minDurationSec: 60,
   },
+  // Audius and Jamendo have little Bangla music, and the bare word "bangla" finds mostly noise, so this
+  // category searches for named styles and instruments, and the team adds songs by hand (pinned).
+  bangla: {
+    enabled: true,
+    audius: { genres: [], moods: [], words: ['rabindra sangeet', 'sitar', 'bansuri flute', 'tabla'] },
+    jamendo: { tags: [], words: ['Khalid Sangeet', 'sitar', 'bansuri'] },
+    excludeMoods: LOUD, noExplicit: true, preferInstrumental: false, minDurationSec: 60,
+  },
 };
+export const DEFAULT_CATEGORIES = Object.fromEntries(
+  CATEGORY_IDS.map((id) => [id, categoryConfigSchema.parse(DEFAULTS[id])]),
+) as Record<CategoryId, CategoryConfig>;
 
 /** Trending is drawn from calmer genres, with the same safety exclusions. */
 export const TRENDING = { genres: ['Ambient', 'Lo-Fi', 'Acoustic', 'Classical', 'Pop'], excludeMoods: LOUD };
@@ -114,6 +131,12 @@ const TRANSLATE: [RegExp, string][] = [
   [/শান্ত|\bshanto\b/iu, 'calm'],
   [/খুশি|\bkhushi\b/iu, 'happy'],
   [/ধ্যান/u, 'meditation'],
+  [/রবীন্দ্র\s*স[ঙং]্?গীত|রবীন্দ্রসংগীত|রবীন্দ্রসঙ্গীত/u, 'rabindra sangeet'],
+  [/নজরুল/u, 'nazrul'],
+  [/বাউল/u, 'baul'],
+  [/সেতার/u, 'sitar'],
+  [/তবলা/u, 'tabla'],
+  [/লোকগীতি|লোকগান|লোক\s*সংগীত/u, 'folk'],
 ];
 
 export function detectTerms(text: string): { categories: CategoryId[]; english: string[] } {

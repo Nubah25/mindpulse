@@ -17,6 +17,7 @@ class MusicCategorySetting {
     required this.config,
     required this.changed,
     required this.default_,
+    this.pinnedTracks = const [],
   });
 
   MusicCategoryId id;
@@ -27,12 +28,16 @@ class MusicCategorySetting {
 
   MusicCategoryConfig default_;
 
+  /// The handpicked songs with their names (available false = gone, or its source can't be reached now)
+  List<MusicCategorySettingPinnedTracksInner> pinnedTracks;
+
   @override
   bool operator ==(Object other) => identical(this, other) || other is MusicCategorySetting &&
     other.id == id &&
     other.config == config &&
     other.changed == changed &&
-    other.default_ == default_;
+    other.default_ == default_ &&
+    _deepEquality.equals(other.pinnedTracks, pinnedTracks);
 
   @override
   int get hashCode =>
@@ -40,10 +45,11 @@ class MusicCategorySetting {
     (id.hashCode) +
     (config.hashCode) +
     (changed.hashCode) +
-    (default_.hashCode);
+    (default_.hashCode) +
+    (pinnedTracks.hashCode);
 
   @override
-  String toString() => 'MusicCategorySetting[id=$id, config=$config, changed=$changed, default_=$default_]';
+  String toString() => 'MusicCategorySetting[id=$id, config=$config, changed=$changed, default_=$default_, pinnedTracks=$pinnedTracks]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -51,6 +57,7 @@ class MusicCategorySetting {
       json[r'config'] = this.config;
       json[r'changed'] = this.changed;
       json[r'default'] = this.default_;
+      json[r'pinnedTracks'] = this.pinnedTracks;
     return json;
   }
 
@@ -81,6 +88,7 @@ class MusicCategorySetting {
         config: MusicCategoryConfig.fromJson(json[r'config'])!,
         changed: mapValueOfType<bool>(json, r'changed')!,
         default_: MusicCategoryConfig.fromJson(json[r'default'])!,
+        pinnedTracks: MusicCategorySettingPinnedTracksInner.listFromJson(json[r'pinnedTracks']),
       );
     }
     return null;

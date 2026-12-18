@@ -39,6 +39,7 @@ export function prefetchPatientPages() {
 const AdminHome = lazy(() => import('./pages/admin/AdminHome').then((m) => ({ default: m.AdminHome })));
 const CrisisAdmin = lazy(() => import('./pages/admin/CrisisAdmin').then((m) => ({ default: m.CrisisAdmin })));
 const GamesAdmin = lazy(() => import('./pages/admin/GamesAdmin').then((m) => ({ default: m.GamesAdmin })));
+const MusicAdmin = lazy(() => import('./pages/admin/MusicAdmin').then((m) => ({ default: m.MusicAdmin })));
 const MedicineAdmin = lazy(() => import('./pages/admin/MedicineAdmin').then((m) => ({ default: m.MedicineAdmin })));
 const Analytics = lazy(() => import('./pages/admin/Analytics').then((m) => ({ default: m.Analytics })));
 const Moderation = lazy(() => import('./pages/admin/Moderation').then((m) => ({ default: m.Moderation })));
@@ -137,6 +138,7 @@ export const router = createBrowserRouter([
             children: [
               { path: 'crisis', element: L(<CrisisAdmin />) },
               { path: 'games', element: L(<GamesAdmin />) },
+              { path: 'music', element: L(<MusicAdmin />) },
               { path: 'questions', element: L(<QuestionSets />) },
               { path: 'analytics', element: L(<Analytics />) },
               { path: 'moderation', element: L(<Moderation />) },

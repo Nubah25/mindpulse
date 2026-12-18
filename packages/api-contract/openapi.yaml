@@ -1686,7 +1686,7 @@ paths:
       operationId: adminListMusicCategories
       responses:
         "200":
-          description: The six music categories (current settings and defaults)
+          description: The music categories (current settings and defaults), with the handpicked songs' names
           content:
             application/json:
               schema:
@@ -1698,6 +1698,36 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/MusicCategorySetting"
+  /admin/music/search:
+    get:
+      tags:
+        - admin
+      operationId: adminSearchMusic
+      description: Find songs to handpick for a category (the patients' search is for patients only).
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+      responses:
+        "200":
+          description: Up to 20 songs
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MusicPickedTrack"
+        "503":
+          $ref: "#/components/responses/Error"
   /admin/music/categories/{id}:
     put:
       tags:
@@ -6262,6 +6292,7 @@ components:
         - happy
         - meditation
         - stress
+        - bangla
     MusicCatalogueTrack:
       type: object
       description: A song from the live catalogue. Audio is never included; ask /music/tracks/{ref}/playback.
@@ -6398,6 +6429,17 @@ components:
               type: array
               items:
                 type: string
+            words:
+              type: array
+              description: Search words, for music Jamendo's tags don't describe
+              items:
+                type: string
+        pinned:
+          type: array
+          description: Songs the team picked by hand ("audius:D7KyD"), shown first, in this order
+          maxItems: 50
+          items:
+            type: string
         excludeMoods:
           type: array
           items:
@@ -6424,6 +6466,53 @@ components:
           type: boolean
         default:
           $ref: "#/components/schemas/MusicCategoryConfig"
+        pinnedTracks:
+          type: array
+          description: The handpicked songs with their names (available false = gone, or its source can't be reached now)
+          items:
+            type: object
+            required:
+              - ref
+              - title
+              - artist
+              - providerName
+              - available
+            properties:
+              ref:
+                type: string
+              title:
+                type:
+                  - string
+                  - "null"
+              artist:
+                type:
+                  - string
+                  - "null"
+              providerName:
+                type:
+                  - string
+                  - "null"
+              available:
+                type: boolean
+    MusicPickedTrack:
+      type: object
+      required:
+        - ref
+        - title
+        - artist
+        - providerName
+        - durationSec
+      properties:
+        ref:
+          type: string
+        title:
+          type: string
+        artist:
+          type: string
+        providerName:
+          type: string
+        durationSec:
+          type: integer
     MusicBlockedTrack:
       type: object
       required:

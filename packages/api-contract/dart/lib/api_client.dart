@@ -217,6 +217,8 @@ class ApiClient {
           return AdminRevealFlag200Response.fromJson(value);
         case 'AdminRevealFlagRequest':
           return AdminRevealFlagRequest.fromJson(value);
+        case 'AdminSearchMusic200Response':
+          return AdminSearchMusic200Response.fromJson(value);
         case 'AdminUpdateGameConfigRequest':
           return AdminUpdateGameConfigRequest.fromJson(value);
         case 'AdminUpdateMoodCanvasDesignRequest':
@@ -407,6 +409,8 @@ class ApiClient {
           return MusicCategoryIdTypeTransformer().decode(value);
         case 'MusicCategorySetting':
           return MusicCategorySetting.fromJson(value);
+        case 'MusicCategorySettingPinnedTracksInner':
+          return MusicCategorySettingPinnedTracksInner.fromJson(value);
         case 'MusicInsights':
           return MusicInsights.fromJson(value);
         case 'MusicInsightsInsight':
@@ -423,6 +427,8 @@ class ApiClient {
           return MusicMoods.fromJson(value);
         case 'MusicMoodsMoodsInner':
           return MusicMoodsMoodsInner.fromJson(value);
+        case 'MusicPickedTrack':
+          return MusicPickedTrack.fromJson(value);
         case 'MusicPlayback':
           return MusicPlayback.fromJson(value);
         case 'MusicSearch':

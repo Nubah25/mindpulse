@@ -1,6 +1,7 @@
 /**
  * Music settings for admins.
- *   GET    /admin/music/categories          the six categories (defaults + any saved change)
+ *   GET    /admin/music/categories          the categories (defaults + any saved change), with the handpicked songs' names
+ *   GET    /admin/music/search?q=           find songs to handpick (admins can't use the patients' search)
  *   PUT    /admin/music/categories/:id      change one (genres, moods, words, tags, exclusions…)
  *   DELETE /admin/music/categories/:id      back to the default
  *   GET    /admin/music/blocked             blocked songs
@@ -16,9 +17,9 @@ import { prisma } from '../lib/prisma';
 import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { categories, categoryConfigSchema, DEFAULT_CATEGORIES, invalidateCategories } from '../music/categories';
-import { invalidateBlocked, lookup, refOf } from '../music/catalog';
+import { invalidateBlocked, lookup, pinnedTracks, refOf, searchPage } from '../music/catalog';
 import { musicConfig } from '../music/config';
-import { CATEGORY_IDS, parseRef } from '../music/types';
+import { CATEGORY_IDS, ProviderDownError, parseRef, type ProviderTrack } from '../music/types';
 
 export const musicAdminRouter = Router();
 musicAdminRouter.use('/admin/music', requireAuth, requireRole('admin'));
@@ -35,7 +36,30 @@ musicAdminRouter.get(
   asyncHandler(async (_req, res) => {
     const [current, saved] = await Promise.all([categories(), prisma.musicCategory.findMany({ select: { id: true } })]);
     const changed = new Set(saved.map((s) => s.id));
-    res.json({ categories: CATEGORY_IDS.map((id) => ({ id, config: current[id], changed: changed.has(id), default: DEFAULT_CATEGORIES[id] })) });
+    // Names for the handpicked songs (one lookup for all; a source that can't be reached leaves names empty).
+    const refs = [...new Set(CATEGORY_IDS.flatMap((id) => current[id].pinned))];
+    const live = new Map((await pinnedTracks(refs).catch(() => [] as ProviderTrack[])).map((t) => [t.ref, t]));
+    const named = (ref: string) => {
+      const t = live.get(ref);
+      return { ref, title: t?.title ?? null, artist: t?.artist ?? null, providerName: t?.providerName ?? null, available: !!t };
+    };
+    res.json({
+      categories: CATEGORY_IDS.map((id) => ({ id, config: current[id], changed: changed.has(id), default: DEFAULT_CATEGORIES[id], pinnedTracks: current[id].pinned.map(named) })),
+    });
+  }),
+);
+
+musicAdminRouter.get(
+  '/admin/music/search',
+  asyncHandler(async (req, res) => {
+    const { q } = z.object({ q: z.string().trim().min(1).max(100) }).parse(req.query);
+    try {
+      const r = await searchPage({ q, settled: true }, undefined, 20);
+      res.json({ items: r.items.map((t) => ({ ref: t.ref, title: t.title, artist: t.artist, providerName: t.providerName, durationSec: t.durationSec })) });
+    } catch (e) {
+      if (!(e instanceof ProviderDownError)) throw e;
+      throw new HttpError(503, 'Music search is not available right now. Try again in a minute.', 'PROVIDER_DOWN');
+    }
   }),
 );
 

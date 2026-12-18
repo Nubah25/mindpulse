@@ -18,6 +18,7 @@ enum MusicCategoryId {
   happy._(r'happy'),
   meditation._(r'meditation'),
   stress._(r'stress'),
+  bangla._(r'bangla'),
   ;
 
   /// Instantiate a new enum with the provided value.
@@ -83,6 +84,7 @@ class MusicCategoryIdTypeTransformer {
         case r'happy': return MusicCategoryId.happy;
         case r'meditation': return MusicCategoryId.meditation;
         case r'stress': return MusicCategoryId.stress;
+        case r'bangla': return MusicCategoryId.bangla;
         default:
           if (!allowNull) {
             throw ArgumentError('Unknown enum value to decode: $data');

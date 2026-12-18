@@ -15,6 +15,8 @@ export const LOCAL_CATEGORIES: Record<CategoryId, string[]> = {
   happy: ['sunny-steps', 'open-window', 'small-light'],
   meditation: ['slow-breath', 'still-water'],
   stress: ['slow-breath', 'soft-morning', 'still-water', 'desk-lamp'],
+  // None of our own tracks is Bangla: with both sources down the row says so rather than pretending.
+  bangla: [],
 };
 
 export function toTrack(b: CatalogueTrack): ProviderTrack {
@@ -36,6 +38,7 @@ export function toTrack(b: CatalogueTrack): ProviderTrack {
     popularity: 0,
     instrumental: true,
     explicit: false,
+    heavy: false,
   };
 }
 

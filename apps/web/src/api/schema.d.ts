@@ -998,6 +998,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/music/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Find songs to handpick for a category (the patients' search is for patients only). */
+        get: operations["adminSearchMusic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/music/categories/{id}": {
         parameters: {
             query?: never;
@@ -3051,7 +3068,7 @@ export interface components {
             tracks?: components["schemas"]["MusicTrack"][];
         };
         /** @enum {string} */
-        MusicCategoryId: "calm" | "sleep" | "focus" | "happy" | "meditation" | "stress";
+        MusicCategoryId: "calm" | "sleep" | "focus" | "happy" | "meditation" | "stress" | "bangla";
         /** @description A song from the live catalogue. Audio is never included; ask /music/tracks/{ref}/playback. */
         MusicCatalogueTrack: {
             /** @description provider:id, e.g. audius:D7KyD, jamendo:1234, local:calm-morning */
@@ -3093,7 +3110,11 @@ export interface components {
             };
             jamendo: {
                 tags: string[];
+                /** @description Search words, for music Jamendo's tags don't describe */
+                words?: string[];
             };
+            /** @description Songs the team picked by hand ("audius:D7KyD"), shown first, in this order */
+            pinned?: string[];
             excludeMoods: string[];
             noExplicit: boolean;
             preferInstrumental: boolean;
@@ -3104,6 +3125,21 @@ export interface components {
             config: components["schemas"]["MusicCategoryConfig"];
             changed: boolean;
             default: components["schemas"]["MusicCategoryConfig"];
+            /** @description The handpicked songs with their names (available false = gone, or its source can't be reached now) */
+            pinnedTracks?: {
+                ref: string;
+                title: string | null;
+                artist: string | null;
+                providerName: string | null;
+                available: boolean;
+            }[];
+        };
+        MusicPickedTrack: {
+            ref: string;
+            title: string;
+            artist: string;
+            providerName: string;
+            durationSec: number;
         };
         MusicBlockedTrack: {
             ref: string;
@@ -5242,7 +5278,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The six music categories (current settings and defaults) */
+            /** @description The music categories (current settings and defaults), with the handpicked songs' names */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5253,6 +5289,31 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    adminSearchMusic: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 20 songs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MusicPickedTrack"][];
+                    };
+                };
+            };
+            503: components["responses"]["Error"];
         };
     };
     adminUpdateMusicCategory: {

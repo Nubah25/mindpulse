@@ -3,7 +3,7 @@
  * 35,000 requests a month for every user together (see budget.ts). Credit the artist and Jamendo and link every
  * song to its Jamendo page. No offline access. See docs/music-licences.md.
  */
-import { darkTitle, decodeEntities, licenceName } from '../../lib/jamendo';
+import { decodeEntities, harmfulTitle, heavyTitle, licenceName } from '../../lib/jamendo';
 import { musicConfig } from '../config';
 import { providerGet } from '../http';
 import { ProviderDownError, TrackUnavailableError, type MusicProvider, type Page, type ProviderPage, type ProviderTrack, type SearchQuery } from '../types';
@@ -49,11 +49,12 @@ export function toTrack(t: JamendoTrack): ProviderTrack {
     popularity: 0,
     instrumental: t.musicinfo?.vocalinstrumental ? t.musicinfo.vocalinstrumental === 'instrumental' : null,
     explicit: false,
+    heavy: heavyTitle(t.name),
     audioUrl: httpUrl(t.audio),
   };
 }
 
-const ok = (t: JamendoTrack) => !!t?.id && !!t.name && !!httpUrl(t.audio) && !darkTitle(t.name);
+const ok = (t: JamendoTrack) => !!t?.id && !!t.name && !!httpUrl(t.audio) && !harmfulTitle(t.name);
 
 async function query(params: Record<string, string>): Promise<JamendoTrack[]> {
   const id = process.env.JAMENDO_CLIENT_ID;

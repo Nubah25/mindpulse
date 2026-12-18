@@ -14,25 +14,32 @@ class MusicCategoryConfigJamendo {
   /// Returns a new [MusicCategoryConfigJamendo] instance.
   MusicCategoryConfigJamendo({
     this.tags = const [],
+    this.words = const [],
   });
 
   List<String> tags;
 
+  /// Search words, for music Jamendo's tags don't describe
+  List<String> words;
+
   @override
   bool operator ==(Object other) => identical(this, other) || other is MusicCategoryConfigJamendo &&
-    _deepEquality.equals(other.tags, tags);
+    _deepEquality.equals(other.tags, tags) &&
+    _deepEquality.equals(other.words, words);
 
   @override
   int get hashCode =>
     // ignore: unnecessary_parenthesis
-    (tags.hashCode);
+    (tags.hashCode) +
+    (words.hashCode);
 
   @override
-  String toString() => 'MusicCategoryConfigJamendo[tags=$tags]';
+  String toString() => 'MusicCategoryConfigJamendo[tags=$tags, words=$words]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
       json[r'tags'] = this.tags;
+      json[r'words'] = this.words;
     return json;
   }
 
@@ -55,6 +62,9 @@ class MusicCategoryConfigJamendo {
       return MusicCategoryConfigJamendo(
         tags: json[r'tags'] is Iterable
             ? (json[r'tags'] as Iterable).cast<String>().toList(growable: false)
+            : const [],
+        words: json[r'words'] is Iterable
+            ? (json[r'words'] as Iterable).cast<String>().toList(growable: false)
             : const [],
       );
     }

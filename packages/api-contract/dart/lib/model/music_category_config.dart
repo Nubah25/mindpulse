@@ -16,6 +16,7 @@ class MusicCategoryConfig {
     required this.enabled,
     required this.audius,
     required this.jamendo,
+    this.pinned = const [],
     this.excludeMoods = const [],
     required this.noExplicit,
     required this.preferInstrumental,
@@ -27,6 +28,9 @@ class MusicCategoryConfig {
   MusicCategoryConfigAudius audius;
 
   MusicCategoryConfigJamendo jamendo;
+
+  /// Songs the team picked by hand (\"audius:D7KyD\"), shown first, in this order
+  List<String> pinned;
 
   List<String> excludeMoods;
 
@@ -47,6 +51,7 @@ class MusicCategoryConfig {
     other.enabled == enabled &&
     other.audius == audius &&
     other.jamendo == jamendo &&
+    _deepEquality.equals(other.pinned, pinned) &&
     _deepEquality.equals(other.excludeMoods, excludeMoods) &&
     other.noExplicit == noExplicit &&
     other.preferInstrumental == preferInstrumental &&
@@ -58,19 +63,21 @@ class MusicCategoryConfig {
     (enabled.hashCode) +
     (audius.hashCode) +
     (jamendo.hashCode) +
+    (pinned.hashCode) +
     (excludeMoods.hashCode) +
     (noExplicit.hashCode) +
     (preferInstrumental.hashCode) +
     (minDurationSec == null ? 0 : minDurationSec!.hashCode);
 
   @override
-  String toString() => 'MusicCategoryConfig[enabled=$enabled, audius=$audius, jamendo=$jamendo, excludeMoods=$excludeMoods, noExplicit=$noExplicit, preferInstrumental=$preferInstrumental, minDurationSec=$minDurationSec]';
+  String toString() => 'MusicCategoryConfig[enabled=$enabled, audius=$audius, jamendo=$jamendo, pinned=$pinned, excludeMoods=$excludeMoods, noExplicit=$noExplicit, preferInstrumental=$preferInstrumental, minDurationSec=$minDurationSec]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
       json[r'enabled'] = this.enabled;
       json[r'audius'] = this.audius;
       json[r'jamendo'] = this.jamendo;
+      json[r'pinned'] = this.pinned;
       json[r'excludeMoods'] = this.excludeMoods;
       json[r'noExplicit'] = this.noExplicit;
       json[r'preferInstrumental'] = this.preferInstrumental;
@@ -112,6 +119,9 @@ class MusicCategoryConfig {
         enabled: mapValueOfType<bool>(json, r'enabled')!,
         audius: MusicCategoryConfigAudius.fromJson(json[r'audius'])!,
         jamendo: MusicCategoryConfigJamendo.fromJson(json[r'jamendo'])!,
+        pinned: json[r'pinned'] is Iterable
+            ? (json[r'pinned'] as Iterable).cast<String>().toList(growable: false)
+            : const [],
         excludeMoods: json[r'excludeMoods'] is Iterable
             ? (json[r'excludeMoods'] as Iterable).cast<String>().toList(growable: false)
             : const [],
