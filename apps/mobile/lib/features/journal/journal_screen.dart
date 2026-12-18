@@ -106,7 +106,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
   /// A written entry in full (the card shows its first two lines).
   void _open(JournalEntry e, Translate t) => showModalBottomSheet<void>(
         context: context,
-        useRootNavigator: true,
+        // In the tab area, so the top bar's Get Support stays visible and tappable above it.
         isScrollControlled: true,
         useSafeArea: true,
         showDragHandle: true,

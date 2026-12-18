@@ -170,7 +170,7 @@ class ItemTile extends ConsumerWidget {
           IconButton(
             tooltip: t('music.track.more', {'title': item.title}),
             icon: const Icon(Icons.more_vert_rounded),
-            onPressed: () => showModalBottomSheet<void>(context: context, useRootNavigator: true, showDragHandle: true, builder: (_) => ItemMenu(item: item)),
+            onPressed: () => showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (_) => ItemMenu(item: item)),
           ),
         ]),
       ),
@@ -199,7 +199,7 @@ class ItemMenu extends ConsumerWidget {
               final tracks = await ref.read(musicRepoProvider).resolve([item.ref]).catchError((_) => <Track>[]);
               nav.pop();
               if (tracks.isEmpty || !nav.context.mounted) return;
-              await showModalBottomSheet<void>(context: nav.context, useRootNavigator: true, isScrollControlled: true, showDragHandle: true, builder: (_) => TrackMenu(track: tracks.first));
+              await showModalBottomSheet<void>(context: nav.context, isScrollControlled: true, showDragHandle: true, builder: (_) => TrackMenu(track: tracks.first));
             },
           ),
           if (item.providerUrl.isNotEmpty)

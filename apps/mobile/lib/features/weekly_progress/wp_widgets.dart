@@ -114,7 +114,7 @@ class ReminderPicker extends ConsumerWidget {
 /// Existing users, once: "Check-ins are now Weekly Progress — just 5 questions once a week."
 Future<void> showWeeklyIntroSheet(BuildContext context, WidgetRef ref, WpStatus status) => showModalBottomSheet<void>(
       context: context,
-      useRootNavigator: true, // above the support button, which would cover its buttons
+      // In the tab area, so the top bar's Get Support stays visible and tappable above it.
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _WeeklyIntroSheet(status: status),
