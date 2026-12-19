@@ -130,8 +130,9 @@ class MedicineApi {
   ///
   /// * [String] clientScanId (required):
   ///
-  /// * [List<MultipartFile>] images (required):
-  Future<Response> createPrescriptionScanWithHttpInfo(String clientScanId, List<MultipartFile> images, { Future<void>? abortTrigger, }) async {
+  /// * [MultipartFile] images (required):
+  ///   One page; repeat the field for each page (1-3).
+  Future<Response> createPrescriptionScanWithHttpInfo(String clientScanId, MultipartFile images, { Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/medicine/prescription-scans';
 
@@ -177,8 +178,9 @@ class MedicineApi {
   ///
   /// * [String] clientScanId (required):
   ///
-  /// * [List<MultipartFile>] images (required):
-  Future<PrescriptionScan?> createPrescriptionScan(String clientScanId, List<MultipartFile> images, { Future<void>? abortTrigger, }) async {
+  /// * [MultipartFile] images (required):
+  ///   One page; repeat the field for each page (1-3).
+  Future<PrescriptionScan?> createPrescriptionScan(String clientScanId, MultipartFile images, { Future<void>? abortTrigger, }) async {
     final response = await createPrescriptionScanWithHttpInfo(clientScanId, images, abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
@@ -453,6 +455,63 @@ class MedicineApi {
     // FormatException when trying to decode an empty string.
     if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
       return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Adherence',) as Adherence;
+    
+    }
+    return null;
+  }
+
+  /// The doses and prompts ahead, for the phone to schedule its own notifications.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [int] days:
+  Future<Response> getMedicineScheduleWithHttpInfo({ int? days, Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/medicine/schedule';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    if (days != null) {
+      queryParams.addAll(_queryParams('', 'days', days));
+    }
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// The doses and prompts ahead, for the phone to schedule its own notifications.
+  ///
+  /// Parameters:
+  ///
+  /// * [int] days:
+  Future<MedicineSchedule?> getMedicineSchedule({ int? days, Future<void>? abortTrigger, }) async {
+    final response = await getMedicineScheduleWithHttpInfo(days: days, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'MedicineSchedule',) as MedicineSchedule;
     
     }
     return null;
@@ -889,6 +948,64 @@ class MedicineApi {
     // FormatException when trying to decode an empty string.
     if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
       return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Dose',) as Dose;
+    
+    }
+    return null;
+  }
+
+  /// Pause, carry on or stop a medicine. A finished course can't be switched back on (409 course_finished); edit its schedule instead.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [SetPrescriptionStatusRequest] setPrescriptionStatusRequest (required):
+  Future<Response> setPrescriptionStatusWithHttpInfo(String id, SetPrescriptionStatusRequest setPrescriptionStatusRequest, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/medicine/prescriptions/{id}/status'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody = setPrescriptionStatusRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Pause, carry on or stop a medicine. A finished course can't be switched back on (409 course_finished); edit its schedule instead.
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [SetPrescriptionStatusRequest] setPrescriptionStatusRequest (required):
+  Future<Prescription?> setPrescriptionStatus(String id, SetPrescriptionStatusRequest setPrescriptionStatusRequest, { Future<void>? abortTrigger, }) async {
+    final response = await setPrescriptionStatusWithHttpInfo(id, setPrescriptionStatusRequest, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Prescription',) as Prescription;
     
     }
     return null;

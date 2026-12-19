@@ -3,6 +3,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'crypto';
 import { prisma } from '../../src/lib/prisma';
+import { addDays, dateOnly, localParts, ymd } from '../../src/lib/time';
 import { storage } from '../../src/lib/storage';
 import { setReader, type PrescriptionReader, type Reading } from '../../src/lib/rxReader';
 import { scanJobs } from '../../src/routes/prescriptionScans';
@@ -12,6 +13,9 @@ import { testHeic, testJpeg, testPdf, testPng } from '../rxTestFiles';
 type Tok = { accessToken: string; user: { id: string } };
 const as = (t: { accessToken: string }) => ({ Authorization: `Bearer ${t.accessToken}` });
 const settle = () => Promise.all([...scanJobs]);
+/** Courses start tomorrow (Dhaka), so every reminder they get is still ahead. */
+const day = (n: number) => ymd(addDays(dateOnly(localParts('Asia/Dhaka').date), n + 1));
+const START = day(0);
 
 const line = (m: Partial<Reading['medicines'][number]> = {}): Reading['medicines'][number] => ({
   name_as_written: 'Tab. A', form: 'tablet', strength_as_written: '50 mg', dose_as_written: '1', frequency_as_written: '1+0+1',
@@ -236,7 +240,7 @@ describe('upload rules', () => {
 
 describe('confirm: the patient decides', () => {
   const confirmBody = (scan: { draft: { medicines: { id: string; name: string; form: string; strengthText: string; doseText: string; instructionsText: string; phases: unknown }[] } }, checked: Record<number, string[]> = {}) => ({
-    startDate: '2026-12-20',
+    startDate: START,
     doctorName: 'Dr. Rahman',
     prescribedOn: '2026-12-18',
     medicines: scan.draft.medicines.map((m, i) => ({
@@ -264,12 +268,27 @@ describe('confirm: the patient decides', () => {
     const res = await api().post(`/api/v1/medicine/prescription-scans/${scan.id}/confirm`).set(as(p)).send(body).expect(201);
     expect(res.body.scan).toMatchObject({ status: 'confirmed', doctorName: 'Dr. Rahman', prescribedOn: '2026-12-18' });
     expect(res.body.medicines).toEqual([
-      expect.objectContaining({ name: 'Tab. A', startDate: '2026-12-20', endDate: '2026-12-26' }), // exactly 7 days
-      expect.objectContaining({ name: 'Tab. B', startDate: '2026-12-20', endDate: null }), // continues
+      expect.objectContaining({ name: 'Tab. A', startDate: START, endDate: day(6) }), // exactly 7 days
+      expect.objectContaining({ name: 'Tab. B', startDate: START, endDate: null }), // continues
     ]);
     const rows = await prisma.userPrescription.findMany({ where: { userId: p.user.id }, orderBy: { name: 'asc' } });
     expect(rows[0]).toMatchObject({ source: 'scan', scanId: scan.id, form: 'tablet', strengthText: '50 mg', doseText: '1', status: 'active' });
     expect(rows[1]).toMatchObject({ strengthText: null, doseText: '1' });
+
+    // The reminders came with it, in the patient's time zone: Tab. A after food (08:15, 21:15) for exactly 7 days;
+    // Tab. B every night (21:00) for the 14 days made ahead.
+    const local = async (id: string) =>
+      (await prisma.medicineReminder.findMany({ where: { prescriptionId: id }, orderBy: { scheduledFor: 'asc' } })).map((r) => {
+        const l = localParts('Asia/Dhaka', r.scheduledFor);
+        return `${l.date} ${String(l.hour).padStart(2, '0')}:${String(l.minute).padStart(2, '0')}`;
+      });
+    const a = await local(rows[0].id);
+    expect(a).toHaveLength(14);
+    expect(a.slice(0, 2)).toEqual([`${START} 08:15`, `${START} 21:15`]);
+    expect(a.at(-1)).toBe(`${day(6)} 21:15`);
+    const b = await local(rows[1].id);
+    expect(b).toHaveLength(13); // tomorrow → 13 days from today
+    expect(b.every((t) => t.endsWith(' 21:00'))).toBe(true);
 
     // Twice is refused.
     expect((await api().post(`/api/v1/medicine/prescription-scans/${scan.id}/confirm`).set(as(p)).send(body).expect(409)).body.error.code).toBe('already_confirmed');
@@ -353,7 +372,7 @@ describe('photos, privacy and deleting', () => {
     const p = await consentingPatient();
     const scan = await readyScan(p);
     await api().post(`/api/v1/medicine/prescription-scans/${scan.id}/confirm`).set(as(p)).send({
-      startDate: '2026-12-20', medicines: scan.draft.medicines.map((m: { id: string; name: string; doseText: string; phases: unknown }, i: number) => ({ draftId: m.id, name: m.name, doseText: m.doseText, phases: m.phases, confirmed: true, checked: i ? ['duration', 'strength'] : [] })),
+      startDate: START, medicines: scan.draft.medicines.map((m: { id: string; name: string; doseText: string; phases: unknown }, i: number) => ({ draftId: m.id, name: m.name, doseText: m.doseText, phases: m.phases, confirmed: true, checked: i ? ['duration', 'strength'] : [] })),
     }).expect(201);
     await api().delete(`/api/v1/medicine/prescription-scans/${scan.id}/images`).set(as(p)).expect(204);
     expect(await storedCount(p.user.id)).toBe(0);
@@ -365,13 +384,13 @@ describe('photos, privacy and deleting', () => {
     const p = await consentingPatient();
     const scan = await readyScan(p);
     await api().post(`/api/v1/medicine/prescription-scans/${scan.id}/confirm`).set(as(p)).send({
-      startDate: '2026-12-20', medicines: scan.draft.medicines.map((m: { id: string; name: string; doseText: string; phases: unknown }, i: number) => ({ draftId: m.id, name: m.name, doseText: m.doseText, phases: m.phases, confirmed: true, checked: i ? ['duration', 'strength'] : [] })),
+      startDate: START, medicines: scan.draft.medicines.map((m: { id: string; name: string; doseText: string; phases: unknown }, i: number) => ({ draftId: m.id, name: m.name, doseText: m.doseText, phases: m.phases, confirmed: true, checked: i ? ['duration', 'strength'] : [] })),
     }).expect(201);
     const meds = await prisma.userPrescription.findMany({ where: { userId: p.user.id } });
-    await prisma.medicineReminder.createMany({ data: [
-      { prescriptionId: meds[0].id, scheduledFor: new Date('2026-12-20T02:15:00Z'), status: 'taken' },
-      { prescriptionId: meds[0].id, scheduledFor: new Date('2030-01-01T02:15:00Z'), status: 'pending' },
-    ] });
+    // Confirming set the reminders; one of them has been answered.
+    const set = await prisma.medicineReminder.findMany({ where: { prescriptionId: meds[0].id }, orderBy: { scheduledFor: 'asc' } });
+    expect(set.length).toBeGreaterThan(1);
+    await prisma.medicineReminder.update({ where: { id: set[0].id }, data: { status: 'taken' } });
 
     expect((await api().delete(`/api/v1/medicine/prescription-scans/${scan.id}`).set(as(p)).expect(400)).body.error.code).toBe('choose_stop_medicines');
     await api().delete(`/api/v1/medicine/prescription-scans/${scan.id}?stopMedicines=true`).set(as(p)).expect(204);

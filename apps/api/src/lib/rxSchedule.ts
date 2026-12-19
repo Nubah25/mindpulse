@@ -133,3 +133,10 @@ export function mealOffsetsOf(p: { medMealOffsets: unknown } | null): MealOffset
   const saved = mealOffsetsSchema.safeParse(p?.medMealOffsets);
   return saved.success ? saved.data : DEFAULT_MEAL_OFFSETS;
 }
+
+/**
+ * True when some scheduled time has no dose text: neither on the medicine nor for that slot.
+ * The patient must copy the dose from the prescription; it is never filled in.
+ */
+export const doseMissing = (doseText: string, phases: Phase[]) =>
+  !doseText.trim() && phases.some((p) => p.asNeeded || (p.times.length === 0 && Object.values(p.slots).some((d) => !d?.trim())));

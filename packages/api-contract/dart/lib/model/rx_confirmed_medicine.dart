@@ -63,8 +63,8 @@ class RxConfirmedMedicine {
 
   List<RxPhase> phases;
 
-  /// The patient pressed \"Looks right\".
-  RxConfirmedMedicineConfirmedEnum confirmed;
+  /// The patient pressed \"Looks right\". Must be true.
+  bool confirmed;
 
   List<RxField> checked;
 
@@ -158,7 +158,7 @@ class RxConfirmedMedicine {
         doseText: mapValueOfType<String>(json, r'doseText'),
         instructionsText: mapValueOfType<String>(json, r'instructionsText'),
         phases: RxPhase.listFromJson(json[r'phases']),
-        confirmed: RxConfirmedMedicineConfirmedEnum.fromJson(json[r'confirmed'])!,
+        confirmed: mapValueOfType<bool>(json, r'confirmed')!,
         checked: RxField.listFromJson(json[r'checked']),
       );
     }
@@ -212,80 +212,4 @@ class RxConfirmedMedicine {
     'confirmed',
   };
 }
-
-/// The patient pressed \"Looks right\".
-enum RxConfirmedMedicineConfirmedEnum {
-  true_._('true'),
-  ;
-
-  /// Instantiate a new enum with the provided value.
-  const RxConfirmedMedicineConfirmedEnum._(this._value);
-
-  /// The underlying value of this enum member.
-  final bool _value;
-
-  @override
-  String toString() => _value.toString();
-
-  /// Encodes this enum as a value suitable for JSON.
-  bool toJson() => _value;
-
-  /// Returns the instance of [RxConfirmedMedicineConfirmedEnum] that was successfully decoded
-  /// from the passed [value] on success, null otherwise.
-  static RxConfirmedMedicineConfirmedEnum? fromJson(dynamic value) => RxConfirmedMedicineConfirmedEnumTypeTransformer().decode(value);
-
-  /// Returns a [List] containing instances of [RxConfirmedMedicineConfirmedEnum]
-  /// that were successfully decoded from the passed [JSON][json].
-  static List<RxConfirmedMedicineConfirmedEnum> listFromJson(dynamic json, {bool growable = false,}) {
-    final result = <RxConfirmedMedicineConfirmedEnum>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = RxConfirmedMedicineConfirmedEnum.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
-}
-
-/// Transformation class that can [encode] an instance of [RxConfirmedMedicineConfirmedEnum] to bool,
-/// and [decode] dynamic data back to [RxConfirmedMedicineConfirmedEnum].
-class RxConfirmedMedicineConfirmedEnumTypeTransformer {
-  factory RxConfirmedMedicineConfirmedEnumTypeTransformer() => _instance ??= const RxConfirmedMedicineConfirmedEnumTypeTransformer._();
-
-  const RxConfirmedMedicineConfirmedEnumTypeTransformer._();
-
-  bool encode(RxConfirmedMedicineConfirmedEnum data) => data._value;
-
-  /// Returns the instance of [RxConfirmedMedicineConfirmedEnum] that was successfully decoded
-  /// from the passed [data] value on success, null otherwise.
-  ///
-  /// If [allowNull] is true and the [dynamic value][data] cannot be decoded successfully,
-  /// then null is returned. However, if [allowNull] is false and the [dynamic value][data]
-  /// cannot be decoded successfully, then an [UnimplementedError] is thrown.
-  ///
-  /// The [allowNull] is very handy when an API changes and a new enum value is added or removed,
-  /// and users are still using an old app with the old code.
-  RxConfirmedMedicineConfirmedEnum? decode(dynamic data, {bool allowNull = true}) {
-    if (data is RxConfirmedMedicineConfirmedEnum) {
-      return data;
-    }
-    if (data != null) {
-      switch (data) {
-        case 'true': return RxConfirmedMedicineConfirmedEnum.true_;
-        default:
-          if (!allowNull) {
-            throw ArgumentError('Unknown enum value to decode: $data');
-          }
-      }
-    }
-    return null;
-  }
-
-  /// The singleton instance of this transformer.
-  static RxConfirmedMedicineConfirmedEnumTypeTransformer? _instance;
-}
-
 

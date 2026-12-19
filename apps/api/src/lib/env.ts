@@ -14,6 +14,8 @@ const schema = z.object({
   SAFEBOX_ENCRYPTION_KEY: z.string().optional().refine((k) => !k || Buffer.from(k, 'base64').length === 32, 'SAFEBOX_ENCRYPTION_KEY must be 32 bytes base64'),
   WEB_ORIGIN: z.string().default('http://localhost:5173'),
   GEMINI_API_KEY: z.string().optional().default(''),
+  /** Vercel Cron sends it as a bearer token; the daily job refuses to run without it. */
+  CRON_SECRET: z.string().optional().default(''),
   GEMINI_MODEL: z.string().optional().default(''),
   // Voice notes: the longest recording, in seconds (the apps read it from GET /journal/settings).
   VOICE_JOURNAL_MAX_SECONDS: z.coerce.number().int().min(10).max(300).default(60),

@@ -283,6 +283,8 @@ class ApiClient {
           return DeleteMyAccountRequest.fromJson(value);
         case 'Dose':
           return Dose.fromJson(value);
+        case 'DoseTime':
+          return DoseTime.fromJson(value);
         case 'EmergencyContactInput':
           return EmergencyContactInput.fromJson(value);
         case 'EmergencySupport':
@@ -367,6 +369,10 @@ class ApiClient {
           return MedicineLibraryItem.fromJson(value);
         case 'MedicineMealOffsets':
           return MedicineMealOffsets.fromJson(value);
+        case 'MedicinePrompt':
+          return MedicinePrompt.fromJson(value);
+        case 'MedicineSchedule':
+          return MedicineSchedule.fromJson(value);
         case 'MedicineSettings':
           return MedicineSettings.fromJson(value);
         case 'MedicineSettingsInput':
@@ -565,12 +571,16 @@ class ApiClient {
           return RxFieldTypeTransformer().decode(value);
         case 'RxForm':
           return RxFormTypeTransformer().decode(value);
+        case 'RxMeal':
+          return RxMealTypeTransformer().decode(value);
         case 'RxPhase':
           return RxPhase.fromJson(value);
         case 'RxSlotTimes':
           return RxSlotTimes.fromJson(value);
         case 'RxSlots':
           return RxSlots.fromJson(value);
+        case 'RxStatus':
+          return RxStatusTypeTransformer().decode(value);
         case 'SafeboxContent':
           return SafeboxContent.fromJson(value);
         case 'SafeboxContentInput':
@@ -583,8 +593,12 @@ class ApiClient {
           return SafeboxItemInput.fromJson(value);
         case 'SafeboxSuggestion':
           return SafeboxSuggestion.fromJson(value);
+        case 'ScheduledDose':
+          return ScheduledDose.fromJson(value);
         case 'SendChatMessageRequest':
           return SendChatMessageRequest.fromJson(value);
+        case 'SetPrescriptionStatusRequest':
+          return SetPrescriptionStatusRequest.fromJson(value);
         case 'SetTrackOpinionRequest':
           return SetTrackOpinionRequest.fromJson(value);
         case 'SignupRequest':

@@ -608,7 +608,22 @@
     "upload": "Upload a prescription",
     "waiting": "Waiting for a pharmacist",
     "reviewed": "Reviewed",
-    "pharmacistNote": "Pharmacist: “{{note}}”"
+    "pharmacistNote": "Pharmacist: “{{note}}”",
+    "notify": {
+      "group": "Time for your medicines",
+      "lastDay": "Last day of {{name}} tomorrow",
+      "stillTaking": "Still taking {{name}}?",
+      "yes": "Yes",
+      "stopped": "Stopped",
+      "keepTitle": "Keep your medicine reminders coming",
+      "keepBody": "Open MindPulse so your reminders carry on."
+    },
+    "meal": {
+      "before": "before food",
+      "after": "after food",
+      "with": "with food",
+      "empty": "on an empty stomach"
+    }
   },
   "games": {
     "title": "Games",

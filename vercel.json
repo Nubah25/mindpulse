@@ -13,6 +13,12 @@
       "includeFiles": "{packages/api-contract/openapi.yaml,apps/api/node_modules/pdfkit/js/data/**,node_modules/ffmpeg-static/ffmpeg}"
     }
   },
+  "crons": [
+    {
+      "path": "/api/v1/internal/cron/daily",
+      "schedule": "30 21 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/v1/(.*)",

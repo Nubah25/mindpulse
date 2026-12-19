@@ -608,7 +608,22 @@
     "upload": "Upload a prescription",
     "waiting": "Waiting for a pharmacist",
     "reviewed": "Reviewed",
-    "pharmacistNote": "Pharmacist: “{{note}}”"
+    "pharmacistNote": "Pharmacist: “{{note}}”",
+    "notify": {
+      "group": "Time for your medicines",
+      "lastDay": "Last day of {{name}} tomorrow",
+      "stillTaking": "Still taking {{name}}?",
+      "yes": "Yes",
+      "stopped": "Stopped",
+      "keepTitle": "Keep your medicine reminders coming",
+      "keepBody": "Open MindPulse so your reminders carry on."
+    },
+    "meal": {
+      "before": "before food",
+      "after": "after food",
+      "with": "with food",
+      "empty": "on an empty stomach"
+    }
   },
   "games": {
     "title": "Games",
@@ -1243,5 +1258,34 @@
       "close": "Close",
       "offline": "Saved — we'll update your results when you're online."
     }
+  },
+  "update": {
+    "title": "A new version of MindPulse is ready",
+    "body": "Version {{version}} (build {{build}}) is available. Your account, Safe Box, playlists and settings stay exactly as they are.",
+    "size": "Download size: about {{mb}} MB",
+    "whatsNew": "What's new",
+    "now": "Update now",
+    "later": "Later",
+    "downloading": "Downloading… {{p}}%",
+    "downloadingUnknown": "Downloading…",
+    "cancel": "Cancel",
+    "checkingFile": "Checking the file…",
+    "permTitle": "One more step",
+    "permBody": "To install updates, Android needs your permission once. Turn on “Allow from this source” for MindPulse, then come back here.",
+    "openSettings": "Open settings",
+    "confirm": "Android will now ask you to confirm. Tap “Update”. MindPulse closes for a moment while it updates; then open it again.",
+    "failed": "The update couldn't be downloaded. Check your connection and try again.",
+    "damaged": "The downloaded file was damaged. Please try again.",
+    "wrongKey": "This update can't be installed over your app. Please contact the MindPulse team — don't uninstall the app.",
+    "notNewer": "You already have this version.",
+    "error": "Something went wrong. Please try again.",
+    "tryAgain": "Try again",
+    "close": "Close",
+    "settingsTitle": "App updates",
+    "check": "Check for updates",
+    "checking": "Checking…",
+    "upToDate": "You have the latest version.",
+    "offline": "Couldn't check for updates. Check your connection and try again.",
+    "installed": "Version {{version}} · build {{build}}"
   }
 }

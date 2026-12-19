@@ -32,23 +32,45 @@ final uploadsProvider = FutureProvider.autoDispose<List<PrescriptionUpload>>((re
   return (await ref.read(apiProvider).medicine.listPrescriptionUploads()) ?? const [];
 });
 
+/// How far ahead the phone schedules its own medicine notifications (the server allows up to 28 days).
+const scheduleDaysAhead = 28;
+
 /// Keeps the phone's own dose reminders in step with the person's medicines (and their edits on
-/// the web, via realtime). A tap on Taken / Skipped in a notification is logged as a mobile answer.
+/// the web, via realtime): each dose is scheduled from the server's dose list. A tap on Taken / Skipped in a
+/// notification is logged as a mobile answer; "Stopped" on "Still taking …?" stops that medicine.
 final doseReminderSyncProvider = FutureProvider<void>((ref) async {
   final me = ref.watch(sessionProvider).valueOrNull;
   if (me == null) return;
   final notifier = ref.read(doseNotifierProvider);
   final version = ref.read(dataVersionProvider.notifier);
   final container = ref.container; // the reminders outlive this run of the provider (the answer is for whoever is signed in)
-  await notifier.init((prescriptionId, time, status) async {
-    final answers = container.read(doseAnswersProvider);
-    if (answers == null) return;
-    await answers.add(prescriptionId, time, status);
-    if (await answers.send() > 0) version.state++;
-  });
-  final rx = await ref.watch(prescriptionsProvider.future);
-  final t = ref.watch(tProvider); // the buttons follow the app's language
-  await notifier.sync(rx, me.profile?.timezone ?? 'Asia/Dhaka', takenLabel: t('medicine.taken'), skipLabel: t('medicine.skip'));
+  await notifier.init(
+    (prescriptionId, time, status) async {
+      final answers = container.read(doseAnswersProvider);
+      if (answers == null) return;
+      await answers.add(prescriptionId, time, status);
+      if (await answers.send() > 0) version.state++;
+    },
+    onStop: (prescriptionId) async {
+      try {
+        await container.read(apiProvider).medicine.setPrescriptionStatus(
+            prescriptionId, SetPrescriptionStatusRequest(status: SetPrescriptionStatusRequestStatusEnum.stopped));
+        version.state++;
+      } catch (e) {
+        debugPrint('MindPulse: could not stop a medicine from its prompt (${isOffline(e) ? 'offline' : e.runtimeType})');
+      }
+      onNotificationRoute?.call('/medicine'); // the person sees what happened (or can stop it there)
+    },
+  );
+  await ref.watch(prescriptionsProvider.future); // runs again whenever the medicines change
+  final t = ref.watch(tProvider); // the words follow the app's language
+  final MedicineSchedule? schedule;
+  try {
+    schedule = await ref.read(apiProvider).medicine.getMedicineSchedule(days: scheduleDaysAhead);
+  } catch (e) {
+    return; // offline: what is already scheduled stays
+  }
+  if (schedule != null) await notifier.sync(schedule, DoseLabels.from(t));
 });
 
 /// Medicines (spec §7.6) on the phone, matching the web: today's doses with Taken / Skip, this

@@ -18,6 +18,7 @@ Method | HTTP request | Description
 [**deletePrescriptionUpload**](MedicineApi.md#deleteprescriptionupload) | **DELETE** /medicine/uploads/{id} | 
 [**dismissMedicineSuggestion**](MedicineApi.md#dismissmedicinesuggestion) | **POST** /medicine/suggestions/{id}/dismiss | 
 [**getAdherence**](MedicineApi.md#getadherence) | **GET** /medicine/adherence | 
+[**getMedicineSchedule**](MedicineApi.md#getmedicineschedule) | **GET** /medicine/schedule | 
 [**getMedicineSettings**](MedicineApi.md#getmedicinesettings) | **GET** /me/medicine-settings | 
 [**getPrescriptionScan**](MedicineApi.md#getprescriptionscan) | **GET** /medicine/prescription-scans/{id} | 
 [**getPrescriptionScanImageUrl**](MedicineApi.md#getprescriptionscanimageurl) | **GET** /medicine/prescription-scans/{id}/image-url | 
@@ -27,6 +28,7 @@ Method | HTTP request | Description
 [**listPrescriptionUploads**](MedicineApi.md#listprescriptionuploads) | **GET** /medicine/uploads | 
 [**listPrescriptions**](MedicineApi.md#listprescriptions) | **GET** /medicine/prescriptions | 
 [**respondReminder**](MedicineApi.md#respondreminder) | **POST** /medicine/reminders/{id} | 
+[**setPrescriptionStatus**](MedicineApi.md#setprescriptionstatus) | **POST** /medicine/prescriptions/{id}/status | 
 [**updateMedicineSettings**](MedicineApi.md#updatemedicinesettings) | **PUT** /me/medicine-settings | 
 [**updatePrescription**](MedicineApi.md#updateprescription) | **PUT** /medicine/prescriptions/{id} | 
 [**uploadPrescription**](MedicineApi.md#uploadprescription) | **POST** /medicine/uploads | 
@@ -149,7 +151,7 @@ import 'package:mindpulse_api/api.dart';
 
 final api_instance = MedicineApi();
 final clientScanId = 38400000-8cf0-11bd-b23e-10b96e4ef00d; // String | 
-final images = [/path/to/file.txt]; // List<MultipartFile> | 
+final images = BINARY_DATA_HERE; // MultipartFile | One page; repeat the field for each page (1-3).
 
 try {
     final result = api_instance.createPrescriptionScan(clientScanId, images);
@@ -164,7 +166,7 @@ try {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **clientScanId** | **String**|  | 
- **images** | [**List<MultipartFile>**](MultipartFile.md)|  | 
+ **images** | **MultipartFile**| One page; repeat the field for each page (1-3). | 
 
 ### Return type
 
@@ -448,6 +450,55 @@ This endpoint does not need any parameter.
 ### Return type
 
 [**Adherence**](Adherence.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **getMedicineSchedule**
+> MedicineSchedule getMedicineSchedule(days)
+
+
+
+The doses and prompts ahead, for the phone to schedule its own notifications.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = MedicineApi();
+final days = 56; // int | 
+
+try {
+    final result = api_instance.getMedicineSchedule(days);
+    print(result);
+} catch (e) {
+    print('Exception when calling MedicineApi->getMedicineSchedule: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **days** | **int**|  | [optional] [default to 14]
+
+### Return type
+
+[**MedicineSchedule**](MedicineSchedule.md)
 
 ### Authorization
 
@@ -857,6 +908,57 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**Dose**](Dose.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **setPrescriptionStatus**
+> Prescription setPrescriptionStatus(id, setPrescriptionStatusRequest)
+
+
+
+Pause, carry on or stop a medicine. A finished course can't be switched back on (409 course_finished); edit its schedule instead.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = MedicineApi();
+final id = id_example; // String | 
+final setPrescriptionStatusRequest = SetPrescriptionStatusRequest(); // SetPrescriptionStatusRequest | 
+
+try {
+    final result = api_instance.setPrescriptionStatus(id, setPrescriptionStatusRequest);
+    print(result);
+} catch (e) {
+    print('Exception when calling MedicineApi->setPrescriptionStatus: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+ **setPrescriptionStatusRequest** | [**SetPrescriptionStatusRequest**](SetPrescriptionStatusRequest.md)|  | 
+
+### Return type
+
+[**Prescription**](Prescription.md)
 
 ### Authorization
 

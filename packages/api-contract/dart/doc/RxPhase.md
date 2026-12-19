@@ -11,7 +11,7 @@ Name | Type | Description | Notes
 **slots** | [**RxSlots**](RxSlots.md) |  | [optional] 
 **slotTimes** | [**RxSlotTimes**](RxSlotTimes.md) |  | [optional] 
 **times** | **List<String>** |  | [optional] [default to const []]
-**meal** | **String** |  | [optional] 
+**meal** | [**RxMeal**](RxMeal.md) |  | [optional] 
 **repeat** | **String** |  | [optional] 
 **weekday** | **int** | 0 = Sunday ... 6 = Saturday; weekly only. | [optional] 
 **duration** | [**RxDuration**](RxDuration.md) | Null = continue (only the last phase). | [optional] 

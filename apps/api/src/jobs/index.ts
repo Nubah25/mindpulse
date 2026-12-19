@@ -8,7 +8,7 @@ import { prisma } from '../lib/prisma';
 import { addDays, dateOnly, localParts, ymd } from '../lib/time';
 import { computeDailyRisk } from '../risk/engine';
 import { ensureBundledModelReport, evaluateModel } from '../lib/modelReports';
-import { runDueNudges, runMedicineReminders, runWeeklyProgressReminders } from './reminders';
+import { runDailyMedicine, runDueNudges, runMedicineReminders, runWeeklyProgressReminders } from './reminders';
 import { pruneMusicCache } from '../music/cache';
 import { pruneMusicTracks } from '../music/catalog';
 import { purgeDeletedPlaylists } from '../routes/music';
@@ -46,6 +46,13 @@ export function startJobs() {
     Promise.all([runMedicineReminders(now), runWeeklyProgressReminders(now), runDueNudges(now)])
       .then(([m, w, d]) => m + w + d && console.log(`[jobs] reminders: ${m} medicine, ${w} weekly progress, ${d} monthly`))
       .catch((e) => console.error('[jobs] reminders', e));
+  });
+  // Daily 03:00: medicine reminders made 14 days ahead, finished courses completed (Vercel runs the same through
+  // GET /internal/cron/daily).
+  cron.schedule('0 3 * * *', () => {
+    runDailyMedicine()
+      .then((n) => n && console.log(`[jobs] medicine schedules extended for ${n} patient(s)`))
+      .catch((e) => console.error('[jobs] daily medicine', e));
   });
   // Weekly (spec §10): re-evaluate the risk model against real weekly scores → model_reports.
   cron.schedule('0 4 * * 1', () => {

@@ -868,6 +868,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/medicine/prescriptions/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Pause, carry on or stop a medicine. A finished course can't be switched back on (409 course_finished); edit its schedule instead. */
+        post: operations["setPrescriptionStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medicine/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The doses and prompts ahead, for the phone to schedule its own notifications. */
+        get: operations["getMedicineSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/medicine/reminders/{id}": {
         parameters: {
             query?: never;
@@ -2955,13 +2989,20 @@ export interface components {
             kind: "photo" | "voice" | "playlist" | "note";
             title: string;
         };
+        /** @description Either times (one daily phase, no end) or phases (the same form as a checked scan). */
         PrescriptionInput: {
             name: string;
             /** @description Free text from the person; never computed. */
             doseText?: string;
-            times: string[];
+            times?: string[];
             note?: string | null;
             prescribedByNote?: string | null;
+            form?: components["schemas"]["RxForm"] | null;
+            strengthText?: string | null;
+            instructionsText?: string | null;
+            /** @description The schedule; when given, times are ignored. */
+            phases?: components["schemas"]["RxPhase"][];
+            startDate?: string | null;
         };
         Prescription: {
             /** Format: uuid */
@@ -2974,6 +3015,16 @@ export interface components {
             active: boolean;
             /** Format: date-time */
             createdAt: string;
+            /** @enum {string} */
+            source?: "manual" | "scan";
+            scanId?: string | null;
+            form?: components["schemas"]["RxForm"] | null;
+            strengthText?: string | null;
+            instructionsText?: string | null;
+            phases?: components["schemas"]["RxPhase"][];
+            startDate?: string | null;
+            endDate?: string | null;
+            status?: components["schemas"]["RxStatus"];
         };
         Dose: {
             /** Format: uuid */
@@ -2990,6 +3041,10 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "taken" | "skipped" | "missed";
             respondedAt?: string | null;
+            meal?: components["schemas"]["RxMeal"] | null;
+            form?: string | null;
+            strengthText?: string | null;
+            instructionsText?: string | null;
         };
         MedicineToday: {
             /** Format: date */
@@ -3010,6 +3065,52 @@ export interface components {
             daysTaken: number;
             daysWithDoses: number;
             lastMissed: components["schemas"]["Dose"] | null;
+        };
+        /** @enum {string} */
+        RxStatus: "active" | "paused" | "completed" | "stopped";
+        /** @enum {string} */
+        RxMeal: "before" | "after" | "with" | "empty" | "none";
+        ScheduledDose: {
+            /** Format: uuid */
+            prescriptionId: string;
+            name: string;
+            /** @description As written (the slot's own dose, else the medicine's). Never computed. */
+            doseText: string;
+            meal: components["schemas"]["RxMeal"];
+            form?: string | null;
+            strengthText?: string | null;
+            instructionsText?: string | null;
+        };
+        DoseTime: {
+            /** Format: date-time */
+            at: string;
+            /** Format: date */
+            date: string;
+            /** @description Local HH:mm */
+            time: string;
+            doses: components["schemas"]["ScheduledDose"][];
+        };
+        MedicinePrompt: {
+            /** @enum {string} */
+            kind: "last_day_tomorrow" | "still_taking";
+            /** Format: uuid */
+            prescriptionId: string;
+            name: string;
+            /** Format: date */
+            date: string;
+            time: string;
+            /** Format: date-time */
+            at: string;
+        };
+        MedicineSchedule: {
+            timezone: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Upcoming doses; those at the same minute together (one notification). */
+            doseTimes: components["schemas"]["DoseTime"][];
+            prompts: components["schemas"]["MedicinePrompt"][];
         };
         HHmm: string;
         /** @enum {string} */
@@ -3041,8 +3142,7 @@ export interface components {
             slots?: components["schemas"]["RxSlots"];
             slotTimes?: components["schemas"]["RxSlotTimes"];
             times?: components["schemas"]["HHmm"][];
-            /** @enum {string} */
-            meal?: "before" | "after" | "with" | "empty" | "none";
+            meal?: components["schemas"]["RxMeal"];
             /** @enum {string} */
             repeat?: "daily" | "alternate" | "weekly";
             /** @description 0 = Sunday ... 6 = Saturday; weekly only. */
@@ -3114,11 +3214,8 @@ export interface components {
             doseText?: string;
             instructionsText?: string;
             phases: components["schemas"]["RxPhase"][];
-            /**
-             * @description The patient pressed "Looks right".
-             * @enum {boolean}
-             */
-            confirmed: true;
+            /** @description The patient pressed "Looks right". Must be true. */
+            confirmed: boolean;
             checked?: components["schemas"]["RxField"][];
         };
         PrescriptionScanConfirm: {
@@ -3164,8 +3261,8 @@ export interface components {
             keepPrescriptionPhotos?: boolean;
             /** @description true agrees to sending prescription photos to Gemini; false withdraws. */
             scanConsent?: boolean;
-            /** @enum {boolean} */
-            timesChecked?: true;
+            /** @description The patient looked at their daily times. Only true is accepted. */
+            timesChecked?: boolean;
         };
         PrescriptionUpload: {
             /** Format: uuid */
@@ -5443,6 +5540,60 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    setPrescriptionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "active" | "paused" | "stopped";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prescription"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getMedicineSchedule: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineSchedule"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
     respondReminder: {
         parameters: {
             query?: never;
@@ -6551,7 +6702,11 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: uuid */
                     clientScanId: string;
-                    images: string[];
+                    /**
+                     * Format: binary
+                     * @description One page; repeat the field for each page (1-3).
+                     */
+                    images: string;
                 };
             };
         };

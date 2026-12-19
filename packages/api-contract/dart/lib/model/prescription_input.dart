@@ -18,6 +18,11 @@ class PrescriptionInput {
     this.times = const [],
     this.note,
     this.prescribedByNote,
+    this.form,
+    this.strengthText,
+    this.instructionsText,
+    this.phases = const [],
+    this.startDate,
   });
 
   String name;
@@ -37,13 +42,29 @@ class PrescriptionInput {
 
   String? prescribedByNote;
 
+  RxForm? form;
+
+  String? strengthText;
+
+  String? instructionsText;
+
+  /// The schedule; when given, times are ignored.
+  List<RxPhase> phases;
+
+  DateTime? startDate;
+
   @override
   bool operator ==(Object other) => identical(this, other) || other is PrescriptionInput &&
     other.name == name &&
     other.doseText == doseText &&
     _deepEquality.equals(other.times, times) &&
     other.note == note &&
-    other.prescribedByNote == prescribedByNote;
+    other.prescribedByNote == prescribedByNote &&
+    other.form == form &&
+    other.strengthText == strengthText &&
+    other.instructionsText == instructionsText &&
+    _deepEquality.equals(other.phases, phases) &&
+    other.startDate == startDate;
 
   @override
   int get hashCode =>
@@ -52,10 +73,15 @@ class PrescriptionInput {
     (doseText == null ? 0 : doseText!.hashCode) +
     (times.hashCode) +
     (note == null ? 0 : note!.hashCode) +
-    (prescribedByNote == null ? 0 : prescribedByNote!.hashCode);
+    (prescribedByNote == null ? 0 : prescribedByNote!.hashCode) +
+    (form == null ? 0 : form!.hashCode) +
+    (strengthText == null ? 0 : strengthText!.hashCode) +
+    (instructionsText == null ? 0 : instructionsText!.hashCode) +
+    (phases.hashCode) +
+    (startDate == null ? 0 : startDate!.hashCode);
 
   @override
-  String toString() => 'PrescriptionInput[name=$name, doseText=$doseText, times=$times, note=$note, prescribedByNote=$prescribedByNote]';
+  String toString() => 'PrescriptionInput[name=$name, doseText=$doseText, times=$times, note=$note, prescribedByNote=$prescribedByNote, form=$form, strengthText=$strengthText, instructionsText=$instructionsText, phases=$phases, startDate=$startDate]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -76,6 +102,27 @@ class PrescriptionInput {
     } else {
       json[r'prescribedByNote'] = null;
     }
+    if (this.form != null) {
+      json[r'form'] = this.form;
+    } else {
+      json[r'form'] = null;
+    }
+    if (this.strengthText != null) {
+      json[r'strengthText'] = this.strengthText;
+    } else {
+      json[r'strengthText'] = null;
+    }
+    if (this.instructionsText != null) {
+      json[r'instructionsText'] = this.instructionsText;
+    } else {
+      json[r'instructionsText'] = null;
+    }
+      json[r'phases'] = this.phases;
+    if (this.startDate != null) {
+      json[r'startDate'] = _dateFormatter.format(this.startDate!);
+    } else {
+      json[r'startDate'] = null;
+    }
     return json;
   }
 
@@ -92,8 +139,6 @@ class PrescriptionInput {
       assert(() {
         assert(json.containsKey(r'name'), 'Required key "PrescriptionInput[name]" is missing from JSON.');
         assert(json[r'name'] != null, 'Required key "PrescriptionInput[name]" has a null value in JSON.');
-        assert(json.containsKey(r'times'), 'Required key "PrescriptionInput[times]" is missing from JSON.');
-        assert(json[r'times'] != null, 'Required key "PrescriptionInput[times]" has a null value in JSON.');
         return true;
       }());
 
@@ -105,6 +150,11 @@ class PrescriptionInput {
             : const [],
         note: mapValueOfType<String>(json, r'note'),
         prescribedByNote: mapValueOfType<String>(json, r'prescribedByNote'),
+        form: RxForm.fromJson(json[r'form']),
+        strengthText: mapValueOfType<String>(json, r'strengthText'),
+        instructionsText: mapValueOfType<String>(json, r'instructionsText'),
+        phases: RxPhase.listFromJson(json[r'phases']),
+        startDate: mapDateTime(json, r'startDate', r''),
       );
     }
     return null;
@@ -153,7 +203,6 @@ class PrescriptionInput {
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
     'name',
-    'times',
   };
 }
 

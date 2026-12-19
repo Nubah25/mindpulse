@@ -53,7 +53,14 @@ class MedicineSettingsInput {
   ///
   bool? scanConsent;
 
-  MedicineSettingsInputTimesCheckedEnum? timesChecked;
+  /// The patient looked at their daily times. Only true is accepted.
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  bool? timesChecked;
 
   @override
   bool operator ==(Object other) => identical(this, other) || other is MedicineSettingsInput &&
@@ -124,7 +131,7 @@ class MedicineSettingsInput {
         mealOffsets: MedicineMealOffsets.fromJson(json[r'mealOffsets']),
         keepPrescriptionPhotos: mapValueOfType<bool>(json, r'keepPrescriptionPhotos'),
         scanConsent: mapValueOfType<bool>(json, r'scanConsent'),
-        timesChecked: MedicineSettingsInputTimesCheckedEnum.fromJson(json[r'timesChecked']),
+        timesChecked: mapValueOfType<bool>(json, r'timesChecked'),
       );
     }
     return null;
@@ -174,80 +181,4 @@ class MedicineSettingsInput {
   static const requiredKeys = <String>{
   };
 }
-
-
-enum MedicineSettingsInputTimesCheckedEnum {
-  true_._('true'),
-  ;
-
-  /// Instantiate a new enum with the provided value.
-  const MedicineSettingsInputTimesCheckedEnum._(this._value);
-
-  /// The underlying value of this enum member.
-  final bool _value;
-
-  @override
-  String toString() => _value.toString();
-
-  /// Encodes this enum as a value suitable for JSON.
-  bool toJson() => _value;
-
-  /// Returns the instance of [MedicineSettingsInputTimesCheckedEnum] that was successfully decoded
-  /// from the passed [value] on success, null otherwise.
-  static MedicineSettingsInputTimesCheckedEnum? fromJson(dynamic value) => MedicineSettingsInputTimesCheckedEnumTypeTransformer().decode(value);
-
-  /// Returns a [List] containing instances of [MedicineSettingsInputTimesCheckedEnum]
-  /// that were successfully decoded from the passed [JSON][json].
-  static List<MedicineSettingsInputTimesCheckedEnum> listFromJson(dynamic json, {bool growable = false,}) {
-    final result = <MedicineSettingsInputTimesCheckedEnum>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = MedicineSettingsInputTimesCheckedEnum.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
-}
-
-/// Transformation class that can [encode] an instance of [MedicineSettingsInputTimesCheckedEnum] to bool,
-/// and [decode] dynamic data back to [MedicineSettingsInputTimesCheckedEnum].
-class MedicineSettingsInputTimesCheckedEnumTypeTransformer {
-  factory MedicineSettingsInputTimesCheckedEnumTypeTransformer() => _instance ??= const MedicineSettingsInputTimesCheckedEnumTypeTransformer._();
-
-  const MedicineSettingsInputTimesCheckedEnumTypeTransformer._();
-
-  bool encode(MedicineSettingsInputTimesCheckedEnum data) => data._value;
-
-  /// Returns the instance of [MedicineSettingsInputTimesCheckedEnum] that was successfully decoded
-  /// from the passed [data] value on success, null otherwise.
-  ///
-  /// If [allowNull] is true and the [dynamic value][data] cannot be decoded successfully,
-  /// then null is returned. However, if [allowNull] is false and the [dynamic value][data]
-  /// cannot be decoded successfully, then an [UnimplementedError] is thrown.
-  ///
-  /// The [allowNull] is very handy when an API changes and a new enum value is added or removed,
-  /// and users are still using an old app with the old code.
-  MedicineSettingsInputTimesCheckedEnum? decode(dynamic data, {bool allowNull = true}) {
-    if (data is MedicineSettingsInputTimesCheckedEnum) {
-      return data;
-    }
-    if (data != null) {
-      switch (data) {
-        case 'true': return MedicineSettingsInputTimesCheckedEnum.true_;
-        default:
-          if (!allowNull) {
-            throw ArgumentError('Unknown enum value to decode: $data');
-          }
-      }
-    }
-    return null;
-  }
-
-  /// The singleton instance of this transformer.
-  static MedicineSettingsInputTimesCheckedEnumTypeTransformer? _instance;
-}
-
 

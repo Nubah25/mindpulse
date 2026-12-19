@@ -170,6 +170,7 @@ Class | Method | HTTP request | Description
 *MedicineApi* | [**deletePrescriptionUpload**](doc//MedicineApi.md#deleteprescriptionupload) | **DELETE** /medicine/uploads/{id} | 
 *MedicineApi* | [**dismissMedicineSuggestion**](doc//MedicineApi.md#dismissmedicinesuggestion) | **POST** /medicine/suggestions/{id}/dismiss | 
 *MedicineApi* | [**getAdherence**](doc//MedicineApi.md#getadherence) | **GET** /medicine/adherence | 
+*MedicineApi* | [**getMedicineSchedule**](doc//MedicineApi.md#getmedicineschedule) | **GET** /medicine/schedule | 
 *MedicineApi* | [**getMedicineSettings**](doc//MedicineApi.md#getmedicinesettings) | **GET** /me/medicine-settings | 
 *MedicineApi* | [**getPrescriptionScan**](doc//MedicineApi.md#getprescriptionscan) | **GET** /medicine/prescription-scans/{id} | 
 *MedicineApi* | [**getPrescriptionScanImageUrl**](doc//MedicineApi.md#getprescriptionscanimageurl) | **GET** /medicine/prescription-scans/{id}/image-url | 
@@ -179,6 +180,7 @@ Class | Method | HTTP request | Description
 *MedicineApi* | [**listPrescriptionUploads**](doc//MedicineApi.md#listprescriptionuploads) | **GET** /medicine/uploads | 
 *MedicineApi* | [**listPrescriptions**](doc//MedicineApi.md#listprescriptions) | **GET** /medicine/prescriptions | 
 *MedicineApi* | [**respondReminder**](doc//MedicineApi.md#respondreminder) | **POST** /medicine/reminders/{id} | 
+*MedicineApi* | [**setPrescriptionStatus**](doc//MedicineApi.md#setprescriptionstatus) | **POST** /medicine/prescriptions/{id}/status | 
 *MedicineApi* | [**updateMedicineSettings**](doc//MedicineApi.md#updatemedicinesettings) | **PUT** /me/medicine-settings | 
 *MedicineApi* | [**updatePrescription**](doc//MedicineApi.md#updateprescription) | **PUT** /medicine/prescriptions/{id} | 
 *MedicineApi* | [**uploadPrescription**](doc//MedicineApi.md#uploadprescription) | **POST** /medicine/uploads | 
@@ -299,6 +301,7 @@ Class | Method | HTTP request | Description
  - [CrisisKeywordInput](doc//CrisisKeywordInput.md)
  - [DeleteMyAccountRequest](doc//DeleteMyAccountRequest.md)
  - [Dose](doc//Dose.md)
+ - [DoseTime](doc//DoseTime.md)
  - [EmergencyContactInput](doc//EmergencyContactInput.md)
  - [EmergencySupport](doc//EmergencySupport.md)
  - [EmergencySupportEmergencyContactsInner](doc//EmergencySupportEmergencyContactsInner.md)
@@ -341,6 +344,8 @@ Class | Method | HTTP request | Description
  - [MedicineLibraryInput](doc//MedicineLibraryInput.md)
  - [MedicineLibraryItem](doc//MedicineLibraryItem.md)
  - [MedicineMealOffsets](doc//MedicineMealOffsets.md)
+ - [MedicinePrompt](doc//MedicinePrompt.md)
+ - [MedicineSchedule](doc//MedicineSchedule.md)
  - [MedicineSettings](doc//MedicineSettings.md)
  - [MedicineSettingsInput](doc//MedicineSettingsInput.md)
  - [MedicineSuggestion](doc//MedicineSuggestion.md)
@@ -440,16 +445,20 @@ Class | Method | HTTP request | Description
  - [RxDuration](doc//RxDuration.md)
  - [RxField](doc//RxField.md)
  - [RxForm](doc//RxForm.md)
+ - [RxMeal](doc//RxMeal.md)
  - [RxPhase](doc//RxPhase.md)
  - [RxSlotTimes](doc//RxSlotTimes.md)
  - [RxSlots](doc//RxSlots.md)
+ - [RxStatus](doc//RxStatus.md)
  - [SafeboxContent](doc//SafeboxContent.md)
  - [SafeboxContentInput](doc//SafeboxContentInput.md)
  - [SafeboxContentPage](doc//SafeboxContentPage.md)
  - [SafeboxItem](doc//SafeboxItem.md)
  - [SafeboxItemInput](doc//SafeboxItemInput.md)
  - [SafeboxSuggestion](doc//SafeboxSuggestion.md)
+ - [ScheduledDose](doc//ScheduledDose.md)
  - [SendChatMessageRequest](doc//SendChatMessageRequest.md)
+ - [SetPrescriptionStatusRequest](doc//SetPrescriptionStatusRequest.md)
  - [SetTrackOpinionRequest](doc//SetTrackOpinionRequest.md)
  - [SignupRequest](doc//SignupRequest.md)
  - [StartListenSession201Response](doc//StartListenSession201Response.md)

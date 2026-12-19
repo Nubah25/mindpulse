@@ -15,7 +15,7 @@ Name | Type | Description | Notes
 **doseText** | **String** |  | [optional] 
 **instructionsText** | **String** |  | [optional] 
 **phases** | [**List<RxPhase>**](RxPhase.md) |  | [default to const []]
-**confirmed** | **bool** | The patient pressed \"Looks right\". | 
+**confirmed** | **bool** | The patient pressed \"Looks right\". Must be true. | 
 **checked** | [**List<RxField>**](RxField.md) |  | [optional] [default to const []]
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

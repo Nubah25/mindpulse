@@ -24,11 +24,12 @@ import { decrypt, encrypt } from '../lib/crypto';
 import { env } from '../lib/env';
 import { storage, deleteStored } from '../lib/storage';
 import { notifyUser } from '../lib/realtime';
+import { refreshReminders, timingOf } from './medicine';
 import { localParts, dateOnly, ymd } from '../lib/time';
 import { cleanFile, pdfPageCount, RX_EXT, sniff, type RxMime } from '../lib/rxFiles';
 import { buildExtraction, getReader, readingSchema, type DraftField, type Extraction } from '../lib/rxReader';
 import {
-  FORMS, dailyTimesOf, dailyTimesSchema, endDateOf, mealOffsetsOf, mealOffsetsSchema, phasesSchema, type Phase,
+  FORMS, dailyTimesOf, dailyTimesSchema, doseMissing, endDateOf, mealOffsetsOf, mealOffsetsSchema, phasesSchema, type Phase,
 } from '../lib/rxSchedule';
 
 export const prescriptionScanRouter = Router();
@@ -353,8 +354,7 @@ export const confirmedMedicineSchema = z
   })
   .superRefine((m, ctx) => {
     // A dose must be somewhere: on the medicine, or for every scheduled time.
-    const slotDoseMissing = m.phases.some((p) => p.asNeeded || (p.times.length === 0 && Object.values(p.slots).some((d) => !d)));
-    if (!m.doseText && slotDoseMissing) ctx.addIssue({ code: 'custom', message: 'Add the dose as written on the prescription', path: ['doseText'] });
+    if (doseMissing(m.doseText, m.phases as Phase[])) ctx.addIssue({ code: 'custom', message: 'Add the dose as written on the prescription', path: ['doseText'] });
   });
 
 prescriptionScanRouter.post(
@@ -410,6 +410,8 @@ prescriptionScanRouter.post(
           }),
         );
       }
+      // The reminders, in the same transaction: nothing is set until the patient confirmed, and then all of it is.
+      await refreshReminders(userId, tz, tx, rows.map((r) => r.id));
       return rows;
     });
 
@@ -520,6 +522,7 @@ prescriptionScanRouter.put(
       .parse(req.body);
     const current = await prisma.patientProfile.findUnique({ where: { userId }, select: { rxScanConsentAt: true } });
     if (!current) throw new HttpError(404, 'Not found', 'not_found');
+    const retime = !!(b.dailyTimes || b.mealOffsets);
     await prisma.patientProfile.update({
       where: { userId },
       data: {
@@ -531,6 +534,8 @@ prescriptionScanRouter.put(
         ...(b.timesChecked && { medTimesCheckedAt: new Date() }),
       },
     });
+    // New daily times or meal offsets: upcoming reminders move with them (answers are kept).
+    if (retime) await refreshReminders(userId, (await timingOf(userId)).tz);
     res.json(await settingsOf(userId));
   }),
 );

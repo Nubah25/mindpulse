@@ -73,6 +73,12 @@ String parameterToString(dynamic value) {
   if (value is RxForm) {
     return RxFormTypeTransformer().encode(value).toString();
   }
+  if (value is RxMeal) {
+    return RxMealTypeTransformer().encode(value).toString();
+  }
+  if (value is RxStatus) {
+    return RxStatusTypeTransformer().encode(value).toString();
+  }
   return value.toString();
 }
 
