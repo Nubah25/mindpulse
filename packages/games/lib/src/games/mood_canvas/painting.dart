@@ -360,7 +360,6 @@ class PaintingScreenState extends State<PaintingScreen> {
                 ChoiceChip(label: Text(c.bn ? paperNames[p]!.$2 : paperNames[p]!.$1), selected: p == paper, onSelected: (_) => Navigator.pop(ctx, 'paper:${p.name}')),
             ]),
             const SizedBox(height: 12),
-            ListTile(leading: const Icon(Icons.photo_library_outlined), title: Text(c.t('Save to Gallery', 'গ্যালারিতে রাখুন')), enabled: hasArt, onTap: () => Navigator.pop(ctx, 'save')),
             if (c.host.onExportImage != null) ListTile(leading: const Icon(Icons.download_rounded), title: Text(c.t('Export PNG', 'PNG হিসেবে রাখুন')), enabled: hasArt, onTap: () => Navigator.pop(ctx, 'export')),
             if (c.host.onAddToSafeBox != null) ListTile(leading: const Icon(Icons.lock_outline_rounded), title: Text(c.t('Add to Safe Box', 'সেফ বক্সে রাখুন')), enabled: hasArt, onTap: () => Navigator.pop(ctx, 'safebox')),
             if (c.host.onSetWallpaper != null) ListTile(leading: const Icon(Icons.wallpaper_rounded), title: Text(c.t('Set as wallpaper', 'ওয়ালপেপার করুন')), enabled: hasArt, onTap: () => Navigator.pop(ctx, 'wallpaper')),
@@ -376,11 +375,6 @@ class PaintingScreenState extends State<PaintingScreen> {
       return;
     }
     switch (choice) {
-      case 'save':
-        await saver.save(doc);
-        info.saved = true;
-        widget.shell.sound.play('fx_tap');
-        _say(Toast(c.t('Saved to My Gallery.', 'আমার গ্যালারিতে রাখা হয়েছে।')));
       case 'export':
         final ok = await c.host.onExportImage!(await _png(), exportName(c.t('painting', 'painting'), DateTime.now()));
         if (ok) info.exported = true;
@@ -456,7 +450,7 @@ class PaintingScreenState extends State<PaintingScreen> {
             onTap: _cycleSymmetry,
           ),
           if (view.zoom > 1) ToolButton(icon: Icons.fit_screen_rounded, label: c.t('Fit to screen', 'পর্দায় মানিয়ে নিন'), onTap: () => setState(view.reset)),
-          ToolButton(icon: Icons.more_horiz_rounded, label: c.t('More: paper, save, export, clear', 'আরও: কাগজ, রাখা, এক্সপোর্ট, পরিষ্কার'), onTap: _more),
+          ToolButton(icon: Icons.more_horiz_rounded, label: c.t('More: paper, export, clear', 'আরও: কাগজ, এক্সপোর্ট, পরিষ্কার'), onTap: _more),
         ]),
       );
 
