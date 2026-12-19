@@ -317,3 +317,32 @@ export function parseLine(line: WrittenLine): ParsedLine {
 
   return { form, phases, flags: [...flags] };
 }
+
+// ───────────── prescription date ─────────────
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+const validYmd = (y: number, m: number, d: number) => {
+  if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1) return null;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCMonth() === m - 1 ? dt.toISOString().slice(0, 10) : null;
+};
+
+/**
+ * The prescription date as YYYY-MM-DD when it can be read without guessing: day first (as written in
+ * Bangladesh) — 20/12/2026, ২০-১২-২৬, 20.12.2026 — or with a month name (20 Dec 2026, Dec 20, 2026).
+ * Anything else: null (the patient can still type it).
+ */
+export function parseWrittenDate(written: string): string | null {
+  const t = norm(written).replace(/(date|তারিখ)\s*[:\-]?\s*/g, '');
+  let m = t.match(/(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{2}|\d{4})\b/);
+  if (m) {
+    const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    return validYmd(y, Number(m[2]), Number(m[1]));
+  }
+  m = t.match(/(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3})[a-z]*\.?,?\s+(\d{4})/);
+  if (m && MONTHS.includes(m[2])) return validYmd(Number(m[3]), MONTHS.indexOf(m[2]) + 1, Number(m[1]));
+  m = t.match(/([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/);
+  if (m && MONTHS.includes(m[1])) return validYmd(Number(m[3]), MONTHS.indexOf(m[1]) + 1, Number(m[2]));
+  return null;
+}

@@ -359,10 +359,18 @@ class ApiClient {
           return MeCurrentMedicinesInner.fromJson(value);
         case 'MeEmergencyContactsInner':
           return MeEmergencyContactsInner.fromJson(value);
+        case 'MedicineDailyTimes':
+          return MedicineDailyTimes.fromJson(value);
         case 'MedicineLibraryInput':
           return MedicineLibraryInput.fromJson(value);
         case 'MedicineLibraryItem':
           return MedicineLibraryItem.fromJson(value);
+        case 'MedicineMealOffsets':
+          return MedicineMealOffsets.fromJson(value);
+        case 'MedicineSettings':
+          return MedicineSettings.fromJson(value);
+        case 'MedicineSettingsInput':
+          return MedicineSettingsInput.fromJson(value);
         case 'MedicineSuggestion':
           return MedicineSuggestion.fromJson(value);
         case 'MedicineToday':
@@ -471,6 +479,14 @@ class ApiClient {
           return PrescriptionReviewPatient.fromJson(value);
         case 'PrescriptionReviewPatientRemindersInner':
           return PrescriptionReviewPatientRemindersInner.fromJson(value);
+        case 'PrescriptionScan':
+          return PrescriptionScan.fromJson(value);
+        case 'PrescriptionScanConfirm':
+          return PrescriptionScanConfirm.fromJson(value);
+        case 'PrescriptionScanConfirmed':
+          return PrescriptionScanConfirmed.fromJson(value);
+        case 'PrescriptionScanConfirmedMedicinesInner':
+          return PrescriptionScanConfirmedMedicinesInner.fromJson(value);
         case 'PrescriptionUpload':
           return PrescriptionUpload.fromJson(value);
         case 'ProfileUpdate':
@@ -533,6 +549,28 @@ class ApiClient {
           return RiskDay.fromJson(value);
         case 'RiskToday':
           return RiskToday.fromJson(value);
+        case 'RxConfirmedMedicine':
+          return RxConfirmedMedicine.fromJson(value);
+        case 'RxDraft':
+          return RxDraft.fromJson(value);
+        case 'RxDraftMedicine':
+          return RxDraftMedicine.fromJson(value);
+        case 'RxDraftMedicineConfidence':
+          return RxDraftMedicineConfidence.fromJson(value);
+        case 'RxDraftMedicineRegion':
+          return RxDraftMedicineRegion.fromJson(value);
+        case 'RxDuration':
+          return RxDuration.fromJson(value);
+        case 'RxField':
+          return RxFieldTypeTransformer().decode(value);
+        case 'RxForm':
+          return RxFormTypeTransformer().decode(value);
+        case 'RxPhase':
+          return RxPhase.fromJson(value);
+        case 'RxSlotTimes':
+          return RxSlotTimes.fromJson(value);
+        case 'RxSlots':
+          return RxSlots.fromJson(value);
         case 'SafeboxContent':
           return SafeboxContent.fromJson(value);
         case 'SafeboxContentInput':

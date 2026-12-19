@@ -67,6 +67,12 @@ String parameterToString(dynamic value) {
   if (value is MusicMood) {
     return MusicMoodTypeTransformer().encode(value).toString();
   }
+  if (value is RxField) {
+    return RxFieldTypeTransformer().encode(value).toString();
+  }
+  if (value is RxForm) {
+    return RxFormTypeTransformer().encode(value).toString();
+  }
   return value.toString();
 }
 

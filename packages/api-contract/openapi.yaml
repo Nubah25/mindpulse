@@ -2444,6 +2444,226 @@ paths:
           description: Deleted
         "404":
           $ref: "#/components/responses/Error"
+  /medicine/prescription-scans:
+    get:
+      tags:
+        - medicine
+      operationId: listPrescriptionScans
+      description: The patient's own scans, newest first. Patients only; anyone else gets 404.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PrescriptionScan"
+    post:
+      tags:
+        - medicine
+      operationId: createPrescriptionScan
+      description: >-
+        Uploads 1-3 pages (JPG, PNG or PDF; 4 MB in total, at most 3 pages) to be read. Needs scan consent
+        (403 consent_required). Answers 202 at once while the reading runs; poll GET /medicine/prescription-scans/{id}.
+        A retry with the same clientScanId returns the scan it already made (200).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - clientScanId
+                - images
+              properties:
+                clientScanId:
+                  type: string
+                  format: uuid
+                images:
+                  type: array
+                  maxItems: 3
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        "200":
+          description: Already uploaded (same clientScanId)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionScan"
+        "202":
+          description: Accepted; reading
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionScan"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "415":
+          $ref: "#/components/responses/Error"
+  /medicine/prescription-scans/{id}:
+    get:
+      tags:
+        - medicine
+      operationId: getPrescriptionScan
+      description: One scan; includes the draft to review while status is needs_review.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionScan"
+        "404":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - medicine
+      operationId: deletePrescriptionScan
+      description: >-
+        Discards the scan, its photos and what was read. For a saved scan, stopMedicines is required:
+        true stops its medicines (past answers kept), false keeps them.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: stopMedicines
+          in: query
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /medicine/prescription-scans/{id}/images:
+    delete:
+      tags:
+        - medicine
+      operationId: deletePrescriptionScanImages
+      description: Removes the photo(s) only; the saved medicines stay.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/components/responses/Error"
+  /medicine/prescription-scans/{id}/image-url:
+    get:
+      tags:
+        - medicine
+      operationId: getPrescriptionScanImageUrl
+      description: A link to one page of the photo, valid for 10 minutes. Never log it.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 3
+            default: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - url
+                  - mimeType
+                  - expiresAt
+                properties:
+                  url:
+                    type: string
+                  mimeType:
+                    type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+        "404":
+          $ref: "#/components/responses/Error"
+  /medicine/prescription-scans/{id}/confirm:
+    post:
+      tags:
+        - medicine
+      operationId: confirmPrescriptionScan
+      description: >-
+        Saves the medicines the patient checked. Every flagged field of every card from the reading must be
+        listed in checked (422 unchecked_fields with draftId and fields). Nothing is saved before this call.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrescriptionScanConfirm"
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionScanConfirmed"
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+  /me/medicine-settings:
+    get:
+      tags:
+        - medicine
+      operationId: getMedicineSettings
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicineSettings"
+        "404":
+          $ref: "#/components/responses/Error"
+    put:
+      tags:
+        - medicine
+      operationId: updateMedicineSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MedicineSettingsInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicineSettings"
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
   /admin/medicine-library/{id}:
     put:
       tags:
@@ -5763,6 +5983,450 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Dose"
             - type: "null"
+    HHmm:
+      type: string
+      pattern: ^([01]\d|2[0-3]):[0-5]\d$
+    RxForm:
+      type: string
+      enum:
+        - tablet
+        - capsule
+        - syrup
+        - drops
+        - injection
+        - cream
+        - other
+    RxField:
+      type: string
+      enum:
+        - name
+        - strength
+        - form
+        - dose
+        - frequency
+        - meal
+        - duration
+        - weekday
+    RxSlots:
+      type: object
+      description: Dose text as written for each part of the day; "" means the medicine's doseText.
+      properties:
+        morning:
+          type: string
+        noon:
+          type: string
+        evening:
+          type: string
+        night:
+          type: string
+        bedtime:
+          type: string
+    RxSlotTimes:
+      type: object
+      properties:
+        morning:
+          $ref: "#/components/schemas/HHmm"
+        noon:
+          $ref: "#/components/schemas/HHmm"
+        evening:
+          $ref: "#/components/schemas/HHmm"
+        night:
+          $ref: "#/components/schemas/HHmm"
+        bedtime:
+          $ref: "#/components/schemas/HHmm"
+    RxDuration:
+      type: object
+      required:
+        - n
+        - unit
+      properties:
+        n:
+          type: integer
+          minimum: 1
+          maximum: 366
+        unit:
+          type: string
+          enum:
+            - day
+            - week
+            - month
+    RxPhase:
+      type: object
+      description: One part of a schedule. Copied as written; never computed.
+      properties:
+        slots:
+          $ref: "#/components/schemas/RxSlots"
+        slotTimes:
+          $ref: "#/components/schemas/RxSlotTimes"
+        times:
+          type: array
+          maxItems: 6
+          items:
+            $ref: "#/components/schemas/HHmm"
+        meal:
+          type: string
+          enum:
+            - before
+            - after
+            - with
+            - empty
+            - none
+        repeat:
+          type: string
+          enum:
+            - daily
+            - alternate
+            - weekly
+        weekday:
+          description: 0 = Sunday ... 6 = Saturday; weekly only.
+          oneOf:
+            - type: integer
+              minimum: 0
+              maximum: 6
+            - type: "null"
+        duration:
+          description: Null = continue (only the last phase).
+          oneOf:
+            - $ref: "#/components/schemas/RxDuration"
+            - type: "null"
+        asNeeded:
+          type: boolean
+    RxDraftMedicine:
+      type: object
+      required:
+        - id
+        - name
+        - form
+        - strengthText
+        - doseText
+        - instructionsText
+        - phases
+        - flags
+        - confidence
+        - region
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        form:
+          oneOf:
+            - $ref: "#/components/schemas/RxForm"
+            - type: "null"
+        strengthText:
+          type: string
+        doseText:
+          type: string
+        instructionsText:
+          type: string
+        phases:
+          description: Null when the schedule couldn't be read; the patient sets it.
+          oneOf:
+            - type: array
+              items:
+                $ref: "#/components/schemas/RxPhase"
+            - type: "null"
+        flags:
+          description: Fields the patient must look at before confirming.
+          type: array
+          items:
+            $ref: "#/components/schemas/RxField"
+        confidence:
+          type: object
+          properties:
+            name:
+              type: number
+            dose:
+              type: number
+            frequency:
+              type: number
+            meal:
+              type: number
+            duration:
+              type: number
+        region:
+          oneOf:
+            - type: object
+              required:
+                - page
+                - x
+                - y
+                - w
+                - h
+              properties:
+                page:
+                  type: integer
+                x:
+                  type: number
+                y:
+                  type: number
+                w:
+                  type: number
+                h:
+                  type: number
+            - type: "null"
+    RxDraft:
+      type: object
+      required:
+        - doctorName
+        - dateWritten
+        - prescribedOn
+        - unreadableLines
+        - medicines
+      properties:
+        doctorName:
+          type: string
+        dateWritten:
+          type: string
+        prescribedOn:
+          oneOf:
+            - type: string
+              format: date
+            - type: "null"
+        unreadableLines:
+          type: integer
+        medicines:
+          type: array
+          items:
+            $ref: "#/components/schemas/RxDraftMedicine"
+    PrescriptionScan:
+      type: object
+      required:
+        - id
+        - status
+        - errorCode
+        - pages
+        - photosDeleted
+        - doctorName
+        - prescribedOn
+        - createdAt
+        - confirmedAt
+        - draft
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - processing
+            - needs_review
+            - confirmed
+            - failed
+        errorCode:
+          description: >-
+            When failed: not_prescription, nothing_read, timeout, invalid_output, reader_error,
+            reader_unavailable, image_missing or internal.
+          oneOf:
+            - type: string
+            - type: "null"
+        pages:
+          type: integer
+        photosDeleted:
+          type: boolean
+        doctorName:
+          oneOf:
+            - type: string
+            - type: "null"
+        prescribedOn:
+          oneOf:
+            - type: string
+              format: date
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        confirmedAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        draft:
+          description: Only on GET /medicine/prescription-scans/{id} while needs_review.
+          oneOf:
+            - $ref: "#/components/schemas/RxDraft"
+            - type: "null"
+    RxConfirmedMedicine:
+      type: object
+      required:
+        - name
+        - phases
+        - confirmed
+      properties:
+        draftId:
+          description: The review card it came from; absent for a medicine the patient added.
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        form:
+          oneOf:
+            - $ref: "#/components/schemas/RxForm"
+            - type: "null"
+        strengthText:
+          type: string
+          maxLength: 60
+        doseText:
+          type: string
+          maxLength: 120
+        instructionsText:
+          type: string
+          maxLength: 240
+        phases:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items:
+            $ref: "#/components/schemas/RxPhase"
+        confirmed:
+          description: The patient pressed "Looks right".
+          type: boolean
+          enum:
+            - true
+        checked:
+          type: array
+          items:
+            $ref: "#/components/schemas/RxField"
+    PrescriptionScanConfirm:
+      type: object
+      required:
+        - medicines
+        - startDate
+      properties:
+        medicines:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/RxConfirmedMedicine"
+        startDate:
+          type: string
+          format: date
+        doctorName:
+          oneOf:
+            - type: string
+              maxLength: 200
+            - type: "null"
+        prescribedOn:
+          oneOf:
+            - type: string
+              format: date
+            - type: "null"
+    PrescriptionScanConfirmed:
+      type: object
+      required:
+        - scan
+        - medicines
+        - today
+      properties:
+        scan:
+          $ref: "#/components/schemas/PrescriptionScan"
+        medicines:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - name
+              - startDate
+              - endDate
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              startDate:
+                oneOf:
+                  - type: string
+                    format: date
+                  - type: "null"
+              endDate:
+                oneOf:
+                  - type: string
+                    format: date
+                  - type: "null"
+        today:
+          type: string
+          format: date
+    MedicineDailyTimes:
+      type: object
+      required:
+        - wake
+        - breakfast
+        - lunch
+        - dinner
+        - bedtime
+      properties:
+        wake:
+          $ref: "#/components/schemas/HHmm"
+        breakfast:
+          $ref: "#/components/schemas/HHmm"
+        lunch:
+          $ref: "#/components/schemas/HHmm"
+        dinner:
+          $ref: "#/components/schemas/HHmm"
+        bedtime:
+          $ref: "#/components/schemas/HHmm"
+    MedicineMealOffsets:
+      type: object
+      required:
+        - before
+        - after
+      properties:
+        before:
+          type: integer
+          minimum: 0
+          maximum: 120
+        after:
+          type: integer
+          minimum: 0
+          maximum: 120
+    MedicineSettings:
+      type: object
+      required:
+        - dailyTimes
+        - mealOffsets
+        - keepPrescriptionPhotos
+        - scanConsentAt
+        - timesCheckedAt
+      properties:
+        dailyTimes:
+          $ref: "#/components/schemas/MedicineDailyTimes"
+        mealOffsets:
+          $ref: "#/components/schemas/MedicineMealOffsets"
+        keepPrescriptionPhotos:
+          type: boolean
+        scanConsentAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        timesCheckedAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: "null"
+    MedicineSettingsInput:
+      type: object
+      additionalProperties: false
+      properties:
+        dailyTimes:
+          $ref: "#/components/schemas/MedicineDailyTimes"
+        mealOffsets:
+          $ref: "#/components/schemas/MedicineMealOffsets"
+        keepPrescriptionPhotos:
+          type: boolean
+        scanConsent:
+          description: true agrees to sending prescription photos to Gemini; false withdraws.
+          type: boolean
+        timesChecked:
+          type: boolean
+          enum:
+            - true
     PrescriptionUpload:
       type: object
       required:

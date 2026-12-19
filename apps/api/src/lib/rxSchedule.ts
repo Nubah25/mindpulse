@@ -95,3 +95,41 @@ export function endDateOf(phases: Phase[], start: string): string | null {
   const r = phaseRanges(phases, start);
   return r.length === phases.length ? r[r.length - 1].end : null;
 }
+
+// ───────────── the patient's daily times (timing preferences only) ─────────────
+
+export const dailyTimesSchema = z.object({
+  wake: z.string().regex(HHMM),
+  breakfast: z.string().regex(HHMM),
+  lunch: z.string().regex(HHMM),
+  dinner: z.string().regex(HHMM),
+  bedtime: z.string().regex(HHMM),
+});
+export type DailyTimes = z.infer<typeof dailyTimesSchema>;
+
+export const mealOffsetsSchema = z.object({
+  /** Minutes before a meal for "before food". */
+  before: z.number().int().min(0).max(120),
+  /** Minutes after a meal for "after food". */
+  after: z.number().int().min(0).max(120),
+});
+export type MealOffsets = z.infer<typeof mealOffsetsSchema>;
+
+export const DEFAULT_DAILY_TIMES: DailyTimes = { wake: '07:30', breakfast: '08:00', lunch: '14:00', dinner: '21:00', bedtime: '23:00' };
+export const DEFAULT_MEAL_OFFSETS: MealOffsets = { before: 30, after: 15 };
+
+/**
+ * The patient's saved times, else the defaults. Wake-up and bedtime fall back to what they told us at sign-up
+ * (their own times) before the general defaults.
+ */
+export function dailyTimesOf(p: { medDailyTimes: unknown; wakeTime: string | null; bedtime: string | null } | null): DailyTimes {
+  const saved = dailyTimesSchema.safeParse(p?.medDailyTimes);
+  if (saved.success) return saved.data;
+  const own = (v: string | null | undefined, d: string) => (v && HHMM.test(v) ? v : d);
+  return { ...DEFAULT_DAILY_TIMES, wake: own(p?.wakeTime, DEFAULT_DAILY_TIMES.wake), bedtime: own(p?.bedtime, DEFAULT_DAILY_TIMES.bedtime) };
+}
+
+export function mealOffsetsOf(p: { medMealOffsets: unknown } | null): MealOffsets {
+  const saved = mealOffsetsSchema.safeParse(p?.medMealOffsets);
+  return saved.success ? saved.data : DEFAULT_MEAL_OFFSETS;
+}

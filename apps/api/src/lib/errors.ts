@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string, public code = 'error') {
+  constructor(public status: number, message: string, public code = 'error', public details?: Record<string, unknown>) {
     super(message);
   }
 }
@@ -18,7 +18,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return res.status(400).json({ error: { code: 'validation_error', message: 'Invalid input', issues: err.issues } });
   }
   if (err instanceof HttpError) {
-    return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+    return res.status(err.status).json({ error: { code: err.code, message: err.message, ...err.details } });
   }
   // Request bodies over a route's limit (body-parser): a clear answer, not "something went wrong".
   const type = (err as { type?: unknown } | null)?.type;

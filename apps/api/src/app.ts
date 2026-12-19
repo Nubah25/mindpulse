@@ -22,6 +22,7 @@ import { checkinsRouter } from './routes/checkins';
 import { journalAudioRouter, journalRouter } from './routes/journal';
 import { safeboxRouter } from './routes/safebox';
 import { medicineRouter } from './routes/medicine';
+import { prescriptionScanRouter } from './routes/prescriptionScans';
 import { staffRouter } from './routes/staff';
 import { assessmentsRouter } from './routes/assessments';
 import { reportsRouter } from './routes/reports';
@@ -68,6 +69,9 @@ export function createApp() {
   // Lets clients know whether to open a socket (false on serverless hosts such as Vercel).
   v1.get('/realtime', (_req, res) => res.json({ enabled: realtimeEnabled(), path: '/socket.io', event: 'data.changed' }));
   v1.use(authRouter);
+  // Before meRouter and medicineRouter: its own guard answers 404 (not 403) to anyone but the owning patient,
+  // and the signed photo link needs no bearer token.
+  v1.use(prescriptionScanRouter);
   v1.use(meRouter);
   v1.use(onboardingRouter);
   v1.use(supportRouter);
