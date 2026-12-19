@@ -138,6 +138,9 @@ void main() {
     expect(find.text('Export PNG'), findsOneWidget);
     expect(find.text('Add to Safe Box'), findsOneWidget);
     expect(find.text('Set as wallpaper'), findsNothing, reason: 'only on Android hosts');
+    expect(find.text('Save to Gallery'), findsNothing, reason: 'removed: pictures save by themselves');
+    expect(find.text('Color another'), findsOneWidget);
+    expect(find.text('Keep coloring'), findsOneWidget);
     expect(h.store.items, hasLength(1));
     final saved = h.store.items.values.single.meta;
     expect((saved.mode, saved.completed, saved.progress), ('coloring', true, 1.0));
@@ -169,6 +172,7 @@ void main() {
     expect(m['undoCount'], 1);
     expect(m['completed'], true);
     expect(m['exported'], true);
+    expect(m['saved'], true, reason: 'the finished page is in My Gallery');
     expect(m['colorsUsedCount'], greaterThan(1));
     for (final k in ['designId', 'difficulty', 'sessionLengthS', 'strokes', 'paletteUsed', 'saved']) {
       expect(m, contains(k));
@@ -256,8 +260,12 @@ void main() {
 
     await press(tester, 'Undo');
     expect(s.doc.fillCount, 0);
-    await press(tester, 'More: paper, save, export, clear');
+    await press(tester, 'More: paper, export, clear');
     await tester.pumpAndSettle();
+    expect(find.text('Save to Gallery'), findsNothing);
+    for (final t in ['Paper', 'Export PNG', 'Add to Safe Box', 'Clear the page']) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
     await tester.tap(find.text('Clear the page'));
     await tester.pumpAndSettle();
     expect(s.doc.isBlank, isTrue);
@@ -309,9 +317,11 @@ void main() {
   testWidgets('no host extras: no export, Safe Box or wallpaper buttons', (tester) async {
     final h = Host();
     await pump(tester, h.host(extras: false), mode: 'free');
-    await press(tester, 'More: paper, save, export, clear');
+    await press(tester, 'More: paper, export, clear');
     await tester.pumpAndSettle();
-    expect(find.text('Save to Gallery'), findsOneWidget);
+    expect(find.text('Save to Gallery'), findsNothing);
+    expect(find.text('Paper'), findsOneWidget);
+    expect(find.text('Clear the page'), findsOneWidget);
     expect(find.text('Export PNG'), findsNothing);
     expect(find.text('Add to Safe Box'), findsNothing);
     expect(find.text('Set as wallpaper'), findsNothing);

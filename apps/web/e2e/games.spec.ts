@@ -397,6 +397,8 @@ test('MoodCanvas: Stressed suggests it, Mood Coloring first; tap to fill, Magic 
   await page.waitForTimeout(1800); // the sparkle
   await snap(page, 'g-canvas-done');
   await expect(f.getByRole('button', { name: 'Set as wallpaper' })).toHaveCount(0); // Android only
+  await expect(f.getByText('Save to Gallery')).toHaveCount(0); // removed: pictures save by themselves
+  for (const name of ['Export PNG', 'Add to Safe Box', 'Color another', 'Keep coloring']) await expect(f.getByRole('button', { name })).toBeVisible();
 
   const download = page.waitForEvent('download');
   await press(f, 'Export PNG');
@@ -444,6 +446,13 @@ test('MoodCanvas Free Painting: a brush stroke, the bucket, undo; leaving keeps 
   await page.mouse.down();
   for (let i = 1; i <= 10; i++) await page.mouse.move(b.x + i * 12, b.y + i * 4);
   await page.mouse.up();
+  await press(f, 'More: paper, export, clear');
+  await expect(f.getByText('Clear the page')).toBeVisible();
+  await expect(f.getByText('Export PNG')).toBeVisible();
+  await expect(f.getByText('Save to Gallery')).toHaveCount(0);
+  await snap(page, 'g-canvas-more');
+  await page.keyboard.press('Escape');
+  await expect(f.getByText('Clear the page')).toHaveCount(0);
   await press(f, 'Paint bucket');
   const c = await pagePoint(page, 120, 100);
   await page.mouse.click(c.x, c.y);

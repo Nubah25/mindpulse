@@ -388,7 +388,10 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
   }
 
   Future<void> leave() async {
-    if (!doc.isBlank) await saver.save(doc);
+    if (!doc.isBlank) {
+      await saver.save(doc);
+      info.saved = true;
+    }
     widget.onClose(info.result(doc));
   }
 
@@ -400,16 +403,10 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
     widget.shell.haptics.bump();
     setState(() {});
     await saver.save(doc);
+    info.saved = true;
   }
 
   Future<Uint8List> _png() => renderPng(docSize: docSize, size: 1600, paint: (cv) => paintColoringPage(cv, d, doc, layer));
-
-  Future<void> _saveToGallery() async {
-    await saver.save(doc);
-    info.saved = true;
-    widget.shell.sound.play('fx_tap');
-    _say(Toast(c.t('Saved to My Gallery.', 'আমার গ্যালারিতে রাখা হয়েছে।')));
-  }
 
   Future<void> _export() async {
     final h = c.host.onExportImage;
@@ -578,13 +575,14 @@ class ColoringScreenState extends State<ColoringScreen> with TickerProviderState
                   Positioned.fill(child: IgnorePointer(child: AnimatedBuilder(animation: sparkle, builder: (_, __) => CustomPaint(painter: _SparklePainter(sparkle.value))))),
                 ]),
               ),
-              const SizedBox(height: 20),
-              Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
-                _action(Icons.photo_library_outlined, c.t('Save to Gallery', 'গ্যালারিতে রাখুন'), _saveToGallery),
-                if (canExport) _action(Icons.download_rounded, c.t('Export PNG', 'PNG হিসেবে রাখুন'), _export),
-                if (canWall) _action(Icons.wallpaper_rounded, c.t('Set as wallpaper', 'ওয়ালপেপার করুন'), _wallpaper),
-                if (canSafe) _action(Icons.lock_outline_rounded, c.t('Add to Safe Box', 'সেফ বক্সে রাখুন'), _safeBox),
-              ]),
+              if (canExport || canWall || canSafe) ...[
+                const SizedBox(height: 20),
+                Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
+                  if (canExport) _action(Icons.download_rounded, c.t('Export PNG', 'PNG হিসেবে রাখুন'), _export),
+                  if (canWall) _action(Icons.wallpaper_rounded, c.t('Set as wallpaper', 'ওয়ালপেপার করুন'), _wallpaper),
+                  if (canSafe) _action(Icons.lock_outline_rounded, c.t('Add to Safe Box', 'সেফ বক্সে রাখুন'), _safeBox),
+                ]),
+              ],
               const SizedBox(height: 16),
               CalmButton(label: c.t('Color another', 'আরেকটি রং করুন'), icon: Icons.palette_rounded, onPressed: _colorAnother),
               const SizedBox(height: 8),
