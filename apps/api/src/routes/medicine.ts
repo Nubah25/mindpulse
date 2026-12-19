@@ -13,6 +13,7 @@ import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { encrypt } from '../lib/crypto';
 import { addDays, dateOnly, localParts, ymd } from '../lib/time';
+import { phasesFromTimes } from '../lib/rxSchedule';
 
 export const medicineRouter = Router();
 medicineRouter.use('/medicine', requireAuth, requireRole('patient'));
@@ -84,8 +85,13 @@ medicineRouter.post(
   '/medicine/prescriptions',
   asyncHandler(async (req, res) => {
     const b = prescriptionInput.parse(req.body);
+    const tz = await tzOf(req.user!.id);
     const row = await prisma.userPrescription.create({
-      data: { userId: req.user!.id, name: b.name, doseText: b.doseText, schedule: { times: [...new Set(b.times)], note: b.note ?? null }, prescribedByNote: b.prescribedByNote ?? null },
+      data: {
+        userId: req.user!.id, name: b.name, doseText: b.doseText, schedule: { times: [...new Set(b.times)], note: b.note ?? null }, prescribedByNote: b.prescribedByNote ?? null,
+        // Typed in by hand: one daily phase at these times, from today, no end.
+        source: 'manual', phases: phasesFromTimes(b.times), startDate: dateOnly(localParts(tz).date), status: 'active',
+      },
     });
     res.status(201).json(rxDto(row));
   }),
@@ -109,7 +115,7 @@ medicineRouter.put(
       await tx.medicineReminder.deleteMany({ where: { prescriptionId: id, status: 'pending', scheduledFor: { gte: zonedTime(localParts(tz).date, '00:00', tz) } } });
       return tx.userPrescription.update({
         where: { id },
-        data: { name: b.name, doseText: b.doseText, schedule: { times: [...new Set(b.times)], note: b.note ?? null }, prescribedByNote: b.prescribedByNote ?? null },
+        data: { name: b.name, doseText: b.doseText, schedule: { times: [...new Set(b.times)], note: b.note ?? null }, prescribedByNote: b.prescribedByNote ?? null, phases: phasesFromTimes(b.times) },
       });
     });
     res.json(rxDto(row));
@@ -123,7 +129,7 @@ medicineRouter.delete(
     await ownRx(id, req.user!.id);
     await prisma.$transaction([
       prisma.medicineReminder.deleteMany({ where: { prescriptionId: id, status: 'pending' } }),
-      prisma.userPrescription.update({ where: { id }, data: { active: false } }),
+      prisma.userPrescription.update({ where: { id }, data: { active: false, status: 'stopped' } }),
     ]);
     res.status(204).end();
   }),

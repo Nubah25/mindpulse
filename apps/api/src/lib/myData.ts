@@ -22,7 +22,7 @@ export const EXPORT_LINK_SECONDS = 24 * 60 * 60;
 export const EXPORTED_TABLES = [
   'PatientProfile', 'CurrentMedicine', 'EmergencyContact', 'Device', 'Checkin', 'Assessment', 'JournalEntry',
   'GameSession', 'GameProgress', 'GameSettings', 'MoodCanvasArtwork', 'ChatConversation', 'CompanionMemory',
-  'DailyRiskIndex', 'SupportEvent', 'SafeboxItemMeta', 'SafeboxItem', 'MedicineSuggestion', 'UserPrescription', 'PrescriptionUpload',
+  'DailyRiskIndex', 'SupportEvent', 'SafeboxItemMeta', 'SafeboxItem', 'MedicineSuggestion', 'UserPrescription', 'PrescriptionUpload', 'PrescriptionScan',
   'FavoriteTrack', 'Playlist', 'TrackOpinion', 'ListenSession', 'MusicRecent',
 ] as const;
 
@@ -38,7 +38,7 @@ const NOT_INCLUDED = [
   'The push-notification address of each device.',
   ...Object.values(NOT_EXPORTED),
   'The numbers behind each day label (the app shows only the label). Ask the MindPulse team if you would like them.',
-  'MoodCanvas pictures and prescription files themselves: they are listed here, and each picture can be exported as a PNG from MoodCanvas.',
+  'MoodCanvas pictures, prescription files and prescription photos themselves: they are listed here, and each picture can be exported as a PNG from MoodCanvas.',
   'Safe Box photos and voice notes themselves: they are listed here, and each can be opened from your Safe Box.',
 ];
 
@@ -51,7 +51,7 @@ export async function exportMyData(userId: string, opts: { baseUrl?: string } = 
   const old = { orderBy: { createdAt: 'asc' as const } };
   const [
     user, profile, medicines, contacts, devices, checkins, assessments, journal, sessions, progress, settings, pictures,
-    chats, memories, risk, support, safebox, safeboxItems, suggestions, prescriptions, uploads, favourites, playlists, opinions, listens, recent,
+    chats, memories, risk, support, safebox, safeboxItems, suggestions, prescriptions, uploads, scans, favourites, playlists, opinions, listens, recent,
   ] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, role: true, status: true, createdAt: true, lastLoginAt: true } }),
     prisma.patientProfile.findUnique(w),
@@ -74,6 +74,7 @@ export async function exportMyData(userId: string, opts: { baseUrl?: string } = 
     prisma.medicineSuggestion.findMany({ ...w, ...old, include: { medicine: { select: { name: true } } } }),
     prisma.userPrescription.findMany({ ...w, ...old, include: { reminders: { orderBy: { scheduledFor: 'asc' } } } }),
     prisma.prescriptionUpload.findMany({ ...w, ...old, omit: { data: true } }),
+    prisma.prescriptionScan.findMany({ ...w, ...old }),
     prisma.favoriteTrack.findMany({ ...w, ...old, include: { track: { select: { title: true, artist: true } } } }),
     prisma.playlist.findMany({ where: { userId, deletedAt: null }, ...old, include: { items: { orderBy: { position: 'asc' }, include: { track: { select: { title: true, artist: true } } } } } }),
     prisma.trackOpinion.findMany({ ...w, ...old, include: { track: { select: { title: true, artist: true } } } }),
@@ -145,6 +146,11 @@ export async function exportMyData(userId: string, opts: { baseUrl?: string } = 
       suggestionsShown: suggestions.map(({ medicine, userId: _u, ...s }) => ({ medicine: medicine.name, ...s })),
       prescriptions: prescriptions.map(noIds),
       prescriptionFiles: uploads.map(noIds),
+      // What MindPulse read from each prescription photo (decrypted for you). The photos themselves are not attached.
+      prescriptionScans: scans.map((sc) => ({
+        status: sc.status, pages: sc.imageKeys.length, photosDeletedAt: sc.imageDeletedAt, doctorName: sc.doctorNameNote, prescribedOn: sc.prescribedOn,
+        reading: sc.extraction ? JSON.parse(decrypt(sc.extraction)) : null, createdAt: sc.createdAt, confirmedAt: sc.confirmedAt,
+      })),
     },
     music: {
       favourites: favourites.map((f) => ({ title: f.track.title, artist: f.track.artist, addedAt: f.createdAt })),

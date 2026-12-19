@@ -130,6 +130,28 @@ enum MedicineStatus {
   retired
 }
 
+/// Where a medicine came from: typed in by the patient, or read from a prescription they scanned.
+enum RxSource {
+  manual
+  scan
+}
+
+/// A medicine's state. Deleting a medicine still sets `active = false` (kept for history).
+enum RxStatus {
+  active
+  paused
+  completed
+  stopped
+}
+
+enum ScanStatus {
+  processing
+  needs_review
+  confirmed
+  failed
+  discarded
+}
+
 enum ReminderStatus {
   pending
   taken
@@ -213,6 +235,7 @@ model User {
   listenSessions     ListenSession[]
   musicRecent        MusicRecent[]
   prescriptions      UserPrescription[]
+  prescriptionScans  PrescriptionScan[]
   prescriptionFiles  PrescriptionUpload[]
   moodCanvasArtworks MoodCanvasArtwork[]
   storedFiles        StoredFile[]
@@ -241,34 +264,45 @@ model RefreshToken {
 }
 
 model PatientProfile {
-  userId             String      @id @map("user_id") @db.Uuid
-  displayName        String      @map("display_name") // full name
-  age                Int?
-  occupation         Occupation? // "Profession" in the sign-up form (optional)
-  bedtime            String? // "HH:mm" local (optional)
-  wakeTime           String?     @map("wake_time") // "HH:mm" local (optional)
-  usualSleepHours    Float?      @map("usual_sleep_hours") // derived from bedtime → wake time
-  timezone           String      @default("Asia/Dhaka")
-  country            String      @default("BD")
-  language           Language    @default(en)
+  userId                 String      @id @map("user_id") @db.Uuid
+  displayName            String      @map("display_name") // full name
+  age                    Int?
+  occupation             Occupation? // "Profession" in the sign-up form (optional)
+  bedtime                String? // "HH:mm" local (optional)
+  wakeTime               String?     @map("wake_time") // "HH:mm" local (optional)
+  usualSleepHours        Float?      @map("usual_sleep_hours") // derived from bedtime → wake time
+  timezone               String      @default("Asia/Dhaka")
+  country                String      @default("BD")
+  language               Language    @default(en)
   /// Companion reply language: auto (follow how they write), bn or en.
-  replyLanguagePref  String      @default("auto") @map("reply_language_pref")
-  onboardedAt        DateTime?   @map("onboarded_at") // set when the short screening is done
+  replyLanguagePref      String      @default("auto") @map("reply_language_pref")
+  onboardedAt            DateTime?   @map("onboarded_at") // set when the short screening is done
   // ── Weekly Progress reminder (in the person's own time zone above) ──
   /// 0 = Sunday … 6 = Saturday.
-  weeklyReminderDay  Int         @default(0) @map("weekly_reminder_day")
+  weeklyReminderDay      Int         @default(0) @map("weekly_reminder_day")
   /// "HH:mm", local time.
-  weeklyReminderTime String      @default("20:00") @map("weekly_reminder_time")
-  weeklyPushEnabled  Boolean     @default(true) @map("weekly_push_enabled")
+  weeklyReminderTime     String      @default("20:00") @map("weekly_reminder_time")
+  weeklyPushEnabled      Boolean     @default(true) @map("weekly_push_enabled")
   /// Idempotency for the reminder job: the cycle (due-since time) each push was sent for.
-  lastReminderSentAt DateTime?   @map("last_reminder_sent_at")
-  nudgeSentAt        DateTime?   @map("nudge_sent_at")
+  lastReminderSentAt     DateTime?   @map("last_reminder_sent_at")
+  nudgeSentAt            DateTime?   @map("nudge_sent_at")
   /// Set once the person has seen "Check-ins are now Weekly Progress" (existing users only).
-  weeklyIntroSeenAt  DateTime?   @map("weekly_intro_seen_at")
+  weeklyIntroSeenAt      DateTime?   @map("weekly_intro_seen_at")
   /// A worrying Weekly Progress brings the monthly PHQ-9 forward to this date.
-  phq9DueEarlyAt     DateTime?   @map("phq9_due_early_at")
-  createdAt          DateTime    @default(now()) @map("created_at")
-  updatedAt          DateTime    @updatedAt @map("updated_at")
+  phq9DueEarlyAt         DateTime?   @map("phq9_due_early_at")
+  // ── Medicines: when doses fall (timing only — never changes a dose) ──
+  /// { wake, breakfast, lunch, dinner, bedtime } as "HH:mm" local. Null: the defaults.
+  medDailyTimes          Json?       @map("med_daily_times")
+  /// Minutes: { before, after } a meal. Null: the defaults (30 before, 15 after).
+  medMealOffsets         Json?       @map("med_meal_offsets")
+  /// When the patient last checked their daily times (asked once, the first time a scan is saved).
+  medTimesCheckedAt      DateTime?   @map("med_times_checked_at")
+  /// Keep prescription photos after a scan is confirmed or discarded.
+  keepPrescriptionPhotos Boolean     @default(true) @map("keep_prescription_photos")
+  /// Consent to send prescription photos to Gemini for reading. Null: not given (or withdrawn).
+  rxScanConsentAt        DateTime?   @map("rx_scan_consent_at")
+  createdAt              DateTime    @default(now()) @map("created_at")
+  updatedAt              DateTime    @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -846,17 +880,28 @@ model MedicineSuggestion {
 }
 
 model UserPrescription {
-  id               String   @id @default(uuid()) @db.Uuid
-  userId           String   @map("user_id") @db.Uuid
-  name             String
-  doseText         String   @map("dose_text") // free text from the user, never computed
-  schedule         Json // { times: ["08:00","20:00"], days?: [0..6] }
-  prescribedByNote String?  @map("prescribed_by_note")
-  active           Boolean  @default(true)
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  name             String // as written / as the patient confirmed it — never swapped for another name
+  doseText         String    @map("dose_text") // as written, never computed
+  schedule         Json // legacy { times: ["08:00","20:00"], note } — kept in step with `phases`
+  prescribedByNote String?   @map("prescribed_by_note")
+  active           Boolean   @default(true) // false = deleted by the patient (kept for history)
+  source           RxSource  @default(manual)
+  scanId           String?   @map("scan_id") @db.Uuid
+  form             String? // tablet | capsule | syrup | drops | injection | cream | other
+  strengthText     String?   @map("strength_text") // as written, e.g. "50 mg"; never computed
+  instructionsText String?   @map("instructions_text") // as written, e.g. "শোবার আগে"
+  /// The schedule: one or more phases (see src/lib/rxSchedule.ts). Null only on rows not yet migrated.
+  phases           Json?
+  startDate        DateTime? @map("start_date") @db.Date
+  endDate          DateTime? @map("end_date") @db.Date // derived from phases; null = continue
+  status           RxStatus  @default(active)
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
   user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scan      PrescriptionScan?  @relation(fields: [scanId], references: [id], onDelete: SetNull)
   reminders MedicineReminder[]
 
   @@index([userId, createdAt])
@@ -879,6 +924,40 @@ model MedicineReminder {
   @@unique([prescriptionId, scheduledFor])
   @@index([status, scheduledFor])
   @@map("medicine_reminders")
+}
+
+/// A prescription the patient photographed for MindPulse to read. Only the patient can see it.
+/// Nothing read from it becomes a medicine or a reminder until the patient confirms each line.
+model PrescriptionScan {
+  id              String     @id @default(uuid()) @db.Uuid
+  userId          String     @map("user_id") @db.Uuid
+  clientScanId    String     @map("client_scan_id") @db.Uuid // retry-safe: one scan per client id
+  /// Private storage keys (prescriptions/{userId}/{uuid}.{ext}), one per page — never URLs or filenames.
+  imageKeys       String[]   @map("image_keys")
+  imageMimes      String[]   @map("image_mimes")
+  imageSha256     String[]   @map("image_sha256")
+  status          ScanStatus @default(processing)
+  /// Encrypted JSON: the validated reading plus the parser's proposed schedules, for the review screen.
+  extraction      String?
+  modelName       String?    @map("model_name")
+  modelVersion    String?    @map("model_version")
+  doctorNameNote  String?    @map("doctor_name_note") // as confirmed by the patient
+  prescribedOn    DateTime?  @map("prescribed_on") @db.Date
+  errorCode       String?    @map("error_code")
+  attempts        Int        @default(0)
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+  confirmedAt     DateTime?  @map("confirmed_at")
+  imageDeletedAt  DateTime?  @map("image_deleted_at")
+  cleanupNoticeAt DateTime?  @map("cleanup_notice_at") // "photos will be removed in 3 days" was sent
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  medicines UserPrescription[]
+
+  @@unique([userId, clientScanId])
+  @@index([userId, createdAt])
+  @@index([status, updatedAt])
+  @@map("prescription_scans")
 }
 
 /// A photo or PDF of a prescription the patient uploaded so a pharmacist can confirm
