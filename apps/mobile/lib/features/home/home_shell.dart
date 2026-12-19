@@ -1,3 +1,4 @@
+import '../update/update_prompt.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -54,7 +55,8 @@ class HomeShell extends ConsumerWidget {
         // top row (painted before it) from TalkBack.
         child: Column(children: [
           if (showSupport) const SupportTopRow(),
-          Expanded(key: const ValueKey('shell-body'), child: Semantics(container: true, child: child)),
+          // New app versions are offered on Home only (see UpdateWatcher).
+          Expanded(key: const ValueKey('shell-body'), child: UpdateWatcher(location: location, child: Semantics(container: true, child: child))),
         ]),
       ),
       // The mini-player sits above the tabs, so music keeps playing (and stays in reach) on every screen.
