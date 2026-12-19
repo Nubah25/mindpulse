@@ -469,6 +469,64 @@ test('MoodCanvas Free Painting: a brush stroke, the bucket, undo; leaving keeps 
   await snap(page, 'g-canvas-gallery');
 });
 
+/** The colour on screen at one page point (red, green, blue). */
+async function pixelAt(page: Page, p: { x: number; y: number }) {
+  const png = await page.screenshot({ clip: { x: Math.round(p.x), y: Math.round(p.y), width: 1, height: 1 } });
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = c.height = 1;
+    const g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    return Array.from(g.getImageData(0, 0, 1, 1).data.slice(0, 3));
+  }, png.toString('base64'));
+}
+
+test('MoodCanvas Free Painting: the eraser removes paint and shows the paper, then the brush paints again', async ({ page }) => {
+  test.setTimeout(180_000);
+  await freshPatient(page, 'games');
+  await page.goto('/app/games?play=mood_canvas&mode=free');
+  const f = await enableSemantics(page);
+  await press(f, "Let's play");
+  await expect(f.getByText('Free painting')).toBeVisible();
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 16; i++) await page.mouse.move(from.x + ((to.x - from.x) * i) / 16, from.y + ((to.y - from.y) * i) / 16);
+    await page.mouse.up();
+  };
+  const mid = await pagePoint(page, 0, 0);
+  const side = await pagePoint(page, -70, 0);
+  const paper = await pixelAt(page, mid);
+
+  await drag(await pagePoint(page, -110, 0), await pagePoint(page, 110, 0));
+  await expect(f.getByRole('img', { name: 'Painting page. 1 strokes.' })).toBeVisible();
+  const ink = await pixelAt(page, mid);
+  expect(ink).not.toEqual(paper);
+
+  await press(f, 'Eraser');
+  await drag(await pagePoint(page, 0, -60), await pagePoint(page, 0, 60));
+  await expect(f.getByRole('img', { name: 'Painting page. 2 strokes.' })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await pixelAt(page, mid)).toEqual(paper); // erased: the paper shows, no added colour
+  expect(await pixelAt(page, side)).toEqual(ink); // the rest of the line stays
+  await snap(page, 'g-canvas-eraser');
+
+  await press(f, 'Undo');
+  await page.waitForTimeout(300);
+  expect(await pixelAt(page, mid)).toEqual(ink); // undo brings the paint back
+  await press(f, 'Redo');
+  await page.waitForTimeout(300);
+  expect(await pixelAt(page, mid)).toEqual(paper);
+
+  await press(f, 'Brush: Ink pen'); // with the eraser on, this switches straight back to the brush
+  await drag(await pagePoint(page, -110, 0), await pagePoint(page, 110, 0));
+  await page.waitForTimeout(300);
+  expect(await pixelAt(page, mid)).toEqual(ink); // back to the brush: it paints over the erased gap
+});
+
 test('admin: MoodCanvas designs — the built-in ones, an upload checked and previewed, then switched off', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill('admin@mindpulse.dev');

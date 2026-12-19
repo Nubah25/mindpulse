@@ -108,16 +108,23 @@ class PaintLayer {
     return img;
   }
 
-  /// One stroke, clipped to its area when it has one. Erasers clear pixels,
-  /// so they must be drawn onto this layer (not onto the background).
+  /// One stroke, clipped to its area when it has one. [c] must already hold
+  /// this layer's paint (not the background), because an eraser clears it.
   void drawStroke(Canvas c, Stroke s) {
     final clip = s.clipRegion == null ? null : clipFor?.call(s.clipRegion!);
     c.save();
     if (clip != null) c.clipPath(clip);
-    final bounds = Rect.fromLTWH(0, 0, docSize.width, docSize.height);
-    c.saveLayer(bounds, Paint());
-    paintStroke(c, s, center: center);
-    c.restore();
+    if (s.brush == BrushKind.eraser) {
+      // Straight onto the paint below. A layer of its own would start empty,
+      // so clearing it would erase nothing.
+      paintStroke(c, s, center: center);
+    } else {
+      // Brushes with several passes blend together first, then land as one.
+      final bounds = Rect.fromLTWH(0, 0, docSize.width, docSize.height);
+      c.saveLayer(bounds, Paint());
+      paintStroke(c, s, center: center);
+      c.restore();
+    }
     c.restore();
   }
 
