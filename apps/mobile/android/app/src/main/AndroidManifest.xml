@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- API access -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- In-app updates: open Android's installer for a new MindPulse APK (the person confirms each install). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Voice journal recordings and Safe Box voice notes -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Medicine dose reminders scheduled on the device (Taken / Skipped buttons) -->
@@ -75,6 +77,16 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- In-app updates: lets Android's installer read the downloaded update (cache/updates/ only). -->
+        <provider
+            android:name=".UpdateFileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

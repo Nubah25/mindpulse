@@ -9,3 +9,7 @@ const disclaimerKey = 'disclaimer';
 ///   --dart-define=APP_VERSION=1.0.0 --dart-define=APP_COMMIT=<sha>
 const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.0.0');
 const appCommit = String.fromEnvironment('APP_COMMIT', defaultValue: 'dev');
+
+/// Where the app looks for new versions. Empty: the download page next to the API (…/download/app.json).
+/// Only for testing updates against a local copy: --dart-define=UPDATE_MANIFEST_URL=http://10.0.2.2:8099/app.json
+const updateManifestUrl = String.fromEnvironment('UPDATE_MANIFEST_URL');

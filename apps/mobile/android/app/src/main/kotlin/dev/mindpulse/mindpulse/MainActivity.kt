@@ -27,6 +27,8 @@ class MainActivity : AudioServiceActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mindpulse/device_sound").setMethodCallHandler { call, result ->
             if (call.method == "isSilent") result.success(isSilent()) else result.notImplemented()
         }
+        // In-app updates for the APK we publish (see AppUpdater).
+        AppUpdater.register(this, flutterEngine.dartExecutor.binaryMessenger)
         // MoodCanvas: "Set as wallpaper" for a finished picture (SET_WALLPAPER is a normal permission).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mindpulse/wallpaper").setMethodCallHandler { call, result ->
             if (call.method != "setWallpaper") return@setMethodCallHandler result.notImplemented()

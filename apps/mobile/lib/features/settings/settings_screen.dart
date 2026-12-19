@@ -1,3 +1,4 @@
+import '../update/update_prompt.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -84,6 +85,8 @@ class SettingsScreen extends ConsumerWidget {
       const SizedBox(height: 16),
       const _DeleteAccount(),
       const SizedBox(height: 16),
+      const UpdateSettingsTile(),
+      const SizedBox(height: 8),
       Text('MindPulse $appVersion · ${appCommit.length > 7 ? appCommit.substring(0, 7) : appCommit}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
     ]);
   }
