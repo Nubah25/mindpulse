@@ -1,22 +1,24 @@
 /**
  * Medicines (spec §7.6): the person's own medicines and their schedules, today's doses (Taken / Skip),
- * weekly adherence, the dose list the phone schedules its notifications from, prescription uploads for a
- * pharmacist, and approved, safety-filtered non-prescription suggestions.
+ * weekly adherence, the dose list the phone schedules its notifications from, the patient's older prescription
+ * uploads (kept for them; new prescriptions are scanned), and approved, safety-filtered non-prescription suggestions.
  *
  * MindPulse never sets or changes a dose: `doseText` is whatever the person typed or confirmed.
  */
-import express, { Router } from 'express';
+import { Router } from 'express';
 import { z } from 'zod';
 import type { MedicineReminder, Prisma, UserPrescription } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, HttpError } from '../lib/errors';
-import { requireAuth, requireRole } from '../middleware/auth';
-import { encrypt } from '../lib/crypto';
+import { patientOnly, requireAuth, requireRole } from '../middleware/auth';
+import { decrypt } from '../lib/crypto';
 import { addDays, dateOnly, localParts, ymd, zonedToUtc } from '../lib/time';
 import { doseMissing, endDateOf, FORMS, phasesFromTimes, phasesSchema, type Phase } from '../lib/rxSchedule';
 import { doseAt, dosesOn, phasesOf, prefsOf, promptsBetween, promptTime, startOf, type TimingPrefs } from '../lib/rxReminders';
 
 export const medicineRouter = Router();
+// Prescription files are the patient's alone: staff are told nothing exists (404), as for scans.
+medicineRouter.use('/medicine/uploads', requireAuth, patientOnly);
 medicineRouter.use('/medicine', requireAuth, requireRole('patient'));
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -402,27 +404,10 @@ medicineRouter.get(
   }),
 );
 
-// ───────────── Prescription uploads (for a pharmacist to confirm) ─────────────
-
-const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'];
-const MAX_UPLOAD = 5 * 1024 * 1024;
-
-medicineRouter.post(
-  '/medicine/uploads',
-  express.raw({ type: UPLOAD_TYPES, limit: MAX_UPLOAD }),
-  asyncHandler(async (req, res) => {
-    const mimeType = (req.header('content-type') ?? '').split(';')[0].trim();
-    if (!UPLOAD_TYPES.includes(mimeType)) throw new HttpError(415, 'Upload a photo (JPG, PNG) or a PDF', 'unsupported_type');
-    const buf = req.body as Buffer;
-    if (!Buffer.isBuffer(buf) || !buf.length) throw new HttpError(400, 'The file is empty', 'empty_file');
-    const filename = z.string().trim().min(1).max(160).catch('prescription').parse(decodeURIComponent(req.header('x-filename') ?? ''));
-    const row = await prisma.prescriptionUpload.create({
-      data: { userId: req.user!.id, filename, mimeType, sizeBytes: buf.length, data: encrypt(buf.toString('base64')) },
-      select: { id: true, filename: true, mimeType: true, sizeBytes: true, reviewedAt: true, reviewNote: true, createdAt: true },
-    });
-    res.status(201).json(row);
-  }),
-);
+// ───────────── Older prescription uploads ─────────────
+// Before scanning, patients uploaded files for a pharmacist to look at. That review is retired and nothing new is
+// uploaded (prescriptions are scanned: routes/prescriptionScans.ts); the patient keeps their files — to see, save or
+// delete. Only the patient ever gets them.
 
 medicineRouter.get(
   '/medicine/uploads',
@@ -434,6 +419,23 @@ medicineRouter.get(
         select: { id: true, filename: true, mimeType: true, sizeBytes: true, reviewedAt: true, reviewNote: true, createdAt: true },
       }),
     );
+  }),
+);
+
+medicineRouter.get(
+  '/medicine/uploads/:id/file',
+  asyncHandler(async (req, res) => {
+    const id = z.string().uuid().parse(req.params.id);
+    const row = await prisma.prescriptionUpload.findUnique({ where: { id } });
+    if (!row || row.userId !== req.user!.id) throw new HttpError(404, 'Not found', 'not_found');
+    res
+      .set({
+        'Content-Type': row.mimeType,
+        'Content-Disposition': `inline; filename="${encodeURIComponent(row.filename)}"`,
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+      })
+      .send(Buffer.from(decrypt(row.data), 'base64'));
   }),
 );
 

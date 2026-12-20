@@ -14,7 +14,7 @@ import { MedicineFields, emptyMed, type EditableMed } from './MedicineFields';
 import { MedicineRow } from './MedicineList';
 import { PhotoViewer, type Region } from './PhotoViewer';
 import { SchedulePreview, type FlagProps } from './ScheduleEditor';
-import { addDays, dayLabel, doseMissing, phasesReady, todayYmd, type Field as RxField } from './schedule';
+import { addDays, dayLabel, doseMissing, phasesReady, photoExpiresSoon, todayYmd, type Field as RxField } from './schedule';
 import { useRxError } from './ScanPage';
 
 type Scan = Schemas['PrescriptionScan'];
@@ -22,7 +22,7 @@ type Rx = Schemas['Prescription'];
 
 export function PrescriptionPage() {
   const { id = '' } = useParams();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [saved, setSaved] = useState(false);
   const [askTimes, setAskTimes] = useState(false);
   const scan = useQuery({
@@ -38,6 +38,11 @@ export function PrescriptionPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       {back}
+      {photoExpiresSoon(s.photoExpiresAt) && (
+        <p role="note" className="rounded-2xl bg-amber-50 px-4 py-3 text-sm dark:bg-amber-900/20">
+          <span aria-hidden>⚠️ </span>{t('rx.photoExpires', { date: new Date(s.photoExpiresAt!).toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric', month: 'short' }) })}
+        </p>
+      )}
       {s.status === 'processing' && <Reading />}
       {s.status === 'failed' && <Failed scan={s} />}
       {s.status === 'needs_review' && <Review scan={s} onSaved={(ask) => { setSaved(true); setAskTimes(ask); }} />}

@@ -66,8 +66,6 @@
     "finish": "Finish",
     "fullNamePlaceholder": "e.g. Nubah Islam",
     "uploadBody": "Optional — helps a pharmacist confirm doses and reminders for the medicines above.",
-    "removeFile": "Remove file",
-    "uploadTooBig": "Please choose a photo or PDF under 5 MB.",
     "baselinePrompt": "Over the last 2 weeks, how often have you been bothered by:",
     "previousQuestion": "Previous question",
     "nextQuestion": "Next question"
@@ -137,18 +135,6 @@
   },
   "admin": {
     "title": "Admin console",
-    "sections": {
-      "questions": "Question sets",
-      "games": "Game content",
-      "music": "Music",
-      "medicine": "Medicine library",
-      "crisis": "Crisis keywords & helplines",
-      "analytics": "Analytics",
-      "moderation": "Moderation",
-      "models": "Model reports",
-      "audit": "Audit log",
-      "prescriptions": "Prescriptions"
-    },
     "privacy": "Admins see aggregated, anonymised data only. No screen shows an individual's journal, chat or answers."
   },
   "chat": {
@@ -605,9 +591,6 @@
     "suggestions": "Reviewed suggestions",
     "dismiss": "Not for me",
     "uploads": "Prescriptions you uploaded",
-    "upload": "Upload a prescription",
-    "waiting": "Waiting for a pharmacist",
-    "reviewed": "Reviewed",
     "pharmacistNote": "Pharmacist: “{{note}}”",
     "notify": {
       "group": "Time for your medicines",
@@ -623,7 +606,11 @@
       "after": "after food",
       "with": "with food",
       "empty": "on an empty stomach"
-    }
+    },
+    "uploadsHint": "Files you uploaded before scanning. They are kept for you to open or delete; new prescriptions are scanned.",
+    "openFile": "Open",
+    "deleteFile": "Delete",
+    "deleteFileConfirm": "Delete {{name}}? This can’t be undone."
   },
   "games": {
     "title": "Games",
@@ -743,10 +730,8 @@
     "addMedication": "Add medication",
     "removeMedication": "Remove medication {{n}}",
     "prescriptions": "Prescriptions",
-    "addPrescription": "Add prescription (photo or PDF)",
     "create": "Create Account",
-    "prescriptionsHint": "Helps a pharmacist confirm doses and reminders for your medicines. You can add more than one.",
-    "filesNotSent": "Your account is ready, but a prescription file wasn't sent. You can add it again in Medicines.",
+    "prescriptionsHint": "Have a prescription? MindPulse can read it from a photo, and you check every medicine before any reminder is set. You can also do this later from Medicine.",
     "errors": {
       "fullName": "Add your full name",
       "ageNumber": "Enter your age as a whole number",
@@ -758,7 +743,8 @@
       "relationship": "Add the relationship",
       "phone": "Enter a valid phone number",
       "accept": "Please read and accept this to continue"
-    }
+    },
+    "scanAfter": "Scan my prescription after signing up"
   },
   "screening": {
     "step": "Last step · 5 quick questions",
@@ -1544,6 +1530,7 @@
     "consentGiven": "You agreed to scanning on {{date}}.",
     "consentNone": "You haven’t agreed to scanning. You’ll be asked before your next scan.",
     "withdraw": "Withdraw",
-    "withdrawConfirm": "Withdraw your agreement? You’ll be asked again before your next scan. Saved medicines stay."
+    "withdrawConfirm": "Withdraw your agreement? You’ll be asked again before your next scan. Saved medicines stay.",
+    "photoExpires": "This prescription hasn’t been checked, so its photo will be deleted on {{date}}. Check it before then to keep it."
   }
 }

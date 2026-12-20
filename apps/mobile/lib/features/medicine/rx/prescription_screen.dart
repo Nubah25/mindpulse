@@ -62,7 +62,17 @@ class _PrescriptionScreenState extends ConsumerState<PrescriptionScreen> {
           ? scan.hasError
               ? Padding(padding: const EdgeInsets.all(20), child: ErrorBanner(friendlyError(scan.error!, t), onRetry: () => ref.invalidate(scanProvider(widget.id))))
               : const Center(child: CircularProgressIndicator())
-          : switch (s.status) {
+          : Column(children: [
+              if (photoExpiresSoon(s.photoExpiresAt) != null)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? amberDark : amberLight, borderRadius: BorderRadius.circular(16)),
+                  child: Text('⚠️ ${t('rx.photoExpires', {'date': dayLabel(ymdOf(s.photoExpiresAt!.toLocal()), ref.watch(localeProvider))})}'),
+                ),
+              Expanded(
+                child: switch (s.status) {
               PrescriptionScanStatusEnum.processing => const _Reading(),
               PrescriptionScanStatusEnum.failed => _Failed(scan: s),
               PrescriptionScanStatusEnum.needsReview => ReviewView(
@@ -75,6 +85,8 @@ class _PrescriptionScreenState extends ConsumerState<PrescriptionScreen> {
                 ),
               _ => _Detail(scan: s, saved: _saved),
             },
+              ),
+            ]),
     );
   }
 }

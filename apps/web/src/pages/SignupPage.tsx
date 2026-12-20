@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -6,12 +6,11 @@ import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
 import { Button, Card, Choice, Disclaimer, ErrorText, Field, Input, PasswordInput } from '../components/ui';
-import { uploadPrescription } from './patient/Medicine';
+import { SCAN_AFTER_SIGNUP } from './patient/rx/ScanPage';
 import { api, call } from '../api/client';
 import { ReminderFields, browserTimeZone } from '../weeklyProgress/shared';
 import logo from '../assets/brand/mindpulse-icon.svg';
 
-const MAX_UPLOAD = 5 * 1024 * 1024;
 
 const schema = z
   .object({
@@ -50,9 +49,7 @@ export function SignupPage() {
   const { signUp } = useAuth();
   const nav = useNavigate();
   const [error, setError] = useState<unknown>(null);
-  const [files, setFiles] = useState<File[]>([]);
-  const [fileError, setFileError] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const [scanAfter, setScanAfter] = useState(false);
   // Weekly Progress reminder: Sunday 20:00 by default (bedtime / wake time are no longer asked).
   const [reminderDay, setReminderDay] = useState(0);
   const [reminderTime, setReminderTime] = useState('20:00');
@@ -68,13 +65,6 @@ export function SignupPage() {
   const { register, control, formState: { errors, isSubmitting } } = form;
   const contacts = useFieldArray({ control, name: 'contacts' });
   const meds = useFieldArray({ control, name: 'medications' });
-
-  const addFiles = (list: FileList | null) => {
-    setFileError(null);
-    const picked = Array.from(list ?? []);
-    if (picked.some((f) => f.size > MAX_UPLOAD)) setFileError(t('onboarding.uploadTooBig'));
-    setFiles((cur) => [...cur, ...picked.filter((f) => f.size <= MAX_UPLOAD)].slice(0, 10));
-  };
 
   const onSubmit = form.handleSubmit(async (v) => {
     setError(null);
@@ -93,8 +83,9 @@ export function SignupPage() {
       });
       // The Weekly Progress reminder they chose (changeable in Settings); never blocks sign-up.
       await call(api.PUT('/me/reminders/weekly', { body: { day: reminderDay, time: reminderTime, timezone: browserTimeZone() } })).catch(() => undefined);
-      // Prescriptions go up with the new session; any that fail can be added again from Medicines.
-      for (const f of files) await uploadPrescription(f).catch(() => undefined);
+      // "Scan my prescription after signing up": straight to the scan once setup is done (the scan asks for consent first).
+      if (scanAfter && me.onboarded) return nav('/app/medicine/scan', { replace: true });
+      if (scanAfter) localStorage.setItem(SCAN_AFTER_SIGNUP, '1');
       nav(me.onboarded ? '/app' : '/onboarding', { replace: true });
     } catch (e) {
       setError(e);
@@ -183,16 +174,11 @@ export function SignupPage() {
             {meds.fields.length < 30 && <Button type="button" variant="secondary" onClick={() => meds.append({ name: '' })}>+ {t('signup.addMedication')}</Button>}
           </Section>
 
-          <Section title={<>{t('signup.prescriptions')} {optional}</>} hint={t('signup.prescriptionsHint')} error={fileError ?? undefined}>
-            {files.map((f, i) => (
-              <div key={`${f.name}-${i}`} className="flex items-center gap-3 rounded-xl bg-sage-50 px-3 py-2 dark:bg-sage-900">
-                <span aria-hidden>📄</span>
-                <span className="flex-1 truncate text-sm font-medium">{f.name}</span>
-                <RemoveButton label={`${t('onboarding.removeFile')}: ${f.name}`} onClick={() => setFiles((x) => x.filter((_, j) => j !== i))} />
-              </div>
-            ))}
-            <input ref={fileInput} type="file" hidden multiple accept="image/*,application/pdf" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
-            <Button type="button" variant="secondary" onClick={() => fileInput.current?.click()}>⇪ {t('signup.addPrescription')}</Button>
+          <Section title={<>{t('signup.prescriptions')} {optional}</>} hint={t('signup.prescriptionsHint')}>
+            <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl p-2">
+              <input type="checkbox" className="mt-1 h-5 w-5 accent-sage-600" checked={scanAfter} onChange={(e) => setScanAfter(e.target.checked)} />
+              <span className="font-medium">{t('signup.scanAfter')}</span>
+            </label>
           </Section>
 
           <Disclaimer />

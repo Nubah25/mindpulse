@@ -154,15 +154,14 @@ class Api {
   String? _accessToken;
   Future<bool>? _refreshing;
 
-  /// Upload one prescription photo/PDF for a pharmacist (POST /medicine/uploads, raw body).
-  Future<void> uploadPrescription(String filename, List<int> bytes, String mimeType) async {
-    final req = http.Request('POST', Uri.parse('${client.basePath}/medicine/uploads'))
-      ..headers['content-type'] = mimeType
-      ..headers['x-filename'] = Uri.encodeComponent(filename)
-      ..bodyBytes = bytes;
+  /// One of the patient's older prescription uploads, in memory only (the reply is no-store).
+  Future<Uint8List> uploadFile(String id) async {
+    final req = http.Request('GET', Uri.parse('${client.basePath}/medicine/uploads/${Uri.encodeComponent(id)}/file'));
     if (_accessToken != null) req.headers['authorization'] = 'Bearer $_accessToken';
     final res = await client.client.send(req);
-    if (res.statusCode >= 300) throw ApiException(res.statusCode, await res.stream.bytesToString());
+    final bytes = await res.stream.toBytes();
+    if (res.statusCode >= 300) throw ApiException(res.statusCode, 'upload file');
+    return bytes;
   }
   /// A JSON request built by hand, for bodies the generated client can't send as the API expects (a prescription's
   /// schedule: the parts of the day that are not set must be left out, not sent as null). Returns the decoded reply.

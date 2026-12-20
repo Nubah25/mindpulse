@@ -8,6 +8,7 @@ import { Router } from 'express';
 import { asyncHandler, HttpError } from '../lib/errors';
 import { env } from '../lib/env';
 import { runDailyMedicine } from '../jobs/reminders';
+import { runScanPhotoCleanup } from './prescriptionScans';
 
 export const cronRouter = Router();
 
@@ -21,6 +22,7 @@ cronRouter.get(
   asyncHandler(async (req, res) => {
     if (!env.CRON_SECRET || !sameSecret(req.header('authorization') ?? '', `Bearer ${env.CRON_SECRET}`)) throw new HttpError(401, 'Unauthorized', 'unauthorized');
     const medicine = await runDailyMedicine();
-    res.set('Cache-Control', 'no-store').json({ medicine });
+    const scanPhotos = await runScanPhotoCleanup();
+    res.set('Cache-Control', 'no-store').json({ medicine, scanPhotos });
   }),
 );

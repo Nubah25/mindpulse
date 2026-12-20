@@ -22,6 +22,7 @@ Method | HTTP request | Description
 [**getMedicineSettings**](MedicineApi.md#getmedicinesettings) | **GET** /me/medicine-settings | 
 [**getPrescriptionScan**](MedicineApi.md#getprescriptionscan) | **GET** /medicine/prescription-scans/{id} | 
 [**getPrescriptionScanImageUrl**](MedicineApi.md#getprescriptionscanimageurl) | **GET** /medicine/prescription-scans/{id}/image-url | 
+[**getPrescriptionUploadFile**](MedicineApi.md#getprescriptionuploadfile) | **GET** /medicine/uploads/{id}/file | 
 [**getTodayDoses**](MedicineApi.md#gettodaydoses) | **GET** /medicine/today | 
 [**listMedicineSuggestions**](MedicineApi.md#listmedicinesuggestions) | **GET** /medicine/suggestions | 
 [**listPrescriptionScans**](MedicineApi.md#listprescriptionscans) | **GET** /medicine/prescription-scans | 
@@ -31,7 +32,6 @@ Method | HTTP request | Description
 [**setPrescriptionStatus**](MedicineApi.md#setprescriptionstatus) | **POST** /medicine/prescriptions/{id}/status | 
 [**updateMedicineSettings**](MedicineApi.md#updatemedicinesettings) | **PUT** /me/medicine-settings | 
 [**updatePrescription**](MedicineApi.md#updateprescription) | **PUT** /medicine/prescriptions/{id} | 
-[**uploadPrescription**](MedicineApi.md#uploadprescription) | **POST** /medicine/uploads | 
 
 
 # **confirmPrescriptionScan**
@@ -654,6 +654,55 @@ Name | Type | Description  | Notes
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **getPrescriptionUploadFile**
+> MultipartFile getPrescriptionUploadFile(id)
+
+
+
+One of the patient's older uploads (Cache-Control private, no-store). Only its owner; anyone else gets 404.
+
+### Example
+```dart
+import 'package:mindpulse_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearerAuth
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = MedicineApi();
+final id = id_example; // String | 
+
+try {
+    final result = api_instance.getPrescriptionUploadFile(id);
+    print(result);
+} catch (e) {
+    print('Exception when calling MedicineApi->getPrescriptionUploadFile: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+[**MultipartFile**](MultipartFile.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/octet-stream, application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **getTodayDoses**
 > MedicineToday getTodayDoses()
 
@@ -789,6 +838,8 @@ This endpoint does not need any parameter.
 > List<PrescriptionUpload> listPrescriptionUploads()
 
 
+
+The patient's older uploads (from before scanning). Nothing new is uploaded; prescriptions are scanned.
 
 ### Example
 ```dart
@@ -1063,57 +1114,6 @@ Name | Type | Description  | Notes
 ### HTTP request headers
 
  - **Content-Type**: application/json
- - **Accept**: application/json
-
-[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
-
-# **uploadPrescription**
-> PrescriptionUpload uploadPrescription(body, xFilename)
-
-
-
-Raw body (image/jpeg, image/png, image/webp, image/heic or application/pdf, up to 5 MB). File name in the X-Filename header.
-
-### Example
-```dart
-import 'package:mindpulse_api/api.dart';
-// TODO Configure HTTP Bearer authorization: bearerAuth
-// Case 1. Use String Token
-//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
-// Case 2. Use Function which generate token.
-// String yourTokenGeneratorFunction() { ... }
-//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
-
-final api_instance = MedicineApi();
-final body = MultipartFile(); // MultipartFile | 
-final xFilename = xFilename_example; // String | 
-
-try {
-    final result = api_instance.uploadPrescription(body, xFilename);
-    print(result);
-} catch (e) {
-    print('Exception when calling MedicineApi->uploadPrescription: $e\n');
-}
-```
-
-### Parameters
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **body** | **MultipartFile**|  | 
- **xFilename** | **String**|  | [optional] 
-
-### Return type
-
-[**PrescriptionUpload**](PrescriptionUpload.md)
-
-### Authorization
-
-[bearerAuth](../README.md#bearerAuth)
-
-### HTTP request headers
-
- - **Content-Type**: application/octet-stream
  - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)

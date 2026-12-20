@@ -19,6 +19,9 @@ import '../../../core/widgets.dart';
 import 'image_prep.dart';
 import 'rx_common.dart';
 
+/// Set at sign-up ("Scan my prescription after signing up"); the Today screen opens the scan once and clears it.
+const scanAfterSignupKey = 'mp.scanAfterSignup';
+
 /// A random UUID (v4) so that sending the same scan again returns the same scan.
 String newUuid([Random? r]) {
   final rnd = r ?? Random.secure();

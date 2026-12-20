@@ -22,3 +22,9 @@ export const requireRole =
     if (!roles.includes(req.user.role)) return next(new HttpError(403, 'Not allowed', 'forbidden'));
     next();
   };
+
+/** Signed-in patients only. Anyone else is told nothing exists here (404), not "forbidden". */
+export function patientOnly(req: Request, _res: Response, next: NextFunction) {
+  if (req.user?.role !== 'patient') return next(new HttpError(404, 'Not found', 'not_found'));
+  next();
+}

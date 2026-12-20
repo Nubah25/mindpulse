@@ -10,6 +10,9 @@ import { ApiError, api, authFetch, call, type Schemas } from '../../../api/clien
 import { Button, Card, ErrorText, cx } from '../../../components/ui';
 import { FULL, MAX_PAGES, PrepError, prepareUpload, readPage, render, type Crop, type Page } from './imagePrep';
 
+/** Set at sign-up ("Scan my prescription after signing up"); the dashboard opens the scan once and clears it. */
+export const SCAN_AFTER_SIGNUP = 'mp.scanAfterSignup';
+
 export const scanKeys = { all: ['medicine'] as const, settings: ['medicine', 'settings'] as const, scans: ['medicine', 'scans'] as const };
 
 export async function uploadScan(files: File[], clientScanId: string): Promise<Schemas['PrescriptionScan']> {

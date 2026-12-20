@@ -101,7 +101,7 @@ export function AdminLayout() {
   const { signOut, me } = useAuth();
   // Each staff role sees only what it can use.
   const items = me?.role === 'pharmacist_reviewer'
-    ? (['medicine', 'prescriptions'] as const)
+    ? (['medicine'] as const)
     : (['questions', 'games', 'music', 'medicine', 'crisis', 'analytics', 'moderation', 'models', 'audit'] as const);
   return (
     <div className="flex min-h-screen">

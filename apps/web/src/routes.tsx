@@ -48,7 +48,6 @@ const Moderation = lazy(() => import('./pages/admin/Moderation').then((m) => ({ 
 const ModelReports = lazy(() => import('./pages/admin/ModelReports').then((m) => ({ default: m.ModelReports })));
 const AuditLog = lazy(() => import('./pages/admin/AuditLog').then((m) => ({ default: m.AuditLog })));
 const QuestionSets = lazy(() => import('./pages/admin/QuestionSets').then((m) => ({ default: m.QuestionSets })));
-const PrescriptionReviews = lazy(() => import('./pages/admin/PrescriptionReviews').then((m) => ({ default: m.PrescriptionReviews })));
 const L = (el: ReactNode) => <Suspense fallback={<Spinner />}>{el}</Suspense>;
 
 export function homeFor(me: Me) {
@@ -136,7 +135,6 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: L(<AdminHome />) },
           { path: 'medicine', element: L(<MedicineAdmin />) },
-          { element: <RoleOnly role="pharmacist_reviewer" />, children: [{ path: 'prescriptions', element: L(<PrescriptionReviews />) }] },
           {
             element: <RoleOnly role="admin" />,
             children: [

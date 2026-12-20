@@ -675,6 +675,60 @@ class MedicineApi {
     return null;
   }
 
+  /// One of the patient's older uploads (Cache-Control private, no-store). Only its owner; anyone else gets 404.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<Response> getPrescriptionUploadFileWithHttpInfo(String id, { Future<void>? abortTrigger, }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/medicine/uploads/{id}/file'
+      .replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// One of the patient's older uploads (Cache-Control private, no-store). Only its owner; anyone else gets 404.
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<MultipartFile?> getPrescriptionUploadFile(String id, { Future<void>? abortTrigger, }) async {
+    final response = await getPrescriptionUploadFileWithHttpInfo(id, abortTrigger: abortTrigger,);
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'MultipartFile',) as MultipartFile;
+    
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /medicine/today' operation and returns the [Response].
   Future<Response> getTodayDosesWithHttpInfo({ Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
@@ -810,7 +864,9 @@ class MedicineApi {
     return null;
   }
 
-  /// Performs an HTTP 'GET /medicine/uploads' operation and returns the [Response].
+  /// The patient's older uploads (from before scanning). Nothing new is uploaded; prescriptions are scanned.
+  ///
+  /// Note: This method returns the HTTP [Response].
   Future<Response> listPrescriptionUploadsWithHttpInfo({ Future<void>? abortTrigger, }) async {
     // ignore: prefer_const_declarations
     final path = r'/medicine/uploads';
@@ -837,6 +893,7 @@ class MedicineApi {
     );
   }
 
+  /// The patient's older uploads (from before scanning). Nothing new is uploaded; prescriptions are scanned.
   Future<List<PrescriptionUpload>?> listPrescriptionUploads({ Future<void>? abortTrigger, }) async {
     final response = await listPrescriptionUploadsWithHttpInfo(abortTrigger: abortTrigger,);
     if (response.statusCode >= HttpStatus.badRequest) {
@@ -1107,67 +1164,6 @@ class MedicineApi {
     // FormatException when trying to decode an empty string.
     if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
       return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'Prescription',) as Prescription;
-    
-    }
-    return null;
-  }
-
-  /// Raw body (image/jpeg, image/png, image/webp, image/heic or application/pdf, up to 5 MB). File name in the X-Filename header.
-  ///
-  /// Note: This method returns the HTTP [Response].
-  ///
-  /// Parameters:
-  ///
-  /// * [MultipartFile] body (required):
-  ///
-  /// * [String] xFilename:
-  Future<Response> uploadPrescriptionWithHttpInfo(MultipartFile body, { String? xFilename, Future<void>? abortTrigger, }) async {
-    // ignore: prefer_const_declarations
-    final path = r'/medicine/uploads';
-
-    // ignore: prefer_final_locals
-    Object? postBody = body;
-
-    final queryParams = <QueryParam>[];
-    final headerParams = <String, String>{};
-    final formParams = <String, String>{};
-
-    if (xFilename != null) {
-      headerParams[r'X-Filename'] = parameterToString(xFilename);
-    }
-
-    const contentTypes = <String>['application/octet-stream'];
-
-
-    return apiClient.invokeAPI(
-      path,
-      'POST',
-      queryParams,
-      postBody,
-      headerParams,
-      formParams,
-      contentTypes.isEmpty ? null : contentTypes.first,
-      abortTrigger: abortTrigger,
-    );
-  }
-
-  /// Raw body (image/jpeg, image/png, image/webp, image/heic or application/pdf, up to 5 MB). File name in the X-Filename header.
-  ///
-  /// Parameters:
-  ///
-  /// * [MultipartFile] body (required):
-  ///
-  /// * [String] xFilename:
-  Future<PrescriptionUpload?> uploadPrescription(MultipartFile body, { String? xFilename, Future<void>? abortTrigger, }) async {
-    final response = await uploadPrescriptionWithHttpInfo(body, xFilename: xFilename, abortTrigger: abortTrigger,);
-    if (response.statusCode >= HttpStatus.badRequest) {
-      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
-    }
-    // When a remote server returns no body with a status of 204, we shall not decode it.
-    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
-    // FormatException when trying to decode an empty string.
-    if (response.body.isNotEmpty && response.statusCode != HttpStatus.noContent) {
-      return await apiClient.deserializeAsync(await _decodeBodyBytes(response), 'PrescriptionUpload',) as PrescriptionUpload;
     
     }
     return null;

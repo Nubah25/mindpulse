@@ -19,11 +19,12 @@ import { waitUntil } from '@vercel/functions';
 import { Prisma, type PrescriptionScan } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, HttpError } from '../lib/errors';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, patientOnly } from '../middleware/auth';
 import { decrypt, encrypt } from '../lib/crypto';
 import { env } from '../lib/env';
 import { storage, deleteStored } from '../lib/storage';
 import { notifyUser } from '../lib/realtime';
+import { notifyUser as pushToUser } from '../lib/push';
 import { refreshReminders, timingOf } from './medicine';
 import { localParts, dateOnly, ymd } from '../lib/time';
 import { cleanFile, pdfPageCount, RX_EXT, sniff, type RxMime } from '../lib/rxFiles';
@@ -42,12 +43,6 @@ const READ_BUDGET_MS = 50_000;
 /** A scan still "processing" after this long was cut off (the function stopped): read it again. */
 const STUCK_AFTER_MS = 90_000;
 const MAX_ATTEMPTS = 3;
-
-/** Signed-in patients only. Anyone else is told nothing exists here (404), not "forbidden". */
-function patientOnly(req: Request, _res: Response, next: NextFunction) {
-  if (req.user?.role !== 'patient') return next(new HttpError(404, 'Not found', 'not_found'));
-  next();
-}
 
 const guard = [requireAuth, patientOnly];
 const noStore = (_req: Request, res: Response, next: NextFunction) => {
@@ -73,6 +68,8 @@ function scanDto(s: PrescriptionScan, withDraft = false) {
     errorCode: s.errorCode,
     pages: s.imageKeys.length,
     photosDeleted: !!s.imageDeletedAt,
+    /** When the photo of a scan that was never checked is deleted (null when that doesn't apply). */
+    photoExpiresAt: photoExpiresAt(s),
     doctorName: s.doctorNameNote,
     prescribedOn: s.prescribedOn ? ymd(s.prescribedOn) : null,
     createdAt: s.createdAt,
@@ -540,3 +537,52 @@ prescriptionScanRouter.put(
     res.json(await settingsOf(userId));
   }),
 );
+
+// ───────────── photos of scans that were never checked ─────────────
+
+export const UNCHECKED_PHOTO_DAYS = 30;
+export const PHOTO_NOTICE_DAYS = 3;
+const DAY_MS = 86_400_000;
+
+/** A scan left "ready to check" or "couldn't read" keeps its photo for 30 days; then the photo is deleted. */
+export function photoExpiresAt(s: Pick<PrescriptionScan, 'status' | 'createdAt' | 'imageDeletedAt' | 'imageKeys'>): Date | null {
+  if ((s.status !== 'needs_review' && s.status !== 'failed') || s.imageDeletedAt || s.imageKeys.length === 0) return null;
+  return new Date(s.createdAt.getTime() + UNCHECKED_PHOTO_DAYS * DAY_MS);
+}
+
+const PHOTO_NOTICE = {
+  en: { title: 'A prescription photo will be deleted soon', body: "You haven't checked a scanned prescription. Its photo will be deleted within 3 days. Open Medicine to check it." },
+  bn: { title: 'একটি প্রেসক্রিপশনের ছবি শিগগিরই মুছে যাবে', body: 'একটি স্ক্যান করা প্রেসক্রিপশন এখনো দেখা হয়নি। ৩ দিনের মধ্যে এর ছবি মুছে যাবে। দেখতে ওষুধ অংশটি খুলুন।' },
+};
+
+/**
+ * Daily (the cron endpoint and the job runner): deletes the photos of scans that were never checked within 30 days,
+ * and 3 days before tells the patient (a push, in their language; never what the prescription says). The app also
+ * shows the date on the scan. Each scan is noticed once (cleanupNoticeAt), so a missed day only delays the notice.
+ * What was read stays until the patient discards the scan; only the photo goes.
+ */
+export async function runScanPhotoCleanup(now = new Date()) {
+  const statuses = { in: ['needs_review', 'failed'] as PrescriptionScan['status'][] };
+  const expired = new Date(now.getTime() - UNCHECKED_PHOTO_DAYS * DAY_MS);
+  const due = await prisma.prescriptionScan.findMany({
+    where: {
+      status: statuses, imageDeletedAt: null, cleanupNoticeAt: null, NOT: { imageKeys: { isEmpty: true } },
+      createdAt: { lte: new Date(now.getTime() - (UNCHECKED_PHOTO_DAYS - PHOTO_NOTICE_DAYS) * DAY_MS), gt: expired },
+    },
+    select: { id: true, userId: true, user: { select: { profile: { select: { language: true } } } } },
+  });
+  const told = new Set<string>();
+  for (const d of due) {
+    if (told.has(d.userId)) continue; // one push per person, however many scans
+    told.add(d.userId);
+    const words = d.user.profile?.language === 'bn' ? PHOTO_NOTICE.bn : PHOTO_NOTICE.en;
+    await pushToUser(d.userId, { ...words, data: { type: 'prescription_photo_expiring' } });
+  }
+  if (due.length) await prisma.prescriptionScan.updateMany({ where: { id: { in: due.map((d) => d.id) } }, data: { cleanupNoticeAt: now } });
+  const old = await prisma.prescriptionScan.findMany({
+    where: { status: statuses, imageDeletedAt: null, createdAt: { lte: expired } },
+    select: { id: true, imageKeys: true },
+  });
+  for (const sc of old) await removePhotos(sc.id, sc.imageKeys);
+  return { noticed: told.size, deleted: old.length };
+}

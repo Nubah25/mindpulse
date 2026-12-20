@@ -17,7 +17,6 @@ const SECTIONS = [
 
 const REVIEWER_SECTIONS = [
   ['medicine', 'Approve or send back medicines that admins submit. Patients only ever see approved items.', 0],
-  ['prescriptions', 'Check uploaded prescriptions against the medicines and reminder times patients set.', 0],
 ] as const;
 
 export function AdminHome() {
@@ -29,7 +28,7 @@ export function AdminHome() {
       <h1 className="text-3xl font-semibold text-sage-800 dark:text-sage-100">{t('admin.title')}</h1>
       <p className="max-w-3xl rounded-2xl bg-sand-100 px-4 py-3 text-sm text-ink-700 dark:bg-ink-900 dark:text-sand-200">
         {me?.role === 'pharmacist_reviewer'
-          ? 'You see only what is needed to check a prescription: first name, age, the medicines and reminder times the patient set, and the file itself. Every file you open is recorded in the audit log. Journals, chats and answers are never shown.'
+          ? 'You review the medicine library only. Patients\u2019 prescriptions, scans and medicines are private to them: no staff screen shows them. Journals, chats and answers are never shown.'
           : t('admin.privacy')}
       </p>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">

@@ -479,12 +479,6 @@ class ApiClient {
           return Prescription.fromJson(value);
         case 'PrescriptionInput':
           return PrescriptionInput.fromJson(value);
-        case 'PrescriptionReview':
-          return PrescriptionReview.fromJson(value);
-        case 'PrescriptionReviewPatient':
-          return PrescriptionReviewPatient.fromJson(value);
-        case 'PrescriptionReviewPatientRemindersInner':
-          return PrescriptionReviewPatientRemindersInner.fromJson(value);
         case 'PrescriptionScan':
           return PrescriptionScan.fromJson(value);
         case 'PrescriptionScanConfirm':
@@ -545,10 +539,6 @@ class ApiClient {
           return RespondReminderRequest.fromJson(value);
         case 'ReturnMedicineRequest':
           return ReturnMedicineRequest.fromJson(value);
-        case 'ReviewPrescription200Response':
-          return ReviewPrescription200Response.fromJson(value);
-        case 'ReviewPrescriptionRequest':
-          return ReviewPrescriptionRequest.fromJson(value);
         case 'RiskBandCounts':
           return RiskBandCounts.fromJson(value);
         case 'RiskDay':

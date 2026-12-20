@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -80,7 +79,7 @@ final doseReminderSyncProvider = FutureProvider<void>((ref) async {
 });
 
 /// Medicines (spec §7.6) on the phone, matching the web: today's doses with Taken / Skip, this
-/// week's adherence, the person's own medicines and reminder times, prescription uploads for a
+/// week's adherence, the person's own medicines and reminder times, their older prescription uploads, and
 /// pharmacist, and reviewed non-prescription suggestions. MindPulse never sets or changes a dose.
 class MedicineScreen extends ConsumerStatefulWidget {
   const MedicineScreen({super.key, this.addManual = false});
@@ -94,7 +93,6 @@ class MedicineScreen extends ConsumerStatefulWidget {
 
 class _MedicineScreenState extends ConsumerState<MedicineScreen> {
   String? _error;
-  bool _uploading = false;
   Timer? _poll;
 
   @override
@@ -124,20 +122,6 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
         ref.invalidate(todayDosesProvider);
         ref.invalidate(adherenceProvider);
       });
-
-  Future<void> _upload() async {
-    if (_uploading) return;
-    setState(() => _uploading = true);
-    await _guard(() async {
-      final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'], withData: true);
-      final f = picked?.files.firstOrNull;
-      if (f == null || f.bytes == null) return;
-      final ext = (f.extension ?? '').toLowerCase();
-      await ref.read(apiProvider).uploadPrescription(f.name, f.bytes!, ext == 'pdf' ? 'application/pdf' : ext == 'png' ? 'image/png' : 'image/jpeg');
-      ref.invalidate(uploadsProvider);
-    });
-    if (mounted) setState(() => _uploading = false);
-  }
 
   Future<void> _edit([Prescription? p]) async {
     if (!mounted) return;
@@ -236,19 +220,12 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
           if (rxList.hasError && !rxList.hasValue) ErrorBanner(friendlyError(rxList.error!, t), onRetry: () => ref.invalidate(prescriptionsProvider)),
           for (final p in meds) MedicineRow(key: ValueKey(p.id), rx: p),
           const SizedBox(height: 8),
-          _Heading(t('medicine.uploads')),
-          if (uploadList.hasError && !uploadList.hasValue) ErrorBanner(friendlyError(uploadList.error!, t), onRetry: () => ref.invalidate(uploadsProvider)),
-          for (final u in uploads)
-            Card(
-              child: ListTile(
-                leading: Icon(u.mimeType == 'application/pdf' ? Icons.picture_as_pdf_outlined : Icons.image_outlined),
-                title: Text(u.filename, overflow: TextOverflow.ellipsis),
-                subtitle: Text(u.reviewedAt == null
-                    ? t('medicine.waiting')
-                    : [t('medicine.reviewed'), if (u.reviewNote != null) t('medicine.pharmacistNote', {'note': u.reviewNote})].join(' · ')),
-              ),
-            ),
-          OutlinedButton.icon(onPressed: _uploading ? null : _upload, icon: const Icon(Icons.upload_file), label: Text(_uploading ? t('common.saving') : t('medicine.upload'))),
+          // Files uploaded before scanning: kept for the patient to see or delete. Nothing new is uploaded here.
+          if (uploads.isNotEmpty) ...[
+            _Heading(t('medicine.uploads')),
+            Text(t('medicine.uploadsHint'), style: Theme.of(context).textTheme.bodySmall),
+            for (final u in uploads) _UploadTile(upload: u),
+          ],
           if (suggestions.isNotEmpty) ...[
             const SizedBox(height: 16),
             _Heading(t('medicine.suggestions')),
@@ -430,13 +407,122 @@ class _ScanCard extends ConsumerWidget {
         minVerticalPadding: 12,
         leading: ScanThumb(scanId: scan.id, hasPhoto: !scan.photosDeleted && status != 'processing'),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(dayLabel(date, lang, withWeekday: false)),
+        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(dayLabel(date, lang, withWeekday: false)),
+          if (photoExpiresSoon(scan.photoExpiresAt) != null)
+            Text('⚠️ ${t('rx.photoExpires', {'date': dayLabel(ymdOf(scan.photoExpiresAt!.toLocal()), lang)})}'),
+        ]),
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(color: ready ? (dark ? amberDark : amberLight) : scheme.primaryContainer, borderRadius: BorderRadius.circular(20)),
           child: Text(t('rx.badge.$status'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: ready ? null : scheme.onPrimaryContainer)),
         ),
         onTap: () => context.push('/medicine/prescriptions/${scan.id}'),
+      ),
+    );
+  }
+}
+
+/// One of the patient's older uploads: open it (a photo is shown here, in memory only) or delete it.
+class _UploadTile extends ConsumerStatefulWidget {
+  const _UploadTile({required this.upload});
+  final PrescriptionUpload upload;
+  @override
+  ConsumerState<_UploadTile> createState() => _UploadTileState();
+}
+
+class _UploadTileState extends ConsumerState<_UploadTile> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _run(Future<void> Function() f) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await f();
+    } catch (e) {
+      if (mounted) setState(() => _error = friendlyError(e, ref.read(tProvider)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    final u = widget.upload;
+    final isPdf = u.mimeType == 'application/pdf';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined),
+            const SizedBox(width: 10),
+            Expanded(child: Text(u.filename, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
+          ]),
+          if (u.reviewNote != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(t('medicine.pharmacistNote', {'note': u.reviewNote}))),
+          if (_error != null) Padding(padding: const EdgeInsets.only(top: 6), child: ErrorBanner(_error!)),
+          Wrap(alignment: WrapAlignment.end, spacing: 4, children: [
+            Semantics(
+              button: true,
+              label: '${t('medicine.openFile')}: ${u.filename}',
+              excludeSemantics: true,
+              child: TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => _run(() async {
+                          if (isPdf) {
+                            await showDialog<void>(context: context, builder: (c) => AlertDialog(content: Text(t('rx.pdfNoPreview')), actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(t('common.close')))]));
+                            return;
+                          }
+                          final bytes = await ref.read(apiProvider).uploadFile(u.id);
+                          if (!mounted) return;
+                          await showDialog<void>(
+                            context: context,
+                            builder: (c) => Dialog(
+                              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                Flexible(child: InteractiveViewer(maxScale: 5, child: Image.memory(bytes, semanticLabel: u.filename))),
+                                TextButton(onPressed: () => Navigator.pop(c), child: Text(t('common.close'))),
+                              ]),
+                            ),
+                          );
+                        }),
+                child: Text(t('medicine.openFile')),
+              ),
+            ),
+            Semantics(
+              button: true,
+              label: '${t('medicine.deleteFile')}: ${u.filename}',
+              excludeSemantics: true,
+              child: TextButton(
+                style: TextButton.styleFrom(foregroundColor: MpColors.roseText(context)),
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        final yes = await showDialog<bool>(
+                          context: context,
+                          builder: (c) => AlertDialog(
+                            content: Text(t('medicine.deleteFileConfirm', {'name': u.filename})),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('common.cancel'))),
+                              FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(t('medicine.deleteFile'))),
+                            ],
+                          ),
+                        );
+                        if (yes != true) return;
+                        await _run(() async {
+                          await ref.read(apiProvider).medicine.deletePrescriptionUpload(u.id);
+                          ref.invalidate(uploadsProvider);
+                        });
+                      },
+                child: Text(t('medicine.deleteFile')),
+              ),
+            ),
+          ]),
+        ]),
       ),
     );
   }

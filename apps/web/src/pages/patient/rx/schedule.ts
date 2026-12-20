@@ -133,3 +133,7 @@ export const todayYmd = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+/** The day an unchecked scan's photo is deleted, when that is 3 days away or less (null otherwise). */
+export const photoExpiresSoon = (photoExpiresAt: string | null | undefined, now = Date.now()) =>
+  photoExpiresAt && Date.parse(photoExpiresAt) - now <= 3 * 86_400_000 ? photoExpiresAt : null;

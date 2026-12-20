@@ -1437,10 +1437,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description The patient's older uploads (from before scanning). Nothing new is uploaded; prescriptions are scanned. */
         get: operations["listPrescriptionUploads"];
         put?: never;
-        /** @description Raw body (image/jpeg, image/png, image/webp, image/heic or application/pdf, up to 5 MB). File name in the X-Filename header. */
-        post: operations["uploadPrescription"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medicine/uploads/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One of the patient's older uploads (Cache-Control private, no-store). Only its owner; anyone else gets 404. */
+        get: operations["getPrescriptionUploadFile"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1628,56 +1645,6 @@ export interface paths {
         put?: never;
         /** @description Admin only: retired → draft. */
         post: operations["redraftMedicine"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/prescription-reviews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Pharmacist reviewer only. First name, age, listed medicines and reminders — nothing else. */
-        get: operations["listPrescriptionReviews"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/prescription-reviews/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reviewPrescription"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/prescription-reviews/{id}/file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Audit-logged. */
-        get: operations["getPrescriptionFile"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3194,6 +3161,8 @@ export interface components {
             errorCode: string | null;
             pages: number;
             photosDeleted: boolean;
+            /** @description When the photo of a scan never checked (ready to check or couldn't read) is deleted, 30 days after it was sent; null otherwise. */
+            photoExpiresAt: string | null;
             doctorName: string | null;
             prescribedOn: string | null;
             /** Format: date-time */
@@ -3288,7 +3257,7 @@ export interface components {
             relation: string;
             phone: string;
         };
-        /** @description The whole sign-up form. Prescription files are uploaded right after with POST /medicine/uploads; the short screening follows with POST /me/onboarding. */
+        /** @description The whole sign-up form. The short screening follows with POST /me/onboarding; a prescription can be scanned afterwards (POST /medicine/prescription-scans). */
         SignupRequest: {
             /** Format: email */
             email: string;
@@ -3337,27 +3306,6 @@ export interface components {
             reviewNote?: string | null;
             /** Format: date-time */
             updatedAt: string;
-        };
-        PrescriptionReview: {
-            /** Format: uuid */
-            id: string;
-            filename: string;
-            mimeType: string;
-            sizeBytes: number;
-            /** Format: date-time */
-            createdAt: string;
-            reviewedAt?: string | null;
-            reviewNote?: string | null;
-            patient: {
-                firstName: string;
-                age?: number | null;
-                medicines: string[];
-                reminders: {
-                    name: string;
-                    doseText: string;
-                    times: string[];
-                }[];
-            };
         };
         AssessmentsDue: {
             due: boolean;
@@ -6622,31 +6570,27 @@ export interface operations {
             };
         };
     };
-    uploadPrescription: {
+    getPrescriptionUploadFile: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Filename"?: string;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
             };
-            path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/octet-stream": string;
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Created */
-            201: {
+            /** @description The file as it was uploaded */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PrescriptionUpload"];
+                    "application/octet-stream": string;
                 };
             };
-            415: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     deletePrescriptionUpload: {
@@ -7014,86 +6958,6 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
-        };
-    };
-    listPrescriptionReviews: {
-        parameters: {
-            query?: {
-                status?: "pending" | "reviewed";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PrescriptionReview"][];
-                };
-            };
-        };
-    };
-    reviewPrescription: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    note?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                        /** Format: date-time */
-                        reviewedAt?: string;
-                        reviewNote?: string | null;
-                    };
-                };
-            };
-            404: components["responses"]["Error"];
-        };
-    };
-    getPrescriptionFile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The uploaded file */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/octet-stream": string;
-                };
-            };
-            404: components["responses"]["Error"];
         };
     };
     getReportSummary: {

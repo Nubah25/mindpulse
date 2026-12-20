@@ -18,6 +18,7 @@ class PrescriptionScan {
     required this.errorCode,
     required this.pages,
     required this.photosDeleted,
+    required this.photoExpiresAt,
     required this.doctorName,
     required this.prescribedOn,
     required this.createdAt,
@@ -35,6 +36,9 @@ class PrescriptionScan {
   int pages;
 
   bool photosDeleted;
+
+  /// When the photo of a scan never checked (ready to check or couldn't read) is deleted, 30 days after it was sent; null otherwise.
+  DateTime? photoExpiresAt;
 
   String? doctorName;
 
@@ -54,6 +58,7 @@ class PrescriptionScan {
     other.errorCode == errorCode &&
     other.pages == pages &&
     other.photosDeleted == photosDeleted &&
+    other.photoExpiresAt == photoExpiresAt &&
     other.doctorName == doctorName &&
     other.prescribedOn == prescribedOn &&
     other.createdAt == createdAt &&
@@ -68,6 +73,7 @@ class PrescriptionScan {
     (errorCode == null ? 0 : errorCode!.hashCode) +
     (pages.hashCode) +
     (photosDeleted.hashCode) +
+    (photoExpiresAt == null ? 0 : photoExpiresAt!.hashCode) +
     (doctorName == null ? 0 : doctorName!.hashCode) +
     (prescribedOn == null ? 0 : prescribedOn!.hashCode) +
     (createdAt.hashCode) +
@@ -75,7 +81,7 @@ class PrescriptionScan {
     (draft == null ? 0 : draft!.hashCode);
 
   @override
-  String toString() => 'PrescriptionScan[id=$id, status=$status, errorCode=$errorCode, pages=$pages, photosDeleted=$photosDeleted, doctorName=$doctorName, prescribedOn=$prescribedOn, createdAt=$createdAt, confirmedAt=$confirmedAt, draft=$draft]';
+  String toString() => 'PrescriptionScan[id=$id, status=$status, errorCode=$errorCode, pages=$pages, photosDeleted=$photosDeleted, photoExpiresAt=$photoExpiresAt, doctorName=$doctorName, prescribedOn=$prescribedOn, createdAt=$createdAt, confirmedAt=$confirmedAt, draft=$draft]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -88,6 +94,11 @@ class PrescriptionScan {
     }
       json[r'pages'] = this.pages;
       json[r'photosDeleted'] = this.photosDeleted;
+    if (this.photoExpiresAt != null) {
+      json[r'photoExpiresAt'] = this.photoExpiresAt!.toUtc().toIso8601String();
+    } else {
+      json[r'photoExpiresAt'] = null;
+    }
     if (this.doctorName != null) {
       json[r'doctorName'] = this.doctorName;
     } else {
@@ -132,6 +143,7 @@ class PrescriptionScan {
         assert(json[r'pages'] != null, 'Required key "PrescriptionScan[pages]" has a null value in JSON.');
         assert(json.containsKey(r'photosDeleted'), 'Required key "PrescriptionScan[photosDeleted]" is missing from JSON.');
         assert(json[r'photosDeleted'] != null, 'Required key "PrescriptionScan[photosDeleted]" has a null value in JSON.');
+        assert(json.containsKey(r'photoExpiresAt'), 'Required key "PrescriptionScan[photoExpiresAt]" is missing from JSON.');
         assert(json.containsKey(r'doctorName'), 'Required key "PrescriptionScan[doctorName]" is missing from JSON.');
         assert(json.containsKey(r'prescribedOn'), 'Required key "PrescriptionScan[prescribedOn]" is missing from JSON.');
         assert(json.containsKey(r'createdAt'), 'Required key "PrescriptionScan[createdAt]" is missing from JSON.');
@@ -147,6 +159,7 @@ class PrescriptionScan {
         errorCode: mapValueOfType<String>(json, r'errorCode'),
         pages: mapValueOfType<int>(json, r'pages')!,
         photosDeleted: mapValueOfType<bool>(json, r'photosDeleted')!,
+        photoExpiresAt: mapDateTime(json, r'photoExpiresAt', r''),
         doctorName: mapValueOfType<String>(json, r'doctorName'),
         prescribedOn: mapDateTime(json, r'prescribedOn', r''),
         createdAt: mapDateTime(json, r'createdAt', r'')!,
@@ -204,6 +217,7 @@ class PrescriptionScan {
     'errorCode',
     'pages',
     'photosDeleted',
+    'photoExpiresAt',
     'doctorName',
     'prescribedOn',
     'createdAt',

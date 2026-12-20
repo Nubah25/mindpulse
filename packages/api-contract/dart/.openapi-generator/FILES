@@ -159,9 +159,6 @@ doc/PlaylistPatch.md
 doc/PlaylistSummary.md
 doc/Prescription.md
 doc/PrescriptionInput.md
-doc/PrescriptionReview.md
-doc/PrescriptionReviewPatient.md
-doc/PrescriptionReviewPatientRemindersInner.md
 doc/PrescriptionScan.md
 doc/PrescriptionScanConfirm.md
 doc/PrescriptionScanConfirmed.md
@@ -194,8 +191,6 @@ doc/ResolveMusicTracks200Response.md
 doc/ResolveMusicTracksRequest.md
 doc/RespondReminderRequest.md
 doc/ReturnMedicineRequest.md
-doc/ReviewPrescription200Response.md
-doc/ReviewPrescriptionRequest.md
 doc/RiskApi.md
 doc/RiskBandCounts.md
 doc/RiskDay.md
@@ -425,9 +420,6 @@ lib/model/playlist_patch.dart
 lib/model/playlist_summary.dart
 lib/model/prescription.dart
 lib/model/prescription_input.dart
-lib/model/prescription_review.dart
-lib/model/prescription_review_patient.dart
-lib/model/prescription_review_patient_reminders_inner.dart
 lib/model/prescription_scan.dart
 lib/model/prescription_scan_confirm.dart
 lib/model/prescription_scan_confirmed.dart
@@ -458,8 +450,6 @@ lib/model/resolve_music_tracks200_response.dart
 lib/model/resolve_music_tracks_request.dart
 lib/model/respond_reminder_request.dart
 lib/model/return_medicine_request.dart
-lib/model/review_prescription200_response.dart
-lib/model/review_prescription_request.dart
 lib/model/risk_band_counts.dart
 lib/model/risk_day.dart
 lib/model/risk_today.dart

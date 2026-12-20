@@ -2454,6 +2454,7 @@ paths:
       tags:
         - medicine
       operationId: listPrescriptionUploads
+      description: The patient's older uploads (from before scanning). Nothing new is uploaded; prescriptions are scanned.
       responses:
         "200":
           description: OK
@@ -2463,31 +2464,23 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PrescriptionUpload"
-    post:
+  /medicine/uploads/{id}/file:
+    get:
       tags:
         - medicine
-      operationId: uploadPrescription
-      description: Raw body (image/jpeg, image/png, image/webp, image/heic or application/pdf, up to 5 MB). File name in the X-Filename header.
+      operationId: getPrescriptionUploadFile
+      description: One of the patient's older uploads (Cache-Control private, no-store). Only its owner; anyone else gets 404.
       parameters:
-        - name: X-Filename
-          in: header
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/octet-stream:
-            schema:
-              type: string
-              format: binary
+        - $ref: "#/components/parameters/Id"
       responses:
-        "201":
-          description: Created
+        "200":
+          description: The file as it was uploaded
           content:
-            application/json:
+            application/octet-stream:
               schema:
-                $ref: "#/components/schemas/PrescriptionUpload"
-        "415":
+                type: string
+                format: binary
+        "404":
           $ref: "#/components/responses/Error"
   /medicine/uploads/{id}:
     delete:
@@ -2809,85 +2802,6 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
         "409":
-          $ref: "#/components/responses/Error"
-  /admin/prescription-reviews:
-    get:
-      tags:
-        - admin
-      operationId: listPrescriptionReviews
-      description: Pharmacist reviewer only. First name, age, listed medicines and reminders — nothing else.
-      parameters:
-        - name: status
-          in: query
-          schema:
-            type: string
-            enum:
-              - pending
-              - reviewed
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/PrescriptionReview"
-  /admin/prescription-reviews/{id}:
-    post:
-      tags:
-        - admin
-      operationId: reviewPrescription
-      parameters:
-        - $ref: "#/components/parameters/Id"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              required: []
-              properties:
-                note:
-                  type: string
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - id
-                properties:
-                  id:
-                    type: string
-                    format: uuid
-                  reviewedAt:
-                    type: string
-                    format: date-time
-                  reviewNote:
-                    oneOf:
-                      - type: string
-                      - type: "null"
-        "404":
-          $ref: "#/components/responses/Error"
-  /admin/prescription-reviews/{id}/file:
-    get:
-      tags:
-        - admin
-      operationId: getPrescriptionFile
-      description: Audit-logged.
-      parameters:
-        - $ref: "#/components/parameters/Id"
-      responses:
-        "200":
-          description: The uploaded file
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-        "404":
           $ref: "#/components/responses/Error"
   /reports/summary:
     get:
@@ -6443,6 +6357,7 @@ components:
         - errorCode
         - pages
         - photosDeleted
+        - photoExpiresAt
         - doctorName
         - prescribedOn
         - createdAt
@@ -6470,6 +6385,12 @@ components:
           type: integer
         photosDeleted:
           type: boolean
+        photoExpiresAt:
+          description: When the photo of a scan never checked (ready to check or couldn't read) is deleted, 30 days after it was sent; null otherwise.
+          oneOf:
+            - type: string
+              format: date-time
+            - type: "null"
         doctorName:
           oneOf:
             - type: string
@@ -6737,7 +6658,7 @@ components:
           pattern: ^\+?[0-9 ()-]{6,20}$
     SignupRequest:
       type: object
-      description: The whole sign-up form. Prescription files are uploaded right after with POST /medicine/uploads; the short screening follows with POST /me/onboarding.
+      description: The whole sign-up form. The short screening follows with POST /me/onboarding; a prescription can be scanned afterwards (POST /medicine/prescription-scans).
       required:
         - email
         - password
@@ -6882,71 +6803,6 @@ components:
         updatedAt:
           type: string
           format: date-time
-    PrescriptionReview:
-      type: object
-      required:
-        - id
-        - filename
-        - mimeType
-        - sizeBytes
-        - createdAt
-        - patient
-      properties:
-        id:
-          type: string
-          format: uuid
-        filename:
-          type: string
-        mimeType:
-          type: string
-        sizeBytes:
-          type: integer
-        createdAt:
-          type: string
-          format: date-time
-        reviewedAt:
-          oneOf:
-            - type: string
-              format: date-time
-            - type: "null"
-        reviewNote:
-          oneOf:
-            - type: string
-            - type: "null"
-        patient:
-          type: object
-          required:
-            - firstName
-            - medicines
-            - reminders
-          properties:
-            firstName:
-              type: string
-            age:
-              oneOf:
-                - type: integer
-                - type: "null"
-            medicines:
-              type: array
-              items:
-                type: string
-            reminders:
-              type: array
-              items:
-                type: object
-                required:
-                  - name
-                  - doseText
-                  - times
-                properties:
-                  name:
-                    type: string
-                  doseText:
-                    type: string
-                  times:
-                    type: array
-                    items:
-                      type: string
     AssessmentsDue:
       type: object
       required:

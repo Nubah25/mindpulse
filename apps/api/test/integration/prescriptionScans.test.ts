@@ -6,7 +6,10 @@ import { prisma } from '../../src/lib/prisma';
 import { addDays, dateOnly, localParts, ymd } from '../../src/lib/time';
 import { storage } from '../../src/lib/storage';
 import { setReader, type PrescriptionReader, type Reading } from '../../src/lib/rxReader';
-import { scanJobs } from '../../src/routes/prescriptionScans';
+import { runScanPhotoCleanup, scanJobs } from '../../src/routes/prescriptionScans';
+import { sentPushes } from '../../src/lib/push';
+import { exportMyData } from '../../src/lib/myData';
+import { env } from '../../src/lib/env';
 import { api, createStaff, registerPatient, resetDb } from '../helpers';
 import { testHeic, testJpeg, testPdf, testPng } from '../rxTestFiles';
 
@@ -407,6 +410,85 @@ describe('photos, privacy and deleting', () => {
     const row = await prisma.prescriptionScan.findUniqueOrThrow({ where: { id: scan.id } });
     expect(row).toMatchObject({ status: 'discarded', extraction: null, imageKeys: [] });
     expect(await storedCount(p.user.id)).toBe(0);
+  });
+});
+
+describe('photos of scans that were never checked', () => {
+  const DAY = 86_400_000;
+  const age = (id: string, days: number) => prisma.prescriptionScan.update({ where: { id }, data: { createdAt: new Date(Date.now() - days * DAY) } });
+  const pushesTo = (id: string) => sentPushes.filter((x) => x.userId === id);
+
+  it('the scan says when its photo will go; a saved scan keeps its photo', async () => {
+    const p = await consentingPatient();
+    const scan = await readyScan(p);
+    expect(new Date(scan.photoExpiresAt).getTime() - new Date(scan.createdAt).getTime()).toBe(30 * DAY);
+    await api().post(`/api/v1/medicine/prescription-scans/${scan.id}/confirm`).set(as(p)).send({
+      startDate: START, medicines: scan.draft.medicines.map((m: { id: string; name: string; doseText: string; phases: unknown }, i: number) => ({ draftId: m.id, name: m.name, doseText: m.doseText, phases: m.phases, confirmed: true, checked: i ? ['duration', 'strength'] : [] })),
+    }).expect(201);
+    expect((await api().get(`/api/v1/medicine/prescription-scans/${scan.id}`).set(as(p)).expect(200)).body.photoExpiresAt).toBeNull();
+    await age(scan.id, 40);
+    await runScanPhotoCleanup();
+    expect(await storedCount(p.user.id)).toBe(1); // confirmed: never removed by the cleanup
+  });
+
+  it('3 days before: one push (no medicine names), sent once even if the job runs again; at 30 days the photo goes and the reading stays', async () => {
+    const p = await consentingPatient();
+    const a = await readyScan(p);
+    const b = await readyScan(p);
+    await age(a.id, 27.5);
+    await age(b.id, 28.5); // a missed day still gets its notice
+    await runScanPhotoCleanup();
+    const mine = pushesTo(p.user.id);
+    expect(mine).toHaveLength(1); // one per person, however many scans
+    expect(mine[0].msg.data).toEqual({ type: 'prescription_photo_expiring' });
+    expect(JSON.stringify(mine[0].msg)).not.toMatch(/Tab\.|Rahman/);
+    expect(await prisma.prescriptionScan.count({ where: { id: { in: [a.id, b.id] }, cleanupNoticeAt: { not: null } } })).toBe(2);
+    await runScanPhotoCleanup();
+    expect(pushesTo(p.user.id)).toHaveLength(1);
+    expect(await storedCount(p.user.id)).toBe(2); // nothing deleted yet
+
+    await age(a.id, 30.1);
+    const res = await runScanPhotoCleanup();
+    expect(res.deleted).toBeGreaterThanOrEqual(1);
+    const row = await prisma.prescriptionScan.findUniqueOrThrow({ where: { id: a.id } });
+    expect(row).toMatchObject({ status: 'needs_review', imageKeys: [] });
+    expect(row.imageDeletedAt).not.toBeNull();
+    expect(row.extraction).not.toBeNull(); // what was read stays until the patient discards it
+    expect(await storedCount(p.user.id)).toBe(1);
+    expect((await api().get(`/api/v1/medicine/prescription-scans/${a.id}`).set(as(p)).expect(200)).body).toMatchObject({ photosDeleted: true, photoExpiresAt: null });
+  });
+
+  it('a failed scan is cleaned up the same way; a young scan is left alone', async () => {
+    const p = await consentingPatient();
+    const failed = await readyScan(p, { is_prescription: false, medicines: [] });
+    expect(failed.status).toBe('failed');
+    const young = await readyScan(p);
+    await age(failed.id, 31);
+    await age(young.id, 10);
+    await runScanPhotoCleanup();
+    expect((await prisma.prescriptionScan.findUniqueOrThrow({ where: { id: failed.id } })).imageKeys).toEqual([]);
+    expect((await prisma.prescriptionScan.findUniqueOrThrow({ where: { id: young.id } })).imageKeys).toHaveLength(1);
+    expect(pushesTo(p.user.id)).toHaveLength(0); // straight past day 27 in one go: deleted, and nothing to warn about any more
+  });
+
+  it('the daily cron runs it', async () => {
+        const saved = env.CRON_SECRET;
+    try {
+      env.CRON_SECRET = 'test-cron-secret-123456';
+      const ok = await api().get('/api/v1/internal/cron/daily').set('Authorization', 'Bearer test-cron-secret-123456').expect(200);
+      expect(ok.body.scanPhotos).toEqual({ noticed: expect.any(Number), deleted: expect.any(Number) });
+    } finally {
+      env.CRON_SECRET = saved;
+    }
+  });
+
+  it('"download my data" includes each scan and what was read, but never the photo', async () => {
+    const p = await consentingPatient();
+    await readyScan(p);
+    const data = await exportMyData(p.user.id);
+    expect(data.medicine.prescriptionScans).toHaveLength(1);
+    expect(data.medicine.prescriptionScans[0]).toMatchObject({ status: 'needs_review', pages: 1, reading: expect.anything() });
+    expect(JSON.stringify(data)).not.toMatch(/prescriptions\//); // no storage keys
   });
 });
 

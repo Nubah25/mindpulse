@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -7,25 +7,19 @@ import { useAuth } from '../../auth/AuthContext';
 import { Button, Card, ErrorText, cx } from '../../components/ui';
 import { MedicineDialog, MedicineSettingsDialog, dialogCls as rxDialogCls, useModal as useRxModal, useTiming } from './rx/MedicineDialog';
 import { MedicineRow } from './rx/MedicineList';
-import { clock12, dayLabel } from './rx/schedule';
+import { clock12, dayLabel, photoExpiresSoon } from './rx/schedule';
 
 type Dose = Schemas['Dose'];
 type Rx = Schemas['Prescription'];
 
-const MAX_UPLOAD = 5 * 1024 * 1024;
-
-/** Upload a prescription photo/PDF for a pharmacist (raw body; shared with onboarding). */
-export async function uploadPrescription(file: File) {
-  const res = await authFetch('/medicine/uploads', {
-    method: 'POST',
-    headers: { 'content-type': file.type || 'application/octet-stream', 'x-filename': encodeURIComponent(file.name) },
-    body: file,
-  });
-  if (!res.ok) {
-    const b = await res.json().catch(() => ({}));
-    throw new Error(b?.error?.message ?? 'Upload failed');
-  }
-  return (await res.json()) as Schemas['PrescriptionUpload'];
+/** Opens one of the patient's older uploads in a new tab (fetched with their session; never cached). */
+async function openUpload(id: string) {
+  const tab = window.open('', '_blank'); // opened now, while the click still counts, so it isn't blocked
+  const res = await authFetch(`/medicine/uploads/${id}/file`);
+  if (!res.ok) { tab?.close(); throw new Error('not_found'); }
+  const url = URL.createObjectURL(await res.blob());
+  if (tab) tab.location.href = url; else window.location.href = url;
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export function Medicine() {
@@ -65,19 +59,16 @@ export function Medicine() {
     mutationFn: (id: string) => call(api.POST('/medicine/suggestions/{id}/dismiss', { params: { path: { id } } })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['medicine', 'suggestions'] }),
   });
-  const upload = useMutation({
-    mutationFn: (f: File) => {
-      if (f.size > MAX_UPLOAD) throw new Error(t('onboarding.uploadTooBig'));
-      return uploadPrescription(f);
-    },
+  const dropUpload = useMutation({
+    mutationFn: (id: string) => call(api.DELETE('/medicine/uploads/{id}', { params: { path: { id } } })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['medicine', 'uploads'] }),
   });
+  const viewUpload = useMutation({ mutationFn: openUpload });
 
   // Medicines from onboarding that don't have a reminder yet.
   const scheduled = new Set((rx.data ?? []).map((r) => r.name.trim().toLowerCase()));
   const unscheduled = (me?.currentMedicines ?? []).filter((m): m is { name: string } => !!m.name && !scheduled.has(m.name.trim().toLowerCase()));
   const doses = today.data?.doses ?? [];
-  const fileInput = useRef<HTMLInputElement>(null);
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -160,24 +151,30 @@ export function Medicine() {
         <span aria-hidden>⚠️</span>{t('medicine.warning')}
       </p>
 
-      <section aria-labelledby="ups" className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
+      {/* Files uploaded before scanning: kept for the patient to open or delete. Nothing new is uploaded here. */}
+      {!!uploads.data?.length && (
+        <section aria-labelledby="ups" className="space-y-2">
           <h2 id="ups" className="font-semibold text-ink-500 dark:text-sand-200">{t('medicine.uploads')}</h2>
-          <Button variant="ghost" onClick={() => fileInput.current?.click()} disabled={upload.isPending}>⇪ {t('medicine.upload')}</Button>
-          <input ref={fileInput} type="file" hidden accept="image/*,application/pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ''; }} />
-        </div>
-        <ErrorText error={upload.error} />
-        {uploads.data?.map((u) => (
-          <div key={u.id} className="flex items-center gap-3 rounded-2xl bg-sage-50 px-4 py-2.5 text-sm dark:bg-sage-900">
-            <span aria-hidden>📄</span>
-            <span className="flex-1 truncate font-medium">{u.filename}</span>
-            <span className="text-ink-500 dark:text-sand-200">{u.reviewedAt ? t('medicine.reviewed') : t('medicine.waiting')}</span>
-          </div>
-        ))}
-        {uploads.data?.filter((u) => u.reviewNote).map((u) => (
-          <p key={`${u.id}-note`} className="px-4 text-sm text-sage-800 dark:text-sage-100">{u.filename}: {t('medicine.pharmacistNote', { note: u.reviewNote })}</p>
-        ))}
-      </section>
+          <p className="text-sm text-ink-500 dark:text-sand-200">{t('medicine.uploadsHint')}</p>
+          <ErrorText error={dropUpload.error ?? viewUpload.error} />
+          {uploads.data.map((u) => (
+            <div key={u.id} className="space-y-1 rounded-2xl bg-sage-50 px-4 py-2.5 text-sm dark:bg-sage-900">
+              <div className="flex flex-wrap items-center gap-2">
+                <span aria-hidden>📄</span>
+                <span className="min-w-0 flex-1 truncate font-medium">{u.filename}</span>
+                <Button variant="ghost" className="!min-h-11" onClick={() => viewUpload.mutate(u.id)} aria-label={`${t('medicine.openFile')}: ${u.filename}`}>{t('medicine.openFile')}</Button>
+                <Button
+                  variant="ghost" className="!min-h-11 !text-rose-600 dark:!text-rose-100" disabled={dropUpload.isPending} aria-label={`${t('medicine.deleteFile')}: ${u.filename}`}
+                  onClick={() => { if (window.confirm(t('medicine.deleteFileConfirm', { name: u.filename }))) dropUpload.mutate(u.id); }}
+                >
+                  {t('medicine.deleteFile')}
+                </Button>
+              </div>
+              {u.reviewNote && <p className="text-sage-800 dark:text-sage-100">{t('medicine.pharmacistNote', { note: u.reviewNote })}</p>}
+            </div>
+          ))}
+        </section>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Button variant="secondary" onClick={() => setWrong(true)}>{t('medicine.wrong')}</Button>
@@ -303,6 +300,9 @@ function ScanCard({ scan, lang }: { scan: Schemas['PrescriptionScan']; lang: str
         <div className="flex-1">
           <p className="font-semibold">{scan.doctorName ? t('rx.fromDoctor', { name: scan.doctorName }) : t('rx.prescription')}</p>
           <p className="text-sm text-ink-500 dark:text-sand-200">{scan.prescribedOn ? dayLabel(scan.prescribedOn, lang, false) : new Date(scan.createdAt).toLocaleDateString(lang, { day: 'numeric', month: 'short' })}</p>
+          {photoExpiresSoon(scan.photoExpiresAt) && (
+            <p className="text-sm"><span aria-hidden>⚠️ </span>{t('rx.photoExpires', { date: new Date(scan.photoExpiresAt!).toLocaleDateString(lang, { weekday: 'short', day: 'numeric', month: 'short' }) })}</p>
+          )}
         </div>
         <span className={cx('rounded-full px-3 py-1 text-sm font-medium', scan.status === 'needs_review' ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100' : 'bg-sage-50 dark:bg-sage-900')}>
           {scan.status === 'needs_review' && <span aria-hidden>● </span>}{badge}

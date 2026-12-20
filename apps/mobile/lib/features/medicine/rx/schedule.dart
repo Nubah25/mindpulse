@@ -262,6 +262,10 @@ String listWords(List<String> xs, String lang) {
   return '${xs.sublist(0, xs.length - 1).join(', ')}$and${xs.last}';
 }
 
+/// The day an unchecked scan's photo is deleted, when that is 3 days away or less (null otherwise).
+DateTime? photoExpiresSoon(DateTime? at, [DateTime? now]) =>
+    at != null && at.difference(now ?? DateTime.now()) <= const Duration(days: 3) ? at : null;
+
 // ───────────── one medicine being checked or typed in ─────────────
 
 class EditableMed {

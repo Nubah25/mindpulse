@@ -13,6 +13,7 @@ Name | Type | Description | Notes
 **errorCode** | **String** | When failed: not_prescription, nothing_read, timeout, invalid_output, reader_error, reader_unavailable, image_missing or internal. | 
 **pages** | **int** |  | 
 **photosDeleted** | **bool** |  | 
+**photoExpiresAt** | [**DateTime**](DateTime.md) | When the photo of a scan never checked (ready to check or couldn't read) is deleted, 30 days after it was sent; null otherwise. | 
 **doctorName** | **String** |  | 
 **prescribedOn** | [**DateTime**](DateTime.md) |  | 
 **createdAt** | [**DateTime**](DateTime.md) |  | 

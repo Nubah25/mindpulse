@@ -42,6 +42,7 @@ Map<String, Object?> scanJson(String status, {List<Map<String, Object?>> medicin
       'doctorName': 'Dr. A. Rahman',
       'prescribedOn': null,
       'createdAt': '2026-12-19T08:00:00.000Z',
+      'photoExpiresAt': null,
       'confirmedAt': status == 'confirmed' ? '2026-12-19T08:05:00.000Z' : null,
       'draft': status == 'needs_review' ? {'doctorName': 'Dr. A. Rahman', 'dateWritten': '', 'prescribedOn': null, 'unreadableLines': 0, 'medicines': medicines} : null,
     };
@@ -152,6 +153,14 @@ void main() {
     expect(h.i18n.lookup('en', 'rx.reminders', {'count': 1}), '1 reminder');
     expect(h.i18n.lookup('en', 'rx.reminders', {'count': 14}), '14 reminders');
     expect(h.i18n.lookup('en', 'rx.toCheck', {'count': 2}), '2 details to check');
+  });
+
+  test('an unchecked scan warns about its photo only in the last 3 days', () {
+    final now = DateTime.utc(2026, 12, 20, 12);
+    expect(photoExpiresSoon(null, now), isNull);
+    expect(photoExpiresSoon(now.add(const Duration(days: 10)), now), isNull);
+    expect(photoExpiresSoon(now.add(const Duration(days: 3)), now), now.add(const Duration(days: 3)));
+    expect(photoExpiresSoon(now.add(const Duration(hours: 5)), now), isNotNull);
   });
 
   test('scan ids are UUIDs the server accepts', () {

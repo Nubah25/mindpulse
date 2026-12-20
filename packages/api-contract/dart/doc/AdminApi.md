@@ -43,13 +43,10 @@ Method | HTTP request | Description
 [**adminUpdateMusicCategory**](AdminApi.md#adminupdatemusiccategory) | **PUT** /admin/music/categories/{id} | 
 [**approveMedicine**](AdminApi.md#approvemedicine) | **POST** /admin/medicine-library/{id}/approve | 
 [**createMedicine**](AdminApi.md#createmedicine) | **POST** /admin/medicine-library | 
-[**getPrescriptionFile**](AdminApi.md#getprescriptionfile) | **GET** /admin/prescription-reviews/{id}/file | 
 [**listMedicineLibrary**](AdminApi.md#listmedicinelibrary) | **GET** /admin/medicine-library | 
-[**listPrescriptionReviews**](AdminApi.md#listprescriptionreviews) | **GET** /admin/prescription-reviews | 
 [**redraftMedicine**](AdminApi.md#redraftmedicine) | **POST** /admin/medicine-library/{id}/redraft | 
 [**retireMedicine**](AdminApi.md#retiremedicine) | **POST** /admin/medicine-library/{id}/retire | 
 [**returnMedicine**](AdminApi.md#returnmedicine) | **POST** /admin/medicine-library/{id}/return | 
-[**reviewPrescription**](AdminApi.md#reviewprescription) | **POST** /admin/prescription-reviews/{id} | 
 [**submitMedicineForReview**](AdminApi.md#submitmedicineforreview) | **POST** /admin/medicine-library/{id}/submit-review | 
 [**updateMedicine**](AdminApi.md#updatemedicine) | **PUT** /admin/medicine-library/{id} | 
 
@@ -1658,55 +1655,6 @@ Name | Type | Description  | Notes
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
-# **getPrescriptionFile**
-> MultipartFile getPrescriptionFile(id)
-
-
-
-Audit-logged.
-
-### Example
-```dart
-import 'package:mindpulse_api/api.dart';
-// TODO Configure HTTP Bearer authorization: bearerAuth
-// Case 1. Use String Token
-//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
-// Case 2. Use Function which generate token.
-// String yourTokenGeneratorFunction() { ... }
-//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
-
-final api_instance = AdminApi();
-final id = id_example; // String | 
-
-try {
-    final result = api_instance.getPrescriptionFile(id);
-    print(result);
-} catch (e) {
-    print('Exception when calling AdminApi->getPrescriptionFile: $e\n');
-}
-```
-
-### Parameters
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **id** | **String**|  | 
-
-### Return type
-
-[**MultipartFile**](MultipartFile.md)
-
-### Authorization
-
-[bearerAuth](../README.md#bearerAuth)
-
-### HTTP request headers
-
- - **Content-Type**: Not defined
- - **Accept**: application/octet-stream, application/json
-
-[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
-
 # **listMedicineLibrary**
 > List<MedicineLibraryItem> listMedicineLibrary(status)
 
@@ -1744,55 +1692,6 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**List<MedicineLibraryItem>**](MedicineLibraryItem.md)
-
-### Authorization
-
-[bearerAuth](../README.md#bearerAuth)
-
-### HTTP request headers
-
- - **Content-Type**: Not defined
- - **Accept**: application/json
-
-[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
-
-# **listPrescriptionReviews**
-> List<PrescriptionReview> listPrescriptionReviews(status)
-
-
-
-Pharmacist reviewer only. First name, age, listed medicines and reminders — nothing else.
-
-### Example
-```dart
-import 'package:mindpulse_api/api.dart';
-// TODO Configure HTTP Bearer authorization: bearerAuth
-// Case 1. Use String Token
-//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
-// Case 2. Use Function which generate token.
-// String yourTokenGeneratorFunction() { ... }
-//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
-
-final api_instance = AdminApi();
-final status = status_example; // String | 
-
-try {
-    final result = api_instance.listPrescriptionReviews(status);
-    print(result);
-} catch (e) {
-    print('Exception when calling AdminApi->listPrescriptionReviews: $e\n');
-}
-```
-
-### Parameters
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **status** | **String**|  | [optional] 
-
-### Return type
-
-[**List<PrescriptionReview>**](PrescriptionReview.md)
 
 ### Authorization
 
@@ -1942,55 +1841,6 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**MedicineLibraryItem**](MedicineLibraryItem.md)
-
-### Authorization
-
-[bearerAuth](../README.md#bearerAuth)
-
-### HTTP request headers
-
- - **Content-Type**: application/json
- - **Accept**: application/json
-
-[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
-
-# **reviewPrescription**
-> ReviewPrescription200Response reviewPrescription(id, reviewPrescriptionRequest)
-
-
-
-### Example
-```dart
-import 'package:mindpulse_api/api.dart';
-// TODO Configure HTTP Bearer authorization: bearerAuth
-// Case 1. Use String Token
-//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken('YOUR_ACCESS_TOKEN');
-// Case 2. Use Function which generate token.
-// String yourTokenGeneratorFunction() { ... }
-//defaultApiClient.getAuthentication<HttpBearerAuth>('bearerAuth').setAccessToken(yourTokenGeneratorFunction);
-
-final api_instance = AdminApi();
-final id = id_example; // String | 
-final reviewPrescriptionRequest = ReviewPrescriptionRequest(); // ReviewPrescriptionRequest | 
-
-try {
-    final result = api_instance.reviewPrescription(id, reviewPrescriptionRequest);
-    print(result);
-} catch (e) {
-    print('Exception when calling AdminApi->reviewPrescription: $e\n');
-}
-```
-
-### Parameters
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **id** | **String**|  | 
- **reviewPrescriptionRequest** | [**ReviewPrescriptionRequest**](ReviewPrescriptionRequest.md)|  | [optional] 
-
-### Return type
-
-[**ReviewPrescription200Response**](ReviewPrescription200Response.md)
 
 ### Authorization
 

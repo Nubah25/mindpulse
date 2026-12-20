@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +6,7 @@ import 'package:mindpulse_api/api.dart';
 import '../../core/i18n.dart';
 import '../../core/brand.dart';
 import '../../core/session.dart';
+import '../medicine/rx/scan_screen.dart' show scanAfterSignupKey;
 import '../weekly_progress/wp_api.dart';
 import '../weekly_progress/wp_widgets.dart';
 import '../../core/theme.dart';
@@ -14,7 +14,6 @@ import '../../core/widgets.dart';
 
 final _phone = RegExp(r'^\+?[0-9 ()-]{6,20}$');
 final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-const _maxUpload = 5 * 1024 * 1024;
 
 class _Contact {
   final name = TextEditingController();
@@ -39,13 +38,13 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _password = TextEditingController();
   final List<_Contact> _contacts = [_Contact()];
   final List<TextEditingController> _meds = [];
-  final List<PlatformFile> _files = [];
+  bool _scanAfter = false;
   SignupRequestOccupationEnum? _occupation;
   // Weekly Progress reminder (default Sunday 20:00); bedtime / wake time are no longer asked.
   int _reminderDay = 0;
   TimeOfDay _reminderTime = const TimeOfDay(hour: 20, minute: 0);
   bool _accept = false, _busy = false;
-  String? _error, _disclaimerError, _fileError;
+  String? _error, _disclaimerError;
 
   @override
   void dispose() {
@@ -61,21 +60,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   var _live = AutovalidateMode.disabled; // after the first try, a message goes away as soon as its field is right
 
-  Future<void> _pickFiles() async {
-    final res = await FilePicker.pickFiles(allowMultiple: true, withData: true, type: FileType.custom, allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'pdf']);
-    if (res == null) return;
-    final t = ref.read(tProvider);
-    setState(() {
-      _fileError = res.files.any((f) => f.size > _maxUpload) ? t('onboarding.uploadTooBig') : null;
-      _files.addAll(res.files.where((f) => f.size <= _maxUpload && f.bytes != null));
-    });
-  }
-
-  String _mime(String name) {
-    final ext = name.split('.').last.toLowerCase();
-    return switch (ext) { 'pdf' => 'application/pdf', 'png' => 'image/png', 'webp' => 'image/webp', 'heic' => 'image/heic', _ => 'image/jpeg' };
-  }
-
   Future<void> _submit() async {
     final t = ref.read(tProvider);
     final formOk = _form.currentState!.validate();
@@ -87,10 +71,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     if (!formOk || _disclaimerError != null) return;
     setState(() => _busy = true);
     // The short screening replaces this screen as soon as the account exists; what still has to be sent needs these.
-    final api = ref.read(apiProvider);
     final reminder = ref.read(wpRepoProvider);
-    final messenger = ScaffoldMessenger.of(context);
-    final files = [..._files];
+    final prefs = ref.read(prefsProvider);
+    final scanAfter = _scanAfter;
     try {
       await ref.read(sessionProvider.notifier).signUp(SignupRequest(
             email: _emailCtl.text.trim(),
@@ -111,17 +94,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       } catch (e) {
         debugPrint('MindPulse: the reminder time was not saved at sign-up (${e.runtimeType})');
       }
-      // Prescriptions go up with the new session; any that fail can be added again under Medicines.
-      var failed = 0;
-      for (final f in files) {
-        try {
-          await api.uploadPrescription(f.name, f.bytes!, _mime(f.name));
-        } catch (e) {
-          failed++;
-          debugPrint('MindPulse: a prescription was not sent at sign-up (${e is ApiException ? e.code : e.runtimeType})');
-        }
-      }
-      if (failed > 0) messenger.showSnackBar(SnackBar(duration: const Duration(seconds: 8), content: Text(t('signup.filesNotSent'))));
+      // "Scan my prescription after signing up": Today opens the scan once setup is done (it asks for consent first).
+      if (scanAfter) await prefs.setBool(scanAfterSignupKey, true);
       // The router moves on to the short screening once the session updates.
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e, t));
@@ -244,14 +218,13 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   optional(t('signup.prescriptions')),
                   Text(t('signup.prescriptionsHint')),
                   const SizedBox(height: 8),
-                  for (var i = 0; i < _files.length; i++)
-                    ListTile(
-                      leading: const Icon(Icons.description_outlined),
-                      title: Text(_files[i].name, overflow: TextOverflow.ellipsis),
-                      trailing: IconButton(tooltip: t('onboarding.removeFile'), onPressed: () => setState(() => _files.removeAt(i)), icon: const Icon(Icons.close)),
-                    ),
-                  OutlinedButton.icon(onPressed: _pickFiles, icon: const Icon(Icons.upload_file), label: Text(t('signup.addPrescription'))),
-                  if (_fileError != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_fileError!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: _scanAfter,
+                    title: Text(t('signup.scanAfter')),
+                    onChanged: (v) => setState(() => _scanAfter = v ?? false),
+                  ),
 
                   const SizedBox(height: 24),
                   const Disclaimer(),
