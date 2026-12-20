@@ -8,9 +8,9 @@
  * Each function is plain and takes `now`, so tests drive the clock.
  */
 import { prisma } from '../lib/prisma';
-import { dateOnly, localParts } from '../lib/time';
+import { addDays, dateOnly, localParts, ymd } from '../lib/time';
 import { notifyUser } from '../lib/push';
-import { ensureReminders, MISSED_AFTER_MS } from '../routes/medicine';
+import { DAYS_AHEAD, ensureReminders, MISSED_AFTER_MS, reminderDto, timingOf } from '../routes/medicine';
 import { monthlyDueAt } from '../routes/assessments';
 import { dueSince, reminderAction } from '../lib/weeklyProgress';
 
@@ -33,16 +33,26 @@ async function patients() {
   });
 }
 
-/** Push doses that are due now; mark doses older than 2 hours missed. Returns pushes sent. */
+const MEAL_WORDS: Record<string, string> = { before: 'before food', after: 'after food', with: 'with food', empty: 'on an empty stomach' };
+
+/** "1 tablet · after food · শোবার আগে": the dose and instructions as written, nothing added. */
+export const doseLine = (d: { doseText: string; meal: string | null; instructionsText: string | null }) =>
+  [d.doseText, d.meal ? MEAL_WORDS[d.meal] : '', d.instructionsText ?? ''].filter(Boolean).join(' · ');
+
+/**
+ * Push doses that are due now (several medicines at the same minute: one notification listing them, answered in
+ * the app); mark doses older than 2 hours missed. Returns pushes sent. The phone schedules its own notifications
+ * too (GET /medicine/schedule); this is the second channel, when FCM is configured.
+ */
 export async function runMedicineReminders(now = new Date()) {
   const users = await prisma.userPrescription.findMany({
-    where: { active: true, user: { status: 'active', deletedAt: null } },
+    where: { active: true, status: 'active', user: { status: 'active', deletedAt: null } },
     distinct: ['userId'],
-    select: { userId: true, user: { select: { profile: { select: { timezone: true } } } } },
+    select: { userId: true },
   });
   let sent = 0;
   for (const u of users) {
-    const tz = u.user.profile?.timezone || 'Asia/Dhaka';
+    const { tz, prefs } = await timingOf(u.userId);
     const today = localParts(tz, now).date;
     await ensureReminders(u.userId, tz, today, today);
     const due = await prisma.medicineReminder.findMany({
@@ -50,23 +60,57 @@ export async function runMedicineReminders(now = new Date()) {
         status: 'pending',
         pushedAt: null,
         scheduledFor: { lte: now, gt: new Date(now.getTime() - MISSED_AFTER_MS) },
-        prescription: { userId: u.userId, active: true },
+        prescription: { userId: u.userId, active: true, status: 'active' },
       },
-      include: { prescription: { select: { name: true, doseText: true } } },
+      include: { prescription: true },
       orderBy: { scheduledFor: 'asc' },
     });
-    for (const r of due) {
-      await notifyUser(u.userId, {
-        title: `Time for ${r.prescription.name}`,
-        body: r.prescription.doseText ? `${r.prescription.doseText} — tap Taken or Skipped.` : 'Tap Taken or Skipped.',
-        data: { type: 'medicine_reminder', reminderId: r.id, actions: 'taken,skipped' },
-      });
-      await prisma.medicineReminder.update({ where: { id: r.id }, data: { pushedAt: now } });
+    const byMinute = new Map<number, typeof due>();
+    for (const r of due) byMinute.set(r.scheduledFor.getTime(), [...(byMinute.get(r.scheduledFor.getTime()) ?? []), r]);
+    for (const group of byMinute.values()) {
+      const doses = group.map((r) => reminderDto(r, tz, prefs));
+      // Claimed first, so an overlapping run never sends the same dose twice.
+      const claimed = await prisma.medicineReminder.updateMany({ where: { id: { in: group.map((r) => r.id) }, pushedAt: null }, data: { pushedAt: now } });
+      if (claimed.count !== group.length) continue;
+      if (doses.length === 1) {
+        const d = doses[0];
+        await notifyUser(u.userId, {
+          title: `Time for ${d.name}`,
+          body: doseLine(d) ? `${doseLine(d)} — tap Taken or Skipped.` : 'Tap Taken or Skipped.',
+          data: { type: 'medicine_reminder', reminderId: d.id, actions: 'taken,skipped' },
+        });
+      } else {
+        await notifyUser(u.userId, {
+          title: 'Time for your medicines',
+          body: doses.map((d) => (doseLine(d) ? `${d.name}: ${doseLine(d)}` : d.name)).join('\n'),
+          data: { type: 'medicine_reminders', reminderIds: doses.map((d) => d.id).join(',') },
+        });
+      }
       sent++;
     }
   }
   await prisma.medicineReminder.updateMany({ where: { status: 'pending', scheduledFor: { lt: new Date(now.getTime() - MISSED_AFTER_MS) } }, data: { status: 'missed' } });
   return sent;
+}
+
+/**
+ * Once a day: every patient with active medicines gets reminders made for the next 14 days (a medicine that
+ * continues is extended), finished courses become completed, and unanswered old doses become missed.
+ * Returns the number of patients handled.
+ */
+export async function runDailyMedicine(now = new Date()) {
+  const users = await prisma.userPrescription.findMany({
+    where: { active: true, status: 'active', user: { status: 'active', deletedAt: null } },
+    distinct: ['userId'],
+    select: { userId: true },
+  });
+  for (const u of users) {
+    const { tz } = await timingOf(u.userId);
+    const today = localParts(tz, now).date;
+    await ensureReminders(u.userId, tz, today, ymd(addDays(dateOnly(today), DAYS_AHEAD - 1)));
+  }
+  await prisma.medicineReminder.updateMany({ where: { status: 'pending', scheduledFor: { lt: new Date(now.getTime() - MISSED_AFTER_MS) } }, data: { status: 'missed' } });
+  return users.length;
 }
 
 export const WP_REMINDER = { title: 'Your Weekly Progress', body: '5 quick questions about your week — under a minute.' };

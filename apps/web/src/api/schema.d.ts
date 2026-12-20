@@ -868,6 +868,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/medicine/prescriptions/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Pause, carry on or stop a medicine. A finished course can't be switched back on (409 course_finished); edit its schedule instead. */
+        post: operations["setPrescriptionStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medicine/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The doses and prompts ahead, for the phone to schedule its own notifications. */
+        get: operations["getMedicineSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/medicine/reminders/{id}": {
         parameters: {
             query?: never;
@@ -1403,10 +1437,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description The patient's older uploads (from before scanning). Nothing new is uploaded; prescriptions are scanned. */
         get: operations["listPrescriptionUploads"];
         put?: never;
-        /** @description Raw body (image/jpeg, image/png, image/webp, image/heic or application/pdf, up to 5 MB). File name in the X-Filename header. */
-        post: operations["uploadPrescription"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medicine/uploads/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One of the patient's older uploads (Cache-Control private, no-store). Only its owner; anyone else gets 404. */
+        get: operations["getPrescriptionUploadFile"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1424,6 +1475,109 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["deletePrescriptionUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medicine/prescription-scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The patient's own scans, newest first. Patients only; anyone else gets 404. */
+        get: operations["listPrescriptionScans"];
+        put?: never;
+        /** @description Uploads 1-3 pages (JPG, PNG or PDF; 4 MB in total, at most 3 pages) to be read. Needs scan consent (403 consent_required). Answers 202 at once while the reading runs; poll GET /medicine/prescription-scans/{id}. A retry with the same clientScanId returns the scan it already made (200). */
+        post: operations["createPrescriptionScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medicine/prescription-scans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One scan; includes the draft to review while status is needs_review. */
+        get: operations["getPrescriptionScan"];
+        put?: never;
+        post?: never;
+        /** @description Discards the scan, its photos and what was read. For a saved scan, stopMedicines is required: true stops its medicines (past answers kept), false keeps them. */
+        delete: operations["deletePrescriptionScan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medicine/prescription-scans/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Removes the photo(s) only; the saved medicines stay. */
+        delete: operations["deletePrescriptionScanImages"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medicine/prescription-scans/{id}/image-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A link to one page of the photo, valid for 10 minutes. Never log it. */
+        get: operations["getPrescriptionScanImageUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medicine/prescription-scans/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Saves the medicines the patient checked. Every flagged field of every card from the reading must be listed in checked (422 unchecked_fields with draftId and fields). Nothing is saved before this call. */
+        post: operations["confirmPrescriptionScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/medicine-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMedicineSettings"];
+        put: operations["updateMedicineSettings"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1491,56 +1645,6 @@ export interface paths {
         put?: never;
         /** @description Admin only: retired → draft. */
         post: operations["redraftMedicine"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/prescription-reviews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Pharmacist reviewer only. First name, age, listed medicines and reminders — nothing else. */
-        get: operations["listPrescriptionReviews"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/prescription-reviews/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reviewPrescription"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/prescription-reviews/{id}/file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Audit-logged. */
-        get: operations["getPrescriptionFile"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2852,13 +2956,20 @@ export interface components {
             kind: "photo" | "voice" | "playlist" | "note";
             title: string;
         };
+        /** @description Either times (one daily phase, no end) or phases (the same form as a checked scan). */
         PrescriptionInput: {
             name: string;
             /** @description Free text from the person; never computed. */
             doseText?: string;
-            times: string[];
+            times?: string[];
             note?: string | null;
             prescribedByNote?: string | null;
+            form?: components["schemas"]["RxForm"] | null;
+            strengthText?: string | null;
+            instructionsText?: string | null;
+            /** @description The schedule; when given, times are ignored. */
+            phases?: components["schemas"]["RxPhase"][];
+            startDate?: string | null;
         };
         Prescription: {
             /** Format: uuid */
@@ -2871,6 +2982,16 @@ export interface components {
             active: boolean;
             /** Format: date-time */
             createdAt: string;
+            /** @enum {string} */
+            source?: "manual" | "scan";
+            scanId?: string | null;
+            form?: components["schemas"]["RxForm"] | null;
+            strengthText?: string | null;
+            instructionsText?: string | null;
+            phases?: components["schemas"]["RxPhase"][];
+            startDate?: string | null;
+            endDate?: string | null;
+            status?: components["schemas"]["RxStatus"];
         };
         Dose: {
             /** Format: uuid */
@@ -2887,6 +3008,10 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "taken" | "skipped" | "missed";
             respondedAt?: string | null;
+            meal?: components["schemas"]["RxMeal"] | null;
+            form?: string | null;
+            strengthText?: string | null;
+            instructionsText?: string | null;
         };
         MedicineToday: {
             /** Format: date */
@@ -2907,6 +3032,206 @@ export interface components {
             daysTaken: number;
             daysWithDoses: number;
             lastMissed: components["schemas"]["Dose"] | null;
+        };
+        /** @enum {string} */
+        RxStatus: "active" | "paused" | "completed" | "stopped";
+        /** @enum {string} */
+        RxMeal: "before" | "after" | "with" | "empty" | "none";
+        ScheduledDose: {
+            /** Format: uuid */
+            prescriptionId: string;
+            name: string;
+            /** @description As written (the slot's own dose, else the medicine's). Never computed. */
+            doseText: string;
+            meal: components["schemas"]["RxMeal"];
+            form?: string | null;
+            strengthText?: string | null;
+            instructionsText?: string | null;
+        };
+        DoseTime: {
+            /** Format: date-time */
+            at: string;
+            /** Format: date */
+            date: string;
+            /** @description Local HH:mm */
+            time: string;
+            doses: components["schemas"]["ScheduledDose"][];
+        };
+        MedicinePrompt: {
+            /** @enum {string} */
+            kind: "last_day_tomorrow" | "still_taking";
+            /** Format: uuid */
+            prescriptionId: string;
+            name: string;
+            /** Format: date */
+            date: string;
+            time: string;
+            /** Format: date-time */
+            at: string;
+        };
+        MedicineSchedule: {
+            timezone: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Upcoming doses; those at the same minute together (one notification). */
+            doseTimes: components["schemas"]["DoseTime"][];
+            prompts: components["schemas"]["MedicinePrompt"][];
+        };
+        HHmm: string;
+        /** @enum {string} */
+        RxForm: "tablet" | "capsule" | "syrup" | "drops" | "injection" | "cream" | "other";
+        /** @enum {string} */
+        RxField: "name" | "strength" | "form" | "dose" | "frequency" | "meal" | "duration" | "weekday";
+        /** @description Dose text as written for each part of the day; "" means the medicine's doseText. */
+        RxSlots: {
+            morning?: string;
+            noon?: string;
+            evening?: string;
+            night?: string;
+            bedtime?: string;
+        };
+        RxSlotTimes: {
+            morning?: components["schemas"]["HHmm"];
+            noon?: components["schemas"]["HHmm"];
+            evening?: components["schemas"]["HHmm"];
+            night?: components["schemas"]["HHmm"];
+            bedtime?: components["schemas"]["HHmm"];
+        };
+        RxDuration: {
+            n: number;
+            /** @enum {string} */
+            unit: "day" | "week" | "month";
+        };
+        /** @description One part of a schedule. Copied as written; never computed. */
+        RxPhase: {
+            slots?: components["schemas"]["RxSlots"];
+            slotTimes?: components["schemas"]["RxSlotTimes"];
+            times?: components["schemas"]["HHmm"][];
+            meal?: components["schemas"]["RxMeal"];
+            /** @enum {string} */
+            repeat?: "daily" | "alternate" | "weekly";
+            /** @description 0 = Sunday ... 6 = Saturday; weekly only. */
+            weekday?: number | null;
+            /** @description Null = continue (only the last phase). */
+            duration?: components["schemas"]["RxDuration"] | null;
+            asNeeded?: boolean;
+        };
+        RxDraftMedicine: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            form: components["schemas"]["RxForm"] | null;
+            strengthText: string;
+            doseText: string;
+            instructionsText: string;
+            /** @description Null when the schedule couldn't be read; the patient sets it. */
+            phases: components["schemas"]["RxPhase"][] | null;
+            /** @description Fields the patient must look at before confirming. */
+            flags: components["schemas"]["RxField"][];
+            confidence: {
+                name?: number;
+                dose?: number;
+                frequency?: number;
+                meal?: number;
+                duration?: number;
+            };
+            region: {
+                page: number;
+                x: number;
+                y: number;
+                w: number;
+                h: number;
+            } | null;
+        };
+        RxDraft: {
+            doctorName: string;
+            dateWritten: string;
+            prescribedOn: string | null;
+            unreadableLines: number;
+            medicines: components["schemas"]["RxDraftMedicine"][];
+        };
+        PrescriptionScan: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "processing" | "needs_review" | "confirmed" | "failed";
+            /** @description When failed: not_prescription, nothing_read, timeout, invalid_output, reader_error, reader_unavailable, image_missing or internal. */
+            errorCode: string | null;
+            pages: number;
+            photosDeleted: boolean;
+            /** @description When the photo of a scan never checked (ready to check or couldn't read) is deleted, 30 days after it was sent; null otherwise. */
+            photoExpiresAt: string | null;
+            doctorName: string | null;
+            prescribedOn: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            confirmedAt: string | null;
+            /** @description Only on GET /medicine/prescription-scans/{id} while needs_review. */
+            draft: components["schemas"]["RxDraft"] | null;
+        };
+        RxConfirmedMedicine: {
+            /**
+             * Format: uuid
+             * @description The review card it came from; absent for a medicine the patient added.
+             */
+            draftId?: string;
+            name: string;
+            form?: components["schemas"]["RxForm"] | null;
+            strengthText?: string;
+            doseText?: string;
+            instructionsText?: string;
+            phases: components["schemas"]["RxPhase"][];
+            /** @description The patient pressed "Looks right". Must be true. */
+            confirmed: boolean;
+            checked?: components["schemas"]["RxField"][];
+        };
+        PrescriptionScanConfirm: {
+            medicines: components["schemas"]["RxConfirmedMedicine"][];
+            /** Format: date */
+            startDate: string;
+            doctorName?: string | null;
+            prescribedOn?: string | null;
+        };
+        PrescriptionScanConfirmed: {
+            scan: components["schemas"]["PrescriptionScan"];
+            medicines: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                startDate: string | null;
+                endDate: string | null;
+            }[];
+            /** Format: date */
+            today: string;
+        };
+        MedicineDailyTimes: {
+            wake: components["schemas"]["HHmm"];
+            breakfast: components["schemas"]["HHmm"];
+            lunch: components["schemas"]["HHmm"];
+            dinner: components["schemas"]["HHmm"];
+            bedtime: components["schemas"]["HHmm"];
+        };
+        MedicineMealOffsets: {
+            before: number;
+            after: number;
+        };
+        MedicineSettings: {
+            dailyTimes: components["schemas"]["MedicineDailyTimes"];
+            mealOffsets: components["schemas"]["MedicineMealOffsets"];
+            keepPrescriptionPhotos: boolean;
+            scanConsentAt: string | null;
+            timesCheckedAt: string | null;
+        };
+        MedicineSettingsInput: {
+            dailyTimes?: components["schemas"]["MedicineDailyTimes"];
+            mealOffsets?: components["schemas"]["MedicineMealOffsets"];
+            keepPrescriptionPhotos?: boolean;
+            /** @description true agrees to sending prescription photos to Gemini; false withdraws. */
+            scanConsent?: boolean;
+            /** @description The patient looked at their daily times. Only true is accepted. */
+            timesChecked?: boolean;
         };
         PrescriptionUpload: {
             /** Format: uuid */
@@ -2932,7 +3257,7 @@ export interface components {
             relation: string;
             phone: string;
         };
-        /** @description The whole sign-up form. Prescription files are uploaded right after with POST /medicine/uploads; the short screening follows with POST /me/onboarding. */
+        /** @description The whole sign-up form. The short screening follows with POST /me/onboarding; a prescription can be scanned afterwards (POST /medicine/prescription-scans). */
         SignupRequest: {
             /** Format: email */
             email: string;
@@ -2981,27 +3306,6 @@ export interface components {
             reviewNote?: string | null;
             /** Format: date-time */
             updatedAt: string;
-        };
-        PrescriptionReview: {
-            /** Format: uuid */
-            id: string;
-            filename: string;
-            mimeType: string;
-            sizeBytes: number;
-            /** Format: date-time */
-            createdAt: string;
-            reviewedAt?: string | null;
-            reviewNote?: string | null;
-            patient: {
-                firstName: string;
-                age?: number | null;
-                medicines: string[];
-                reminders: {
-                    name: string;
-                    doseText: string;
-                    times: string[];
-                }[];
-            };
         };
         AssessmentsDue: {
             due: boolean;
@@ -5184,6 +5488,60 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    setPrescriptionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "active" | "paused" | "stopped";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prescription"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getMedicineSchedule: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineSchedule"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
     respondReminder: {
         parameters: {
             query?: never;
@@ -6212,31 +6570,27 @@ export interface operations {
             };
         };
     };
-    uploadPrescription: {
+    getPrescriptionUploadFile: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Filename"?: string;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
             };
-            path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/octet-stream": string;
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Created */
-            201: {
+            /** @description The file as it was uploaded */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PrescriptionUpload"];
+                    "application/octet-stream": string;
                 };
             };
-            415: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     deletePrescriptionUpload: {
@@ -6257,6 +6611,247 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["Error"];
+        };
+    };
+    listPrescriptionScans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionScan"][];
+                };
+            };
+        };
+    };
+    createPrescriptionScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: uuid */
+                    clientScanId: string;
+                    /**
+                     * Format: binary
+                     * @description One page; repeat the field for each page (1-3).
+                     */
+                    images: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Already uploaded (same clientScanId) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionScan"];
+                };
+            };
+            /** @description Accepted; reading */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionScan"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+        };
+    };
+    getPrescriptionScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionScan"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    deletePrescriptionScan: {
+        parameters: {
+            query?: {
+                stopMedicines?: "true" | "false";
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deletePrescriptionScanImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    getPrescriptionScanImageUrl: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                        mimeType: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    confirmPrescriptionScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrescriptionScanConfirm"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionScanConfirmed"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getMedicineSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineSettings"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    updateMedicineSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicineSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };
@@ -6363,86 +6958,6 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
-        };
-    };
-    listPrescriptionReviews: {
-        parameters: {
-            query?: {
-                status?: "pending" | "reviewed";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PrescriptionReview"][];
-                };
-            };
-        };
-    };
-    reviewPrescription: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    note?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                        /** Format: date-time */
-                        reviewedAt?: string;
-                        reviewNote?: string | null;
-                    };
-                };
-            };
-            404: components["responses"]["Error"];
-        };
-    };
-    getPrescriptionFile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The uploaded file */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/octet-stream": string;
-                };
-            };
-            404: components["responses"]["Error"];
         };
     };
     getReportSummary: {

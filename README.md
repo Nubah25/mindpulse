@@ -48,7 +48,7 @@ on focus).
 | 3a (wk 5–6) | Gemini companion + crisis pipeline, rule-based risk index + nightly job, game-session logging, admin crisis/helpline/game-content editors | **done** (mobile analyzed and widget-tested; not yet run on a phone) |
 | 3b (wk 5–6) | The 10 Flame games (packages/games) + web embed | **done** (web embed tested in Chrome; mobile not yet run on a phone) |
 | 4 (wk 7–8) | Voice journal, Safe Box, check-ins with escalation (since replaced by Weekly Progress) | **done** (web + mobile; mobile tested with widget tests and in a browser preview, not yet on a phone) |
-| 5 (wk 9–10) | Medicine workflow, reminders, monthly assessments, reports/PDF | **done** (two-person medicine approval, pharmacist prescription queue, monthly PHQ-9/GAD-7, Progress + PDF on web and mobile) |
+| 5 (wk 9–10) | Medicine workflow, reminders, monthly assessments, reports/PDF | **done** (two-person medicine approval, monthly PHQ-9/GAD-7, Progress + PDF on web and mobile; the pharmacist prescription queue was later replaced by prescription scanning) |
 | 6 (wk 11–12) | ML risk v2, analytics, realtime, full test suite, security pass | **done** (scikit-learn risk model v2 with rules-v1 fallback, admin analytics/moderation/model reports/audit log/question-set editor, Socket.IO sync between phone and web, cross-platform + security tests) |
 | 7 (wrap-up) | Definition of done: medicine on mobile, reminder jobs, push | **done** (mobile Medicine screen with Taken/Skipped, phone-side dose reminders with action buttons, 15-minute reminder jobs, FCM HTTP v1 sender — needs your Firebase keys to deliver) |
 | 8 | Spec compliance: delete my data, Docker web portal, demo walkthrough, zod 4 | **done** |
@@ -56,6 +56,7 @@ on focus).
 | 10 | Release & distribution | **done** (Android APK built by CI and published on GitHub Releases; version 1.0.0 + commit shown in the apps and at `/health`; web first download cut by a third) |
 | 11 | Music for your mood | **done** (mood mixes, favourites, playlists, YouTube links, mini-player on web and mobile, chat music card; free and legal sources only — see [docs/music.md](docs/music.md)) |
 | 12 | Games revamp | **done** (five games: Echoes of Joy, MindWord, Candy Bloom, Fresh Slash, MoodCanvas; one sound setting, original art and sounds, phone and web in step, offline on the phone — see [docs/games.md](docs/games.md)) |
+| 13 | Prescription scanning | **done** (photo or PDF read by Gemini, a deterministic parser proposes each schedule, the patient checks and confirms every medicine before any reminder; reminders follow their own daily times; photos private and cleaned up — see [docs/prescription-scanning.md](docs/prescription-scanning.md) and the [accuracy report](docs/prescription-scan-accuracy.md)) |
 
 ## Setup
 
@@ -362,7 +363,8 @@ run the full `npm run test:e2e` locally before a release.
   the person in one transaction — moderation flags included, which have no foreign key. The audit log keeps
   only a one-way pseudonym. The phone also wipes its Safe Box (files and key) and its reminders.
 - **Medicine.** Every library row starts as `draft`; only `approved` rows (set by a
-  `pharmacist_reviewer`) can be suggested. No dose is ever stored or computed.
+  `pharmacist_reviewer`) can be suggested. No dose is ever computed: doses are stored exactly as the
+  patient confirmed them from their prescription. Staff never see prescriptions or scans.
 - **Helplines are placeholders** and marked `verified=false` until an admin checks the real numbers.
 - The Bangla crisis-keyword list is a starter list that needs native-speaker and clinical review.
   PHQ-9/GAD-7 Bangla text is left empty on purpose: use a published, validated translation.

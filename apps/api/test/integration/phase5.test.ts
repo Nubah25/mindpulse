@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../src/lib/prisma';
+import { encrypt } from '../../src/lib/crypto';
 import { GAMES, HELPLINES, QUESTION_SETS } from '../../prisma/seed-data';
 import { api, createStaff, registerPatient, resetDb } from '../helpers';
 
@@ -114,29 +115,41 @@ describe('medicine library: two-person approval', () => {
   });
 });
 
-describe('prescription review (pharmacist only)', () => {
-  it('shows the minimum needed, logs every look, and the patient sees the result', async () => {
-    const p = await onboardedPatient({ fullName: 'Rafi Hasan', age: 27, medications: ['Sertraline 50mg'] });
-    const up = await api().post('/api/v1/medicine/uploads').set(as(p)).set('content-type', 'image/png').set('x-filename', 'rx.png').send(Buffer.from('PNGDATA'));
-    expect(up.status).toBe(201);
+describe('uploaded prescription files (from before scanning)', () => {
+  it('staff have no prescription review any more; only the owner can open or delete an old file', async () => {
+    const p = await onboardedPatient();
+    const other = await onboardedPatient();
+    const up = await prisma.prescriptionUpload.create({ data: { userId: (p as unknown as { user: { id: string } }).user.id, filename: 'rx.png', mimeType: 'image/png', sizeBytes: 7, data: encrypt(Buffer.from('PNGDATA').toString('base64')), reviewNote: 'Dose matches.' } });
 
-    expect((await api().get('/api/v1/admin/prescription-reviews').set(as(admin))).status).toBe(403);
-    expect((await api().get('/api/v1/admin/prescription-reviews').set(as(p))).status).toBe(403);
+    // The routes are gone: admins get 404; everyone else is stopped earlier by the admin-only guard on /admin (403).
+    for (const who of [admin, reviewer, p]) {
+      const gone = [
+        await api().get('/api/v1/admin/prescription-reviews').set(as(who)),
+        await api().get(`/api/v1/admin/prescription-reviews/${up.id}/file`).set(as(who)),
+        await api().post(`/api/v1/admin/prescription-reviews/${up.id}`).set(as(who)).send({ note: 'x' }),
+      ];
+      for (const r of gone) expect(r.status).toBe(who === admin ? 404 : 403);
+    }
+    // No new uploads: scans replace them.
+    expect((await api().post('/api/v1/medicine/uploads').set(as(p)).set('content-type', 'image/png').send(Buffer.from('PNG'))).status).toBe(404);
 
-    const queue = await api().get('/api/v1/admin/prescription-reviews').set(as(reviewer));
-    const item = queue.body.find((r: { id: string }) => r.id === up.body.id);
-    expect(item.patient).toEqual({ firstName: 'Rafi', age: 27, medicines: ['Sertraline 50mg'], reminders: [] });
-    expect(JSON.stringify(item)).not.toMatch(/Hasan|@test\.dev/); // first name only, no email
-
-    const file = await api().get(`/api/v1/admin/prescription-reviews/${up.body.id}/file`).set(as(reviewer));
+    const mine = await api().get('/api/v1/medicine/uploads').set(as(p)).expect(200);
+    expect(mine.body).toEqual([expect.objectContaining({ id: up.id, filename: 'rx.png', reviewNote: 'Dose matches.' })]);
+    const file = await api().get(`/api/v1/medicine/uploads/${up.id}/file`).set(as(p)).buffer(true).parse((res, cb) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c: Buffer) => chunks.push(c));
+      res.on('end', () => cb(null, Buffer.concat(chunks)));
+    }).expect(200);
     expect(file.headers['content-type']).toBe('image/png');
-    expect(file.body.toString()).toBe('PNGDATA');
-    expect(await prisma.auditLog.count({ where: { action: 'prescription.view', entityId: up.body.id } })).toBe(1);
+    expect(file.headers['cache-control']).toBe('private, no-store');
+    expect((file.body as Buffer).toString()).toBe('PNGDATA');
 
-    await api().post(`/api/v1/admin/prescription-reviews/${up.body.id}`).set(as(reviewer)).send({ note: 'Dose matches. Take after breakfast.' });
-    const mine = await api().get('/api/v1/medicine/uploads').set(as(p));
-    expect(mine.body[0]).toMatchObject({ reviewNote: 'Dose matches. Take after breakfast.', reviewedAt: expect.any(String) });
-    expect((await api().get('/api/v1/admin/prescription-reviews').set(as(reviewer))).body.find((r: { id: string }) => r.id === up.body.id)).toBeUndefined();
+    for (const who of [other, admin, reviewer]) {
+      expect((await api().get(`/api/v1/medicine/uploads/${up.id}/file`).set(as(who))).status).toBe(404);
+      expect((await api().delete(`/api/v1/medicine/uploads/${up.id}`).set(as(who))).status).toBe(404);
+    }
+    await api().delete(`/api/v1/medicine/uploads/${up.id}`).set(as(p)).expect(204);
+    expect(await prisma.prescriptionUpload.count({ where: { id: up.id } })).toBe(0);
   });
 });
 

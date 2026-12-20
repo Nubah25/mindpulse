@@ -91,7 +91,7 @@ meRouter.get(
 /**
  * "Delete my data" (spec §9.5). Needs the password again. Removes the person's account and every
  * row about them — profile, contacts, check-ins, assessments, journal, chat, games, risk, support
- * events, medicines, prescription files, devices, sessions — in one transaction. Nothing is kept in
+ * events, medicines, prescription files and scans (with their photos), devices, sessions — in one transaction. Nothing is kept in
  * files: voice recordings and prescription files are stored encrypted and are deleted with the account.
  * The audit log keeps only that *an* account was deleted, under a one-way pseudonym.
  */
@@ -107,6 +107,7 @@ meRouter.delete(
     // Recordings kept on disk (the local storage driver) don't cascade with the database rows: remember them first.
     const recordings = await prisma.journalEntry.findMany({ where: { userId: user.id }, select: { audioKey: true, audioPlaybackKey: true } });
     const safeboxFiles = await prisma.safeboxItem.findMany({ where: { userId: user.id, fileKey: { not: null } }, select: { fileKey: true } });
+    const scanPhotos = await prisma.prescriptionScan.findMany({ where: { userId: user.id }, select: { imageKeys: true } });
     const counts = await prisma.$transaction(async (tx) => {
       // Moderation flags store the user id without a foreign key, so they don't cascade.
       const flags = await tx.moderationFlag.deleteMany({ where: { userId: user.id } });
@@ -118,6 +119,7 @@ meRouter.delete(
       await deleteStored(r.audioPlaybackKey);
     }
     for (const f of safeboxFiles) await deleteStored(f.fileKey);
+    for (const sc of scanPhotos) for (const k of sc.imageKeys) await deleteStored(k);
     req.user = undefined; // the audit row must not point at the deleted account
     await audit(req, 'delete_account', 'user', null, { subject: `P-${sha256(user.id).slice(0, 6).toUpperCase()}`, ...counts });
     res.status(204).end();

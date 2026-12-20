@@ -22,9 +22,9 @@ class I18n {
   factory I18n.fromTables(Map<String, Map<String, dynamic>> tables) => I18n._(tables);
 
   String lookup(String lang, String key, [Map<String, Object?> params = const {}]) {
-    String? find(String l) {
+    String? find(String l, [String? k]) {
       dynamic node = _tables[l];
-      for (final part in key.split('.')) {
+      for (final part in (k ?? key).split('.')) {
         if (node is Map<String, dynamic>) {
           node = node[part];
         } else {
@@ -34,7 +34,15 @@ class I18n {
       return node is String ? node : null;
     }
 
-    var s = find(lang) ?? find('en') ?? key;
+    // Plurals as on the web (i18next): with a numeric `count`, `key_one` / `key_other` (Bangla: 0 and 1 are "one").
+    final count = params['count'];
+    String? plural(String l) {
+      if (count is! num) return null;
+      final one = count == 1 || (l == 'bn' && count == 0);
+      return find(l, one ? '${key}_one' : '${key}_other') ?? find(l, '${key}_other');
+    }
+
+    var s = find(lang) ?? plural(lang) ?? find('en') ?? plural('en') ?? key;
     params.forEach((k, v) => s = s.replaceAll('{{$k}}', '$v'));
     return s;
   }

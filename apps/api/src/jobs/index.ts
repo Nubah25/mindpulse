@@ -8,7 +8,8 @@ import { prisma } from '../lib/prisma';
 import { addDays, dateOnly, localParts, ymd } from '../lib/time';
 import { computeDailyRisk } from '../risk/engine';
 import { ensureBundledModelReport, evaluateModel } from '../lib/modelReports';
-import { runDueNudges, runMedicineReminders, runWeeklyProgressReminders } from './reminders';
+import { runScanPhotoCleanup } from '../routes/prescriptionScans';
+import { runDailyMedicine, runDueNudges, runMedicineReminders, runWeeklyProgressReminders } from './reminders';
 import { pruneMusicCache } from '../music/cache';
 import { pruneMusicTracks } from '../music/catalog';
 import { purgeDeletedPlaylists } from '../routes/music';
@@ -46,6 +47,17 @@ export function startJobs() {
     Promise.all([runMedicineReminders(now), runWeeklyProgressReminders(now), runDueNudges(now)])
       .then(([m, w, d]) => m + w + d && console.log(`[jobs] reminders: ${m} medicine, ${w} weekly progress, ${d} monthly`))
       .catch((e) => console.error('[jobs] reminders', e));
+  });
+  // Daily 03:00: medicine reminders made 14 days ahead, finished courses completed, old unchecked scan photos (Vercel runs the same through
+  // GET /internal/cron/daily).
+  cron.schedule('0 3 * * *', () => {
+    runDailyMedicine()
+      .then((n) => n && console.log(`[jobs] medicine schedules extended for ${n} patient(s)`))
+      .catch((e) => console.error('[jobs] daily medicine', e));
+    // Photos of scans never checked within 30 days (a notice 3 days before). Counts only: never what was read.
+    runScanPhotoCleanup()
+      .then((r) => (r.noticed || r.deleted) && console.log(`[jobs] scan photos: ${r.noticed} notice(s), ${r.deleted} deleted`))
+      .catch((e) => console.error('[jobs] scan photos', e));
   });
   // Weekly (spec §10): re-evaluate the risk model against real weekly scores → model_reports.
   cron.schedule('0 4 * * 1', () => {

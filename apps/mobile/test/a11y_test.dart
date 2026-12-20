@@ -85,6 +85,12 @@ h.FakeApi fakeApi() {
   f.routes['GET /medicine/prescriptions'] = (_) => [
         {'id': 'rx1', 'name': 'Sertraline', 'doseText': '50 mg', 'times': ['08:00', '20:00'], 'note': 'After breakfast', 'prescribedByNote': null, 'active': true, 'createdAt': '2026-12-01T00:00:00.000Z'},
       ];
+  f.routes['GET /medicine/prescription-scans'] = (_) => [];
+  f.routes['GET /me/medicine-settings'] = (_) => {
+        'dailyTimes': {'wake': '07:30', 'breakfast': '08:00', 'lunch': '14:00', 'dinner': '21:00', 'bedtime': '23:00'},
+        'mealOffsets': {'before': 30, 'after': 15},
+        'keepPrescriptionPhotos': true, 'scanConsentAt': null, 'timesCheckedAt': null,
+      };
   f.routes['GET /medicine/suggestions'] = (_) => [
         {'id': 'm1', 'name': 'Chamomile tea', 'category': 'herbal', 'description': 'A caffeine-free tea some people find calming.', 'disclaimer': 'Check with a pharmacist or doctor first.'},
       ];

@@ -107,13 +107,10 @@ Class | Method | HTTP request | Description
 *AdminApi* | [**adminUpdateMusicCategory**](doc//AdminApi.md#adminupdatemusiccategory) | **PUT** /admin/music/categories/{id} | 
 *AdminApi* | [**approveMedicine**](doc//AdminApi.md#approvemedicine) | **POST** /admin/medicine-library/{id}/approve | 
 *AdminApi* | [**createMedicine**](doc//AdminApi.md#createmedicine) | **POST** /admin/medicine-library | 
-*AdminApi* | [**getPrescriptionFile**](doc//AdminApi.md#getprescriptionfile) | **GET** /admin/prescription-reviews/{id}/file | 
 *AdminApi* | [**listMedicineLibrary**](doc//AdminApi.md#listmedicinelibrary) | **GET** /admin/medicine-library | 
-*AdminApi* | [**listPrescriptionReviews**](doc//AdminApi.md#listprescriptionreviews) | **GET** /admin/prescription-reviews | 
 *AdminApi* | [**redraftMedicine**](doc//AdminApi.md#redraftmedicine) | **POST** /admin/medicine-library/{id}/redraft | 
 *AdminApi* | [**retireMedicine**](doc//AdminApi.md#retiremedicine) | **POST** /admin/medicine-library/{id}/retire | 
 *AdminApi* | [**returnMedicine**](doc//AdminApi.md#returnmedicine) | **POST** /admin/medicine-library/{id}/return | 
-*AdminApi* | [**reviewPrescription**](doc//AdminApi.md#reviewprescription) | **POST** /admin/prescription-reviews/{id} | 
 *AdminApi* | [**submitMedicineForReview**](doc//AdminApi.md#submitmedicineforreview) | **POST** /admin/medicine-library/{id}/submit-review | 
 *AdminApi* | [**updateMedicine**](doc//AdminApi.md#updatemedicine) | **PUT** /admin/medicine-library/{id} | 
 *AssessmentsApi* | [**getDueAssessments**](doc//AssessmentsApi.md#getdueassessments) | **GET** /assessments/due | 
@@ -161,18 +158,29 @@ Class | Method | HTTP request | Description
 *JournalApi* | [**listJournal**](doc//JournalApi.md#listjournal) | **GET** /journal | 
 *JournalApi* | [**streamJournalAudio**](doc//JournalApi.md#streamjournalaudio) | **GET** /journal-audio/{token} | 
 *JournalApi* | [**updateJournalEntry**](doc//JournalApi.md#updatejournalentry) | **PATCH** /journal/{id} | 
+*MedicineApi* | [**confirmPrescriptionScan**](doc//MedicineApi.md#confirmprescriptionscan) | **POST** /medicine/prescription-scans/{id}/confirm | 
 *MedicineApi* | [**createPrescription**](doc//MedicineApi.md#createprescription) | **POST** /medicine/prescriptions | 
+*MedicineApi* | [**createPrescriptionScan**](doc//MedicineApi.md#createprescriptionscan) | **POST** /medicine/prescription-scans | 
 *MedicineApi* | [**deletePrescription**](doc//MedicineApi.md#deleteprescription) | **DELETE** /medicine/prescriptions/{id} | 
+*MedicineApi* | [**deletePrescriptionScan**](doc//MedicineApi.md#deleteprescriptionscan) | **DELETE** /medicine/prescription-scans/{id} | 
+*MedicineApi* | [**deletePrescriptionScanImages**](doc//MedicineApi.md#deleteprescriptionscanimages) | **DELETE** /medicine/prescription-scans/{id}/images | 
 *MedicineApi* | [**deletePrescriptionUpload**](doc//MedicineApi.md#deleteprescriptionupload) | **DELETE** /medicine/uploads/{id} | 
 *MedicineApi* | [**dismissMedicineSuggestion**](doc//MedicineApi.md#dismissmedicinesuggestion) | **POST** /medicine/suggestions/{id}/dismiss | 
 *MedicineApi* | [**getAdherence**](doc//MedicineApi.md#getadherence) | **GET** /medicine/adherence | 
+*MedicineApi* | [**getMedicineSchedule**](doc//MedicineApi.md#getmedicineschedule) | **GET** /medicine/schedule | 
+*MedicineApi* | [**getMedicineSettings**](doc//MedicineApi.md#getmedicinesettings) | **GET** /me/medicine-settings | 
+*MedicineApi* | [**getPrescriptionScan**](doc//MedicineApi.md#getprescriptionscan) | **GET** /medicine/prescription-scans/{id} | 
+*MedicineApi* | [**getPrescriptionScanImageUrl**](doc//MedicineApi.md#getprescriptionscanimageurl) | **GET** /medicine/prescription-scans/{id}/image-url | 
+*MedicineApi* | [**getPrescriptionUploadFile**](doc//MedicineApi.md#getprescriptionuploadfile) | **GET** /medicine/uploads/{id}/file | 
 *MedicineApi* | [**getTodayDoses**](doc//MedicineApi.md#gettodaydoses) | **GET** /medicine/today | 
 *MedicineApi* | [**listMedicineSuggestions**](doc//MedicineApi.md#listmedicinesuggestions) | **GET** /medicine/suggestions | 
+*MedicineApi* | [**listPrescriptionScans**](doc//MedicineApi.md#listprescriptionscans) | **GET** /medicine/prescription-scans | 
 *MedicineApi* | [**listPrescriptionUploads**](doc//MedicineApi.md#listprescriptionuploads) | **GET** /medicine/uploads | 
 *MedicineApi* | [**listPrescriptions**](doc//MedicineApi.md#listprescriptions) | **GET** /medicine/prescriptions | 
 *MedicineApi* | [**respondReminder**](doc//MedicineApi.md#respondreminder) | **POST** /medicine/reminders/{id} | 
+*MedicineApi* | [**setPrescriptionStatus**](doc//MedicineApi.md#setprescriptionstatus) | **POST** /medicine/prescriptions/{id}/status | 
+*MedicineApi* | [**updateMedicineSettings**](doc//MedicineApi.md#updatemedicinesettings) | **PUT** /me/medicine-settings | 
 *MedicineApi* | [**updatePrescription**](doc//MedicineApi.md#updateprescription) | **PUT** /medicine/prescriptions/{id} | 
-*MedicineApi* | [**uploadPrescription**](doc//MedicineApi.md#uploadprescription) | **POST** /medicine/uploads | 
 *MusicApi* | [**addMusicFavorite**](doc//MusicApi.md#addmusicfavorite) | **POST** /music/favorites | 
 *MusicApi* | [**addPlaylistItem**](doc//MusicApi.md#addplaylistitem) | **POST** /music/playlists/{id}/items | 
 *MusicApi* | [**addToMusicLibrary**](doc//MusicApi.md#addtomusiclibrary) | **POST** /music/library | 
@@ -290,6 +298,7 @@ Class | Method | HTTP request | Description
  - [CrisisKeywordInput](doc//CrisisKeywordInput.md)
  - [DeleteMyAccountRequest](doc//DeleteMyAccountRequest.md)
  - [Dose](doc//Dose.md)
+ - [DoseTime](doc//DoseTime.md)
  - [EmergencyContactInput](doc//EmergencyContactInput.md)
  - [EmergencySupport](doc//EmergencySupport.md)
  - [EmergencySupportEmergencyContactsInner](doc//EmergencySupportEmergencyContactsInner.md)
@@ -328,8 +337,14 @@ Class | Method | HTTP request | Description
  - [Me](doc//Me.md)
  - [MeCurrentMedicinesInner](doc//MeCurrentMedicinesInner.md)
  - [MeEmergencyContactsInner](doc//MeEmergencyContactsInner.md)
+ - [MedicineDailyTimes](doc//MedicineDailyTimes.md)
  - [MedicineLibraryInput](doc//MedicineLibraryInput.md)
  - [MedicineLibraryItem](doc//MedicineLibraryItem.md)
+ - [MedicineMealOffsets](doc//MedicineMealOffsets.md)
+ - [MedicinePrompt](doc//MedicinePrompt.md)
+ - [MedicineSchedule](doc//MedicineSchedule.md)
+ - [MedicineSettings](doc//MedicineSettings.md)
+ - [MedicineSettingsInput](doc//MedicineSettingsInput.md)
  - [MedicineSuggestion](doc//MedicineSuggestion.md)
  - [MedicineToday](doc//MedicineToday.md)
  - [ModelReport](doc//ModelReport.md)
@@ -381,9 +396,10 @@ Class | Method | HTTP request | Description
  - [PlaylistSummary](doc//PlaylistSummary.md)
  - [Prescription](doc//Prescription.md)
  - [PrescriptionInput](doc//PrescriptionInput.md)
- - [PrescriptionReview](doc//PrescriptionReview.md)
- - [PrescriptionReviewPatient](doc//PrescriptionReviewPatient.md)
- - [PrescriptionReviewPatientRemindersInner](doc//PrescriptionReviewPatientRemindersInner.md)
+ - [PrescriptionScan](doc//PrescriptionScan.md)
+ - [PrescriptionScanConfirm](doc//PrescriptionScanConfirm.md)
+ - [PrescriptionScanConfirmed](doc//PrescriptionScanConfirmed.md)
+ - [PrescriptionScanConfirmedMedicinesInner](doc//PrescriptionScanConfirmedMedicinesInner.md)
  - [PrescriptionUpload](doc//PrescriptionUpload.md)
  - [ProfileUpdate](doc//ProfileUpdate.md)
  - [Question](doc//Question.md)
@@ -410,18 +426,31 @@ Class | Method | HTTP request | Description
  - [ResolveMusicTracksRequest](doc//ResolveMusicTracksRequest.md)
  - [RespondReminderRequest](doc//RespondReminderRequest.md)
  - [ReturnMedicineRequest](doc//ReturnMedicineRequest.md)
- - [ReviewPrescription200Response](doc//ReviewPrescription200Response.md)
- - [ReviewPrescriptionRequest](doc//ReviewPrescriptionRequest.md)
  - [RiskBandCounts](doc//RiskBandCounts.md)
  - [RiskDay](doc//RiskDay.md)
  - [RiskToday](doc//RiskToday.md)
+ - [RxConfirmedMedicine](doc//RxConfirmedMedicine.md)
+ - [RxDraft](doc//RxDraft.md)
+ - [RxDraftMedicine](doc//RxDraftMedicine.md)
+ - [RxDraftMedicineConfidence](doc//RxDraftMedicineConfidence.md)
+ - [RxDraftMedicineRegion](doc//RxDraftMedicineRegion.md)
+ - [RxDuration](doc//RxDuration.md)
+ - [RxField](doc//RxField.md)
+ - [RxForm](doc//RxForm.md)
+ - [RxMeal](doc//RxMeal.md)
+ - [RxPhase](doc//RxPhase.md)
+ - [RxSlotTimes](doc//RxSlotTimes.md)
+ - [RxSlots](doc//RxSlots.md)
+ - [RxStatus](doc//RxStatus.md)
  - [SafeboxContent](doc//SafeboxContent.md)
  - [SafeboxContentInput](doc//SafeboxContentInput.md)
  - [SafeboxContentPage](doc//SafeboxContentPage.md)
  - [SafeboxItem](doc//SafeboxItem.md)
  - [SafeboxItemInput](doc//SafeboxItemInput.md)
  - [SafeboxSuggestion](doc//SafeboxSuggestion.md)
+ - [ScheduledDose](doc//ScheduledDose.md)
  - [SendChatMessageRequest](doc//SendChatMessageRequest.md)
+ - [SetPrescriptionStatusRequest](doc//SetPrescriptionStatusRequest.md)
  - [SetTrackOpinionRequest](doc//SetTrackOpinionRequest.md)
  - [SignupRequest](doc//SignupRequest.md)
  - [StartListenSession201Response](doc//StartListenSession201Response.md)

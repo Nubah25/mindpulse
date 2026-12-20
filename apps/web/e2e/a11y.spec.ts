@@ -12,7 +12,7 @@ const PATIENT = { email: 'ayesha@demo.mindpulse.dev', password: 'MindPulse!2026'
 
 const PATIENT_PAGES = ['/app', '/app/weekly-progress', '/app/weekly-progress/start', '/app/journal', '/app/chat', '/app/safebox', '/app/games', '/app/music', '/app/music?tab=library&lib=songs', '/app/music?tab=library&lib=playlists', '/app/music?tab=library&lib=recent', '/app/medicine', '/app/reports', '/app/monthly', '/app/settings', '/app/support'];
 const ADMIN_PAGES = ['/admin', '/admin/questions', '/admin/games', '/admin/music', '/admin/medicine', '/admin/crisis', '/admin/analytics', '/admin/moderation', '/admin/models', '/admin/audit'];
-const REVIEWER_PAGES = ['/admin/medicine', '/admin/prescriptions'];
+const REVIEWER_PAGES = ['/admin/medicine'];
 
 type Finding = { page: string; theme: string; id: string; impact: string | null | undefined; help: string; nodes: number; targets: string[] };
 

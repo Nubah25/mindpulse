@@ -2,9 +2,9 @@
  * Medicine safety workflow (spec §7.6), split between two roles so no one person can put a
  * medicine in front of patients:
  *   admin               drafts, edits, submits for review, retires
- *   pharmacist_reviewer approves or sends back (with a note), retires; reviews prescription uploads
+ *   pharmacist_reviewer approves or sends back (with a note), retires
  * Patients only ever see `approved`, non-prescription items (GET /medicine/suggestions).
- * Every write — and every look at a patient's prescription — is audit-logged.
+ * Every write is audit-logged. Staff never see a patient's prescriptions, uploads or scans.
  */
 import { Router } from 'express';
 import { z } from 'zod';
@@ -13,7 +13,6 @@ import { prisma } from '../lib/prisma';
 import { asyncHandler, HttpError } from '../lib/errors';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { audit } from '../lib/audit';
-import { decrypt } from '../lib/crypto';
 
 export const staffRouter = Router();
 const staff = [requireAuth, requireRole('admin', 'pharmacist_reviewer')];
@@ -152,75 +151,5 @@ staffRouter.post(
     const m = await transition(id, ['retired'], { status: 'draft', reviewedById: null, reviewedAt: null });
     await audit(req, 'medicine.redraft', 'medicine_library', id, { name: m.name });
     res.json(medicineDto(m));
-  }),
-);
-
-// ───────────── Prescription uploads (pharmacist only) ─────────────
-// The reviewer sees only what's needed to confirm doses: first name, age, the medicines the patient
-// listed and their reminder times. Never journals, chats or answers.
-
-staffRouter.get(
-  '/admin/prescription-reviews',
-  ...reviewerOnly,
-  asyncHandler(async (req, res) => {
-    const { status } = z.object({ status: z.enum(['pending', 'reviewed']).default('pending') }).parse(req.query);
-    const rows = await prisma.prescriptionUpload.findMany({
-      where: { reviewedAt: status === 'pending' ? null : { not: null } },
-      orderBy: { createdAt: status === 'pending' ? 'asc' : 'desc' },
-      take: 100,
-      select: {
-        id: true, filename: true, mimeType: true, sizeBytes: true, createdAt: true, reviewedAt: true, reviewNote: true,
-        user: {
-          select: {
-            profile: { select: { displayName: true, age: true } },
-            currentMedicines: { select: { name: true } },
-            prescriptions: { where: { active: true }, select: { name: true, doseText: true, schedule: true } },
-          },
-        },
-      },
-    });
-    res.json(
-      rows.map((r) => ({
-        id: r.id, filename: r.filename, mimeType: r.mimeType, sizeBytes: r.sizeBytes, createdAt: r.createdAt, reviewedAt: r.reviewedAt, reviewNote: r.reviewNote,
-        patient: {
-          firstName: r.user.profile?.displayName?.trim().split(/\s+/)[0] ?? 'Patient',
-          age: r.user.profile?.age ?? null,
-          medicines: r.user.currentMedicines.map((m) => m.name),
-          reminders: r.user.prescriptions.map((p) => ({ name: p.name, doseText: p.doseText, times: ((p.schedule ?? {}) as { times?: string[] }).times ?? [] })),
-        },
-      })),
-    );
-  }),
-);
-
-staffRouter.get(
-  '/admin/prescription-reviews/:id/file',
-  ...reviewerOnly,
-  asyncHandler(async (req, res) => {
-    const id = uuid.parse(req.params.id);
-    const r = await prisma.prescriptionUpload.findUnique({ where: { id } });
-    if (!r) throw new HttpError(404, 'Not found', 'not_found');
-    await audit(req, 'prescription.view', 'prescription_upload', id, { userId: r.userId });
-    res
-      .set({ 'Content-Type': r.mimeType, 'Content-Disposition': `inline; filename="${encodeURIComponent(r.filename)}"`, 'Cache-Control': 'no-store' })
-      .send(Buffer.from(decrypt(r.data), 'base64'));
-  }),
-);
-
-staffRouter.post(
-  '/admin/prescription-reviews/:id',
-  ...reviewerOnly,
-  asyncHandler(async (req, res) => {
-    const id = uuid.parse(req.params.id);
-    const { note } = z.object({ note: z.string().trim().max(500).optional() }).parse(req.body ?? {});
-    const r = await prisma.prescriptionUpload.findUnique({ where: { id } });
-    if (!r) throw new HttpError(404, 'Not found', 'not_found');
-    const updated = await prisma.prescriptionUpload.update({
-      where: { id },
-      data: { reviewedAt: new Date(), reviewedById: req.user!.id, reviewNote: note || null },
-      select: { id: true, reviewedAt: true, reviewNote: true },
-    });
-    await audit(req, 'prescription.review', 'prescription_upload', id, { userId: r.userId, withNote: !!note });
-    res.json(updated);
   }),
 );

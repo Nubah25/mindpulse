@@ -26,6 +26,8 @@ const Chat = page(() => import('./pages/patient/Chat'), 'Chat');
 const Games = page(() => import('./pages/patient/Games'), 'Games');
 const Music = page(() => import('./pages/patient/Music'), 'Music');
 const Medicine = page(() => import('./pages/patient/Medicine'), 'Medicine');
+const ScanPage = page(() => import('./pages/patient/rx/ScanPage'), 'ScanPage');
+const PrescriptionPage = page(() => import('./pages/patient/rx/PrescriptionPage'), 'PrescriptionPage');
 const Progress = page(() => import('./pages/patient/Progress'), 'Progress');
 const MonthlyCheck = page(() => import('./pages/patient/MonthlyCheck'), 'MonthlyCheck');
 const Settings = page(() => import('./pages/patient/Settings'), 'Settings');
@@ -46,7 +48,6 @@ const Moderation = lazy(() => import('./pages/admin/Moderation').then((m) => ({ 
 const ModelReports = lazy(() => import('./pages/admin/ModelReports').then((m) => ({ default: m.ModelReports })));
 const AuditLog = lazy(() => import('./pages/admin/AuditLog').then((m) => ({ default: m.AuditLog })));
 const QuestionSets = lazy(() => import('./pages/admin/QuestionSets').then((m) => ({ default: m.QuestionSets })));
-const PrescriptionReviews = lazy(() => import('./pages/admin/PrescriptionReviews').then((m) => ({ default: m.PrescriptionReviews })));
 const L = (el: ReactNode) => <Suspense fallback={<Spinner />}>{el}</Suspense>;
 
 export function homeFor(me: Me) {
@@ -116,6 +117,8 @@ export const router = createBrowserRouter([
           { path: 'games', element: L(<Games />) },
           { path: 'music', element: L(<Music />) },
           { path: 'medicine', element: L(<Medicine />) },
+          { path: 'medicine/scan', element: L(<ScanPage />) },
+          { path: 'medicine/prescriptions/:id', element: L(<PrescriptionPage />) },
           { path: 'reports', element: L(<Progress />) },
           { path: 'monthly', element: L(<MonthlyCheck />) },
           { path: 'settings', element: L(<Settings />) },
@@ -132,7 +135,6 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: L(<AdminHome />) },
           { path: 'medicine', element: L(<MedicineAdmin />) },
-          { element: <RoleOnly role="pharmacist_reviewer" />, children: [{ path: 'prescriptions', element: L(<PrescriptionReviews />) }] },
           {
             element: <RoleOnly role="admin" />,
             children: [

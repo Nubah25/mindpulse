@@ -17,7 +17,7 @@ test('the sign-up form has exactly the agreed fields and one Create Account butt
   }
   await expect(page.getByRole('radio', { name: 'Student' })).toBeVisible(); // profession
   await expect(page.getByRole('button', { name: '+ Add medication' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Add prescription/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Scan my prescription after signing up' })).toBeVisible();
   // Removed questions are gone.
   // The one reminder question asked now is about Weekly Progress (bedtime / wake-up time are gone).
   await expect(page.getByText('When should we remind you about Weekly Progress?')).toBeVisible();
@@ -69,11 +69,7 @@ test('several emergency contacts and medications are saved; the screening then l
   await page.getByLabel('Medication 1', { exact: true }).fill('Sertraline 50mg');
   await page.getByRole('button', { name: '+ Add medication' }).click();
   await page.getByLabel('Medication 2', { exact: true }).fill('Vitamin D3');
-  await page.locator('input[type=file]').setInputFiles([
-    { name: 'rx-1.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) },
-    { name: 'rx-2.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') },
-  ]);
-  await expect(page.getByText('rx-2.pdf')).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Scan my prescription after signing up' }).check();
   await page.getByLabel('I understand that MindPulse does not diagnose').check();
   await snap(page, '02-signup-filled');
   await page.getByRole('button', { name: 'Create Account' }).click();
@@ -81,14 +77,14 @@ test('several emergency contacts and medications are saved; the screening then l
   await expect(page).toHaveURL(/\/onboarding$/);
   await snap(page, '03-screening');
   await screening(page);
-  await expect(page).toHaveURL(/\/app$/);
+  // Asked to scan a prescription after signing up: the scan page opens once, then Today is back to normal.
+  await expect(page).toHaveURL(/\/app\/medicine\/scan$/, { timeout: 15_000 });
+  await page.goto('/app');
   await expect(page.getByRole('heading', { name: 'Mitu Rahman' })).toBeVisible();
 
   await page.goto('/app/medicine');
   await expect(page.getByText('Sertraline 50mg')).toBeVisible();
   await expect(page.getByText('Vitamin D3')).toBeVisible();
-  await expect(page.getByText('rx-1.jpg')).toBeVisible();
-  await expect(page.getByText('rx-2.pdf')).toBeVisible();
 
   // The Weekly Progress reminder chosen at sign-up was saved.
   await page.goto('/app/settings');

@@ -283,6 +283,8 @@ class ApiClient {
           return DeleteMyAccountRequest.fromJson(value);
         case 'Dose':
           return Dose.fromJson(value);
+        case 'DoseTime':
+          return DoseTime.fromJson(value);
         case 'EmergencyContactInput':
           return EmergencyContactInput.fromJson(value);
         case 'EmergencySupport':
@@ -359,10 +361,22 @@ class ApiClient {
           return MeCurrentMedicinesInner.fromJson(value);
         case 'MeEmergencyContactsInner':
           return MeEmergencyContactsInner.fromJson(value);
+        case 'MedicineDailyTimes':
+          return MedicineDailyTimes.fromJson(value);
         case 'MedicineLibraryInput':
           return MedicineLibraryInput.fromJson(value);
         case 'MedicineLibraryItem':
           return MedicineLibraryItem.fromJson(value);
+        case 'MedicineMealOffsets':
+          return MedicineMealOffsets.fromJson(value);
+        case 'MedicinePrompt':
+          return MedicinePrompt.fromJson(value);
+        case 'MedicineSchedule':
+          return MedicineSchedule.fromJson(value);
+        case 'MedicineSettings':
+          return MedicineSettings.fromJson(value);
+        case 'MedicineSettingsInput':
+          return MedicineSettingsInput.fromJson(value);
         case 'MedicineSuggestion':
           return MedicineSuggestion.fromJson(value);
         case 'MedicineToday':
@@ -465,12 +479,14 @@ class ApiClient {
           return Prescription.fromJson(value);
         case 'PrescriptionInput':
           return PrescriptionInput.fromJson(value);
-        case 'PrescriptionReview':
-          return PrescriptionReview.fromJson(value);
-        case 'PrescriptionReviewPatient':
-          return PrescriptionReviewPatient.fromJson(value);
-        case 'PrescriptionReviewPatientRemindersInner':
-          return PrescriptionReviewPatientRemindersInner.fromJson(value);
+        case 'PrescriptionScan':
+          return PrescriptionScan.fromJson(value);
+        case 'PrescriptionScanConfirm':
+          return PrescriptionScanConfirm.fromJson(value);
+        case 'PrescriptionScanConfirmed':
+          return PrescriptionScanConfirmed.fromJson(value);
+        case 'PrescriptionScanConfirmedMedicinesInner':
+          return PrescriptionScanConfirmedMedicinesInner.fromJson(value);
         case 'PrescriptionUpload':
           return PrescriptionUpload.fromJson(value);
         case 'ProfileUpdate':
@@ -523,16 +539,38 @@ class ApiClient {
           return RespondReminderRequest.fromJson(value);
         case 'ReturnMedicineRequest':
           return ReturnMedicineRequest.fromJson(value);
-        case 'ReviewPrescription200Response':
-          return ReviewPrescription200Response.fromJson(value);
-        case 'ReviewPrescriptionRequest':
-          return ReviewPrescriptionRequest.fromJson(value);
         case 'RiskBandCounts':
           return RiskBandCounts.fromJson(value);
         case 'RiskDay':
           return RiskDay.fromJson(value);
         case 'RiskToday':
           return RiskToday.fromJson(value);
+        case 'RxConfirmedMedicine':
+          return RxConfirmedMedicine.fromJson(value);
+        case 'RxDraft':
+          return RxDraft.fromJson(value);
+        case 'RxDraftMedicine':
+          return RxDraftMedicine.fromJson(value);
+        case 'RxDraftMedicineConfidence':
+          return RxDraftMedicineConfidence.fromJson(value);
+        case 'RxDraftMedicineRegion':
+          return RxDraftMedicineRegion.fromJson(value);
+        case 'RxDuration':
+          return RxDuration.fromJson(value);
+        case 'RxField':
+          return RxFieldTypeTransformer().decode(value);
+        case 'RxForm':
+          return RxFormTypeTransformer().decode(value);
+        case 'RxMeal':
+          return RxMealTypeTransformer().decode(value);
+        case 'RxPhase':
+          return RxPhase.fromJson(value);
+        case 'RxSlotTimes':
+          return RxSlotTimes.fromJson(value);
+        case 'RxSlots':
+          return RxSlots.fromJson(value);
+        case 'RxStatus':
+          return RxStatusTypeTransformer().decode(value);
         case 'SafeboxContent':
           return SafeboxContent.fromJson(value);
         case 'SafeboxContentInput':
@@ -545,8 +583,12 @@ class ApiClient {
           return SafeboxItemInput.fromJson(value);
         case 'SafeboxSuggestion':
           return SafeboxSuggestion.fromJson(value);
+        case 'ScheduledDose':
+          return ScheduledDose.fromJson(value);
         case 'SendChatMessageRequest':
           return SendChatMessageRequest.fromJson(value);
+        case 'SetPrescriptionStatusRequest':
+          return SetPrescriptionStatusRequest.fromJson(value);
         case 'SetTrackOpinionRequest':
           return SetTrackOpinionRequest.fromJson(value);
         case 'SignupRequest':

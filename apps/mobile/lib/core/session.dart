@@ -154,16 +154,58 @@ class Api {
   String? _accessToken;
   Future<bool>? _refreshing;
 
-  /// Upload one prescription photo/PDF for a pharmacist (POST /medicine/uploads, raw body).
-  Future<void> uploadPrescription(String filename, List<int> bytes, String mimeType) async {
-    final req = http.Request('POST', Uri.parse('${client.basePath}/medicine/uploads'))
-      ..headers['content-type'] = mimeType
-      ..headers['x-filename'] = Uri.encodeComponent(filename)
-      ..bodyBytes = bytes;
+  /// One of the patient's older prescription uploads, in memory only (the reply is no-store).
+  Future<Uint8List> uploadFile(String id) async {
+    final req = http.Request('GET', Uri.parse('${client.basePath}/medicine/uploads/${Uri.encodeComponent(id)}/file'));
     if (_accessToken != null) req.headers['authorization'] = 'Bearer $_accessToken';
     final res = await client.client.send(req);
-    if (res.statusCode >= 300) throw ApiException(res.statusCode, await res.stream.bytesToString());
+    final bytes = await res.stream.toBytes();
+    if (res.statusCode >= 300) throw ApiException(res.statusCode, 'upload file');
+    return bytes;
   }
+  /// A JSON request built by hand, for bodies the generated client can't send as the API expects (a prescription's
+  /// schedule: the parts of the day that are not set must be left out, not sent as null). Returns the decoded reply.
+  Future<dynamic> sendJson(String method, String path, Object? body) async {
+    final req = http.Request(method, Uri.parse('${client.basePath}$path'))..headers['content-type'] = 'application/json';
+    if (body != null) req.body = jsonEncode(body);
+    if (_accessToken != null) req.headers['authorization'] = 'Bearer $_accessToken';
+    final res = await client.client.send(req);
+    final text = await res.stream.bytesToString();
+    if (res.statusCode >= 300) throw ApiException(res.statusCode, text);
+    return text.isEmpty ? null : jsonDecode(text);
+  }
+
+  /// Send a prescription's pages to be read (POST /medicine/prescription-scans, multipart). `clientScanId` makes a
+  /// retry return the same scan. Each page is (bytes, MIME type). Nothing about the pages is logged.
+  Future<PrescriptionScan> uploadScan(String clientScanId, List<(Uint8List, String)> pages) async {
+    Future<http.StreamedResponse> send() {
+      final req = http.MultipartRequest('POST', Uri.parse('${client.basePath}/medicine/prescription-scans'))..fields['clientScanId'] = clientScanId;
+      for (var i = 0; i < pages.length; i++) {
+        final (bytes, mime) = pages[i];
+        final ext = mime == 'application/pdf' ? 'pdf' : mime == 'image/png' ? 'png' : 'jpg';
+        req.files.add(http.MultipartFile.fromBytes('images', bytes, filename: 'page-${i + 1}.$ext')); // the server reads the type from the bytes
+      }
+      if (_accessToken != null) req.headers['authorization'] = 'Bearer $_accessToken';
+      return client.client.send(req);
+    }
+
+    var res = await send();
+    // A multipart body can't be replayed by the refreshing client: refresh here and send it once more.
+    if (res.statusCode == 401 && await refresh()) res = await send();
+    final text = await res.stream.bytesToString();
+    if (res.statusCode >= 300) throw ApiException(res.statusCode, text);
+    return PrescriptionScan.fromJson(jsonDecode(text))!;
+  }
+
+  /// One page of a prescription photo, in memory only (the link is short-lived and the reply is no-store).
+  Future<(Uint8List, String)> scanPage(String scanId, int page) async {
+    final link = await medicine.getPrescriptionScanImageUrl(scanId, page: page);
+    final res = await client.client.send(http.Request('GET', Uri.parse(link!.url)));
+    final bytes = await res.stream.toBytes();
+    if (res.statusCode >= 300) throw ApiException(res.statusCode, 'photo');
+    return (bytes, res.headers['content-type'] ?? 'image/jpeg');
+  }
+
   /// A Safe Box photo or voice note (POST /safebox/items/{id}/file, raw body).
   Future<void> uploadSafeboxFile(String id, List<int> bytes, String mimeType) async {
     final req = http.Request('POST', Uri.parse('${client.basePath}/safebox/items/${Uri.encodeComponent(id)}/file'))

@@ -8,6 +8,7 @@ import '../../core/realtime.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../progress/monthly_screen.dart';
+import '../medicine/rx/scan_screen.dart' show scanAfterSignupKey;
 import '../support/emergency_screen.dart';
 import '../weekly_progress/wp_api.dart';
 import '../weekly_progress/wp_widgets.dart';
@@ -34,7 +35,8 @@ class TodayScreen extends ConsumerWidget {
     }
     final t = ref.watch(tProvider);
     final me = ref.watch(sessionProvider).valueOrNull;
-    final pending = ref.watch(pendingSupportProvider).valueOrNull ?? const [];
+    final pendingLoad = ref.watch(pendingSupportProvider);
+    final pending = pendingLoad.valueOrNull ?? const [];
     final band = ref.watch(riskTodayProvider).valueOrNull?.band;
     final monthlyDue = ref.watch(assessmentsDueProvider).valueOrNull?.due == true;
     final hour = DateTime.now().hour;
@@ -46,6 +48,12 @@ class TodayScreen extends ConsumerWidget {
     if (unseen != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) context.go('/support?event=${unseen.id}');
+      });
+    } else if (pendingLoad.hasValue && ref.read(prefsProvider).getBool(scanAfterSignupKey) == true) {
+      // Chosen at sign-up: open the scan once, after setup — only once the safety check above has loaded.
+      ref.read(prefsProvider).remove(scanAfterSignupKey);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) context.push('/medicine/scan');
       });
     }
 

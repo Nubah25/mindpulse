@@ -55,24 +55,16 @@ test('medicine: admin drafts and submits, only the pharmacist approves, then a p
   await expect(card(reviewer, name)).toBeVisible();
 });
 
-test('prescription: a patient uploads, the pharmacist reviews with a note, the patient sees it', async ({ browser, page }) => {
+test('prescription: staff have no prescriptions page; a patient scans instead of uploading', async ({ browser, page }) => {
   await freshPatient(page, 'p5');
   await page.goto('/app/medicine');
-  const file = `rx-${Date.now()}.jpg`;
-  await page.locator('input[type=file]').setInputFiles({ name: file, mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) });
-  await expect(page.getByText(file)).toBeVisible();
-  await expect(page.getByText('Waiting for a pharmacist')).toBeVisible();
+  await expect(page.locator('input[type=file]')).toHaveCount(0); // no upload on the Medicine page any more
+  await expect(page.getByRole('button', { name: '+ Add prescription' })).toBeVisible();
 
   const reviewer = await staffPage(browser, REVIEWER);
-  await reviewer.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Prescriptions' }).click();
-  const item = reviewer.locator('section').filter({ hasText: file });
-  await expect(item.getByRole('heading', { name: 'Tania, 22' })).toBeVisible(); // first name and age only
-  await item.getByLabel('Note for the patient (optional)').fill('Dose matches. Take after breakfast.');
-  await item.getByRole('button', { name: 'Mark reviewed' }).click();
-  await expect(reviewer.locator('section').filter({ hasText: file })).toHaveCount(0);
-
-  await page.reload();
-  await expect(page.getByText('Pharmacist: “Dose matches. Take after breakfast.”')).toBeVisible();
+  await expect(reviewer.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Prescriptions' })).toHaveCount(0);
+  await reviewer.goto('/admin/prescriptions');
+  await expect(reviewer.getByRole('heading', { name: /Prescription/ })).toHaveCount(0);
 });
 
 test('progress: soft labels only, with a PDF to download; the monthly check says when it is due', async ({ page }) => {

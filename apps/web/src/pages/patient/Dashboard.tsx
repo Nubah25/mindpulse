@@ -1,10 +1,11 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, call, type Schemas } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { Card, cx } from '../../components/ui';
+import { SCAN_AFTER_SIGNUP } from './rx/ScanPage';
 import { WeeklyIntroDialog, WeeklyProgressCard, useWpStatus } from '../../weeklyProgress/shared';
 
 // The chart library is large; load it only when there is a trend to draw.
@@ -26,10 +27,18 @@ export function Dashboard() {
   const wp = useWpStatus();
   const monthly = useQuery({ queryKey: ['assessments', 'due'], queryFn: () => call(api.GET('/assessments/due')) });
   const pending = support.data?.pendingEvents ?? [];
+  // Chosen at sign-up: open the scan once, after setup (read and cleared on the first visit).
+  const [scanNext] = useState(() => {
+    const asked = localStorage.getItem(SCAN_AFTER_SIGNUP) === '1';
+    if (asked) localStorage.removeItem(SCAN_AFTER_SIGNUP);
+    return asked;
+  });
   // Safety net (§7.8): an emergency event that was never shown — e.g. weekly Q5 > 0 answered on the
   // phone — opens Emergency Support straight away. Once seen, it stays as a banner until acknowledged.
   const unseen = pending.find((e) => e.level === 'emergency' && !e.shownAt);
   if (unseen) return <Navigate to={`/app/support?event=${unseen.id}`} replace />;
+  // Only once the safety check above has loaded: an emergency from the screening always comes first.
+  if (scanNext && support.isFetched) return <Navigate to="/app/medicine/scan" replace />;
   const band = today.data?.band as 'low' | 'moderate' | 'high' | null | undefined;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t('dashboard.morning') : hour < 17 ? t('dashboard.afternoon') : t('dashboard.evening');

@@ -30,6 +30,12 @@ h.FakeApi _fake({String morning = 'pending'}) {
   fake.routes['GET /medicine/prescriptions'] = (_) => [
         {'id': 'rx1', 'name': 'Sertraline', 'doseText': '50 mg', 'times': ['08:00', '20:00'], 'note': 'After breakfast', 'prescribedByNote': null, 'active': true, 'createdAt': '2026-12-01T00:00:00.000Z'},
       ];
+  fake.routes['GET /medicine/prescription-scans'] = (_) => [];
+  fake.routes['GET /me/medicine-settings'] = (_) => {
+        'dailyTimes': {'wake': '07:30', 'breakfast': '08:00', 'lunch': '14:00', 'dinner': '21:00', 'bedtime': '23:00'},
+        'mealOffsets': {'before': 30, 'after': 15},
+        'keepPrescriptionPhotos': true, 'scanConsentAt': null, 'timesCheckedAt': null,
+      };
   fake.routes['GET /medicine/suggestions'] = (_) => [
         {'id': 'm1', 'name': 'Chamomile tea', 'category': 'herbal', 'description': 'A caffeine-free tea some people find calming.', 'disclaimer': 'Check with a pharmacist or doctor first.'},
       ];
@@ -53,10 +59,10 @@ void main() {
   testWidgets('today’s doses: Taken is logged from mobile; a second tap undoes it', (tester) async {
     final fake = _fake();
     await h.pumpScreen(tester, fake, const MedicineScreen());
-    expect(find.text('08:00'), findsOneWidget);
+    expect(find.text('8:00 AM'), findsOneWidget); // 12-hour, as everywhere in the app
     expect(find.text('50 mg · After breakfast'), findsNWidgets(2));
 
-    await tester.tap(find.bySemanticsLabel('Sertraline 08:00: Taken'));
+    await tester.tap(find.bySemanticsLabel('Sertraline 8:00 AM: Taken'));
     await tester.pumpAndSettle();
     expect(fake.lastBody('POST', '/medicine/reminders/d1'), {'status': 'taken', 'source': 'mobile'});
 
@@ -73,7 +79,7 @@ void main() {
     fake.routes['GET /medicine/today'] = load;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(find.text('08:00'), findsOneWidget);
+    expect(find.text('8:00 AM'), findsOneWidget); // 12-hour, as everywhere in the app
     expect(find.textContaining("You're offline"), findsNothing);
   });
 
@@ -81,7 +87,7 @@ void main() {
     final fake = _fake(morning: 'taken');
     await h.pumpScreen(tester, fake, const MedicineScreen());
     expect(find.text('✓ Taken'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Sertraline 08:00: Taken'));
+    await tester.tap(find.bySemanticsLabel('Sertraline 8:00 AM: Taken'));
     await tester.pumpAndSettle();
     expect(fake.lastBody('POST', '/medicine/reminders/d1')['status'], 'pending');
   });
@@ -89,28 +95,33 @@ void main() {
   testWidgets('week, medicines, pharmacist note and suggestions (always with the disclaimer)', (tester) async {
     await h.pumpScreen(tester, _fake(), const MedicineScreen());
     expect(find.text('2 of 2 days taken on time'), findsOneWidget);
-    expect(find.text('08:00 · 20:00  —  After breakfast'), findsOneWidget);
+    expect(find.text('8:00 AM and 8:00 PM · After breakfast'), findsOneWidget); // an older medicine: its times and note
     expect(find.textContaining('Pharmacist: “Dose matches.”'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Chamomile tea'), 200);
     expect(find.text('Check with a pharmacist or doctor first.'), findsOneWidget);
     expect(find.textContaining('never sets or changes a dose'), findsOneWidget);
   });
 
-  testWidgets('add a medicine with two reminder times', (tester) async {
+  testWidgets('add a medicine by hand with two clock times (the same form as checking a scan)', (tester) async {
     final fake = _fake();
     await h.pumpScreen(tester, fake, const MedicineScreen());
     await tester.tap(find.text('Add a medicine').last);
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Medicine'), 'Vitamin D3');
-    await tester.enterText(find.widgetWithText(TextField, 'When'), 'With lunch');
-    await tester.tap(find.text('+ Add another time'));
+    await tester.enterText(find.widgetWithText(TextField, 'Medicine name'), 'Vitamin D3');
+    await tester.enterText(find.widgetWithText(TextField, 'Dose each time'), '1 tablet');
     await tester.pump();
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.text('Clock times'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('+ Add another time'));
+    await tester.tap(find.text('+ Add another time'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
     final body = fake.lastBody('POST', '/medicine/prescriptions');
     expect(body['name'], 'Vitamin D3');
-    expect(body['note'], 'With lunch');
-    expect(body['times'], ['08:00', '20:00']);
+    expect(body['doseText'], '1 tablet');
+    expect((body['phases'] as List).single['times'], ['08:00', '20:00']);
   });
 
   testWidgets('"Something feels wrong" explains what to do and offers support', (tester) async {

@@ -22,6 +22,10 @@ class Dose {
     required this.scheduledFor,
     required this.status,
     this.respondedAt,
+    this.meal,
+    this.form,
+    this.strengthText,
+    this.instructionsText,
   });
 
   String id;
@@ -43,6 +47,14 @@ class Dose {
 
   DateTime? respondedAt;
 
+  RxMeal? meal;
+
+  String? form;
+
+  String? strengthText;
+
+  String? instructionsText;
+
   @override
   bool operator ==(Object other) => identical(this, other) || other is Dose &&
     other.id == id &&
@@ -53,7 +65,11 @@ class Dose {
     other.time == time &&
     other.scheduledFor == scheduledFor &&
     other.status == status &&
-    other.respondedAt == respondedAt;
+    other.respondedAt == respondedAt &&
+    other.meal == meal &&
+    other.form == form &&
+    other.strengthText == strengthText &&
+    other.instructionsText == instructionsText;
 
   @override
   int get hashCode =>
@@ -66,10 +82,14 @@ class Dose {
     (time.hashCode) +
     (scheduledFor.hashCode) +
     (status.hashCode) +
-    (respondedAt == null ? 0 : respondedAt!.hashCode);
+    (respondedAt == null ? 0 : respondedAt!.hashCode) +
+    (meal == null ? 0 : meal!.hashCode) +
+    (form == null ? 0 : form!.hashCode) +
+    (strengthText == null ? 0 : strengthText!.hashCode) +
+    (instructionsText == null ? 0 : instructionsText!.hashCode);
 
   @override
-  String toString() => 'Dose[id=$id, prescriptionId=$prescriptionId, name=$name, doseText=$doseText, note=$note, time=$time, scheduledFor=$scheduledFor, status=$status, respondedAt=$respondedAt]';
+  String toString() => 'Dose[id=$id, prescriptionId=$prescriptionId, name=$name, doseText=$doseText, note=$note, time=$time, scheduledFor=$scheduledFor, status=$status, respondedAt=$respondedAt, meal=$meal, form=$form, strengthText=$strengthText, instructionsText=$instructionsText]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -89,6 +109,26 @@ class Dose {
       json[r'respondedAt'] = this.respondedAt!.toUtc().toIso8601String();
     } else {
       json[r'respondedAt'] = null;
+    }
+    if (this.meal != null) {
+      json[r'meal'] = this.meal;
+    } else {
+      json[r'meal'] = null;
+    }
+    if (this.form != null) {
+      json[r'form'] = this.form;
+    } else {
+      json[r'form'] = null;
+    }
+    if (this.strengthText != null) {
+      json[r'strengthText'] = this.strengthText;
+    } else {
+      json[r'strengthText'] = null;
+    }
+    if (this.instructionsText != null) {
+      json[r'instructionsText'] = this.instructionsText;
+    } else {
+      json[r'instructionsText'] = null;
     }
     return json;
   }
@@ -131,6 +171,10 @@ class Dose {
         scheduledFor: mapDateTime(json, r'scheduledFor', r'')!,
         status: DoseStatusEnum.fromJson(json[r'status'])!,
         respondedAt: mapDateTime(json, r'respondedAt', r''),
+        meal: RxMeal.fromJson(json[r'meal']),
+        form: mapValueOfType<String>(json, r'form'),
+        strengthText: mapValueOfType<String>(json, r'strengthText'),
+        instructionsText: mapValueOfType<String>(json, r'instructionsText'),
       );
     }
     return null;

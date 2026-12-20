@@ -21,6 +21,15 @@ class Prescription {
     this.prescribedByNote,
     required this.active,
     required this.createdAt,
+    this.source_,
+    this.scanId,
+    this.form,
+    this.strengthText,
+    this.instructionsText,
+    this.phases = const [],
+    this.startDate,
+    this.endDate,
+    this.status,
   });
 
   String id;
@@ -39,6 +48,30 @@ class Prescription {
 
   DateTime createdAt;
 
+  PrescriptionSource_Enum? source_;
+
+  String? scanId;
+
+  RxForm? form;
+
+  String? strengthText;
+
+  String? instructionsText;
+
+  List<RxPhase> phases;
+
+  DateTime? startDate;
+
+  DateTime? endDate;
+
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  RxStatus? status;
+
   @override
   bool operator ==(Object other) => identical(this, other) || other is Prescription &&
     other.id == id &&
@@ -48,7 +81,16 @@ class Prescription {
     other.note == note &&
     other.prescribedByNote == prescribedByNote &&
     other.active == active &&
-    other.createdAt == createdAt;
+    other.createdAt == createdAt &&
+    other.source_ == source_ &&
+    other.scanId == scanId &&
+    other.form == form &&
+    other.strengthText == strengthText &&
+    other.instructionsText == instructionsText &&
+    _deepEquality.equals(other.phases, phases) &&
+    other.startDate == startDate &&
+    other.endDate == endDate &&
+    other.status == status;
 
   @override
   int get hashCode =>
@@ -60,10 +102,19 @@ class Prescription {
     (note == null ? 0 : note!.hashCode) +
     (prescribedByNote == null ? 0 : prescribedByNote!.hashCode) +
     (active.hashCode) +
-    (createdAt.hashCode);
+    (createdAt.hashCode) +
+    (source_ == null ? 0 : source_!.hashCode) +
+    (scanId == null ? 0 : scanId!.hashCode) +
+    (form == null ? 0 : form!.hashCode) +
+    (strengthText == null ? 0 : strengthText!.hashCode) +
+    (instructionsText == null ? 0 : instructionsText!.hashCode) +
+    (phases.hashCode) +
+    (startDate == null ? 0 : startDate!.hashCode) +
+    (endDate == null ? 0 : endDate!.hashCode) +
+    (status == null ? 0 : status!.hashCode);
 
   @override
-  String toString() => 'Prescription[id=$id, name=$name, doseText=$doseText, times=$times, note=$note, prescribedByNote=$prescribedByNote, active=$active, createdAt=$createdAt]';
+  String toString() => 'Prescription[id=$id, name=$name, doseText=$doseText, times=$times, note=$note, prescribedByNote=$prescribedByNote, active=$active, createdAt=$createdAt, source_=$source_, scanId=$scanId, form=$form, strengthText=$strengthText, instructionsText=$instructionsText, phases=$phases, startDate=$startDate, endDate=$endDate, status=$status]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -83,6 +134,47 @@ class Prescription {
     }
       json[r'active'] = this.active;
       json[r'createdAt'] = this.createdAt.toUtc().toIso8601String();
+    if (this.source_ != null) {
+      json[r'source'] = this.source_;
+    } else {
+      json[r'source'] = null;
+    }
+    if (this.scanId != null) {
+      json[r'scanId'] = this.scanId;
+    } else {
+      json[r'scanId'] = null;
+    }
+    if (this.form != null) {
+      json[r'form'] = this.form;
+    } else {
+      json[r'form'] = null;
+    }
+    if (this.strengthText != null) {
+      json[r'strengthText'] = this.strengthText;
+    } else {
+      json[r'strengthText'] = null;
+    }
+    if (this.instructionsText != null) {
+      json[r'instructionsText'] = this.instructionsText;
+    } else {
+      json[r'instructionsText'] = null;
+    }
+      json[r'phases'] = this.phases;
+    if (this.startDate != null) {
+      json[r'startDate'] = _dateFormatter.format(this.startDate!);
+    } else {
+      json[r'startDate'] = null;
+    }
+    if (this.endDate != null) {
+      json[r'endDate'] = _dateFormatter.format(this.endDate!);
+    } else {
+      json[r'endDate'] = null;
+    }
+    if (this.status != null) {
+      json[r'status'] = this.status;
+    } else {
+      json[r'status'] = null;
+    }
     return json;
   }
 
@@ -123,6 +215,15 @@ class Prescription {
         prescribedByNote: mapValueOfType<String>(json, r'prescribedByNote'),
         active: mapValueOfType<bool>(json, r'active')!,
         createdAt: mapDateTime(json, r'createdAt', r'')!,
+        source_: PrescriptionSource_Enum.fromJson(json[r'source']),
+        scanId: mapValueOfType<String>(json, r'scanId'),
+        form: RxForm.fromJson(json[r'form']),
+        strengthText: mapValueOfType<String>(json, r'strengthText'),
+        instructionsText: mapValueOfType<String>(json, r'instructionsText'),
+        phases: RxPhase.listFromJson(json[r'phases']),
+        startDate: mapDateTime(json, r'startDate', r''),
+        endDate: mapDateTime(json, r'endDate', r''),
+        status: RxStatus.fromJson(json[r'status']),
       );
     }
     return null;
@@ -178,4 +279,82 @@ class Prescription {
     'createdAt',
   };
 }
+
+
+enum PrescriptionSource_Enum {
+  manual._(r'manual'),
+  scan._(r'scan'),
+  ;
+
+  /// Instantiate a new enum with the provided value.
+  const PrescriptionSource_Enum._(this._value);
+
+  /// The underlying value of this enum member.
+  final String _value;
+
+  @override
+  String toString() => _value;
+
+  /// Encodes this enum as a value suitable for JSON.
+  String toJson() => _value;
+
+  /// Returns the instance of [PrescriptionSource_Enum] that was successfully decoded
+  /// from the passed [value] on success, null otherwise.
+  static PrescriptionSource_Enum? fromJson(dynamic value) => PrescriptionSource_EnumTypeTransformer().decode(value);
+
+  /// Returns a [List] containing instances of [PrescriptionSource_Enum]
+  /// that were successfully decoded from the passed [JSON][json].
+  static List<PrescriptionSource_Enum> listFromJson(dynamic json, {bool growable = false,}) {
+    final result = <PrescriptionSource_Enum>[];
+    if (json is List && json.isNotEmpty) {
+      for (final row in json) {
+        final value = PrescriptionSource_Enum.fromJson(row);
+        if (value != null) {
+          result.add(value);
+        }
+      }
+    }
+    return result.toList(growable: growable);
+  }
+}
+
+/// Transformation class that can [encode] an instance of [PrescriptionSource_Enum] to String,
+/// and [decode] dynamic data back to [PrescriptionSource_Enum].
+class PrescriptionSource_EnumTypeTransformer {
+  factory PrescriptionSource_EnumTypeTransformer() => _instance ??= const PrescriptionSource_EnumTypeTransformer._();
+
+  const PrescriptionSource_EnumTypeTransformer._();
+
+  String encode(PrescriptionSource_Enum data) => data._value;
+
+  /// Returns the instance of [PrescriptionSource_Enum] that was successfully decoded
+  /// from the passed [data] value on success, null otherwise.
+  ///
+  /// If [allowNull] is true and the [dynamic value][data] cannot be decoded successfully,
+  /// then null is returned. However, if [allowNull] is false and the [dynamic value][data]
+  /// cannot be decoded successfully, then an [UnimplementedError] is thrown.
+  ///
+  /// The [allowNull] is very handy when an API changes and a new enum value is added or removed,
+  /// and users are still using an old app with the old code.
+  PrescriptionSource_Enum? decode(dynamic data, {bool allowNull = true}) {
+    if (data is PrescriptionSource_Enum) {
+      return data;
+    }
+    if (data != null) {
+      switch (data) {
+        case r'manual': return PrescriptionSource_Enum.manual;
+        case r'scan': return PrescriptionSource_Enum.scan;
+        default:
+          if (!allowNull) {
+            throw ArgumentError('Unknown enum value to decode: $data');
+          }
+      }
+    }
+    return null;
+  }
+
+  /// The singleton instance of this transformer.
+  static PrescriptionSource_EnumTypeTransformer? _instance;
+}
+
 
