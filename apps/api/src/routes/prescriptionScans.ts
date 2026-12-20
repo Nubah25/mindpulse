@@ -326,7 +326,8 @@ prescriptionScanRouter.get(
     if (!scan || scan.userId !== claims.u || i < 0 || scan.imageDeletedAt || scan.status === 'discarded') throw new HttpError(404, 'Not found', 'not_found');
     const bytes = await storage().get(claims.k);
     if (!bytes) throw new HttpError(404, 'Not found', 'not_found');
-    res.set({ 'Cache-Control': 'private, no-store', 'Content-Type': scan.imageMimes[i], 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' });
+    // same-site: the web app (and its dev server on another port) may show it; other sites may not.
+    res.set({ 'Cache-Control': 'private, no-store', 'Content-Type': scan.imageMimes[i], 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline', 'Cross-Origin-Resource-Policy': 'same-site' });
     res.send(bytes);
   }),
 );

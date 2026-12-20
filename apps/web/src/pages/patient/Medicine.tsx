@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, authFetch, call, type Schemas } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
-import { Button, Card, ErrorText, Field, Input, cx } from '../../components/ui';
+import { Button, Card, ErrorText, cx } from '../../components/ui';
+import { MedicineDialog, MedicineSettingsDialog, dialogCls as rxDialogCls, useModal as useRxModal, useTiming } from './rx/MedicineDialog';
+import { MedicineRow } from './rx/MedicineList';
+import { clock12, dayLabel } from './rx/schedule';
 
 type Dose = Schemas['Dose'];
 type Rx = Schemas['Prescription'];
@@ -29,14 +32,29 @@ export function Medicine() {
   const { t, i18n } = useTranslation();
   const { me } = useAuth();
   const qc = useQueryClient();
-  const [editing, setEditing] = useState<Partial<Rx> | null>(null);
+  const [editing, setEditing] = useState<{ rx?: Rx; name?: string } | null>(null);
   const [wrong, setWrong] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const { daily, offsets } = useTiming();
+  // "Enter manually instead" (from the consent or a failed scan) opens the form straight away.
+  useEffect(() => {
+    if (params.get('add') !== 'manual') return;
+    setEditing({});
+    setParams((p) => { p.delete('add'); return p; }, { replace: true });
+  }, [params, setParams]);
 
   const today = useQuery({ queryKey: ['medicine', 'today'], queryFn: () => call(api.GET('/medicine/today')) });
   const adherence = useQuery({ queryKey: ['medicine', 'adherence'], queryFn: () => call(api.GET('/medicine/adherence')) });
   const rx = useQuery({ queryKey: ['medicine', 'rx'], queryFn: () => call(api.GET('/medicine/prescriptions')) });
   const suggestions = useQuery({ queryKey: ['medicine', 'suggestions'], queryFn: () => call(api.GET('/medicine/suggestions')) });
   const uploads = useQuery({ queryKey: ['medicine', 'uploads'], queryFn: () => call(api.GET('/medicine/uploads')) });
+  const scans = useQuery({
+    queryKey: ['medicine', 'scans'],
+    queryFn: () => call(api.GET('/medicine/prescription-scans')),
+    refetchInterval: (q) => (q.state.data?.some((s) => s.status === 'processing') ? 3000 : false),
+  });
 
   const respond = useMutation({
     mutationFn: ({ id, status }: { id: string; status: 'taken' | 'skipped' | 'pending' }) =>
@@ -76,7 +94,7 @@ export function Medicine() {
           <DoseCard
             key={d.id} dose={d} lang={i18n.language} busy={respond.isPending}
             onAnswer={(status) => respond.mutate({ id: d.id, status: d.status === status ? 'pending' : status })}
-            onEdit={() => setEditing(rx.data?.find((r) => r.id === d.prescriptionId) ?? null)}
+            onEdit={() => { const r = rx.data?.find((x) => x.id === d.prescriptionId); if (r) setEditing({ rx: r }); }}
           />
         ))}
       </section>
@@ -89,6 +107,28 @@ export function Medicine() {
               <span className="flex items-center gap-3"><span aria-hidden className="grid h-10 w-10 place-items-center rounded-xl bg-sage-50 dark:bg-sage-900">💊</span><span className="font-semibold">{m.name}</span></span>
               <Button variant="secondary" onClick={() => setEditing({ name: m.name })}>{t('medicine.setReminder')}</Button>
             </Card>
+          ))}
+        </section>
+      )}
+
+      <section aria-labelledby="myrx" className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="myrx" className="font-semibold text-ink-500 dark:text-sand-200">{t('rx.myPrescriptions')}</h2>
+          <Button onClick={() => setAdding(true)}>{t('rx.addPrescription')}</Button>
+        </div>
+        <ErrorText error={scans.error} />
+        {scans.data && scans.data.length === 0 && (rx.data?.length ?? 0) === 0 && <p className="text-ink-500 dark:text-sand-200">{t('rx.empty')}</p>}
+        {scans.data?.map((s) => <ScanCard key={s.id} scan={s} lang={i18n.language} />)}
+      </section>
+
+      {(rx.data?.length ?? 0) > 0 && (
+        <section aria-labelledby="mymeds" className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="mymeds" className="font-semibold text-ink-500 dark:text-sand-200">{t('rx.myMedicines')}</h2>
+            <Button variant="ghost" onClick={() => setSettingsOpen(true)}>⚙ {t('rx.settingsTitle')}</Button>
+          </div>
+          {[...rx.data!].sort((a, b) => ORDER.indexOf(a.status ?? 'active') - ORDER.indexOf(b.status ?? 'active')).map((r) => (
+            <MedicineRow key={r.id} rx={r} daily={daily} offsets={offsets} onEdit={() => setEditing({ rx: r })} />
           ))}
         </section>
       )}
@@ -145,14 +185,18 @@ export function Medicine() {
       </div>
 
       {wrong && <WrongDialog onClose={() => setWrong(false)} />}
-      {editing && <RxDialog initial={editing} onClose={() => setEditing(null)} />}
+      {editing && <MedicineDialog initial={editing.rx} prefillName={editing.name} onClose={() => setEditing(null)} />}
+      {adding && <AddChooser onClose={() => setAdding(false)} onManual={() => { setAdding(false); setEditing({}); }} />}
+      {settingsOpen && <MedicineSettingsDialog onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }
 
 function DoseCard({ dose, lang, busy, onAnswer, onEdit }: { dose: Dose; lang: string; busy: boolean; onAnswer(s: 'taken' | 'skipped'): void; onEdit(): void }) {
   const { t } = useTranslation();
-  const time = clock(dose.time, lang);
+  const { t: tr } = useTranslation();
+  const time = clock12(dose.time, lang);
+  const meal = dose.meal && dose.meal !== 'none' ? tr(`rx.meal.${dose.meal}`) : '';
   const missed = dose.status === 'missed';
   return (
     <div className="space-y-2">
@@ -160,12 +204,12 @@ function DoseCard({ dose, lang, busy, onAnswer, onEdit }: { dose: Dose; lang: st
         <span aria-hidden className="grid h-11 w-11 place-items-center rounded-xl bg-sage-50 text-lg dark:bg-sage-900">💊</span>
         <div className="flex-1">
           <p className="font-semibold">{dose.name}{dose.doseText && ` ${dose.doseText}`}</p>
-          <p className="text-sm text-ink-500 dark:text-sand-200">{dose.note ? `${dose.note} · ${time}` : time}</p>
+          <p className="text-sm text-ink-500 dark:text-sand-200">{[time, meal, dose.instructionsText, dose.note].filter(Boolean).join(' · ')}</p>
         </div>
         <Button variant="ghost" onClick={onEdit} className="!min-h-10 !px-3 text-sm">{t('medicine.edit')}</Button>
       </Card>
       {missed ? (
-        <p className="px-2 text-sm text-rose-600">{t('medicine.missed')}</p>
+        <p className="px-2 text-sm text-rose-600 dark:text-rose-100">{t('medicine.missed')}</p>
       ) : (
         <div className="flex gap-2" role="group" aria-label={`${dose.name} ${time}`}>
           <button
@@ -226,82 +270,13 @@ function partOfDay(hhmm: string) {
   return h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
 }
 
-function clock(hhmm: string, lang: string) {
-  const [h, m] = hhmm.split(':').map(Number);
-  return new Date(2000, 0, 1, h, m).toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
-}
-
-function useModal() {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); }, []);
-  return ref;
-}
-const dialogCls = 'w-[min(32rem,calc(100vw-2rem))] rounded-3xl bg-white p-0 text-ink-900 backdrop:bg-ink-900/40 dark:bg-ink-900 dark:text-sand-50';
-
-function RxDialog({ initial, onClose }: { initial: Partial<Rx>; onClose(): void }) {
-  const { t } = useTranslation();
-  const qc = useQueryClient();
-  const ref = useModal();
-  const [name, setName] = useState(initial.name ?? '');
-  const [note, setNote] = useState(initial.note ?? '');
-  const [times, setTimes] = useState<string[]>(initial.times?.length ? initial.times : ['08:00']);
-
-  const save = useMutation({
-    mutationFn: () => {
-      const body = { name: name.trim(), note: note.trim() || null, times: times.filter(Boolean) };
-      return initial.id
-        ? call(api.PUT('/medicine/prescriptions/{id}', { params: { path: { id: initial.id } }, body }))
-        : call(api.POST('/medicine/prescriptions', { body }));
-    },
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['medicine'] }); ref.current?.close(); },
-  });
-  const remove = useMutation({
-    mutationFn: () => call(api.DELETE('/medicine/prescriptions/{id}', { params: { path: { id: initial.id! } } })),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['medicine'] }); ref.current?.close(); },
-  });
-
-  const submit = (e: FormEvent) => { e.preventDefault(); if (name.trim() && times.some(Boolean)) save.mutate(); };
-  return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby="rx-title" className={dialogCls}>
-      <form onSubmit={submit} className="space-y-4 p-6">
-        <h2 id="rx-title" className="text-xl font-semibold">{initial.id ? initial.name : t('medicine.addTitle')}</h2>
-        <Field label={t('medicine.name')} htmlFor="rx-name">
-          <Input id="rx-name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('medicine.namePlaceholder')} />
-        </Field>
-        <Field label={<>{t('medicine.when')} <span className="text-ink-500">({t('common.optional')})</span></>} htmlFor="rx-when">
-          <Input id="rx-when" maxLength={80} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('medicine.whenPlaceholder')} />
-        </Field>
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">{t('medicine.times')}</legend>
-          {times.map((tm, i) => (
-            <div key={i} className="flex gap-2">
-              <Input type="time" required aria-label={`${t('medicine.times')} ${i + 1}`} className="max-w-40" value={tm} onChange={(e) => setTimes((x) => x.map((v, j) => (j === i ? e.target.value : v)))} />
-              {times.length > 1 && <Button type="button" variant="ghost" aria-label={t('medicine.removeTime')} onClick={() => setTimes((x) => x.filter((_, j) => j !== i))}>✕</Button>}
-            </div>
-          ))}
-          {times.length < 6 && <Button type="button" variant="ghost" onClick={() => setTimes((x) => [...x, '20:00'])}>{t('medicine.addTime')}</Button>}
-        </fieldset>
-        <p className="text-sm text-ink-500">{t('medicine.warning')}</p>
-        <ErrorText error={save.error ?? remove.error} />
-        <div className="flex flex-wrap justify-between gap-2 pt-2">
-          {initial.id ? <Button type="button" variant="ghost" className="!text-rose-600" onClick={() => { if (window.confirm(`${t('medicine.stopTaking')}?`)) remove.mutate(); }}>{t('medicine.stopTaking')}</Button> : <span />}
-          <div className="flex gap-2">
-            <Button type="button" variant="ghost" onClick={() => ref.current?.close()}>{t('common.cancel')}</Button>
-            <Button type="submit" disabled={save.isPending}>{save.isPending ? t('common.saving') : t('medicine.save')}</Button>
-          </div>
-        </div>
-      </form>
-    </dialog>
-  );
-}
-
 function WrongDialog({ onClose }: { onClose(): void }) {
   const { t } = useTranslation();
-  const ref = useModal();
+  const ref = useRxModal();
   const support = useQuery({ queryKey: ['support', 'emergency'], queryFn: () => call(api.GET('/support/emergency', { params: { query: {} } })) });
   const number = support.data?.emergencyNumber;
   return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby="wrong-title" className={dialogCls}>
+    <dialog ref={ref} onClose={onClose} aria-labelledby="wrong-title" className={rxDialogCls}>
       <div className="space-y-4 p-6">
         <h2 id="wrong-title" className="text-xl font-semibold">{t('medicine.wrongTitle')}</h2>
         <p className="text-ink-700 dark:text-sand-200">{t('medicine.wrongBody')}</p>
@@ -310,6 +285,64 @@ function WrongDialog({ onClose }: { onClose(): void }) {
           <Link to="/app/support" className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-rose-50 px-5 font-medium text-rose-700 ring-1 ring-rose-100 hover:bg-rose-100 dark:bg-rose-700/20 dark:text-rose-100">{t('medicine.getSupport')}</Link>
           <Button variant="ghost" onClick={() => ref.current?.close()}>{t('common.close')}</Button>
         </div>
+      </div>
+    </dialog>
+  );
+}
+
+const ORDER = ['active', 'paused', 'completed', 'stopped'];
+
+/** A scanned prescription in My prescriptions: reading, ready to check, couldn't be read, or saved. */
+function ScanCard({ scan, lang }: { scan: Schemas['PrescriptionScan']; lang: string }) {
+  const { t } = useTranslation();
+  const badge = { processing: t('rx.badge.processing'), needs_review: t('rx.badge.needs_review'), failed: t('rx.badge.failed'), confirmed: t('rx.badge.confirmed') }[scan.status];
+  return (
+    <Link to={`/app/medicine/prescriptions/${scan.id}`} className="block rounded-3xl focus:outline-none focus-visible:ring-4 focus-visible:ring-sage-300">
+      <Card className="flex items-center gap-3 !p-4 hover:bg-sage-50/60 dark:hover:bg-ink-900">
+        {scan.status === 'confirmed' && !scan.photosDeleted ? <ScanThumb id={scan.id} /> : <span aria-hidden className="grid h-14 w-14 place-items-center rounded-xl bg-sand-100 text-2xl dark:bg-ink-950">📄</span>}
+        <div className="flex-1">
+          <p className="font-semibold">{scan.doctorName ? t('rx.fromDoctor', { name: scan.doctorName }) : t('rx.prescription')}</p>
+          <p className="text-sm text-ink-500 dark:text-sand-200">{scan.prescribedOn ? dayLabel(scan.prescribedOn, lang, false) : new Date(scan.createdAt).toLocaleDateString(lang, { day: 'numeric', month: 'short' })}</p>
+        </div>
+        <span className={cx('rounded-full px-3 py-1 text-sm font-medium', scan.status === 'needs_review' ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100' : 'bg-sage-50 dark:bg-sage-900')}>
+          {scan.status === 'needs_review' && <span aria-hidden>● </span>}{badge}
+        </span>
+      </Card>
+    </Link>
+  );
+}
+
+function ScanThumb({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const link = useQuery({
+    queryKey: ['medicine', 'scan-photo', id, 1],
+    queryFn: () => call(api.GET('/medicine/prescription-scans/{id}/image-url', { params: { path: { id }, query: { page: 1 } } })),
+    staleTime: 8 * 60_000, gcTime: 9 * 60_000, retry: false,
+  });
+  if (!link.data || link.data.mimeType === 'application/pdf') return <span aria-hidden className="grid h-14 w-14 place-items-center rounded-xl bg-sand-100 text-2xl dark:bg-ink-950">📄</span>;
+  return <img src={link.data.url} alt={t('rx.thumbAlt')} referrerPolicy="no-referrer" className="h-14 w-14 rounded-xl object-cover" />;
+}
+
+/** Add prescription → Scan it, or enter it yourself. */
+function AddChooser({ onClose, onManual }: { onClose(): void; onManual(): void }) {
+  const { t } = useTranslation();
+  const ref = useRxModal();
+  const nav = useNavigate();
+  return (
+    <dialog ref={ref} onClose={onClose} aria-labelledby="add-title" className={rxDialogCls}>
+      <div className="space-y-4 p-6">
+        <h2 id="add-title" className="text-xl font-semibold">{t('rx.addPrescription')}</h2>
+        <div className="grid gap-3">
+          <button type="button" onClick={() => nav('/app/medicine/scan')} className="flex min-h-16 items-center gap-4 rounded-2xl bg-sage-50 px-5 text-left hover:bg-sage-100 dark:bg-sage-900">
+            <span aria-hidden className="text-2xl">📷</span>
+            <span><span className="block font-semibold">{t('rx.scanOption')}</span><span className="text-sm text-ink-500 dark:text-sand-200">{t('rx.scanOptionHint')}</span></span>
+          </button>
+          <button type="button" onClick={onManual} className="flex min-h-16 items-center gap-4 rounded-2xl bg-sand-100 px-5 text-left hover:bg-sand-200 dark:bg-ink-950">
+            <span aria-hidden className="text-2xl">✍️</span>
+            <span><span className="block font-semibold">{t('rx.manualOption')}</span><span className="text-sm text-ink-500 dark:text-sand-200">{t('rx.manualOptionHint')}</span></span>
+          </button>
+        </div>
+        <div className="flex justify-end"><Button variant="ghost" onClick={() => ref.current?.close()}>{t('common.cancel')}</Button></div>
       </div>
     </dialog>
   );

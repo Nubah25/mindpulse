@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,10 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'dose_answers.dart';
 import 'dose_notifications.dart';
+import 'rx/medicine_fields.dart';
+import 'rx/photo_viewer.dart';
+import 'rx/rx_common.dart';
+import 'rx/schedule.dart';
 
 final todayDosesProvider = FutureProvider.autoDispose<MedicineToday>((ref) async {
   ref.watch(dataVersionProvider);
@@ -77,7 +83,10 @@ final doseReminderSyncProvider = FutureProvider<void>((ref) async {
 /// week's adherence, the person's own medicines and reminder times, prescription uploads for a
 /// pharmacist, and reviewed non-prescription suggestions. MindPulse never sets or changes a dose.
 class MedicineScreen extends ConsumerStatefulWidget {
-  const MedicineScreen({super.key});
+  const MedicineScreen({super.key, this.addManual = false});
+
+  /// Opened with `?add=manual`: the add-a-medicine form opens straight away.
+  final bool addManual;
 
   @override
   ConsumerState<MedicineScreen> createState() => _MedicineScreenState();
@@ -86,6 +95,19 @@ class MedicineScreen extends ConsumerStatefulWidget {
 class _MedicineScreenState extends ConsumerState<MedicineScreen> {
   String? _error;
   bool _uploading = false;
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.addManual) WidgetsBinding.instance.addPostFrameCallback((_) => _edit());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
 
   Future<void> _guard(Future<void> Function() f) async {
     setState(() => _error = null);
@@ -118,12 +140,44 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
   }
 
   Future<void> _edit([Prescription? p]) async {
-    final saved = await showModalBottomSheet<bool>(context: context, isScrollControlled: true, builder: (_) => _PrescriptionForm(initial: p));
+    if (!mounted) return;
+    final saved = await showMedicineSheet(context, initial: p);
     if (saved == true) {
       ref.invalidate(prescriptionsProvider);
       ref.invalidate(todayDosesProvider);
       ref.invalidate(adherenceProvider);
     }
+  }
+
+  /// "Add prescription": scan it, or enter it by hand.
+  Future<void> _addChooser() async {
+    final t = ref.read(tProvider);
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      builder: (c) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + sheetBottomInset(c)),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Semantics(header: true, child: Text(t('rx.addPrescription').replaceFirst('+ ', ''), style: Theme.of(c).textTheme.titleLarge)),
+          const SizedBox(height: 8),
+          ListTile(
+            leading: const Icon(Icons.document_scanner_outlined),
+            title: Text(t('rx.scanOption'), style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(t('rx.scanOptionHint')),
+            onTap: () => Navigator.pop(c, 'scan'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.edit_note),
+            title: Text(t('rx.manualOption'), style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(t('rx.manualOptionHint')),
+            onTap: () => Navigator.pop(c, 'manual'),
+          ),
+        ]),
+      ),
+    );
+    if (!mounted) return;
+    if (pick == 'scan') unawaited(context.push('/medicine/scan'));
+    if (pick == 'manual') await _edit();
   }
 
   @override
@@ -136,6 +190,25 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
     final suggestions = ref.watch(suggestionsProvider).valueOrNull ?? const [];
     final uploadList = ref.watch(uploadsProvider);
     final uploads = uploadList.valueOrNull ?? const [];
+    final scanList = ref.watch(scansProvider);
+    final scans = scanList.valueOrNull ?? const <PrescriptionScan>[];
+    // A scan screen asked for "enter manually instead".
+    ref.listen(manualAddRequestedProvider, (_, asked) {
+      if (asked) {
+        ref.read(manualAddRequestedProvider.notifier).state = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _edit());
+      }
+    });
+    // While a prescription is being read: look again every 3 seconds ("Ready to check" appears by itself).
+    final reading = scans.any((s) => s.status == PrescriptionScanStatusEnum.processing);
+    if (reading && _poll == null) {
+      _poll = Timer.periodic(const Duration(seconds: 3), (_) => ref.invalidate(scansProvider));
+    } else if (!reading && _poll != null) {
+      _poll!.cancel();
+      _poll = null;
+    }
+    const order = ['active', 'paused', 'completed', 'stopped'];
+    final meds = [...rx]..sort((a, b) => order.indexOf(a.status?.toJson() ?? 'active').compareTo(order.indexOf(b.status?.toJson() ?? 'active')));
     return Scaffold(
       appBar: AppBar(title: Text(t('medicine.title')), actions: const [supportAction]),
       floatingActionButton: FloatingActionButton.extended(heroTag: 'add-medicine', onPressed: () => _edit(), icon: const Icon(Icons.add), label: Text(t('medicine.addTitle'))),
@@ -151,20 +224,17 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen> {
             error: (e, _) => [ErrorBanner(friendlyError(e, t), onRetry: () => ref.invalidate(todayDosesProvider))],
             data: (d) => d.doses.isEmpty
                 ? [Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(t('medicine.noDoses')))]
-                : [for (final dose in d.doses) _DoseCard(dose: dose, t: t, onAnswer: (s) => _answer(dose, s))],
+                : [for (final dose in d.doses) _DoseCard(dose: dose, t: t, lang: ref.watch(localeProvider), onAnswer: (s) => _answer(dose, s))],
           ),
           if (week != null) _WeekCard(week: week, t: t),
           const SizedBox(height: 8),
-          _Heading(t('medicine.noReminder')),
+          RxHeading(t('rx.myPrescriptions'), trailing: FilledButton.tonal(onPressed: _addChooser, child: Text(t('rx.addPrescription')))),
+          if (scanList.hasError && !scanList.hasValue) ErrorBanner(friendlyError(scanList.error!, t), onRetry: () => ref.invalidate(scansProvider)),
+          if (scanList.hasValue && scans.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(t('rx.empty'))),
+          for (final s in scans) _ScanCard(scan: s),
+          RxHeading(t('rx.myMedicines'), trailing: TextButton.icon(onPressed: () => showMedicineSettings(context), icon: const Icon(Icons.tune), label: Text(t('rx.settingsTitle')))),
           if (rxList.hasError && !rxList.hasValue) ErrorBanner(friendlyError(rxList.error!, t), onRetry: () => ref.invalidate(prescriptionsProvider)),
-          for (final p in rx)
-            Card(
-              child: ListTile(
-                title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text([p.times.join(' · '), if (p.note != null && p.note!.isNotEmpty) p.note!].join('  —  ')),
-                trailing: TextButton(onPressed: () => _edit(p), child: Text(t('medicine.edit'))),
-              ),
-            ),
+          for (final p in meds) MedicineRow(key: ValueKey(p.id), rx: p),
           const SizedBox(height: 8),
           _Heading(t('medicine.uploads')),
           if (uploadList.hasError && !uploadList.hasValue) ErrorBanner(friendlyError(uploadList.error!, t), onRetry: () => ref.invalidate(uploadsProvider)),
@@ -228,35 +298,36 @@ class _Heading extends StatelessWidget {
 }
 
 class _DoseCard extends StatelessWidget {
-  const _DoseCard({required this.dose, required this.t, required this.onAnswer});
+  const _DoseCard({required this.dose, required this.t, required this.lang, required this.onAnswer});
   final Dose dose;
   final Translate t;
+  final String lang;
   final void Function(String status) onAnswer;
 
   @override
   Widget build(BuildContext context) {
     final status = dose.status.toJson();
+    final meal = dose.meal?.toJson();
+    final details = [
+      if (dose.doseText.isNotEmpty) dose.doseText,
+      if (meal != null && meal != 'none') t('rx.meal.$meal'),
+      if ((dose.instructionsText ?? '').isNotEmpty) dose.instructionsText!,
+      if ((dose.note ?? '').isNotEmpty) dose.note!,
+    ];
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
-        // Time and medicine on top, Taken / Skip underneath: fits a 320 px phone at any text size.
+        // Time, then the medicine, then Taken / Skip: each on its own line, so it fits a 320 px phone at any text size
+        // (a 12-hour time is too wide to sit beside the name there).
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(dose.time, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: MpColors.sage)),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(dose.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                if (dose.doseText.isNotEmpty || (dose.note ?? '').isNotEmpty)
-                  Text([if (dose.doseText.isNotEmpty) dose.doseText, if ((dose.note ?? '').isNotEmpty) dose.note!].join(' · '), style: Theme.of(context).textTheme.bodySmall),
-                if (status == 'missed') Text(t('medicine.missed'), style: TextStyle(color: MpColors.roseText(context), fontWeight: FontWeight.w600)),
-              ]),
-            ),
-          ]),
+          Text(clock12(dose.time, lang), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: MpColors.sage)),
+          Text(dose.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (details.isNotEmpty) Text(details.join(' · '), style: Theme.of(context).textTheme.bodySmall),
+          if (status == 'missed') Text(t('medicine.missed'), style: TextStyle(color: MpColors.roseText(context), fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, children: [
             Semantics(
-              label: '${dose.name} ${dose.time}: ${t('medicine.taken')}',
+              label: '${dose.name} ${clock12(dose.time, lang)}: ${t('medicine.taken')}',
               selected: status == 'taken',
               button: true,
               excludeSemantics: true,
@@ -265,7 +336,7 @@ class _DoseCard extends StatelessWidget {
                   : OutlinedButton(onPressed: () => onAnswer('taken'), child: Text(t('medicine.taken'))),
             ),
             Semantics(
-              label: '${dose.name} ${dose.time}: ${t('medicine.skip')}',
+              label: '${dose.name} ${clock12(dose.time, lang)}: ${t('medicine.skip')}',
               selected: status == 'skipped',
               button: true,
               excludeSemantics: true,
@@ -340,93 +411,32 @@ class _WeekCard extends StatelessWidget {
   }
 }
 
-/// Add or edit one of the person's own medicines: name, when (free text) and reminder times.
-class _PrescriptionForm extends ConsumerStatefulWidget {
-  const _PrescriptionForm({this.initial});
-  final Prescription? initial;
-
+/// A scanned prescription in the list: thumbnail, who wrote it, and where it is (reading, ready to check, saved).
+class _ScanCard extends ConsumerWidget {
+  const _ScanCard({required this.scan});
+  final PrescriptionScan scan;
   @override
-  ConsumerState<_PrescriptionForm> createState() => _PrescriptionFormState();
-}
-
-class _PrescriptionFormState extends ConsumerState<_PrescriptionForm> {
-  late final _name = TextEditingController(text: widget.initial?.name ?? '');
-  late final _note = TextEditingController(text: widget.initial?.note ?? '');
-  late final List<String> _times = [...?widget.initial?.times];
-  bool _busy = false;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_times.isEmpty) _times.add('08:00');
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _note.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pick(int i) async {
-    final hm = _times[i].split(':').map(int.parse).toList();
-    final picked = await showTimePicker(context: context, initialTime: TimeOfDay(hour: hm[0], minute: hm[1]));
-    if (picked != null) setState(() => _times[i] = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}');
-  }
-
-  Future<void> _run(Future<void> Function() f) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await f();
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e, ref.read(tProvider)));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final api = ref.read(apiProvider).medicine;
-    final input = PrescriptionInput(name: _name.text.trim(), doseText: widget.initial?.doseText ?? '', times: _times.toSet().toList()..sort(), note: _note.text.trim().isEmpty ? null : _note.text.trim());
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + sheetBottomInset(context)),
-      child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(widget.initial == null ? t('medicine.addTitle') : widget.initial!.name, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 12),
-          TextField(controller: _name, decoration: InputDecoration(labelText: t('medicine.name'), hintText: t('medicine.namePlaceholder')), onChanged: (_) => setState(() {})),
-          const SizedBox(height: 8),
-          TextField(controller: _note, decoration: InputDecoration(labelText: t('medicine.when'), hintText: t('medicine.whenPlaceholder'))),
-          const SizedBox(height: 12),
-          Text(t('medicine.times'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          for (var i = 0; i < _times.length; i++)
-            Row(children: [
-              Expanded(child: OutlinedButton.icon(onPressed: () => _pick(i), icon: const Icon(Icons.schedule), label: Text(_times[i]))),
-              if (_times.length > 1) IconButton(tooltip: t('medicine.removeTime'), onPressed: () => setState(() => _times.removeAt(i)), icon: const Icon(Icons.close)),
-            ]),
-          if (_times.length < 6) TextButton(onPressed: () => setState(() => _times.add('20:00')), child: Text(t('medicine.addTime'))),
-          if (_error != null) ...[const SizedBox(height: 8), ErrorBanner(_error!)],
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: _busy || _name.text.trim().isEmpty
-                ? null
-                : () => _run(() async => widget.initial == null ? await api.createPrescription(input) : await api.updatePrescription(widget.initial!.id, input)),
-            child: Text(_busy ? t('common.saving') : t('medicine.save')),
-          ),
-          if (widget.initial != null)
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: MpColors.roseText(context)),
-              onPressed: _busy ? null : () => _run(() => api.deletePrescription(widget.initial!.id)),
-              child: Text(t('medicine.stopTaking')),
-            ),
-        ]),
+    final lang = ref.watch(localeProvider);
+    final status = scan.status.toJson();
+    final title = (scan.doctorName ?? '').isNotEmpty ? t('rx.fromDoctor', {'name': scan.doctorName}) : t('rx.prescription');
+    final date = scan.prescribedOn != null ? ymdOf(scan.prescribedOn!) : ymdOf(scan.createdAt.toLocal());
+    final scheme = Theme.of(context).colorScheme;
+    final ready = status == 'needs_review';
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Card(
+      child: ListTile(
+        minVerticalPadding: 12,
+        leading: ScanThumb(scanId: scan.id, hasPhoto: !scan.photosDeleted && status != 'processing'),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(dayLabel(date, lang, withWeekday: false)),
+        trailing: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(color: ready ? (dark ? amberDark : amberLight) : scheme.primaryContainer, borderRadius: BorderRadius.circular(20)),
+          child: Text(t('rx.badge.$status'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: ready ? null : scheme.onPrimaryContainer)),
+        ),
+        onTap: () => context.push('/medicine/prescriptions/${scan.id}'),
       ),
     );
   }
