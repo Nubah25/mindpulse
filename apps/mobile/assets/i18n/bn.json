@@ -1293,7 +1293,7 @@
     "tipLight": "ভালো আলো ব্যবহার করুন, ছায়া বা ঝলক ছাড়া।",
     "tipWhole": "পুরো পাতাটি ফ্রেমের মধ্যে রাখুন।",
     "dropHere": "এখানে ছবি বা PDF ছেড়ে দিন, অথবা বেছে নিন।",
-    "addPage": "আরও পাতা থাকলে {{max}}টির মধ্যে {{n}} নম্বর পাতা যোগ করুন।",
+    "addPage": "আরও পাতা থাকলে {{n}} নম্বর পাতা যোগ করুন (সর্বোচ্চ {{max}}টি)।",
     "choose": "ছবি বা PDF বেছে নিন",
     "takePhoto": "ছবি তুলুন",
     "fromGallery": "গ্যালারি থেকে বেছে নিন",
@@ -1399,7 +1399,7 @@
     "field": {
       "name": "ওষুধের নাম",
       "form": "ধরন",
-      "strength": "শক্তি",
+      "strength": "পাওয়ার",
       "dose": "প্রতিবারের মাত্রা",
       "frequency": "কখন",
       "meal": "খাবার",
@@ -1423,13 +1423,13 @@
     "slot": {
       "morning": "সকাল",
       "noon": "দুপুর",
-      "evening": "বিকেল",
+      "evening": "সন্ধ্যা",
       "night": "রাত",
       "bedtime": "শোবার আগে"
     },
-    "slotDose": "{{slot}}-এর মাত্রা",
+    "slotDose": "মাত্রা: {{slot}}",
     "slotDosePlaceholder": "মাত্রা (ভিন্ন হলে)",
-    "slotTime": "{{slot}}-এর সময়",
+    "slotTime": "সময়: {{slot}}",
     "useMyTimes": "আমার রোজকার সময় ব্যবহার করুন",
     "meal": {
       "none": "উল্লেখ নেই",
@@ -1438,7 +1438,7 @@
       "with": "খাবারের সাথে",
       "empty": "খালি পেটে"
     },
-    "repeat": "কতবার",
+    "repeat": "কোন দিনগুলোতে",
     "repeatOpt": {
       "daily": "প্রতিদিন",
       "alternate": "একদিন পর পর",
@@ -1457,10 +1457,10 @@
     "phaseThen": "তারপর (অংশ {{n}})",
     "addPhase": "+ তারপর ভিন্ন সময়সূচি",
     "removePhase": "এই অংশ সরান",
-    "startsOn": "শুরু {{date}}",
+    "startsOn": "{{date}} থেকে শুরু",
     "thenFrom": "তারপর {{date}} থেকে",
-    "forDays_one": "{{count}} দিন",
-    "forDays_other": "{{count}} দিন",
+    "forDays_one": "{{count}} দিন ধরে",
+    "forDays_other": "{{count}} দিন ধরে",
     "reminders_one": "{{count}}টি রিমাইন্ডার",
     "reminders_other": "{{count}}টি রিমাইন্ডার",
     "lastDay": "শেষ দিন {{date}}",
@@ -1468,8 +1468,8 @@
     "allSet": "সব ঠিক আছে। সময় হলে আমরা মনে করিয়ে দেব।",
     "fromDoctor": "{{name}}-এর দেওয়া",
     "prescription": "প্রেসক্রিপশন",
-    "writtenOn": "লেখা {{date}}",
-    "savedOn": "সেভ {{date}}",
+    "writtenOn": "{{date}} তারিখে লেখা",
+    "savedOn": "{{date}} তারিখে সেভ করা",
     "fromScan": "স্ক্যান করা",
     "photoViewer": "ছবি দেখার জায়গা",
     "photoLabel": "প্রেসক্রিপশনের ছবি, {{total}}টির মধ্যে {{n}} নম্বর পাতা",
@@ -1490,10 +1490,10 @@
     "deleteKeepMeds": "খেতে থাকুন (রিমাইন্ডার চলবে)",
     "deleteConfirm": "মুছে ফেলুন",
     "noMedsLeft": "এই প্রেসক্রিপশনের আর কোনো ওষুধ নেই।",
-    "dayOf": "{{of}} দিনের মধ্যে {{day}} নম্বর দিন",
+    "dayOf": "{{of}} দিনের {{day}} নম্বর দিন",
     "status": {
       "active": "চলছে",
-      "paused": "বিরতি",
+      "paused": "বিরতিতে",
       "completed": "শেষ",
       "stopped": "বন্ধ"
     },
@@ -1506,7 +1506,7 @@
       "processing": "পড়া হচ্ছে…",
       "needs_review": "মিলিয়ে দেখার জন্য তৈরি",
       "failed": "পড়া যায়নি",
-      "confirmed": "সেভ করা"
+      "confirmed": "সেভ হয়েছে"
     },
     "settingsTitle": "ওষুধের সেটিংস",
     "checkTimesTitle": "আপনার রোজকার সময় দেখে নিন",

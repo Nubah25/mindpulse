@@ -10,7 +10,7 @@
 import { randomUUID } from 'crypto';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
-import { parseLine, parseWrittenDate, type Field } from './rxParser';
+import { isDosePattern, norm, parseLine, parseWrittenDate, type Field } from './rxParser';
 import type { Form, Phase } from './rxSchedule';
 
 export const RX_MODEL = () => process.env.GEMINI_RX_MODEL || 'gemini-flash-latest';
@@ -27,7 +27,10 @@ Rules:
 - One entry per medicine line actually written. Never add a medicine that is not written. Never merge two lines.
 - name_as_written: the medicine as written, including any prefix like "Tab." or "Cap." and any number on it (e.g. "Tab. Sertra 50"). Never replace it with a generic name, a brand, or a similar-looking word.
 - form: tablet, capsule, syrup, drops, injection, cream or other, only if the line shows it (e.g. "Tab.", "Cap.", "Syp."); otherwise "".
-- strength_as_written, dose_as_written, frequency_as_written (e.g. "1+0+1", "০+০+১", "BD", "SOS"), meal_as_written (e.g. "খাবারের পরে", "a/c"), duration_as_written (e.g. "৭ দিন", "x 7d", "চলবে"), instructions_as_written (anything else written for that medicine, e.g. "শোবার আগে").
+- dose_as_written: the amount per dose only when it is written on its own (e.g. "1 tab", "2 চামচ", "10 ml"). A pattern like "1+0+1" goes in frequency_as_written, not here; if that is all that is written, dose_as_written is "".
+- Copy every part of a pattern: "১+১+১+১" has four parts; never drop or add one. Keep fractions as written ("½" stays "½", "1/2" stays "1/2").
+- A taper ("1+0+1 × 5 days, then 0+0+1 × 5 days") goes whole in frequency_as_written.
+- strength_as_written, frequency_as_written (e.g. "1+0+1", "০+০+১", "BD", "SOS"), meal_as_written (e.g. "খাবারের পরে", "a/c"), duration_as_written (e.g. "৭ দিন", "x 7d", "চলবে"), instructions_as_written (anything else written for that medicine, e.g. "শোবার আগে").
 - If a value is not written, use "". If you are not sure what it says, give your best reading of the characters with a low confidence, or "" with confidence 0. Never guess a dose, strength or duration that you cannot see.
 - confidence: 0 to 1 for name, dose, frequency, meal, duration: how sure you are that you copied exactly what is written.
 - region: where that medicine's line is, as fractions of the page (0–1) from the top-left, and its page number (1-based). Omit it if unsure.
@@ -141,8 +144,16 @@ export interface Extraction {
 /** Turns a validated reading into review cards: the parser proposes schedules; low confidence and gaps are flagged. */
 export function buildExtraction(r: Reading): Extraction {
   const medicines = r.medicines.map((m): DraftMedicine => {
+    // The reader sometimes puts the "1+0+1" pattern in the dose field (instead of, or as well as, the frequency).
+    // Nothing is changed: the same text is read as the pattern it is, and the slots carry the doses.
+    let dose = m.dose_as_written;
+    let frequency = m.frequency_as_written;
+    if (isDosePattern(dose)) {
+      if (!frequency.trim()) [frequency, dose] = [dose, ''];
+      else if (norm(dose) === norm(frequency)) dose = '';
+    }
     const parsed = parseLine({
-      name: m.name_as_written, form: m.form, dose: m.dose_as_written, frequency: m.frequency_as_written,
+      name: m.name_as_written, form: m.form, dose, frequency,
       meal: m.meal_as_written, duration: m.duration_as_written, instructions: m.instructions_as_written,
     });
     const flags = new Set<DraftField>(parsed.flags);
@@ -153,7 +164,7 @@ export function buildExtraction(r: Reading): Extraction {
     if (c.meal < CONFIDENCE_FLOOR && m.meal_as_written.trim()) flags.add('meal');
     if (c.duration < CONFIDENCE_FLOOR) flags.add('duration');
     // The dose: flagged when unsure, or when it appears nowhere (no dose text and no dose in the pattern).
-    const doseWritten = !!m.dose_as_written.trim();
+    const doseWritten = !!dose.trim();
     const doseInPattern = !!parsed.phases?.some((p) => Object.values(p.slots).some((d) => d.trim()));
     if ((doseWritten && c.dose < CONFIDENCE_FLOOR) || (!doseWritten && !doseInPattern)) flags.add('dose');
     return {
@@ -161,13 +172,13 @@ export function buildExtraction(r: Reading): Extraction {
       name: m.name_as_written.trim(),
       form: parsed.form,
       strengthText: m.strength_as_written.trim(),
-      doseText: m.dose_as_written.trim(),
+      doseText: dose.trim(),
       instructionsText: m.instructions_as_written.trim(),
       phases: parsed.phases,
       flags: [...flags],
       confidence: c,
       region: m.region ?? null,
-      written: { frequency: m.frequency_as_written, meal: m.meal_as_written, duration: m.duration_as_written },
+      written: { frequency, meal: m.meal_as_written, duration: m.duration_as_written },
     };
   });
   return {
@@ -203,11 +214,11 @@ class GeminiReader implements PrescriptionReader {
     let lastError: unknown;
     for (const model of [...new Set([RX_MODEL(), RX_FALLBACK_MODEL()])]) {
       try {
-        const res = await this.ai.models.generateContent({
+        const res = await withDeadline(signal, this.ai.models.generateContent({
           model,
           contents: [{ role: 'user', parts: [...pages.map((p) => ({ inlineData: { mimeType: p.mime, data: p.data.toString('base64') } })), { text: 'Transcribe this prescription.' }] }],
           config: { systemInstruction: RX_PROMPT, responseMimeType: 'application/json', responseJsonSchema: RX_RESPONSE_SCHEMA, temperature: 0, abortSignal: signal },
-        });
+        }));
         let json: unknown = null;
         try {
           json = JSON.parse(res.text ?? '');
@@ -222,6 +233,17 @@ class GeminiReader implements PrescriptionReader {
     }
     throw lastError instanceof Error ? lastError : new Error('prescription reader failed');
   }
+}
+
+/** The client does not always stop when aborted (a reading once ran 11 minutes): stop waiting ourselves. */
+export function withDeadline<T>(signal: AbortSignal | undefined, work: Promise<T>): Promise<T> {
+  if (!signal) return work;
+  if (signal.aborted) return Promise.reject(new Error('aborted'));
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(new Error('aborted'));
+    signal.addEventListener('abort', stop, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
 }
 
 let override: PrescriptionReader | null | undefined;

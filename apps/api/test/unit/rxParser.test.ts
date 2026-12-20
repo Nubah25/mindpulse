@@ -264,6 +264,35 @@ describe('rx parser: tapers (multi-phase)', () => {
   it('a middle step without a length → flagged', () => {
     expect(line({ frequency: '1+0+1 then 0+0+1 x 5d', duration: '' }).flags).toContain('duration');
   });
+
+  // Seen with the real reader: the taper split over the fields. Never drop the later step; join it and ask.
+  it.each([
+    ['the next step in the instructions', { frequency: '1+0+1', duration: '5 days', instructions: 'then 0+0+1 × 5 days' }],
+    ['the next step in the duration', { frequency: '1+0+1', duration: '5 days, then 0+0+1 × 5 days', instructions: '' }],
+    ['the first length inline, the next step in the instructions', { frequency: '1+0+1 × 5 days', duration: '', instructions: 'then 0+0+1 × 5 days' }],
+  ])('a taper split across fields (%s) is joined and flagged for checking', (_, l) => {
+    const r = line(l);
+    expect(r.phases!.map((p) => [p.slots, p.duration])).toEqual([
+      [{ morning: '1', night: '1' }, { n: 5, unit: 'day' }],
+      [{ night: '1' }, { n: 5, unit: 'day' }],
+    ]);
+    expect(r.flags).toContain('frequency');
+  });
+
+  it('Bangla: তারপর in the instructions', () => {
+    const r = line({ frequency: '১+০+১', duration: '৭ দিন', instructions: 'তারপর ০+০+১ চলবে' });
+    expect(r.phases!.map((p) => [p.slots, p.duration])).toEqual([
+      [{ morning: '১', night: '১' }, { n: 7, unit: 'day' }],
+      [{ night: '১' }, null],
+    ]);
+    expect(r.flags).toContain('frequency');
+  });
+
+  it('"then" with no dose pattern after it is just an instruction', () => {
+    const r = line({ frequency: '1+0+1', duration: '7 days', instructions: 'then see the doctor' });
+    expect(r.phases).toHaveLength(1);
+    expect(r.flags).toEqual([]);
+  });
 });
 
 describe('rx parser: unreadable input is left empty and flagged, never guessed', () => {

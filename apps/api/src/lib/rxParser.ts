@@ -147,6 +147,13 @@ const SLOT_ORDER: Record<number, Slot[]> = {
 
 const isZero = (token: string) => /^0+(\.0+)?$/.test(asciiDigits(token).replace(/\s/g, ''));
 
+/** True when the text is only a dose pattern such as "1+0+1", "১+০+১" or "½+0+½" (nothing else around it). */
+export function isDosePattern(text: string): boolean {
+  const t = asciiDigits(text.normalize('NFC')).trim();
+  const m = PATTERN_RE.exec(t);
+  return !!m && m.index === 0 && m[0].length === t.length;
+}
+
 /** "1+0+1" style: slots with the dose text exactly as written. Null when there is no such pattern. */
 function patternIn(raw: string): Partial<Record<Slot, string>> | null {
   const text = asciiDigits(raw.normalize('NFC')); // same length as `raw`, so the original tokens can be cut out
@@ -235,6 +242,9 @@ function readSegment(segment: string, context: string): SegmentRead {
   return { slots: {}, asNeeded: false, needsDoseText: false, inlineDuration, understood: false };
 }
 
+/** Where a next taper step starts ("then", "তারপর", "এরপর"). */
+const THEN_STEP_RE = /(?:^|[\s,;.(])(?:then|তারপর|এরপর)(?=[\s,:]|$)/i;
+
 /** Splits a taper: "1+0+1 × 5 days, then 0+0+1 × 5 days" → two segments. */
 function segmentsOf(frequency: string): string[] {
   return frequency
@@ -278,8 +288,23 @@ export function parseLine(line: WrittenLine): ParsedLine {
     else flags.add('weekday');
   } else if (ALTERNATE_RE.test(all) || anyOf(all, ALTERNATE_WORDS)) repeat = 'alternate';
 
-  const segments = segmentsOf(frequency);
-  const fieldDuration = durationIn(line.duration ?? '');
+  // A taper written across fields ("1+0+1" · "5 days" · "then 0+0+1 × 5 days" in the instructions or the
+  // duration): the steps are put back together, and the schedule is flagged so the patient checks the join.
+  let course = frequency;
+  let durationText = line.duration ?? '';
+  for (const field of ['instructions', 'duration'] as const) {
+    const text = field === 'instructions' ? instructions : durationText;
+    const at = text.search(THEN_STEP_RE);
+    if (at < 0 || !PATTERN_RE.test(asciiDigits(text.slice(at))) || !PATTERN_RE.test(asciiDigits(course))) continue;
+    const head = text.slice(0, at).replace(/[\s,;.]+$/, '');
+    const firstLength = field === 'duration' ? head : durationText;
+    course = `${course}${firstLength.trim() && durationIn(course.replace(PATTERN_RE, ' ')).kind !== 'length' ? ` × ${firstLength.trim()}` : ''}, ${text.slice(at).trim()}`;
+    durationText = '';
+    flags.add('frequency');
+  }
+
+  const segments = segmentsOf(course);
+  const fieldDuration = durationIn(durationText);
   if (!segments.length) {
     flags.add('frequency');
     if (fieldDuration.kind !== 'length' && fieldDuration.kind !== 'continue') flags.add('duration');

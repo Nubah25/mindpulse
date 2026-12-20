@@ -421,7 +421,7 @@ class _ReviewCardView extends ConsumerWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Semantics(header: true, child: Text(shownTitle, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)))),
-            if (left > 0) ...[const Icon(Icons.warning_amber_rounded, size: 18), const SizedBox(width: 4), Text(t('rx.toCheck', {'count': left}))],
+            if (left > 0) ...[const Icon(Icons.warning_amber_rounded, size: 18), const SizedBox(width: 4), Flexible(child: Text(t('rx.toCheck', {'count': left}), textAlign: TextAlign.end))],
           ]),
           const SizedBox(height: 8),
           MedicineFields(

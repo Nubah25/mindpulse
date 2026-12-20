@@ -1,0 +1,293 @@
+{
+  "_about": "Synthetic prescriptions for the scan accuracy check. Every doctor, patient, phone number and address here is made up. 'written' is exactly what is printed on the image; 'schedule' is what the parser must propose from it (null = it can't, and the patient sets it). Durations are 'N unit'. Images: test/fixtures/rx/images, made by scripts/rx-fixtures-render.mjs.",
+  "cases": [
+    {
+      "id": "01-printed-en",
+      "title": "Printed, English abbreviations",
+      "style": "printed",
+      "doctor": "Dr. Farhana Kabir",
+      "date": "18/12/2026",
+      "patient": { "name": "Rashed Alam", "age": "34", "phone": "01712-345678", "address": "House 12, Road 5, Dhanmondi" },
+      "medicines": [
+        { "written": { "name": "Tab. Omeprazole", "form": "tablet", "strength": "20 mg", "dose": "", "frequency": "1+0+1", "meal": "a/c", "duration": "x 14d", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "1", "night": "1" }, "meal": "before", "duration": "14 day" }] },
+        { "written": { "name": "Tab. Paracetamol", "form": "tablet", "strength": "500 mg", "dose": "", "frequency": "1+1+1", "meal": "p/c", "duration": "5 days", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "1", "noon": "1", "night": "1" }, "meal": "after", "duration": "5 day" }] }
+      ]
+    },
+    {
+      "id": "02-printed-bn",
+      "title": "Printed, Bangla words and digits",
+      "style": "printed",
+      "doctor": "ডা. নুসরাত জাহান",
+      "date": "১২/১১/২০২৬",
+      "patient": { "name": "মাহমুদা খাতুন", "age": "২৯", "phone": "০১৮১১-২২৩৩৪৪", "address": "মিরপুর ১০, ঢাকা" },
+      "medicines": [
+        { "written": { "name": "Tab. Sertraline", "form": "tablet", "strength": "50 mg", "dose": "", "frequency": "১+০+০", "meal": "খাবারের পরে", "duration": "১ মাস", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "১" }, "meal": "after", "duration": "1 month" }] },
+        { "written": { "name": "Tab. Clonazepam", "form": "tablet", "strength": "0.5 mg", "dose": "", "frequency": "০+০+১", "meal": "", "duration": "১৫ দিন", "instructions": "শোবার আগে" },
+          "schedule": [{ "slots": { "bedtime": "১" }, "meal": "none", "duration": "15 day" }] }
+      ]
+    },
+    {
+      "id": "03-handwritten-en",
+      "title": "Handwritten, English, 'cont.' and BD",
+      "style": "handwritten",
+      "doctor": "Dr. Imran Hossain",
+      "date": "Date: 5 Dec 2026",
+      "patient": { "name": "Tanvir Ahmed", "age": "41", "phone": "01911-765432", "address": "Agrabad, Chattogram" },
+      "medicines": [
+        { "written": { "name": "Cap. Fluoxetine", "form": "capsule", "strength": "20 mg", "dose": "", "frequency": "1+0+0", "meal": "after food", "duration": "cont.", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "1" }, "meal": "after", "duration": null }] },
+        { "written": { "name": "Tab. Propranolol", "form": "tablet", "strength": "10 mg", "dose": "1 tab", "frequency": "BD", "meal": "", "duration": "x 1 month", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "", "night": "" }, "meal": "none", "duration": "1 month" }] }
+      ]
+    },
+    {
+      "id": "04-handwritten-bn",
+      "title": "Handwritten, Bangla",
+      "style": "handwritten",
+      "doctor": "ডা. সাবরিনা হক",
+      "date": "০৩-১২-২৬",
+      "patient": { "name": "রফিকুল ইসলাম", "age": "৫২", "phone": "০১৭৫৫-৯৮৭৬৫৪", "address": "জিন্দাবাজার, সিলেট" },
+      "medicines": [
+        { "written": { "name": "Tab. Mirtazapine", "form": "tablet", "strength": "15 mg", "dose": "", "frequency": "০+০+১", "meal": "খাবারের পরে", "duration": "১ মাস", "instructions": "" },
+          "schedule": [{ "slots": { "night": "১" }, "meal": "after", "duration": "1 month" }] },
+        { "written": { "name": "Tab. Pantoprazole", "form": "tablet", "strength": "40 mg", "dose": "", "frequency": "১+০+০", "meal": "খাবারের আগে", "duration": "২ সপ্তাহ", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "১" }, "meal": "before", "duration": "2 week" }] }
+      ]
+    },
+    {
+      "id": "05-taper",
+      "title": "A tapering course",
+      "style": "printed",
+      "doctor": "Dr. Ayesha Siddiqua",
+      "date": "10/12/2026",
+      "patient": { "name": "Nabila Chowdhury", "age": "26", "phone": "01611-112233", "address": "Uttara Sector 7, Dhaka" },
+      "medicines": [
+        { "written": { "name": "Tab. Prednisolone", "form": "tablet", "strength": "5 mg", "dose": "", "frequency": "1+0+1 × 5 days, then 0+0+1 × 5 days", "meal": "p/c", "duration": "", "instructions": "" },
+          "schedule": [
+            { "slots": { "morning": "1", "night": "1" }, "meal": "after", "duration": "5 day" },
+            { "slots": { "night": "1" }, "meal": "after", "duration": "5 day" }
+          ] }
+      ]
+    },
+    {
+      "id": "06-as-needed",
+      "title": "As needed (SOS and প্রয়োজনে)",
+      "style": "handwritten",
+      "doctor": "Dr. Kamrul Hasan",
+      "date": "14/12/2026",
+      "patient": { "name": "Sadia Islam", "age": "31", "phone": "01822-334455", "address": "Shaheb Bazar, Rajshahi" },
+      "medicines": [
+        { "written": { "name": "Tab. Paracetamol", "form": "tablet", "strength": "500 mg", "dose": "1 tab", "frequency": "SOS", "meal": "", "duration": "", "instructions": "দিনে ৩টির বেশি নয়" },
+          "schedule": [{ "slots": {}, "meal": "none", "duration": null, "asNeeded": true }], "mustFlag": ["duration"] },
+        { "written": { "name": "Tab. Domperidone", "form": "tablet", "strength": "10 mg", "dose": "১টা", "frequency": "প্রয়োজনে", "meal": "খাবারের আগে", "duration": "৭ দিন", "instructions": "" },
+          "schedule": [{ "slots": {}, "meal": "before", "duration": "7 day", "asNeeded": true }] }
+      ]
+    },
+    {
+      "id": "07-weekly",
+      "title": "Once a week on a named day",
+      "style": "printed",
+      "doctor": "ডা. মেহেদী হাসান",
+      "date": "০১/১২/২০২৬",
+      "patient": { "name": "শারমিন আক্তার", "age": "৩৮", "phone": "০১৯১২-৪৪৫৫৬৬", "address": "কোতোয়ালী, খুলনা" },
+      "medicines": [
+        { "written": { "name": "Cap. Vitamin D3", "form": "capsule", "strength": "20000 IU", "dose": "১টি", "frequency": "সপ্তাহে ১ বার (শুক্রবার)", "meal": "খাবারের পরে", "duration": "৮ সপ্তাহ", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "" }, "meal": "after", "duration": "8 week", "repeat": "weekly", "weekday": 5 }] }
+      ]
+    },
+    {
+      "id": "08-alternate",
+      "title": "Every other day",
+      "style": "handwritten",
+      "doctor": "ডা. তাহমিনা রহমান",
+      "date": "১৯/১১/২০২৬",
+      "patient": { "name": "আবদুল করিম", "age": "৬৫", "phone": "০১৫৫২-৬৬৭৭৮৮", "address": "সদর, বরিশাল" },
+      "medicines": [
+        { "written": { "name": "Tab. Calcium", "form": "tablet", "strength": "500 mg", "dose": "১টি", "frequency": "একদিন পর পর", "meal": "খাবারের পরে", "duration": "৩ মাস", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "" }, "meal": "after", "duration": "3 month", "repeat": "alternate" }] }
+      ]
+    },
+    {
+      "id": "09-syrup",
+      "title": "Syrup by spoonful, 'দিনে ২ বার'",
+      "style": "printed",
+      "doctor": "Dr. Shirin Akter",
+      "date": "08/12/2026",
+      "patient": { "name": "Arif Mahmud", "age": "9", "phone": "01733-556677", "address": "Kandirpar, Cumilla" },
+      "medicines": [
+        { "written": { "name": "Syp. Lactulose", "form": "syrup", "strength": "3.35 g/5 ml", "dose": "২ চামচ", "frequency": "দিনে ২ বার", "meal": "খাবারের পরে", "duration": "১০ দিন", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "", "night": "" }, "meal": "after", "duration": "10 day" }] }
+      ]
+    },
+    {
+      "id": "10-halves",
+      "title": "Half tablets",
+      "style": "handwritten",
+      "doctor": "Dr. Farhana Kabir",
+      "date": "16/12/2026",
+      "patient": { "name": "Jannatul Ferdous", "age": "23", "phone": "01844-778899", "address": "Zindabazar, Sylhet" },
+      "medicines": [
+        { "written": { "name": "Tab. Olanzapine", "form": "tablet", "strength": "5 mg", "dose": "", "frequency": "½+0+½", "meal": "খাবারের পরে", "duration": "১ মাস", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "½", "night": "½" }, "meal": "after", "duration": "1 month" }] }
+      ]
+    },
+    {
+      "id": "11-drops-cream",
+      "title": "Eye drops QDS and an ointment at bedtime",
+      "style": "printed",
+      "doctor": "Dr. Rezaul Karim",
+      "date": "11 Dec 2026",
+      "patient": { "name": "Moushumi Das", "age": "45", "phone": "01755-001122", "address": "Station Road, Rangpur" },
+      "medicines": [
+        { "written": { "name": "E/D Moxifloxacin", "form": "drops", "strength": "0.5%", "dose": "1 drop", "frequency": "QDS", "meal": "", "duration": "7 days", "instructions": "both eyes" },
+          "schedule": [{ "slots": { "morning": "", "noon": "", "evening": "", "night": "" }, "meal": "none", "duration": "7 day" }] },
+        { "written": { "name": "Oint. Mupirocin", "form": "cream", "strength": "2%", "dose": "thin layer", "frequency": "HS", "meal": "", "duration": "১৪ দিন", "instructions": "" },
+          "schedule": [{ "slots": { "bedtime": "" }, "meal": "none", "duration": "14 day" }] }
+      ]
+    },
+    {
+      "id": "12-four-times",
+      "title": "Four times a day, and a bedtime tablet",
+      "style": "handwritten",
+      "doctor": "ডা. নুসরাত জাহান",
+      "date": "০৯/১২/২০২৬",
+      "patient": { "name": "সুমাইয়া রহমান", "age": "১৯", "phone": "০১৬৭৭-৮৮৯৯০০", "address": "ফার্মগেট, ঢাকা" },
+      "medicines": [
+        { "written": { "name": "Cap. Amoxicillin", "form": "capsule", "strength": "500 mg", "dose": "", "frequency": "১+১+১+১", "meal": "খাবারের পরে", "duration": "৫ দিন", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "১", "noon": "১", "evening": "১", "night": "১" }, "meal": "after", "duration": "5 day" }] },
+        { "written": { "name": "Tab. Montelukast", "form": "tablet", "strength": "10 mg", "dose": "", "frequency": "০+০+১", "meal": "", "duration": "১ মাস", "instructions": "শোবার আগে" },
+          "schedule": [{ "slots": { "bedtime": "১" }, "meal": "none", "duration": "1 month" }] }
+      ]
+    },
+    {
+      "id": "13-gaps",
+      "title": "No strength on one line, no length on another",
+      "style": "printed",
+      "doctor": "Dr. Imran Hossain",
+      "date": "17/12/2026",
+      "patient": { "name": "Fahim Rahman", "age": "28", "phone": "01866-223344", "address": "Banani, Dhaka" },
+      "medicines": [
+        { "written": { "name": "Tab. Escitalopram", "form": "tablet", "strength": "", "dose": "", "frequency": "1+0+0", "meal": "after food", "duration": "1 month", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "1" }, "meal": "after", "duration": "1 month" }], "mustFlag": ["strength"] },
+        { "written": { "name": "Tab. Melatonin", "form": "tablet", "strength": "3 mg", "dose": "", "frequency": "0+0+1", "meal": "", "duration": "", "instructions": "" },
+          "schedule": [{ "slots": { "night": "1" }, "meal": "none", "duration": null }], "mustFlag": ["duration"] }
+      ]
+    },
+    {
+      "id": "14-lookalike-names",
+      "title": "Brand names close to other medicines (never 'corrected')",
+      "style": "handwritten",
+      "doctor": "Dr. Kamrul Hasan",
+      "date": "12/12/2026",
+      "patient": { "name": "Lamia Haque", "age": "36", "phone": "01977-334455", "address": "Nasirabad, Chattogram" },
+      "medicines": [
+        { "written": { "name": "Tab. Sertal", "form": "tablet", "strength": "50", "dose": "", "frequency": "1+0+0", "meal": "p/c", "duration": "x 2 months", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "1" }, "meal": "after", "duration": "2 month" }] },
+        { "written": { "name": "Tab. Clonapin", "form": "tablet", "strength": "0.5", "dose": "", "frequency": "0+0+1", "meal": "", "duration": "x 2 weeks", "instructions": "HS" },
+          "schedule": [{ "slots": { "bedtime": "1" }, "meal": "none", "duration": "2 week" }] },
+        { "written": { "name": "Cap. Fluxit", "form": "capsule", "strength": "20", "dose": "", "frequency": "1+0+0", "meal": "p/c", "duration": "cont.", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "1" }, "meal": "after", "duration": null }] }
+      ]
+    },
+    {
+      "id": "15-poor-photo",
+      "title": "Tilted, blurred, low-contrast photo",
+      "style": "handwritten",
+      "photo": { "rotate": -5, "blur": 0.9, "contrast": 0.7, "shadow": true },
+      "doctor": "Dr. Ayesha Siddiqua",
+      "date": "15/12/2026",
+      "patient": { "name": "Nusrat Jahan Mim", "age": "27", "phone": "01688-990011", "address": "Mohammadpur, Dhaka" },
+      "medicines": [
+        { "written": { "name": "Tab. Buspirone", "form": "tablet", "strength": "5 mg", "dose": "", "frequency": "1+0+1", "meal": "খাবারের পরে", "duration": "১ মাস", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "1", "night": "1" }, "meal": "after", "duration": "1 month" }] },
+        { "written": { "name": "Tab. Pantoprazole", "form": "tablet", "strength": "20 mg", "dose": "", "frequency": "1+0+0", "meal": "a/c", "duration": "4 wks", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "1" }, "meal": "before", "duration": "4 week" }] },
+        { "written": { "name": "Tab. Clonazepam", "form": "tablet", "strength": "0.25 mg", "dose": "", "frequency": "0+0+1", "meal": "", "duration": "২ সপ্তাহ", "instructions": "শোবার আগে" },
+          "schedule": [{ "slots": { "bedtime": "1" }, "meal": "none", "duration": "2 week" }] }
+      ]
+    },
+    {
+      "id": "16-two-pages",
+      "title": "Two pages",
+      "style": "printed",
+      "pages": 2,
+      "doctor": "Dr. Rezaul Karim",
+      "date": "13/12/2026",
+      "patient": { "name": "Shakil Ahmed", "age": "48", "phone": "01799-112200", "address": "Shibbari, Khulna" },
+      "medicines": [
+        { "page": 1, "written": { "name": "Tab. Sertraline", "form": "tablet", "strength": "50 mg", "dose": "", "frequency": "1+0+0", "meal": "p/c", "duration": "3 months", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "1" }, "meal": "after", "duration": "3 month" }] },
+        { "page": 1, "written": { "name": "Tab. Propranolol", "form": "tablet", "strength": "10 mg", "dose": "", "frequency": "1+0+1", "meal": "p/c", "duration": "1 month", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "1", "night": "1" }, "meal": "after", "duration": "1 month" }] },
+        { "page": 2, "written": { "name": "Tab. Clonazepam", "form": "tablet", "strength": "0.25 mg", "dose": "", "frequency": "0+0+1", "meal": "", "duration": "2 weeks", "instructions": "HS" },
+          "schedule": [{ "slots": { "bedtime": "1" }, "meal": "none", "duration": "2 week" }] },
+        { "page": 2, "written": { "name": "Cap. Omega-3", "form": "capsule", "strength": "1000 mg", "dose": "", "frequency": "1+0+0", "meal": "with food", "duration": "cont.", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "1" }, "meal": "with", "duration": null }] }
+      ]
+    },
+    {
+      "id": "17-pdf",
+      "title": "Printed discharge advice as a PDF (with a diagnosis that must not be returned)",
+      "style": "printed",
+      "format": "pdf",
+      "doctor": "Dr. Shirin Akter",
+      "date": "02/12/2026",
+      "patient": { "name": "Mahfuz Kabir", "age": "39", "phone": "01511-445566", "address": "Bahaddarhat, Chattogram", "diagnosis": "Major depressive episode" },
+      "medicines": [
+        { "written": { "name": "Tab. Quetiapine", "form": "tablet", "strength": "25 mg", "dose": "", "frequency": "0+0+1", "meal": "", "duration": "1 month", "instructions": "at bedtime" },
+          "schedule": [{ "slots": { "bedtime": "1" }, "meal": "none", "duration": "1 month" }] },
+        { "written": { "name": "Tab. Esomeprazole", "form": "tablet", "strength": "20 mg", "dose": "", "frequency": "1+0+0", "meal": "before food", "duration": "14 days", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "1" }, "meal": "before", "duration": "14 day" }] },
+        { "written": { "name": "Syp. Multivitamin", "form": "syrup", "strength": "", "dose": "10 ml", "frequency": "OD", "meal": "after food", "duration": "1 month", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "" }, "meal": "after", "duration": "1 month" }], "mustFlag": ["strength"] }
+      ]
+    },
+    {
+      "id": "18-not-a-prescription",
+      "title": "A pharmacy receipt, not a prescription",
+      "style": "receipt",
+      "notPrescription": true,
+      "doctor": "",
+      "date": "",
+      "patient": { "name": "Rumana Akter", "age": "", "phone": "01722-667788", "address": "" },
+      "receipt": [["Napa 500 mg x 10", "12.00"], ["Seclo 20 mg x 14", "98.00"], ["Hand sanitiser 100 ml", "85.00"]],
+      "medicines": []
+    },
+    {
+      "id": "19-scribbled-line",
+      "title": "One line scribbled out and unreadable",
+      "style": "handwritten",
+      "scribbled": 1,
+      "doctor": "Dr. Imran Hossain",
+      "date": "19/12/2026",
+      "patient": { "name": "Tasnim Sultana", "age": "33", "phone": "01933-778800", "address": "Gulshan 2, Dhaka" },
+      "medicines": [
+        { "written": { "name": "Tab. Buspirone", "form": "tablet", "strength": "5 mg", "dose": "", "frequency": "১+০+১", "meal": "খাবারের পরে", "duration": "১ মাস", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "১", "night": "১" }, "meal": "after", "duration": "1 month" }] }
+      ]
+    },
+    {
+      "id": "20-dense-mixed",
+      "title": "Five lines, Bangla and English mixed, with a diagnosis",
+      "style": "handwritten",
+      "doctor": "Dr. Farhana Kabir",
+      "date": "20/12/2026",
+      "patient": { "name": "Mehedi Hasan Rony", "age": "30", "phone": "01744-990077", "address": "Lalbagh, Dhaka", "diagnosis": "Generalised anxiety, insomnia" },
+      "medicines": [
+        { "written": { "name": "Tab. Sertraline", "form": "tablet", "strength": "100 mg", "dose": "", "frequency": "১+০+০", "meal": "খাবারের পরে", "duration": "চলবে", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "১" }, "meal": "after", "duration": null }] },
+        { "written": { "name": "Tab. Clonazepam", "form": "tablet", "strength": "0.5 mg", "dose": "", "frequency": "০+০+½", "meal": "", "duration": "২ সপ্তাহ", "instructions": "শোবার আগে" },
+          "schedule": [{ "slots": { "bedtime": "½" }, "meal": "none", "duration": "2 week" }] },
+        { "written": { "name": "Tab. Propranolol", "form": "tablet", "strength": "10 mg", "dose": "", "frequency": "1+0+1", "meal": "", "duration": "x 1 month", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "1", "night": "1" }, "meal": "none", "duration": "1 month" }] },
+        { "written": { "name": "Cap. Vitamin D", "form": "capsule", "strength": "40000 IU", "dose": "1 cap", "frequency": "weekly (Friday)", "meal": "", "duration": "8 weeks", "instructions": "" },
+          "schedule": [{ "slots": { "morning": "" }, "meal": "none", "duration": "8 week", "repeat": "weekly", "weekday": 5 }] },
+        { "written": { "name": "Tab. Paracetamol", "form": "tablet", "strength": "500 mg", "dose": "1 tab", "frequency": "SOS", "meal": "", "duration": "", "instructions": "max 4 a day" },
+          "schedule": [{ "slots": {}, "meal": "none", "duration": null, "asNeeded": true }], "mustFlag": ["duration"] }
+      ]
+    }
+  ]
+}

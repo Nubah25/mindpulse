@@ -250,7 +250,7 @@ function ReviewCard({ card, start, daily, offsets, onChange, onFocusField }: {
   const ready = cardReady(card);
   return (
     <Card className={cx('space-y-4 !p-4', left > 0 && 'ring-2 ring-amber-200 dark:ring-amber-800')}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{title}</h2>
         {left > 0 && <span className="text-sm" role="note"><span aria-hidden>⚠️ </span>{t('rx.toCheck', { count: left })}</span>}
       </div>

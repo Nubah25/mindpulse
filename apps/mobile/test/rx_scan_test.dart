@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:mindpulse/core/i18n.dart' show LocaleNotifier, localeProvider;
 import 'package:mindpulse_api/api.dart' show RxPhase;
 import 'package:mindpulse/features/medicine/rx/image_prep.dart';
 import 'package:mindpulse/features/medicine/rx/medicine_fields.dart';
@@ -307,20 +308,24 @@ void main() {
       return fake;
     }
 
-    for (final scale in const [1.0, 2.0]) {
-      testWidgets('the review and the scan screen fit 320×568 at ${(scale * 100).round()}% text', (tester) async {
-        await h.pumpScreen(tester, reviewFake(), MediaQuery.withClampedTextScaling(minScaleFactor: scale, maxScaleFactor: scale, child: const PrescriptionScreen(id: 's1')), size: const Size(320, 568));
-        expect(tester.takeException(), isNull);
-        final fake = h.FakeApi()..routes['GET /me/medicine-settings'] = (_) => settingsJson();
-        await h.pumpScreen(tester, fake, MediaQuery.withClampedTextScaling(minScaleFactor: scale, maxScaleFactor: scale, child: const ScanScreen()), size: const Size(320, 568));
-        expect(tester.takeException(), isNull);
-      });
+    for (final bangla in const [false, true]) {
+      final lang = [if (bangla) localeProvider.overrideWith(_Bangla.new)];
+      for (final scale in const [1.0, 2.0]) {
+        testWidgets('the review and the scan screen fit 320×568 at ${(scale * 100).round()}% text${bangla ? ' in Bangla' : ''}', (tester) async {
+          await h.pumpScreen(tester, reviewFake(), MediaQuery.withClampedTextScaling(minScaleFactor: scale, maxScaleFactor: scale, child: const PrescriptionScreen(id: 's1')), size: const Size(320, 568), overrides: lang);
+          expect(tester.takeException(), isNull);
+          if (bangla) expect(find.text('আপনার প্রেসক্রিপশন মিলিয়ে দেখুন'), findsOneWidget);
+          final fake = h.FakeApi()..routes['GET /me/medicine-settings'] = (_) => settingsJson();
+          await h.pumpScreen(tester, fake, MediaQuery.withClampedTextScaling(minScaleFactor: scale, maxScaleFactor: scale, child: const ScanScreen()), size: const Size(320, 568), overrides: lang);
+          expect(tester.takeException(), isNull);
+        });
+      }
     }
 
-    for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('the review meets tap-target, label and contrast guidelines (${mode.name})', (tester) async {
+    for (final (mode, bangla) in const [(ThemeMode.light, false), (ThemeMode.dark, false), (ThemeMode.light, true), (ThemeMode.dark, true)]) {
+      testWidgets('the review meets tap-target, label and contrast guidelines (${mode.name}${bangla ? ', Bangla' : ''})', (tester) async {
         final handle = tester.ensureSemantics();
-        await h.pumpScreen(tester, reviewFake(), const PrescriptionScreen(id: 's1'), themeMode: mode, size: const Size(412, 3000));
+        await h.pumpScreen(tester, reviewFake(), const PrescriptionScreen(id: 's1'), themeMode: mode, size: const Size(412, 3000), overrides: [if (bangla) localeProvider.overrideWith(_Bangla.new)]);
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
@@ -328,4 +333,9 @@ void main() {
       });
     }
   });
+}
+
+class _Bangla extends LocaleNotifier {
+  @override
+  String build() => 'bn';
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanFile, exifOrientation, pdfPageCount, sniff, stripJpeg, stripPng } from '../../src/lib/rxFiles';
-import { buildExtraction, readingSchema, type Reading } from '../../src/lib/rxReader';
+import { buildExtraction, readingSchema, withDeadline, type Reading } from '../../src/lib/rxReader';
 import { parseWrittenDate } from '../../src/lib/rxParser';
 import { SCAN_DATA, testHeic, testJpeg, testPdf, testPng } from '../rxTestFiles';
 
@@ -90,6 +90,25 @@ describe('review cards from a reading', () => {
   it('no dose anywhere (no dose text, no numbers in the pattern) → the dose is flagged', () => {
     expect(buildExtraction(reading([{ dose_as_written: '', frequency_as_written: 'BD' }])).medicines[0].flags).toContain('dose');
     expect(buildExtraction(reading([{ dose_as_written: '', frequency_as_written: '1+0+1' }])).medicines[0].flags).not.toContain('dose');
+  });
+
+  // Seen with the real reader: the pattern in the dose field. The same text, read as the pattern it is.
+  it('a pattern in the dose field: moved to the schedule when the frequency is empty, dropped when it repeats the frequency', () => {
+    const moved = buildExtraction(reading([{ dose_as_written: '১+০+১', frequency_as_written: '' }])).medicines[0];
+    expect(moved).toMatchObject({ doseText: '', flags: [] });
+    expect(moved.phases![0].slots).toEqual({ morning: '১', night: '১' });
+    const twice = buildExtraction(reading([{ dose_as_written: '1+0+1', frequency_as_written: '1+0+1' }])).medicines[0];
+    expect(twice).toMatchObject({ doseText: '', flags: [] });
+    expect(twice.phases![0].slots).toEqual({ morning: '1', night: '1' });
+    // A real dose, or a pattern next to a different frequency, is left exactly as read.
+    expect(buildExtraction(reading([{ dose_as_written: '1 tab', frequency_as_written: 'BD' }])).medicines[0].doseText).toBe('1 tab');
+    expect(buildExtraction(reading([{ dose_as_written: '1+0+1', frequency_as_written: '0+0+1' }])).medicines[0].doseText).toBe('1+0+1');
+  });
+
+  it('a reading that never answers is given up when the time is up, even if the client ignores the abort', async () => {
+    const never = new Promise<string>(() => {});
+    await expect(withDeadline(AbortSignal.timeout(20), never)).rejects.toThrow('aborted');
+    await expect(withDeadline(AbortSignal.timeout(1000), Promise.resolve('read'))).resolves.toBe('read');
   });
 
   it('the reading schema refuses anything extra or out of range (e.g. a patient name)', () => {
