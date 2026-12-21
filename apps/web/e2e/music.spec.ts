@@ -142,6 +142,28 @@ test('search, play, save to My Library and a playlist, and it is all still there
   await expect(page.getByRole('list', { name: 'Evening' }).getByText('Still Water')).toBeVisible();
 });
 
+/** A pause in typing repeats the search in more depth. The results stay in place meanwhile, so an open menu stays open. */
+test('search results stay on screen, menu open, while the fuller search loads', async ({ page }) => {
+  await freshPatient(page, 'music-steady');
+  let release = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route(/\/music\/search\?.*settled=true/, async (r) => { await held; await r.continue(); });
+  await page.goto('/app/music');
+  const fuller = page.waitForRequest(/\/music\/search\?.*settled=true/);
+  await page.getByLabel('Search music').fill('still water');
+  const row = page.getByRole('list', { name: 'Results for still water' }).getByRole('listitem')
+    .filter({ has: page.getByText('Still Water', { exact: true }) }).first();
+  await row.getByRole('button', { name: 'More for Still Water' }).click();
+  await fuller;
+  await page.waitForTimeout(300);
+  await expect(row.getByRole('button', { name: /Add to playlist/ })).toBeVisible({ timeout: 2000 });
+  const answered = page.waitForResponse(/\/music\/search\?.*settled=true/);
+  release();
+  await answered;
+  await page.waitForTimeout(300);
+  await expect(row.getByRole('button', { name: /Add to playlist/ })).toBeVisible({ timeout: 2000 });
+});
+
 /** A playlist with a song its provider removed: greyed out, skipped by Play all, removable. And 500 songs scroll. */
 test('playlist: a removed song is greyed out and skipped; a long playlist scrolls to its end', async ({ page }) => {
   test.setTimeout(120_000);
