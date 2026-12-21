@@ -194,6 +194,9 @@ How it stays current:
    `app.json` (version, build, size, date).
 2. That workflow then starts a site deploy, which copies both files into the site at `/download/`.
 
+Both steps need the signing key as repository secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`).
+Without them the workflow skips, and releases are built by hand with the same key and a higher build number.
+
 To build it yourself: `cd apps/mobile && flutter build apk --release --dart-define=API_BASE_URL=https://mindpulse-care.vercel.app/api/v1`
 (on an 8 GB machine, close other heavy apps first — Gradle needs ~3 GB).
 
