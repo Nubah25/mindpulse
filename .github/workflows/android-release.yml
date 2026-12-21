@@ -26,6 +26,9 @@ jobs:
     env:
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       API_BASE_URL: https://mindpulse-care.vercel.app/api/v1
+      # Run numbers restarted when the repository was recreated; phones already have build 54, and Android refuses
+      # an update with a lower number.
+      BUILD_OFFSET: 1000
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
@@ -40,12 +43,13 @@ jobs:
         run: |
           echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
           echo "short=${SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "build=$(( BUILD_OFFSET + GITHUB_RUN_NUMBER ))" >> "$GITHUB_OUTPUT"
       - name: Build release APK
         working-directory: apps/mobile
         run: |
           flutter pub get
           flutter build apk --release \
-            --build-name=${{ steps.v.outputs.version }} --build-number=${{ github.run_number }} \
+            --build-name=${{ steps.v.outputs.version }} --build-number=${{ steps.v.outputs.build }} \
             --dart-define=API_BASE_URL=$API_BASE_URL \
             --dart-define=APP_VERSION=${{ steps.v.outputs.version }} \
             --dart-define=APP_COMMIT=${{ steps.v.outputs.short }}
@@ -54,7 +58,7 @@ jobs:
         run: |
           git tag -f android-latest "$SHA"
           git push -f origin android-latest
-          NOTES="MindPulse ${{ steps.v.outputs.version }} (build ${{ github.run_number }}, commit ${{ steps.v.outputs.short }}). Connects to https://mindpulse-care.vercel.app.
+          NOTES="MindPulse ${{ steps.v.outputs.version }} (build ${{ steps.v.outputs.build }}, commit ${{ steps.v.outputs.short }}). Connects to https://mindpulse-care.vercel.app.
 
           Install: download MindPulse.apk on an Android phone, open it, and allow installing from this source when asked."
           if gh release view android-latest > /dev/null 2>&1; then
@@ -63,7 +67,7 @@ jobs:
             gh release create android-latest --title "MindPulse Android (latest)" --notes "$NOTES" --prerelease
           fi
           # Details for the public download page.
-          node -e "require('fs').writeFileSync('app.json', JSON.stringify({version: '${{ steps.v.outputs.version }}', build: ${{ github.run_number }}, commit: '${{ steps.v.outputs.short }}', sizeBytes: require('fs').statSync('MindPulse.apk').size, builtAt: new Date().toISOString()}))"
+          node -e "require('fs').writeFileSync('app.json', JSON.stringify({version: '${{ steps.v.outputs.version }}', build: ${{ steps.v.outputs.build }}, commit: '${{ steps.v.outputs.short }}', sizeBytes: require('fs').statSync('MindPulse.apk').size, builtAt: new Date().toISOString()}))"
           gh release upload android-latest MindPulse.apk app.json --clobber
       - name: Publish on the site (https://mindpulse-care.vercel.app/download)
         run: gh workflow run deploy.yml --ref main
