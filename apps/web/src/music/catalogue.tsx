@@ -415,13 +415,15 @@ export function SearchResults({ term, settled, filter, onFilter, onPick, addToPl
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     staleTime: 5 * 60_000,
+    // Same words, now settled: keep the rows until the fuller answer arrives, so an open menu isn't closed.
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === term && prevQuery.queryKey[3] === filter ? prev : undefined),
     retry,
     retryDelay,
   });
   // A settled search with results goes into this device's recent searches.
   useEffect(() => {
-    if (settled && q.data?.pages[0]?.items.length) rememberSearch(term);
-  }, [settled, term, q.data]);
+    if (settled && !q.isPlaceholderData && q.data?.pages[0]?.items.length) rememberSearch(term);
+  }, [settled, term, q.data, q.isPlaceholderData]);
   const support = !!q.data?.pages[0]?.support;
   const count = q.data?.pages.reduce((n, p) => n + p.items.length, 0) ?? 0;
   return (

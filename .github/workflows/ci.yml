@@ -132,6 +132,8 @@ jobs:
       ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       DISABLE_JOBS: "1"
       AUTH_RATE_LIMIT: "1000"
+      # The music tests expect the bundled songs: live results change order, and their cover art is slow to load.
+      AUDIUS_ENABLED: "false"
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
