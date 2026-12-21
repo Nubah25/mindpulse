@@ -8,6 +8,8 @@ COPY apps/web/package.json apps/web/
 RUN npm ci -w apps/web --include-workspace-root=false
 COPY packages/api-contract packages/api-contract
 COPY apps/web apps/web
+# Brand colours: tailwind.config.js reads assets/brand/brand.json.
+COPY assets/brand assets/brand
 # The games' Flutter web build (apps/web/public/games) is included if it was built beforehand
 # with `npm run build:games -w apps/web`; without it the rest of the portal works as normal.
 RUN npm run build -w apps/web
