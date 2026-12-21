@@ -1,9 +1,34 @@
+<p align="center">
+  <img src="assets/brand/mindpulse-mark.png" alt="MindPulse logo" width="96">
+</p>
+
 # MindPulse
 
-A mental-wellbeing platform (CSE 299, Group 4 "Code & Co") built around a five-step **Care Loop**:
-Detect → Support → Check in → Suggest → Monitor.
+MindPulse is a mental-wellbeing platform for Android and the web, in English and Bangla. It is built around a
+five-step **Care Loop**: Detect → Support → Check in → Suggest → Monitor.
+
+**[Live site](https://mindpulse-care.vercel.app)** · **[Android app](https://mindpulse-care.vercel.app/download)** · **[Demo walkthrough](#demo-walkthrough)** · **[Setup](#setup)**
 
 > **Clinical disclaimer:** MindPulse supports wellbeing. It does not diagnose and does not replace a doctor.
+
+<p align="center">
+  <img src="docs/ui/companion-top-actions/after-web-desktop-light.png" alt="Companion chat on the web" width="68%">
+  <img src="docs/ui/companion-top-actions/after-phone-393-light.png" alt="Companion chat on Android" width="24%">
+</p>
+
+## Features
+
+- **Companion chat** with a crisis check that points people to helplines
+- **Weekly Progress** check-ins, monthly assessments and PDF reports
+- **Voice journal**, stored encrypted, and a private Safe Box
+- **Medicines:** prescription scanning the patient confirms, with reminders on the phone
+- **Five calming games** and music for your mood
+- **Staff portal** for medicine review, analytics, moderation and audit logs
+
+## Team
+
+Built for CSE 299 by Group 4, "Code & Co": [Nubah25](https://github.com/Nubah25),
+[sunjidaislam](https://github.com/sunjidaislam) and [Tanzila0710](https://github.com/Tanzila0710).
 
 ## Architecture
 
@@ -38,25 +63,6 @@ on focus).
 | `packages/games` | The five calming games (mobile + Flutter-web embed) — see [docs/games.md](docs/games.md) |
 | `packages/api-contract` | OpenAPI spec (source for generated TS and Dart clients) |
 | `infra` | Docker Compose, `.env.example` |
-
-## Status
-
-| Phase | Scope | State |
-| --- | --- | --- |
-| 1 (wk 1–2) | Monorepo, Docker, Prisma schema + migration, seed, auth, OpenAPI skeleton | **done** |
-| 2 (wk 3–4) | React patient + admin shells, Flutter app shell, onboarding end to end on both, Emergency Support | **done** (mobile analyzed and widget-tested; not yet run on a phone) |
-| 3a (wk 5–6) | Gemini companion + crisis pipeline, rule-based risk index + nightly job, game-session logging, admin crisis/helpline/game-content editors | **done** (mobile analyzed and widget-tested; not yet run on a phone) |
-| 3b (wk 5–6) | The 10 Flame games (packages/games) + web embed | **done** (web embed tested in Chrome; mobile not yet run on a phone) |
-| 4 (wk 7–8) | Voice journal, Safe Box, check-ins with escalation (since replaced by Weekly Progress) | **done** (web + mobile; mobile tested with widget tests and in a browser preview, not yet on a phone) |
-| 5 (wk 9–10) | Medicine workflow, reminders, monthly assessments, reports/PDF | **done** (two-person medicine approval, monthly PHQ-9/GAD-7, Progress + PDF on web and mobile; the pharmacist prescription queue was later replaced by prescription scanning) |
-| 6 (wk 11–12) | ML risk v2, analytics, realtime, full test suite, security pass | **done** (scikit-learn risk model v2 with rules-v1 fallback, admin analytics/moderation/model reports/audit log/question-set editor, Socket.IO sync between phone and web, cross-platform + security tests) |
-| 7 (wrap-up) | Definition of done: medicine on mobile, reminder jobs, push | **done** (mobile Medicine screen with Taken/Skipped, phone-side dose reminders with action buttons, 15-minute reminder jobs, FCM HTTP v1 sender — needs your Firebase keys to deliver) |
-| 8 | Spec compliance: delete my data, Docker web portal, demo walkthrough, zod 4 | **done** |
-| 9 | Accessibility audit (web + mobile) | **done** (axe WCAG 2.2 AA on every web page in light and dark; Flutter tap-target, label and contrast guidelines on every main screen; both in CI) |
-| 10 | Release & distribution | **done** (Android APK built by CI and published on GitHub Releases; version 1.0.0 + commit shown in the apps and at `/health`; web first download cut by a third) |
-| 11 | Music for your mood | **done** (mood mixes, favourites, playlists, YouTube links, mini-player on web and mobile, chat music card; free and legal sources only — see [docs/music.md](docs/music.md)) |
-| 12 | Games revamp | **done** (five games: Echoes of Joy, MindWord, Candy Bloom, Fresh Slash, MoodCanvas; one sound setting, original art and sounds, phone and web in step, offline on the phone — see [docs/games.md](docs/games.md)) |
-| 13 | Prescription scanning | **done** (photo or PDF read by Gemini, a deterministic parser proposes each schedule, the patient checks and confirms every medicine before any reminder; reminders follow their own daily times; photos private and cleaned up — see [docs/prescription-scanning.md](docs/prescription-scanning.md) and the [accuracy report](docs/prescription-scan-accuracy.md)) |
 
 ## Setup
 
@@ -184,11 +190,9 @@ number and commit are shown at the bottom of *Settings*.
 
 How it stays current:
 1. Every push to `main` that passes CI builds the app (`android-release` workflow) and publishes it on the
-   private [android-latest release](https://github.com/Nubah25/mindpulse/releases/tag/android-latest), with an
+   [android-latest release](https://github.com/Nubah25/mindpulse/releases/tag/android-latest), with an
    `app.json` (version, build, size, date).
 2. That workflow then starts a site deploy, which copies both files into the site at `/download/`.
-
-The repository stays private; only the app file is public.
 
 To build it yourself: `cd apps/mobile && flutter build apk --release --dart-define=API_BASE_URL=https://mindpulse-care.vercel.app/api/v1`
 (on an 8 GB machine, close other heavy apps first — Gradle needs ~3 GB).
@@ -368,3 +372,22 @@ run the full `npm run test:e2e` locally before a release.
 - **Helplines are placeholders** and marked `verified=false` until an admin checks the real numbers.
 - The Bangla crisis-keyword list is a starter list that needs native-speaker and clinical review.
   PHQ-9/GAD-7 Bangla text is left empty on purpose: use a published, validated translation.
+
+## Development history
+
+| Phase | Scope | State |
+| --- | --- | --- |
+| 1 (wk 1–2) | Monorepo, Docker, Prisma schema + migration, seed, auth, OpenAPI skeleton | **done** |
+| 2 (wk 3–4) | React patient + admin shells, Flutter app shell, onboarding end to end on both, Emergency Support | **done** (mobile analyzed and widget-tested; not yet run on a phone) |
+| 3a (wk 5–6) | Gemini companion + crisis pipeline, rule-based risk index + nightly job, game-session logging, admin crisis/helpline/game-content editors | **done** (mobile analyzed and widget-tested; not yet run on a phone) |
+| 3b (wk 5–6) | The 10 Flame games (packages/games) + web embed | **done** (web embed tested in Chrome; mobile not yet run on a phone) |
+| 4 (wk 7–8) | Voice journal, Safe Box, check-ins with escalation (since replaced by Weekly Progress) | **done** (web + mobile; mobile tested with widget tests and in a browser preview, not yet on a phone) |
+| 5 (wk 9–10) | Medicine workflow, reminders, monthly assessments, reports/PDF | **done** (two-person medicine approval, monthly PHQ-9/GAD-7, Progress + PDF on web and mobile; the pharmacist prescription queue was later replaced by prescription scanning) |
+| 6 (wk 11–12) | ML risk v2, analytics, realtime, full test suite, security pass | **done** (scikit-learn risk model v2 with rules-v1 fallback, admin analytics/moderation/model reports/audit log/question-set editor, Socket.IO sync between phone and web, cross-platform + security tests) |
+| 7 (wrap-up) | Definition of done: medicine on mobile, reminder jobs, push | **done** (mobile Medicine screen with Taken/Skipped, phone-side dose reminders with action buttons, 15-minute reminder jobs, FCM HTTP v1 sender — needs your Firebase keys to deliver) |
+| 8 | Spec compliance: delete my data, Docker web portal, demo walkthrough, zod 4 | **done** |
+| 9 | Accessibility audit (web + mobile) | **done** (axe WCAG 2.2 AA on every web page in light and dark; Flutter tap-target, label and contrast guidelines on every main screen; both in CI) |
+| 10 | Release & distribution | **done** (Android APK built by CI and published on GitHub Releases; version 1.0.0 + commit shown in the apps and at `/health`; web first download cut by a third) |
+| 11 | Music for your mood | **done** (mood mixes, favourites, playlists, YouTube links, mini-player on web and mobile, chat music card; free and legal sources only — see [docs/music.md](docs/music.md)) |
+| 12 | Games revamp | **done** (five games: Echoes of Joy, MindWord, Candy Bloom, Fresh Slash, MoodCanvas; one sound setting, original art and sounds, phone and web in step, offline on the phone — see [docs/games.md](docs/games.md)) |
+| 13 | Prescription scanning | **done** (photo or PDF read by Gemini, a deterministic parser proposes each schedule, the patient checks and confirms every medicine before any reminder; reminders follow their own daily times; photos private and cleaned up — see [docs/prescription-scanning.md](docs/prescription-scanning.md) and the [accuracy report](docs/prescription-scan-accuracy.md)) |
